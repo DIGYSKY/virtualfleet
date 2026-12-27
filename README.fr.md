@@ -79,7 +79,8 @@ sudo vfctl doctor                   # ce qui manque, et comment l'ajouter
 - **Un seul nœud.** VirtualFleet gère la machine sur laquelle il est installé. Il ne réunit pas plusieurs machines, et ne déplace pas une instance de l'une à l'autre.
 - **Il est jeune.** Essayez-le sur une machine que vous pouvez vous permettre de casser, et gardez des sauvegardes ailleurs.
 - **Un administrateur contrôle toute la machine**, comme toute personne qui peut utiliser Docker. N'ouvrez pas l'interface à Internet sans [lire ceci](docs/fr/installation.md#ouvrir-linterface-ailleurs).
-- Les points d'entrée transportent HTTP, HTTPS et TCP, pas UDP. Les sous-domaines ne se créent que chez OVH.
+- Les points d'entrée transportent HTTP, HTTPS et TCP, pas UDP.
+- **Les sous-domaines se créent chez OVH pour le moment.** D'autres fournisseurs DNS suivront, le plus possible. En attendant, chez un autre, créez vous-même l'enregistrement.
 - Les dossiers du nœud montés dans un conteneur ne sont pas sauvegardés : la sauvegarde les nomme.
 - Il pilote Docker et KVM, mais ni Podman, ni LXC, ni Kubernetes.
 

@@ -79,7 +79,8 @@ sudo vfctl doctor                   # what is missing, and how to add it
 - **One node.** VirtualFleet manages the machine on which it is installed. It neither joins several machines, nor moves an instance from one to another.
 - **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
 - **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
-- Entrypoints carry HTTP, HTTPS and TCP, not UDP. Subdomains are created at OVH only.
+- Entrypoints carry HTTP, HTTPS and TCP, not UDP.
+- **Subdomains are created with OVH for now.** Other DNS providers will follow, as many as possible. With another one, create the record yourself in the meantime.
 - Folders of the node that are mounted in a container are not backed up: the backup names them.
 - It drives Docker and KVM, and neither Podman, LXC nor Kubernetes.
 
