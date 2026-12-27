@@ -1,5 +1,5 @@
 name: Idea / Idée
-description: Something that VirtualFleet could do. / Quelque chose que VirtualFleet pourrait faire.
+description: Something that VirtualFleet Core could do. / Quelque chose que VirtualFleet Core pourrait faire.
 labels: [enhancement]
 body:
   - type: textarea

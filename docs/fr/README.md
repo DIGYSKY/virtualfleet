@@ -1,4 +1,4 @@
-# Documentation de VirtualFleet
+# Documentation de VirtualFleet Core
 
 [In English](../en/README.md)
 

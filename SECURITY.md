@@ -18,13 +18,13 @@ Only the last version receives fixes: `sudo apt update && sudo apt upgrade`.
 
 - Entering without an account, or doing more than one's role allows.
 - Reading secrets, backups or data of an instance without the right to.
-- Leaving an instance to reach the node through something that VirtualFleet configured.
+- Leaving an instance to reach the node through something that VirtualFleet Core configured.
 - Changing what `apt` installs.
 
 By design, these are not vulnerabilities:
 
-- An administrator of VirtualFleet can do anything on the node, as anyone in the group `docker` can.
-- Whoever is `root` on the node, or a member of the group `virtualfleet`, administers VirtualFleet without a password.
+- An administrator of VirtualFleet Core can do anything on the node, as anyone in the group `docker` can.
+- Whoever is `root` on the node, or a member of the group `virtualfleet`, administers VirtualFleet Core without a password.
 - The first connection shows a warning: the certificate comes from the node. `vfctl setup` prints its fingerprint.
 
 ## Check what you install
@@ -55,11 +55,11 @@ Seule la dernière version reçoit des corrections : `sudo apt update && sudo ap
 
 - Entrer sans compte, ou faire plus que ce que son rôle permet.
 - Lire des secrets, des sauvegardes ou les données d'une instance sans en avoir le droit.
-- Sortir d'une instance pour atteindre le nœud, grâce à un réglage fait par VirtualFleet.
+- Sortir d'une instance pour atteindre le nœud, grâce à un réglage fait par VirtualFleet Core.
 - Modifier ce qu'`apt` installe.
 
 Ce qui est voulu, et n'est donc pas une faille :
 
-- Un administrateur de VirtualFleet peut tout faire sur le nœud, comme tout membre du groupe `docker`.
-- Celui qui est `root` sur le nœud, ou membre du groupe `virtualfleet`, administre VirtualFleet sans mot de passe.
+- Un administrateur de VirtualFleet Core peut tout faire sur le nœud, comme tout membre du groupe `docker`.
+- Celui qui est `root` sur le nœud, ou membre du groupe `virtualfleet`, administre VirtualFleet Core sans mot de passe.
 - La première connexion affiche un avertissement : le certificat vient du nœud. `vfctl setup` affiche son empreinte.

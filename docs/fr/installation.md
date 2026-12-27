@@ -1,4 +1,4 @@
-# Installer VirtualFleet
+# Installer VirtualFleet Core
 
 ## Ce qu'il faut
 

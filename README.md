@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/logo-dark.svg">
-    <img src="docs/pictures/logo-light.svg" alt="VirtualFleet" width="380">
+    <img src="docs/pictures/logo-light.svg" alt="VirtualFleet Core" width="480">
   </picture>
 </p>
 
@@ -24,11 +24,11 @@
   <img src="docs/pictures/en/summary-light.webp" alt="The summary of a node: load, who uses the memory, alerts, and the tree of its virtual machines, containers, projects and entrypoints">
 </picture>
 
-VirtualFleet adds itself to a Linux machine that you already use. It shows what runs there, touches none of it until you ask, and manages the rest: from a virtual machine to an app deployed at each commit, with its domain and its certificate. It is a single program, and if it stops, your virtual machines and your containers go on.
+VirtualFleet Core adds itself to a Linux machine that you already use. It shows what runs there, touches none of it until you ask, and manages the rest: from a virtual machine to an app deployed at each commit, with its domain and its certificate. It is a single program, and if it stops, your virtual machines and your containers go on.
 
 ## What it does
 
-- **See everything.** What VirtualFleet created and what was there before, on the same page. Adopt the rest when you want to.
+- **See everything.** What VirtualFleet Core created and what was there before, on the same page. Adopt the rest when you want to.
 - **Put online.** Entrypoints with HTTPS certificates, load balancing, replicas, automatic scaling, domains and subdomains.
 - **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and a preview for each pull request.
 - **Protect.** Encrypted backups, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
@@ -64,7 +64,7 @@ It offers to install Docker and libvirt if they are missing, then gives the addr
 Everything that the interface does, the command line does too:
 
 ```sh
-sudo vfctl list                     # everything that runs, managed by VirtualFleet or not
+sudo vfctl list                     # everything that runs, managed by VirtualFleet Core or not
 sudo vfctl add ctr api image=nginx:1.29 port=8080:80 mem=256M
 sudo vfctl add vm web image=debian-13 vcpu=2 mem=4G disk=20G
 sudo vfctl add entrypoint web-in listen=:443 host=example.org target=api
@@ -76,7 +76,7 @@ sudo vfctl doctor                   # what is missing, and how to add it
 
 ## What to know before you start
 
-- **One node.** VirtualFleet manages the machine on which it is installed. It neither joins several machines, nor moves an instance from one to another.
+- **One node.** VirtualFleet Core manages the machine on which it is installed. It neither joins several machines, nor moves an instance from one to another.
 - **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
 - **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
 - Entrypoints carry HTTP, HTTPS and TCP, not UDP.
@@ -96,8 +96,8 @@ Enterprise will be made of separate programs, which talk to Core through its pub
 
 ## Take part
 
-[Report a bug or an idea](https://github.com/DIGYSKY/virtualfleet/issues/new/choose), [report a vulnerability in private](SECURITY.md), [contribute](CONTRIBUTING.md). To build VirtualFleet and find your way in the code: [the architecture](docs/en/architecture.md).
+[Report a bug or an idea](https://github.com/DIGYSKY/virtualfleet/issues/new/choose), [report a vulnerability in private](SECURITY.md), [contribute](CONTRIBUTING.md). To build VirtualFleet Core and find your way in the code: [the architecture](docs/en/architecture.md).
 
 ## Licence
 
-[AGPL v3](LICENSE): use it, study it, change it and share it. Whoever offers a changed version as a service also publishes its source. What VirtualFleet embeds keeps its own licence: the list comes with the package, in `/usr/share/doc/virtualfleet/third-party.txt.gz`.
+[AGPL v3](LICENSE): use it, study it, change it and share it. Whoever offers a changed version as a service also publishes its source. What VirtualFleet Core embeds keeps its own licence: the list comes with the package, in `/usr/share/doc/virtualfleet/third-party.txt.gz`.
