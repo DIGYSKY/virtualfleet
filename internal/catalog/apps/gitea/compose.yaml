@@ -1,0 +1,49 @@
+x-gitea: &gitea
+  image: gitea/gitea:${VERSION}-rootless
+  volumes: ["data:/var/lib/gitea", "config:/etc/gitea"]
+  environment:
+    GITEA__database__DB_TYPE: sqlite3
+    GITEA__server__DOMAIN: ${DOMAIN}
+    GITEA__server__ROOT_URL: ${URL}/
+    GITEA__server__DISABLE_SSH: "true"
+    GITEA__security__INSTALL_LOCK: "true"
+    GITEA__service__DISABLE_REGISTRATION: "true"
+
+services:
+  gitea:
+    <<: *gitea
+    cpus: 2
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+  # Makes the first account, once.
+  setup:
+    <<: *gitea
+    command:
+      - sh
+      - -c
+      - >-
+        test -n "$$(gitea admin user list --admin | tail -n +2)" ||
+        gitea admin user create --admin --username "${ADMIN_USER}" --email "${ADMIN_EMAIL}"
+        --password "$$(cat /run/secrets/password)" --must-change-password=false
+    secrets: [password]
+    restart: "no"
+    depends_on:
+      gitea: { condition: service_healthy }
+    cpus: 1
+    mem_limit: 512m
+
+volumes:
+  data:
+  config:
+
+secrets:
+  password: { environment: ADMIN_PASSWORD }

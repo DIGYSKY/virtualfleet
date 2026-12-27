@@ -1,0 +1,44 @@
+services:
+  garage:
+    image: dxflrs/garage:${VERSION}
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_BUCKET: ${BUCKET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${SECRET_KEY}
+      GARAGE_RPC_SECRET_FILE: /run/secrets/rpc_secret
+    configs:
+      - { source: garage, target: /etc/garage.toml }
+    secrets:
+      - { source: rpc_secret, mode: 0400 }
+    volumes: ["data:/var/lib/garage"]
+    cpus: 1
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:
+
+secrets:
+  rpc_secret: { environment: RPC_SECRET }
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      metadata_auto_snapshot_interval = "6h"
+      replication_factor = 1
+      rpc_bind_addr = "0.0.0.0:3901"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "0.0.0.0:3900"

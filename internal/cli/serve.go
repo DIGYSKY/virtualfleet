@@ -1,0 +1,246 @@
+package cli
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/crypto/acme"
+
+	"github.com/DIGYSKY/virtualfleet/internal/accounts"
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
+	"github.com/DIGYSKY/virtualfleet/internal/api"
+	"github.com/DIGYSKY/virtualfleet/internal/certs"
+	"github.com/DIGYSKY/virtualfleet/internal/core"
+	"github.com/DIGYSKY/virtualfleet/internal/credentials"
+	"github.com/DIGYSKY/virtualfleet/internal/driver"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/docker"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/libvirt"
+	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/proxy"
+	"github.com/DIGYSKY/virtualfleet/internal/server"
+	"github.com/DIGYSKY/virtualfleet/internal/session"
+	"github.com/DIGYSKY/virtualfleet/internal/statefile"
+	"github.com/DIGYSKY/virtualfleet/internal/store"
+	"github.com/DIGYSKY/virtualfleet/internal/systemd"
+	"github.com/DIGYSKY/virtualfleet/internal/vault"
+	"github.com/DIGYSKY/virtualfleet/internal/version"
+	"github.com/DIGYSKY/virtualfleet/internal/web"
+)
+
+const (
+	defaultSocket   = "/run/virtualfleet/virtualfleet.sock"
+	defaultStateDir = "/var/lib/virtualfleet"
+	defaultListen   = "127.0.0.1:7443"
+	stateFile       = statefile.Database
+	historyFile     = "metrics.db"
+	downloadDir     = "downloads"
+	buildsDir       = "builds"   // the code, for the time of a build
+	releasesDir     = "releases" // the logs of the deployments
+	firewallFile    = "firewall.nft"
+
+	// trafficGrace is what the requests in progress have left when the server
+	// stops. systemd waits longer.
+	trafficGrace = 20 * time.Second
+)
+
+func newServeCommand() *cobra.Command {
+	var o serveOptions
+	var logLevel, logFormat string
+
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Run the server and the local agent",
+		Args:  usageArgs(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			logger, err := newLogger(cmd.ErrOrStderr(), logLevel, logFormat)
+			if err != nil {
+				return usageError{err}
+			}
+			logger.Info("starting VirtualFleet", "version", version.Version(), "commit", version.Commit())
+			return serve(cmd.Context(), logger, o)
+		},
+	}
+	cmd.Flags().StringVar(&o.socket, "socket", defaultSocket, "path of the Unix socket to listen on")
+	cmd.Flags().StringVar(&o.listen, "listen", defaultListen, "HTTPS address, empty to serve the socket only")
+	cmd.Flags().StringVar(&o.stateDir, "state-dir", defaultStateDir, "directory of the state, the keys, the token and the certificate")
+	cmd.Flags().StringVar(&o.acmeDirectory, "acme-directory", acme.LetsEncryptURL, "address of the authority that issues the certificates of the entrypoints")
+	cmd.Flags().StringVar(&o.acmeRoots, "acme-ca", "", "PEM file with the certificates that authenticate this authority, if the system does not know it")
+	cmd.Flags().StringVar(&logLevel, "log-level", "info", "log level: debug, info, warn or error")
+	cmd.Flags().StringVar(&logFormat, "log-format", "json", "log format: json or text")
+	return cmd
+}
+
+type serveOptions struct {
+	socket, listen, stateDir string
+	acmeDirectory, acmeRoots string
+}
+
+func (o serveOptions) authority() (certs.Authority, error) {
+	out := certs.Authority{Directory: o.acmeDirectory}
+	if o.acmeRoots == "" {
+		return out, nil
+	}
+	data, err := os.ReadFile(o.acmeRoots)
+	if err != nil {
+		return out, err
+	}
+	out.Roots = x509.NewCertPool()
+	if !out.Roots.AppendCertsFromPEM(data) {
+		return out, fmt.Errorf("no certificate in %s", o.acmeRoots)
+	}
+	return out, nil
+}
+
+func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
+	stateDir, listen := o.stateDir, o.listen
+	kept := systemd.Open()
+	authority, err := o.authority()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(stateDir, 0o750); err != nil {
+		return fmt.Errorf("create state directory: %w", err)
+	}
+	token, err := credentials.Token(stateDir)
+	if err != nil {
+		return err
+	}
+	certificate, err := credentials.Certificate(stateDir)
+	if err != nil {
+		return err
+	}
+	if listen != "" {
+		// What a remote client needs in its configuration, next to the token.
+		logger.Info("certificate", "fingerprint", fmt.Sprintf("%x", sha256.Sum256(certificate.Certificate[0])))
+	}
+	statePath := filepath.Join(stateDir, stateFile)
+	if done, err := store.TakeOver(ctx, filepath.Join(stateDir, statefile.FormerDatabase), statePath); err != nil {
+		return err
+	} else if done {
+		logger.Info("the state comes from Amiral, the former name of VirtualFleet", "now", statePath)
+	}
+	state, err := store.Open(ctx, statePath, func(sealed bool) (*vault.Vault, error) { return credentials.Vault(stateDir, sealed) })
+	if err != nil {
+		return err
+	}
+	if copies := store.ClearCopies(statePath); len(copies) > 0 {
+		logger.Warn("these copies of the state hold secrets in clear: erase them once this version works as expected", "files", copies)
+	}
+	defer func() { _ = state.Close() }()
+	history, aside, err := metrics.Open(ctx, filepath.Join(stateDir, historyFile))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = history.Close() }()
+	if aside != "" {
+		logger.Warn("the history of the load was unreadable, it starts afresh", "old", aside)
+	}
+	machines := libvirt.New(filepath.Join(stateDir, downloadDir))
+	defer func() { _ = machines.Close() }()
+	containers, err := docker.New("")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = containers.Close() }()
+
+	local := agent.NewLocal(logger, containers, machines)
+	local.Inner = map[instance.Kind]func(agent.Dial) (driver.Driver, error){
+		instance.Container: func(dial agent.Dial) (driver.Driver, error) { return docker.NewInside(dial) },
+		instance.VM: func(dial agent.Dial) (driver.Driver, error) {
+			return libvirt.NewInside(filepath.Join(stateDir, downloadDir), dial), nil
+		},
+	}
+	local.Builds = filepath.Join(stateDir, buildsDir)
+	local.Firewall.File = filepath.Join(stateDir, firewallFile)
+	local.KeepPorts(kept)
+	service := core.New(state, history, local, authority, version.Version(), logger)
+	service.StateDir = stateDir
+	destinations, err := state.Destinations(ctx)
+	if err != nil {
+		return err
+	}
+	if service.BackupKey, err = credentials.BackupKey(stateDir, len(destinations) > 0); err != nil {
+		return err
+	}
+	service.ReleaseLogs = filepath.Join(stateDir, releasesDir)
+	sessions, err := session.New(ctx, state)
+	if err != nil {
+		return err
+	}
+	keeper := accounts.New(state, token, logger)
+	handler := api.New(service, keeper, sessions, logger)
+	needed, err := keeper.NeedsSetup(ctx)
+	if err != nil {
+		return err
+	}
+	if needed && listen != "" {
+		// Whoever reads these logs could read the state directory as well.
+		logger.Warn("there is no account yet: open the web interface to create the first one", "installation_code", keeper.SetupCode())
+	}
+	pages, err := web.New()
+	if err != nil {
+		return err
+	}
+	remote := http.NewServeMux()
+	remote.Handle(api.BasePath+"/", api.Protect(keeper, sessions, handler))
+	remote.Handle("/", pages)
+	local.SetInterface(proxy.Interface{Handler: remote, Open: api.Outside(remote), Certificate: certificate})
+	daemon := server.New(server.Config{
+		Socket:      o.socket,
+		Local:       api.Local(server.PeerUser, keeper, sessions, handler),
+		Listen:      listen,
+		Certificate: certificate,
+		Remote:      remote,
+		OnReady:     func() { notify(logger, "READY=1") },
+		OnShutdown:  func() { notify(logger, "STOPPING=1"); service.CloseStreams() },
+		Logger:      logger,
+	})
+
+	// If the server cannot start, the work must stop as well, and the state must
+	// stay open until the last operation has been recorded.
+	ctx, cancel := context.WithCancel(ctx)
+	var work sync.WaitGroup
+	defer work.Wait()
+	defer cancel()
+	work.Go(func() { keeper.Run(ctx) })
+	work.Go(func() {
+		service.Run(ctx)
+		grace, cancel := context.WithTimeout(context.WithoutCancel(ctx), trafficGrace)
+		defer cancel()
+		local.Close(grace)
+	})
+	return daemon.Run(ctx)
+}
+
+func notify(logger *slog.Logger, state string) {
+	if err := systemd.Notify(state); err != nil {
+		logger.Warn("cannot tell systemd", "state", state, "error", err)
+	}
+}
+
+func newLogger(w io.Writer, level, format string) (*slog.Logger, error) {
+	var l slog.Level
+	if err := l.UnmarshalText([]byte(level)); err != nil {
+		return nil, fmt.Errorf("invalid log level %q", level)
+	}
+	opts := &slog.HandlerOptions{Level: l}
+	switch format {
+	case "json":
+		return slog.New(slog.NewJSONHandler(w, opts)), nil
+	case "text":
+		return slog.New(slog.NewTextHandler(w, opts)), nil
+	default:
+		return nil, fmt.Errorf("invalid log format %q", format)
+	}
+}

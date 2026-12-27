@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+	systemd-sysusers virtualfleet.conf
+	for unit in virtualfleet.service virtualfleet-firewall.service; do
+		# Whoever disabled a unit keeps it so through the updates.
+		deb-systemd-helper unmask "$unit" >/dev/null || true
+		if deb-systemd-helper --quiet was-enabled "$unit"; then
+			deb-systemd-helper enable "$unit" >/dev/null || true
+		else
+			deb-systemd-helper update-state "$unit" >/dev/null || true
+		fi
+	done
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload
+		# The package is in place even if the service does not start: it can be repaired.
+		if ! deb-systemd-invoke restart virtualfleet.service; then
+			echo "VirtualFleet did not start. See: sudo journalctl -u virtualfleet -n 50" >&2
+		elif [ -z "$2" ]; then
+			echo
+			echo "VirtualFleet is installed. To finish: sudo vfctl setup"
+			echo
+		fi
+	fi
+fi

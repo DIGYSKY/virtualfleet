@@ -1,0 +1,49 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+import { Swatches, TypeScale } from "./Regles";
+
+<Meta title="Règles" />
+
+# Système de design de VirtualFleet
+
+Les pages s'assemblent avec ces composants. Une couleur, une taille ou un arrondi ne s'écrit jamais dans une page : tout vient de `src/styles/tokens.css`.
+
+## Couleurs
+
+Le bleu sert aux liens, à la sélection et au bouton principal. Le vert, l'ambre et le rouge sont réservés aux états.
+
+<Swatches />
+
+## Textes
+
+Archivo pour l'interface, JetBrains Mono pour les noms, les adresses et les commandes.
+
+<TypeScale />
+
+## Écrire
+
+- **Vouvoiement ou tournure neutre**, jamais de tutoiement.
+- Un bouton porte le verbe de son action : « Créer la VM », pas « OK » ni « Valider ».
+- Une erreur dit ce qui s'est passé, puis quoi faire.
+- Un titre de page donne le fait important : « Un stockage se remplit » plutôt que « Tableau de bord ».
+- Les mots d'un composant viennent de `src/i18n`, en français et en anglais.
+
+## Signaler
+
+- **Vrai tant que la cause dure**, comme un moteur absent ou une panne : `Notice`, dans la page.
+- **Fin d'une action** : `useToast`. Le journal des tâches garde la trace.
+- **Saisie incorrecte** : `error` du champ.
+- **Rien à afficher** : `EmptyState`, avec l'étape suivante.
+- **Données en route** : `Skeleton`, ou `busy` sur le bouton.
+
+## Confirmer
+
+- Démarrer, arrêter, redémarrer : pas de confirmation, sauf pour arrêter ou redémarrer plusieurs instances, ou si d'autres sont touchées. La liste exacte est alors montrée.
+- Supprimer sans perte de données : `ConfirmDialog`, qui dit ce qui disparaît.
+- Perte définitive, comme un volume : `ConfirmDialog` avec `typeName`, le nom est à saisir.
+
+## Accessibilité : WCAG 2.2 AA
+
+- Un état se reconnaît à sa forme et à son nom, la couleur s'ajoute.
+- Tout se fait au clavier, et le focus reste visible.
+- Le clic droit double toujours un bouton visible.
+- Chaque exemple de ce catalogue est contrôlé par axe dans les deux thèmes : `pnpm test`. Ce contrôle ne trouve pas tout, il ne remplace pas un essai au clavier et au lecteur d'écran.

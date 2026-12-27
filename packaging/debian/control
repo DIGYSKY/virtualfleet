@@ -1,0 +1,16 @@
+Package: virtualfleet
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: VirtualFleet <125515445+DIGYSKY@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: ca-certificates, nftables, passwd, systemd (>= 254)
+Suggests: docker-ce, libvirt-daemon-system
+Section: admin
+Priority: optional
+Homepage: https://github.com/DIGYSKY/virtualfleet
+Description: manager of virtual machines and Docker containers
+ VirtualFleet manages KVM virtual machines and Docker containers from one web
+ interface and one command line, on the server where it is installed.
+ .
+ After the installation, "sudo vfctl setup" offers to install Docker and
+ libvirt, and to open the interface to the local network.

@@ -1,0 +1,28 @@
+title: Vaultwarden
+summary:
+  en: Passwords for a family or a team, with the apps of Bitwarden.
+  fr: Les mots de passe d'une famille ou d'une équipe, avec les applications de Bitwarden.
+category: security
+website: https://github.com/dani-garcia/vaultwarden
+license: AGPL-3.0
+lines:
+  - { name: "1", version: "1.38.0" }
+service: vaultwarden
+port: 80
+domain: required
+https: true
+questions:
+  - name: SIGNUPS
+    label: { en: Anyone can create an account, fr: Tout le monde peut créer un compte }
+    hint:
+      en: Otherwise, invite people from the administration page.
+      fr: Sinon, invitez les personnes depuis la page d'administration.
+    option: true
+secrets:
+  - name: ADMIN_TOKEN
+access:
+  - { name: ADMIN_URL, label: { en: Administration page, fr: "Page d'administration" }, value: "${URL}/admin" }
+  - { name: ADMIN_TOKEN, label: { en: "Its password", fr: "Son mot de passe" }, value: "${ADMIN_TOKEN}", secret: true }
+note:
+  en: "Invite yourself first, from the administration page. Then create your account with the same e-mail address."
+  fr: "Invitez-vous d'abord, depuis la page d'administration. Créez ensuite votre compte avec la même adresse e-mail."

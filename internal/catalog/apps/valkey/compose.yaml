@@ -1,0 +1,22 @@
+services:
+  valkey:
+    image: valkey/valkey:${VERSION}-alpine
+    command: ["sh", "-c", "exec docker-entrypoint.sh valkey-server --appendonly yes --requirepass \"$$(cat /run/secrets/password)\""]
+    secrets: [password]
+    volumes: ["data:/data"]
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/password)\" valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:
+
+secrets:
+  password: { environment: PASSWORD }

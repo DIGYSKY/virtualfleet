@@ -1,0 +1,37 @@
+title: MariaDB
+summary:
+  en: The database of the apps written for MySQL, such as WordPress.
+  fr: La base des applications écrites pour MySQL, comme WordPress.
+category: database
+website: https://mariadb.org
+license: GPL-2.0
+lines:
+  - { name: "12.3", version: "12.3.4" }
+  - { name: "11.8", version: "11.8.10" }
+service: mariadb
+port: 3306
+questions:
+  - name: DB_NAME
+    label: { en: Database, fr: Base de données }
+    default: app
+    pattern: "[a-z_][a-z0-9_]{0,62}"
+    refused: "mysql|sys|information_schema|performance_schema"
+    fixed: true
+  - name: DB_USER
+    label: { en: User, fr: Utilisateur }
+    default: app
+    pattern: "[a-z_][a-z0-9_]{0,62}"
+    refused: "root|mysql"
+    fixed: true
+secrets:
+  - name: PASSWORD
+  - name: ROOT_PASSWORD
+gives:
+  - { name: DATABASE_URL, value: "mysql://${DB_USER}:${PASSWORD}@${APP}:3306/${DB_NAME}", secret: true }
+  - { name: MYSQL_HOST, value: "${APP}" }
+  - { name: MYSQL_PORT, value: "3306" }
+  - { name: MYSQL_DATABASE, value: "${DB_NAME}" }
+  - { name: MYSQL_USER, value: "${DB_USER}" }
+  - { name: MYSQL_PASSWORD, value: "${PASSWORD}", secret: true }
+access:
+  - { name: ROOT_PASSWORD, label: { en: "Password of root", fr: "Mot de passe de root" }, value: "${ROOT_PASSWORD}", secret: true }

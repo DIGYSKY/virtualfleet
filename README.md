@@ -1,0 +1,102 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/logo-dark.svg">
+    <img src="docs/pictures/logo-light.svg" alt="VirtualFleet" width="380">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Your whole fleet, one command deck.</strong><br>
+  The virtual machines and the Docker containers of your server, in one web interface and one command line.<br>
+  Free, and installed at your place.
+</p>
+
+<p align="center">
+  <a href="LICENSE">AGPL v3</a> ·
+  <a href="docs/en/installation.md">Install</a> ·
+  <a href="docs/en/README.md">Documentation</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="README.fr.md">Français</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/summary-dark.webp">
+  <img src="docs/pictures/en/summary-light.webp" alt="The summary of a node: load, who uses the memory, alerts, and the tree of its virtual machines, containers, projects and entrypoints">
+</picture>
+
+VirtualFleet adds itself to a Linux machine that you already use. It shows what runs there, touches none of it until you ask, and manages the rest: from a virtual machine to an app deployed at each commit, with its domain and its certificate. It is a single program, and if it stops, your virtual machines and your containers go on.
+
+## What it does
+
+- **See everything.** What VirtualFleet created and what was there before, on the same page. Adopt the rest when you want to.
+- **Put online.** Entrypoints with HTTPS certificates, load balancing, replicas, automatic scaling, domains and subdomains.
+- **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and a preview for each pull request.
+- **Protect.** Encrypted backups, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
+- **Understand.** Load over a year, logs, consoles, and alerts by e-mail, Discord or webhook.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/pictures/en/app-light.webp" alt="An app deployed from Git, with the previews of two pull requests and its versions"><br><sub>An app that follows its Git repository, and its previews</sub></td>
+    <td width="50%"><img src="docs/pictures/en/traffic-light.webp" alt="An HTTPS entrypoint that shares its requests between a container and its replica"><br><sub>An entrypoint, shared between a container and its replica</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/pictures/en/instances-light.webp" alt="Virtual machines and containers in the same list, by group"><br><sub>Virtual machines and containers in the same list</sub></td>
+    <td><img src="docs/pictures/en/catalog-light.webp" alt="The catalog: databases, storage, tools and security"><br><sub>The catalog of apps</sub></td>
+  </tr>
+</table>
+
+<sub>This is the real interface, with example data.</sub>
+
+## Install
+
+On Debian 13, Ubuntu 24.04 or Ubuntu 26.04, on a 64-bit x86 processor:
+
+```sh
+curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
+```
+
+> The first version is not out yet: this command will work from that day. Until then, [build it from the source](docs/en/architecture.md#develop).
+
+It offers to install Docker and libvirt if they are missing, then gives the address of the interface and the code that creates the first account. To read before you run it, or to do it by hand: [the installation](docs/en/installation.md). Updates come with `apt`.
+
+## Use
+
+Everything that the interface does, the command line does too:
+
+```sh
+sudo vfctl list                     # everything that runs, managed by VirtualFleet or not
+sudo vfctl add ctr api image=nginx:1.29 port=8080:80 mem=256M
+sudo vfctl add vm web image=debian-13 vcpu=2 mem=4G disk=20G
+sudo vfctl add entrypoint web-in listen=:443 host=example.org target=api
+sudo vfctl backup web to=nas        # once the destination "nas" is added
+sudo vfctl doctor                   # what is missing, and how to add it
+```
+
+[The documentation](docs/en/README.md) says the rest, with [every command](docs/cli.md) and [the API](docs/en/api.md).
+
+## What to know before you start
+
+- **One node.** VirtualFleet manages the machine on which it is installed. It neither joins several machines, nor moves an instance from one to another.
+- **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
+- **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
+- Entrypoints carry HTTP, HTTPS and TCP, not UDP. Subdomains are created at OVH only.
+- Folders of the node that are mounted in a container are not backed up: the backup names them.
+- It drives Docker and KVM, and neither Podman, LXC nor Kubernetes.
+
+## Two editions
+
+| | VirtualFleet Core | VirtualFleet Enterprise |
+| --- | --- | --- |
+| What for | Everything on one node: all that this page describes | Several nodes, and what companies need: single sign-on, detailed roles, an audit to export |
+| Licence | AGPL v3 | Commercial |
+| State | This repository | Planned, not available yet |
+
+Enterprise will be made of separate programs, which talk to Core through its public API. Core stays complete without it: no feature of Core will become a paid one.
+
+## Take part
+
+[Report a bug or an idea](https://github.com/DIGYSKY/virtualfleet/issues/new/choose), [report a vulnerability in private](SECURITY.md), [contribute](CONTRIBUTING.md). To build VirtualFleet and find your way in the code: [the architecture](docs/en/architecture.md).
+
+## Licence
+
+[AGPL v3](LICENSE): use it, study it, change it and share it. Whoever offers a changed version as a service also publishes its source. What VirtualFleet embeds keeps its own licence: the list comes with the package, in `/usr/share/doc/virtualfleet/third-party.txt.gz`.

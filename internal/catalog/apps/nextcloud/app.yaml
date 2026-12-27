@@ -1,0 +1,29 @@
+title: Nextcloud
+summary:
+  en: Files, calendars and contacts, shared between people and devices.
+  fr: Des fichiers, des agendas et des contacts, partagés entre personnes et appareils.
+category: tools
+website: https://nextcloud.com
+license: AGPL-3.0
+lines:
+  - { name: "35", version: "35.0.4" }
+  - { name: "34", version: "34.0.7" }
+steps: true
+service: web
+port: 80
+domain: required
+questions:
+  - name: ADMIN_USER
+    label: { en: Administrator, fr: Administrateur }
+    default: admin
+    pattern: "[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}"
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+  - name: DB_PASSWORD
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: "${ADMIN_USER}" }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }
+note:
+  en: It comes with its own database. The first start takes a few minutes.
+  fr: Il vient avec sa propre base de données. Le premier démarrage prend quelques minutes.

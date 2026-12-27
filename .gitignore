@@ -1,0 +1,6 @@
+/bin/
+/dist/
+*.sock
+coverage.out
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep

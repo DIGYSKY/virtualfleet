@@ -1,0 +1,22 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+	systemctl --system daemon-reload
+fi
+case "$1" in
+remove)
+	deb-systemd-helper mask virtualfleet.service virtualfleet-firewall.service >/dev/null || true
+	echo "The VMs and the containers stay as they are, and so does the state of VirtualFleet in /var/lib/virtualfleet."
+	;;
+purge)
+	deb-systemd-helper purge virtualfleet.service virtualfleet-firewall.service >/dev/null || true
+	deb-systemd-helper unmask virtualfleet.service virtualfleet-firewall.service >/dev/null || true
+	rm -rf /etc/virtualfleet
+	if [ -d /var/lib/virtualfleet ]; then
+		# It holds the only key of the secrets and of the backups.
+		echo "VirtualFleet leaves /var/lib/virtualfleet, which holds the keys of its secrets and of its backups."
+		echo "To erase it for good: sudo rm -r /var/lib/virtualfleet"
+	fi
+	;;
+esac

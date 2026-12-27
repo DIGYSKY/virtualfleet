@@ -1,0 +1,25 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:${VERSION}
+    environment:
+      DOMAIN: ${URL}
+      SIGNUPS_ALLOWED: ${SIGNUPS}
+      ADMIN_TOKEN_FILE: /run/secrets/admin_token
+    secrets: [admin_token]
+    volumes: ["data:/data"]
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:
+
+secrets:
+  admin_token: { environment: ADMIN_TOKEN }

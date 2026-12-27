@@ -1,0 +1,56 @@
+[Unit]
+Description=VirtualFleet, manager of virtual machines and containers
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Neither is required: VirtualFleet uses the engines that it finds.
+After=network-online.target docker.service libvirtd.service libvirtd.socket virtqemud.service virtqemud.socket virtualfleet-firewall.service
+Wants=network-online.target virtualfleet-firewall.service
+# After a failure, it never gives up: whoever repairs it does not have to wait either.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=virtualfleet
+Group=virtualfleet
+# With the rights of root: docker and libvirt may come after VirtualFleet.
+ExecStartPre=+/usr/lib/virtualfleet/join-groups
+Environment=VF_LISTEN=127.0.0.1:7443
+EnvironmentFile=-/etc/virtualfleet/environment
+ExecStart=/usr/bin/vfctl serve --listen=${VF_LISTEN}
+
+# systemd holds the open ports during a restart: the visitors wait, nobody is refused.
+FileDescriptorStoreMax=128
+Restart=on-failure
+RestartSec=2
+RestartSteps=5
+RestartMaxDelaySec=60
+TimeoutStartSec=120
+# The requests in progress have 20 seconds to end.
+TimeoutStopSec=60
+KillMode=mixed
+
+RuntimeDirectory=virtualfleet
+RuntimeDirectoryMode=0750
+StateDirectory=virtualfleet
+StateDirectoryMode=0750
+UMask=0027
+
+# The firewall of the VMs, the ports 80 and 443, and the files that libvirt and the
+# control groups keep for root.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+ProtectClock=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

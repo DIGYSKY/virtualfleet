@@ -1,0 +1,43 @@
+[
+  { "what": "nothing", "text": "", "entries": [] },
+  { "what": "comments and blank lines", "text": "# The shop\n\n  # A=1\n", "entries": [] },
+  {
+    "what": "plain values",
+    "text": "A=1\n B = two words  \nexport C=3\r\nD=\nE=a=b",
+    "entries": [["A", "1"], ["B", "two words"], ["C", "3"], ["D", ""], ["E", "a=b"]]
+  },
+  {
+    "what": "comments after a value",
+    "text": "A=1 # one\nB=#fff\nC=a#b\nD= # nothing\nE=\"x # y\" # z\nF='x'#z",
+    "entries": [["A", "1"], ["B", "#fff"], ["C", "a#b"], ["D", ""], ["E", "x # y"], ["F", "x"]]
+  },
+  {
+    "what": "quotes",
+    "text": "A=\"a \\\"b\\\" \\\\ \\$c\\n\\td\\e\"\nB='a \\n \"b\"'\nC=it's\nD=\"\"",
+    "entries": [["A", "a \"b\" \\ $c\n\td\\e"], ["B", "a \\n \"b\""], ["C", "it's"], ["D", ""]]
+  },
+  {
+    "what": "a value on several lines",
+    "text": "KEY=\"one\nNOT=2\n# three\"\nNEXT='a\n\nb' # end\nLAST=1",
+    "entries": [["KEY", "one\nNOT=2\n# three"], ["NEXT", "a\n\nb"], ["LAST", "1"]]
+  },
+  {
+    "what": "text after the quotes: the line is taken as it is",
+    "text": "FROM=\"My site\" <noreply@example.com> # who writes\nNEXT=1",
+    "entries": [["FROM", "\"My site\" <noreply@example.com>"], ["NEXT", "1"]]
+  },
+  { "what": "nothing is replaced", "text": "A=1\nB=${A}/$A", "entries": [["A", "1"], ["B", "${A}/$A"]] },
+  { "what": "the same name twice", "text": "A=1\nA=2", "entries": [["A", "1"], ["A", "2"]] },
+  {
+    "what": "lines that are not variables",
+    "text": "A=1\nhello\n=2\ntwo words=3\nB=2",
+    "entries": [["A", "1"], ["B", "2"]],
+    "problems": [[2, "name"], [3, "name"], [4, "name"]]
+  },
+  {
+    "what": "a quote that nothing closes",
+    "text": "A=\"oops\nB='1'\nC=\"2\"x",
+    "entries": [["A", "\"oops"], ["B", "1"], ["C", "\"2\"x"]],
+    "problems": [[1, "quote"]]
+  }
+]

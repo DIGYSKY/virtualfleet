@@ -1,0 +1,34 @@
+title: Garage
+summary:
+  en: S3 storage, for the files that apps keep.
+  fr: Un stockage S3, pour les fichiers que gardent les applications.
+category: storage
+website: https://garagehq.deuxfleurs.fr
+license: AGPL-3.0
+lines:
+  - { name: "2", version: "v2.6.0" }
+steps: true
+service: garage
+port: 3900
+domain: optional
+questions:
+  - name: BUCKET
+    label: { en: Bucket, fr: Compartiment }
+    default: app
+    pattern: "[a-z0-9][a-z0-9-]{1,61}[a-z0-9]"
+    fixed: true
+secrets:
+  - { name: ACCESS_KEY, hex: 16, prefix: GK }
+  - { name: SECRET_KEY, hex: 32 }
+  - { name: RPC_SECRET, hex: 32 }
+gives:
+  - { name: S3_ENDPOINT, value: "http://${APP}:3900" }
+  - { name: S3_REGION, value: garage }
+  - { name: S3_BUCKET, value: "${BUCKET}" }
+  - { name: AWS_ENDPOINT_URL_S3, value: "http://${APP}:3900" }
+  - { name: AWS_REGION, value: garage }
+  - { name: AWS_ACCESS_KEY_ID, value: "${ACCESS_KEY}", secret: true }
+  - { name: AWS_SECRET_ACCESS_KEY, value: "${SECRET_KEY}", secret: true }
+note:
+  en: "Garage wants the path form of the addresses: http://address/bucket/file."
+  fr: "Garage attend la forme avec chemin : http://adresse/compartiment/fichier."

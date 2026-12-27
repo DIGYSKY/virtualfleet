@@ -1,0 +1,52 @@
+/** The scripts that set up a VM for each version of an app. */
+export const scriptFr = {
+  script: {
+    also: (kinds: readonly string[]) => `Ce dépôt permet aussi : ${kinds.join(", ")}.`,
+    file: "Script",
+    fileHint: "Son chemin depuis la racine du dépôt, par exemple deploy-vm.sh.",
+    noFile: "Donnez le chemin d'un script du dépôt, par exemple deploy-vm.sh",
+    problem: "VirtualFleet ne peut pas utiliser ce script tel quel",
+    asks: (what: string) => `Il demande : ${what}.`,
+    asksNothing: "Il ne demande rien de particulier : VirtualFleet choisit une petite VM.",
+    pause:
+      "Avec un disque de données, l'application s'arrête pendant chaque mise à jour : une seule VM peut l'utiliser à la fois.",
+    machine: "La VM de chaque version",
+    machineHint: "Un choix fait ici l'emporte sur ce que demande le script.",
+    asked: "Selon le script",
+    asBut: (value: string) => `Selon le script : ${value}`,
+    imageHint: (name: string) => `${name} si ce champ est vide.`,
+    vcpu: "Processeurs",
+    memory: "Mémoire",
+    disk: "Disque",
+    diskHint: "Neuf à chaque version.",
+    data: "Disque de données",
+    dataHint: "Gardé d'une version à l'autre, dans le dossier /data. Il peut grandir, jamais rétrécir.",
+    dataOf: (size: string) => `${size} de données gardées`,
+    diskOf: (size: string) => `${size} de disque`,
+    memoryOf: (size: string) => `${size} de mémoire`,
+    portOf: (port: number) => `port ${port}`,
+    port: (port: number) => `${port}, demandé par le script, si ce champ est vide.`,
+    variables: "Variables du script",
+    secrets: "Variables secrètes",
+    secretsHint: "Chiffrées dans VirtualFleet, et masquées dans le journal des versions.",
+    names: "Lettres minuscules, chiffres et tirets. Chaque VM ajoute le numéro de sa version.",
+    keepHint: "Leur VM reste arrêtée sur le nœud, avec son disque : elles reviennent en ligne tout de suite.",
+    settings: "Réglages de la VM",
+    settingsHint:
+      "Chaque version a une VM neuve. Le script s'y exécute une seule fois, en administrateur, dans une copie du dépôt.",
+    afterwards:
+      "VirtualFleet crée la VM, y copie le dépôt et lance le script. La version passe en ligne si le script se termine sans erreur et si son port répond.",
+    instance: "VM",
+    progress: (live: number) => `La version ${live} reprend sa place si celle-ci échoue.`,
+    restore:
+      "La VM de cette version redémarre telle qu'elle était. Le disque de données, s'il y en a un, reste celui d'aujourd'hui.",
+    rebuilt: "Sa VM a été effacée : une neuve sera d'abord créée.",
+    removeBody: "Ses VM, ses versions et leurs journaux sont supprimés. Le dépôt n'est pas touché.",
+    more: (n: number) => `La version ${n} demande une VM plus grande que celle acceptée`,
+    accept: "Accepter et déployer",
+    acceptTitle: "Accepter cette demande ?",
+    acceptBody:
+      "Les prochaines versions pourront en demander autant sans attendre. Au-delà, VirtualFleet vous le redemandera.",
+    adminOnly: "Un administrateur peut accepter cette demande.",
+  },
+};

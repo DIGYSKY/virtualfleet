@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:${VERSION}-trixie
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    secrets: [password]
+    volumes: ["data:/var/lib/postgresql"]
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 1g
+    stop_grace_period: 1m
+    healthcheck:
+      # Over TCP: the first start answers on its socket before it is ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USER}", "-d", "${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+  pool:
+    image: edoburu/pgbouncer:v1.26.2-p0
+    profiles: [pool]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${PASSWORD}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "1000"
+      DEFAULT_POOL_SIZE: "20"
+      MAX_PREPARED_STATEMENTS: "200"
+    cpus: 1
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USER}", "-d", "${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      default:
+        aliases: ["${APP}-pool"]
+
+volumes:
+  data:
+
+secrets:
+  password: { environment: PASSWORD }

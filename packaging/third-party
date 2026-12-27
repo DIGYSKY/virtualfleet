@@ -1,0 +1,20 @@
+#!/bin/sh
+# Prints the licences of what the binary holds: the Go modules, then the packages of the
+# web interface. Fails when one has no licence, or one that AGPL-3.0 does not accept.
+set -eu
+cd "$(dirname "$0")/.."
+echo "VirtualFleet holds these free programs. Each keeps its own licence."
+
+show() { # name, directory
+	files=$(find -L "$2" -maxdepth 1 -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \) | LC_ALL=C sort)
+	[ -n "$files" ] || { echo "no licence in $1" >&2; return 1; }
+	printf '\n\n======== %s ========\n' "$1"
+	echo "$files" | while read -r file; do printf '\n'; cat "$file"; done
+}
+
+GOOS=linux GOARCH=amd64 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' ./cmd/vfctl |
+	LC_ALL=C sort -u >dist/modules.txt
+show "Go $(go env GOVERSION)" "$(go env GOROOT)"
+while IFS='|' read -r name dir; do [ -z "$name" ] || show "$name" "$dir"; done <dist/modules.txt
+(cd web && pnpm licenses list --prod --json) >dist/web-licences.json
+node packaging/third-party-web.mjs dist/web-licences.json

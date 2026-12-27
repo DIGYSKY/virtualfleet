@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1" # a new vulnerability appears without a change of ours
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, test, build
+    if: github.repository == 'DIGYSKY/virtualfleet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The binary embeds the web interface.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+      - run: npm install --global pnpm@10.34.9
+      - run: make generate-check
+      - run: make lint
+      - run: make audit
+      - run: make test
+      - run: make build-all
+      - run: make notices
+
+  web:
+    name: Web interface
+    if: github.repository == 'DIGYSKY/virtualfleet'
+    runs-on: ubuntu-latest
+    # Brings Chromium. Same version as playwright in web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+      - run: npm install --global pnpm@10.34.9
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm check
+        working-directory: web

@@ -1,0 +1,109 @@
+# Publishes a version: push the tag v1.2.0, then approve the environment "release".
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  build:
+    name: Build
+    if: github.repository == 'DIGYSKY/virtualfleet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+      - run: npm install --global pnpm@10.34.9
+      - run: make test
+      - run: make deb sbom ARCHITECTURES=amd64
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/release/*.deb
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/release/*.deb
+          sbom-path: dist/release/virtualfleet.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Someone approves it: nothing goes out by mistake. The key is only readable here.
+    environment:
+      name: release
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist/release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd dist/release && sha256sum -- * >../SHA256SUMS && mv ../SHA256SUMS .)
+          case "$TAG" in *-*) early=--prerelease ;; *) early= ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $early dist/release/*
+      # A version to try, such as v1.2.0-rc.1, stays out of apt.
+      # apt keeps the last ten: one can go back to them. A site of GitHub Pages holds 1 GB.
+      - name: Gather the last versions
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir debs
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 10 --json tagName --jq '.[].tagName' |
+            while read -r tag; do gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir debs; done
+          ls -l debs
+      - name: Sign the apt repository
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq --yes apt-utils
+          GNUPGHOME=$(mktemp -d); export GNUPGHOME
+          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          packaging/apt/build debs site
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: ${{ !contains(github.ref_name, '-') }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          path: site
+          include-hidden-files: true
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: ${{ !contains(github.ref_name, '-') }}
+        id: pages

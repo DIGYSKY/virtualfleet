@@ -1,0 +1,35 @@
+name: Bug
+description: Something does not work as it should. / Quelque chose ne marche pas.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In English or in French. For a vulnerability, [report it privately](https://github.com/DIGYSKY/virtualfleet/security/advisories/new).
+        En français ou en anglais. Pour une faille, [signalez-la en privé](https://github.com/DIGYSKY/virtualfleet/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect? / Que se passe-t-il, et qu'attendiez-vous ?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it? / Comment le reproduire ?
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `vfctl version` and `sudo vfctl doctor` / Résultat de ces commandes
+      description: Remove the names and the addresses that you want to keep private. / Retirez les noms et les adresses à garder privés.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Journaux
+      description: "`sudo journalctl -u virtualfleet -n 100`"
+      render: text

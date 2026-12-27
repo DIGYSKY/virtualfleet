@@ -1,0 +1,7 @@
+/node_modules/
+/dist-storybook/
+/.vitest/
+/.vitest-attachments/
+__screenshots__/
+*.log
+*.tsbuildinfo

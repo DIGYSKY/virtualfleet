@@ -1,0 +1,16 @@
+title: Uptime Kuma
+summary:
+  en: Watches sites and services, and tells you when one goes down.
+  fr: Surveille des sites et des services, et prévient quand l'un d'eux tombe.
+category: tools
+website: https://uptime.kuma.pet
+license: MIT
+lines:
+  - { name: "2", version: "2.5.13" }
+steps: true
+service: kuma
+port: 3001
+domain: optional
+note:
+  en: "Open it at once: the first person to come chooses the password of the administrator."
+  fr: "Ouvrez-le tout de suite : la première personne qui arrive choisit le mot de passe de l'administrateur."

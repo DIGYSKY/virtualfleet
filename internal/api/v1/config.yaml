@@ -1,0 +1,9 @@
+package: apiv1
+output: apiv1.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+output-options:
+  prefer-skip-optional-pointer: true
+  skip-prune: true

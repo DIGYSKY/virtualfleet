@@ -1,0 +1,183 @@
+package core
+
+import (
+	"cmp"
+	"fmt"
+	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/notify"
+)
+
+const saidError = 300 // characters of a cause that leave the node
+
+// tell says what an alert is about, away from the interface.
+func (a AlertData) tell(lang notify.Language) (title, text string) {
+	if lang == notify.French {
+		title, text = a.french()
+	} else {
+		title, text = a.english()
+	}
+	if r := []rune(text); len(r) > saidError {
+		text = string(r[:saidError-1]) + "…"
+	}
+	return title, text
+}
+
+func (a AlertData) english() (string, string) {
+	entrypoint := "The entrypoint " + a.Entrypoint
+	if a.Entrypoint == "" {
+		entrypoint = "The interface of VirtualFleet"
+	}
+	switch a.Kind {
+	case StoppedAlert:
+		title := a.Instance + " stopped unexpectedly"
+		if a.Restarted {
+			title = a.Instance + " stopped, then restarted by itself"
+		}
+		switch a.Reason {
+		case OutOfMemory:
+			return title, "It ran out of memory."
+		case ExitError:
+			return title, fmt.Sprintf("Its program ended with an error (code %d).", a.ExitCode)
+		case Crash:
+			return title, "The VM crashed."
+		}
+		return title, ""
+	case HealthAlert:
+		return "The health check of " + a.Instance + " fails", ""
+	case DriftAlert:
+		return a.Instance + " is no longer as asked", a.Drift
+	case StorageAlert:
+		return fmt.Sprintf("The storage %s is %d%% full", a.Storage, a.Percent), ""
+	case MemoryAlert:
+		return fmt.Sprintf("The node uses %d%% of its memory", a.Percent), ""
+	case OperationAlert:
+		return fmt.Sprintf("An operation failed on %s: %s", a.Instance, a.Action), a.Error
+	case CertificateAlert:
+		switch {
+		case a.ExpiresAt.IsZero():
+			return entrypoint + " has no certificate", a.Error
+		case a.Critical:
+			return entrypoint + ": its certificate has expired", a.Error
+		default:
+			return entrypoint + ": its certificate expires on " + a.ExpiresAt.Format(time.DateOnly), a.Error
+		}
+	case EntrypointAlert:
+		if a.Error != "" {
+			return entrypoint + " is closed", a.Error
+		}
+		return entrypoint + " has no instance that answers", ""
+	case DeploymentAlert:
+		return fmt.Sprintf("Version %d of %s did not go online", a.Release, a.App), ""
+	case RepositoryAlert:
+		return "The repository of " + a.App + " cannot be read", ""
+	case VersionAlert:
+		return "A new version of " + a.App + " waits to be accepted", ""
+	case SuggestionAlert:
+		return "The repository of " + a.App + " asks for new settings", "Nothing changes unless you agree."
+	case ScriptAlert:
+		return fmt.Sprintf("The script %s failed in %s", a.Script, a.Instance), ""
+	case SubdomainAlert:
+		if a.Error == "" {
+			return "The records of " + a.Host + " were changed at the provider", ""
+		}
+		return "The subdomain " + a.Host + " cannot be changed", a.Error
+	case FirewallAlert:
+		return "The firewall does not protect the VMs that ask for it", a.Error
+	case BackupAlert:
+		switch {
+		case a.Instance == "":
+			return "The backups of the schedule " + a.Schedule + " cannot run", a.Error
+		case a.Type == "":
+			return "The backup of the state of VirtualFleet failed, or is damaged", a.Error
+		}
+		return "The backup of " + a.Instance + " failed, or is damaged", a.Error
+	case ChannelAlert:
+		return "The notifications no longer go through " + a.Channel, a.Error
+	}
+	return string(a.Kind), a.Error
+}
+
+var frenchActions = map[instance.Action]string{
+	instance.Create: "création", instance.Start: "démarrage", instance.Stop: "arrêt", instance.Restart: "redémarrage",
+	instance.Delete: "suppression", instance.Change: "modification", instance.Clone: "copie", instance.Restore: "rétablissement",
+	instance.Adopt: "adoption", instance.Settle: "fin d'adoption", instance.Release: "retour arrière",
+	instance.Backup: "sauvegarde", instance.Recover: "restauration",
+	instance.Snapshot: "instantané", instance.Revert: "retour à un instantané", instance.DropSnapshot: "suppression d'un instantané",
+}
+
+func (a AlertData) french() (string, string) {
+	entrypoint := "Le point d'entrée " + a.Entrypoint
+	if a.Entrypoint == "" {
+		entrypoint = "L'interface de VirtualFleet"
+	}
+	switch a.Kind {
+	case StoppedAlert:
+		title := a.Instance + " s'est arrêtée sans qu'on le demande"
+		if a.Restarted {
+			title = a.Instance + " s'est arrêtée, puis a redémarré seule"
+		}
+		switch a.Reason {
+		case OutOfMemory:
+			return title, "La mémoire a manqué."
+		case ExitError:
+			return title, fmt.Sprintf("Son programme s'est terminé sur une erreur (code %d).", a.ExitCode)
+		case Crash:
+			return title, "La VM s'est arrêtée brutalement."
+		}
+		return title, ""
+	case HealthAlert:
+		return "Le contrôle de santé de " + a.Instance + " échoue", ""
+	case DriftAlert:
+		return a.Instance + " ne correspond plus à la demande", a.Drift
+	case StorageAlert:
+		return fmt.Sprintf("Stockage %s plein à %d %%", a.Storage, a.Percent), ""
+	case MemoryAlert:
+		return fmt.Sprintf("Mémoire du nœud à %d %%", a.Percent), ""
+	case OperationAlert:
+		return fmt.Sprintf("Échec sur %s : %s", a.Instance, cmp.Or(frenchActions[a.Action], string(a.Action))), a.Error
+	case CertificateAlert:
+		switch {
+		case a.ExpiresAt.IsZero():
+			return entrypoint + " n'a pas de certificat", a.Error
+		case a.Critical:
+			return entrypoint + " : son certificat a expiré", a.Error
+		default:
+			return entrypoint + " : son certificat expire le " + a.ExpiresAt.Format("02/01/2006"), a.Error
+		}
+	case EntrypointAlert:
+		if a.Error != "" {
+			return entrypoint + " n'écoute pas", a.Error
+		}
+		return entrypoint + " n'a aucune instance qui répond", ""
+	case DeploymentAlert:
+		return fmt.Sprintf("La version %d de %s n'est pas en ligne", a.Release, a.App), "Son déploiement a échoué."
+	case RepositoryAlert:
+		return "Le dépôt de " + a.App + " ne se lit plus", ""
+	case VersionAlert:
+		return "Une nouvelle version de " + a.App + " attend votre accord", ""
+	case SuggestionAlert:
+		return "Le dépôt de " + a.App + " demande de nouveaux réglages", "Rien ne change sans votre accord."
+	case ScriptAlert:
+		return fmt.Sprintf("Le script %s a échoué dans %s", a.Script, a.Instance), ""
+	case SubdomainAlert:
+		if a.Error == "" {
+			return a.Host + " a été modifié chez le fournisseur DNS", ""
+		}
+		return "Le sous-domaine " + a.Host + " ne peut pas être mis à jour", a.Error
+	case FirewallAlert:
+		return "Le pare-feu ne protège plus les VM qui le demandent", a.Error
+	case BackupAlert:
+		switch {
+		case a.Instance == "":
+			return "Les sauvegardes du plan " + a.Schedule + " ne peuvent pas se faire", a.Error
+		case a.Type == "":
+			return "La sauvegarde de l'état de VirtualFleet a échoué, ou est abîmée", a.Error
+		}
+		return "La sauvegarde de " + a.Instance + " a échoué, ou est abîmée", a.Error
+	case ChannelAlert:
+		return "Les notifications ne passent plus par " + a.Channel, a.Error
+	}
+	return string(a.Kind), a.Error
+}

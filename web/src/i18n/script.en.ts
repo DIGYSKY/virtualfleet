@@ -1,0 +1,52 @@
+import type { scriptFr } from "./script.fr";
+
+export const scriptEn: typeof scriptFr = {
+  script: {
+    also: (kinds) => `This repository also allows: ${kinds.join(", ")}.`,
+    file: "Script",
+    fileHint: "Its path from the root of the repository, such as deploy-vm.sh.",
+    noFile: "Give the path of a script of the repository, such as deploy-vm.sh",
+    problem: "VirtualFleet cannot use this script as it is",
+    asks: (what) => `It asks for: ${what}.`,
+    asksNothing: "It asks for nothing special: VirtualFleet chooses a small VM.",
+    pause: "With a data disk, the app stops during each update: only one VM can use it at a time.",
+    machine: "The VM of each version",
+    machineHint: "What you choose here wins over what the script asks for.",
+    asked: "As the script asks",
+    asBut: (value) => `As the script asks: ${value}`,
+    imageHint: (name) => `${name} when this field is empty.`,
+    vcpu: "Processors",
+    memory: "Memory",
+    disk: "Disk",
+    diskHint: "New for each version.",
+    data: "Data disk",
+    dataHint: "Kept from one version to the next, in the directory /data. It can grow, never shrink.",
+    dataOf: (size) => `${size} of data to keep`,
+    diskOf: (size) => `${size} of disk`,
+    memoryOf: (size) => `${size} of memory`,
+    portOf: (port) => `port ${port}`,
+    port: (port) => `${port}, as the script asks, when this field is empty.`,
+    variables: "Variables of the script",
+    secrets: "Secret variables",
+    secretsHint: "Encrypted in VirtualFleet, and hidden in the log of the versions.",
+    names: "Lowercase letters, digits and dashes. Each VM adds the number of its version.",
+    keepHint: "Their VM stays on the node, stopped, with its disk: they come back online at once.",
+    settings: "Settings of the VM",
+    settingsHint:
+      "Each version has a new VM. The script runs there once, as an administrator, in a copy of the repository.",
+    afterwards:
+      "VirtualFleet creates the VM, copies the repository to it and runs the script. The version goes online if the script ends without an error and if its port answers.",
+    instance: "VM",
+    progress: (live) => `Version ${live} takes its place back if this one fails.`,
+    restore:
+      "The VM of this version starts again as it was. The data disk, if there is one, stays the one of today.",
+    rebuilt: "Its VM was deleted: a new one will be created first.",
+    removeBody: "Its VMs, its versions and their logs are deleted. The repository is left alone.",
+    more: (n) => `Version ${n} asks for a larger VM than what was accepted`,
+    accept: "Accept and deploy",
+    acceptTitle: "Accept this request?",
+    acceptBody:
+      "The next versions may ask for as much without waiting. Beyond that, VirtualFleet will ask you again.",
+    adminOnly: "An administrator can accept this request.",
+  },
+};

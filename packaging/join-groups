@@ -1,0 +1,9 @@
+#!/bin/sh
+# Lets the service talk to Docker and libvirt, each time it starts: they may have been
+# installed since.
+set -eu
+for group in docker libvirt; do
+	if getent group "$group" >/dev/null && ! id -nG virtualfleet | tr ' ' '\n' | grep -qx "$group"; then
+		usermod --append --groups "$group" virtualfleet
+	fi
+done

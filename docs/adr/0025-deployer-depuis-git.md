@@ -1,0 +1,59 @@
+# ADR-0025 — Déployer depuis un dépôt Git
+
+- **Statut** : Accepté ; le cadre a été choisi par Lilyan, les détails sont à confirmer
+- **Date** : 2026-12-23
+- **Décideur** : Lilyan, et Claude par délégation
+
+## Contexte
+
+Mettre une application en ligne demandait de construire son image ailleurs, de la pousser dans un registre, puis de modifier l'instance. Amiral doit partir du dépôt (tickets 186 et 207). Cet ADR couvre les dépôts publics avec un Dockerfile, les versions et le retour arrière. Les dépôts privés, les déclencheurs, Compose et `deploy-vm.sh` s'appuieront dessus.
+
+## Décision
+
+**Projets et applications.** Un projet réunit des applications, une par dépôt déployé. Le projet donne son nom au groupe de ses instances. Une application donne le sien à son conteneur, qui reste une instance ordinaire : ses réglages, ses mesures, sa console et ses points d'entrée sont au même endroit que pour les autres. L'application ne garde que ce qui sert à construire.
+
+**Construire sur le nœud**, une version à la fois. L'agent clone le dépôt sans passer par le programme `git`, ni exécuter de script du dépôt, puis confie la construction au BuildKit de Docker. Elle a droit à la moitié de la mémoire et à tous les cœurs sauf un, pendant une heure au plus. Fixer ces limites demande root : sans lui, la construction a lieu quand même, et son journal le signale. L'image s'appelle `localhost/amiral/<application>:<numéro>` : aucun registre ne porte ce nom, rien ne peut donc la télécharger d'ailleurs.
+
+**Une version** est un commit construit, avec un numéro. Elle attend, se construit, se met en ligne, puis devient « précédente ». Une seule attend à la fois : une plus récente prend sa place. L'état est dans la base, et un redémarrage du serveur reprend le travail où il en était.
+
+**Mettre en ligne sans coupure.** La nouvelle version démarre à côté de l'ancienne. Elle est prête quand son contrôle de santé réussit ou, sans contrôle, quand son port répond. Elle prend alors le nom de l'ancienne, qui s'arrête proprement quelques secondes plus tard. Deux versions ne peuvent pas partager un volume où elles écrivent, un port du nœud ou une adresse fixe : dans ce cas, l'ancienne s'arrête d'abord, et revient si la nouvelle ne tient pas.
+
+**En cas d'échec**, l'ancienne version reste en ligne. L'erreur et les dernières lignes du programme sont dans le journal de la version, et une alerte reste ouverte jusqu'à la prochaine version réussie.
+
+**Revenir en arrière** crée une nouvelle version à partir d'une image déjà construite. Les réglages du conteneur restent ceux d'aujourd'hui, et ses données ne reculent pas. Cinq versions précédentes gardent leur image, un nombre réglable ; au-delà, l'image est effacée, et reconstruite si on demande cette version.
+
+**Lire le Dockerfile** (ajouté le 2026-12-24, ticket 246 ; choix de Lilyan). Le nœud lit le fichier avec l'analyseur de BuildKit, sans rien construire : port, volumes, étapes, arguments sans valeur par défaut. Les variables viennent du `.env.example` le plus proche du Dockerfile. Ces valeurs remplissent la fenêtre d'ajout et restent modifiables. Celle d'un secret n'est jamais reprise, ni affichée.
+
+**Lire un fichier de variables** (ajouté le 2026-12-24). Amiral a son propre lecteur, `internal/envfile`, le même en Go et dans l'interface web, avec des cas d'essai communs. Celui de Docker Compose refuse tout le fichier pour une seule ligne qu'il ne comprend pas, comme `MAIL_FROM="Mon site" <moi@exemple.fr>`. Ici, chaque ligne se lit seule et une valeur n'est jamais remplacée par une autre (`$NOM` reste tel quel). Dans un exemple, une ligne fausse est ignorée. Dans ce que quelqu'un saisit ou donne avec `env-file=`, elle est signalée avec son numéro et rien n'est envoyé. La commande que l'interface affiche ne contient pas les valeurs des variables d'un conteneur.
+
+**Quand le fichier change**, Amiral compare chaque version construite avec ce à quoi quelqu'un a déjà répondu, et propose la différence dans une alerte, même si la version a échoué. Accepter donne les variables et les volumes au conteneur avec la version suivante, sans remplacer ce qu'il a ; les points d'entrée suivent le nouveau port une fois la version en ligne. Un port choisi à la main n'est pas remis en cause. La première version ne propose rien, y compris pour une application créée avant cette fonction.
+
+**Supprimer une application efface ce que ses constructions ont laissé** (ajouté le 2026-12-24, ticket 259). Docker garde le résultat de chaque étape pour aller plus vite la fois suivante : une copie du code, et tout ce que la construction a téléchargé, parfois plusieurs gigaoctets. Ce cache est commun à tout le nœud et ne dit pas à qui il sert. Amiral note donc, à la fin de chaque construction, même échouée ou annulée, les étapes qu'elle a créées ou reprises. Quand l'application disparaît, il efface celles qu'elle était seule à utiliser. Il laisse les étapes d'une autre application, celles qu'Amiral n'a pas créées et celles qu'une construction faite sans lui a reprises depuis. Si Docker ou la VM du projet est arrêté, il réessaie plus tard. Chaque application a aussi ses propres dossiers `RUN --mount=type=cache` et sa propre copie du code, qui étaient partagés entre toutes.
+
+**Sécurité.**
+- Construire demande Docker 29.10.2 ou plus récent : les versions d'avant laissent un Dockerfile sortir de sa construction (CVE-2026-147367 et CVE-2026-147368).
+- Le dépôt ne choisit aucun droit : les réglages du conteneur viennent d'Amiral, jamais du code.
+- Les secrets de construction sont chiffrés avec `secret.key`, passent par les montages de BuildKit et sont masqués dans le journal. Ils ne ressortent pas de l'API. Changer un secret refait les étapes : BuildKit ignore sa valeur, donc une empreinte lente des secrets donne son nom à la machine de construction, dont il tient compte.
+- Créer, modifier et supprimer est réservé à l'administrateur. Un opérateur peut déployer, revenir en arrière et annuler.
+
+## Conséquences
+
+- Qui peut écrire dans la branche déployée choisit ce qui tourne sur le nœud, avec les droits donnés au conteneur.
+- La mémoire doit suffire aux deux versions pendant la bascule.
+- Les images de construction occupent le disque du nœud. Amiral efface les siennes. Tant que l'application existe, Docker gère le cache de ses étapes.
+- Ce qui a été construit avant le suivi du cache n'est pas noté, et reste après la suppression.
+- BuildKit ne donne que des dates : une construction faite sans Amiral et finie à la même seconde peut être prise pour la sienne. Au pire, ses étapes sont à refaire. De même, une étape encore occupée cinq secondes après une annulation peut rester.
+- Les journaux des versions sont des fichiers, dans `<state-dir>/releases`. Ils disparaissent avec leur application.
+- Ce que le dépôt ne demande plus n'est pas retiré, ni signalé : un volume peut encore contenir des données.
+- Les fichiers Compose et les scripts n'ont pas ces propositions : leurs variables manquantes arrêtent déjà la version avec un message clair.
+- Revenir à une version d'avant un changement de port demande de remettre l'ancien port : le retour échoue sinon, et la version en ligne reste.
+- Changer un réglage du conteneur ne crée pas de version : le retour arrière ne le défait pas.
+
+## Alternatives écartées
+
+- Pousser l'image dans un registre : un service de plus à gérer pour un seul nœud. À revoir avec plusieurs nœuds.
+- Deviner comment construire sans Dockerfile : beaucoup de cas, et un résultat difficile à prévoir.
+- Garder les réglages avec chaque version : revenir en arrière remettrait aussi d'anciens mots de passe et d'anciennes limites.
+- Vider tout le cache à chaque suppression : les autres applications, et ce qui se construit sans Amiral, repartiraient de zéro.
+- Un BuildKit par application : un conteneur privilégié de plus pour chacune, et les images de base en double.
+- Lancer `git` et `docker build` : deux programmes à installer et à surveiller, et des options à protéger de ce que contient le dépôt.

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Makes the Debian package from dist/vfctl-linux-ARCH: packaging/build-deb ARCH [VERSION]
+# Needs dpkg-deb. SOURCE_DATE_EPOCH makes the result the same every time.
+set -eu
+cd "$(dirname "$0")/.."
+arch=$1
+version=${2:-$(packaging/version)}
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+chmod 755 "$root"
+umask 022
+
+install -D -m 755 "dist/vfctl-linux-$arch" "$root/usr/bin/vfctl"
+install -D -m 755 packaging/join-groups "$root/usr/lib/virtualfleet/join-groups"
+install -D -m 644 -t "$root/usr/lib/systemd/system" packaging/systemd/virtualfleet.service packaging/systemd/virtualfleet-firewall.service
+install -D -m 644 packaging/systemd/sysusers.conf "$root/usr/lib/sysusers.d/virtualfleet.conf"
+install -D -m 644 dist/completion/bash "$root/usr/share/bash-completion/completions/vfctl"
+install -D -m 644 dist/completion/zsh "$root/usr/share/zsh/vendor-completions/_vfctl"
+install -D -m 644 dist/completion/fish "$root/usr/share/fish/vendor_completions.d/vfctl.fish"
+install -D -m 644 packaging/debian/copyright "$root/usr/share/doc/virtualfleet/copyright"
+gzip -9n <dist/third-party.txt >"$root/usr/share/doc/virtualfleet/third-party.txt.gz"
+chmod 644 "$root/usr/share/doc/virtualfleet/third-party.txt.gz"
+
+mkdir -p dist/release "$root/DEBIAN"
+sed "s/@VERSION@/$version/; s/@ARCH@/$arch/; s/@SIZE@/$(du -sk "$root" | cut -f1)/" packaging/debian/control >"$root/DEBIAN/control"
+install -m 755 -t "$root/DEBIAN" packaging/debian/postinst packaging/debian/prerm packaging/debian/postrm
+
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}"
+dpkg-deb --root-owner-group -Zxz --build "$root" "dist/release/virtualfleet_${version}_$arch.deb"

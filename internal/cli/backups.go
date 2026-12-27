@@ -1,0 +1,819 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
+	"github.com/DIGYSKY/virtualfleet/internal/backup"
+	"github.com/DIGYSKY/virtualfleet/internal/client"
+	"github.com/DIGYSKY/virtualfleet/internal/statefile"
+)
+
+const (
+	backupWord      = "backup"
+	destinationWord = "destination"
+	scheduleWord    = "schedule"
+
+	shortID = 8 // the end of the ID of a backup
+)
+
+var destinationSettings = []keyed[apiv1.BackupDestinationCreate]{
+	{"path", "a directory of the node that exists, such as /mnt/backups, where a NAS may be mounted", func(d *apiv1.BackupDestinationCreate, v string) error {
+		d.Path = v
+		return nil
+	}},
+}
+
+var backupSettings = []keyed[apiv1.BackupCreate]{
+	{"to", "the destination, not needed when there is only one", func(b *apiv1.BackupCreate, v string) error {
+		b.Destination = v
+		return nil
+	}},
+	{"mode", "pause (default), stop for the cleanest copy, or live to stop nothing", func(b *apiv1.BackupCreate, v string) error {
+		b.Mode = apiv1.BackupMode(v)
+		return nil
+	}},
+}
+
+var restoreSettings = []keyed[apiv1.BackupRestore]{
+	{"as", "the name of a new instance, next to the one that was saved", func(r *apiv1.BackupRestore, v string) error {
+		r.Name = v
+		return nil
+	}},
+	{"group", "the group of the new instance", func(r *apiv1.BackupRestore, v string) error {
+		r.Group = v
+		return nil
+	}},
+	{"safety", "yes (default) to save first what the instance holds, or no", func(r *apiv1.BackupRestore, v string) error {
+		return yesOrNo(&r.Safety, v)
+	}},
+}
+
+var scheduleSettings = []keyed[apiv1.BackupScheduleChange]{
+	{"for", "all, or instances and groups: web,db,group:shop", func(s *apiv1.BackupScheduleChange, v string) error {
+		for _, name := range listed(v) {
+			group, isGroup := strings.CutPrefix(name, "group:")
+			switch {
+			case name == "all":
+				s.All = true
+			case isGroup:
+				s.Groups = append(s.Groups, group)
+			default:
+				s.Instances = append(s.Instances, name)
+			}
+		}
+		return nil
+	}},
+	{"except", "instances to leave out of all: cache,tests", func(s *apiv1.BackupScheduleChange, v string) error {
+		s.Except = listed(v)
+		return nil
+	}},
+	{"state", "yes to save the state of VirtualFleet too", func(s *apiv1.BackupScheduleChange, v string) error {
+		var on *bool
+		err := yesOrNo(&on, v)
+		s.State = on != nil && *on
+		return err
+	}},
+	{"to", "the destination, not needed when there is only one", func(s *apiv1.BackupScheduleChange, v string) error {
+		s.Destination = v
+		return nil
+	}},
+	{"at", "02:00 (default), in the time of the node", func(s *apiv1.BackupScheduleChange, v string) error {
+		s.Time = v
+		return nil
+	}},
+	{"days", "sat,sun; every day by default", func(s *apiv1.BackupScheduleChange, v string) error {
+		for _, day := range listed(v) {
+			i := slices.IndexFunc(weekdays, func(d apiv1.Weekday) bool { return len(day) >= 3 && strings.HasPrefix(string(d), strings.ToLower(day)) })
+			if i < 0 {
+				return fmt.Errorf("unknown day %q: use mon, tue, wed, thu, fri, sat or sun", day)
+			}
+			s.Days = append(s.Days, weekdays[i])
+		}
+		return nil
+	}},
+	{"keep", "14 (default) backups of each instance, 30d for thirty days, or 7,30d to keep those that either holds; all keeps everything", func(s *apiv1.BackupScheduleChange, v string) error {
+		s.Keep, s.KeepDays = 0, 0
+		if v == "all" {
+			return nil
+		}
+		for _, part := range listed(v) {
+			number, isDays := strings.CutSuffix(part, "d")
+			n, err := strconv.Atoi(number)
+			if err != nil || n < 1 {
+				return fmt.Errorf("invalid number %q: use 14, 30d or all", part)
+			}
+			if isDays {
+				s.KeepDays = n
+			} else {
+				s.Keep = n
+			}
+		}
+		return nil
+	}},
+	{"mode", "pause (default), stop or live, as for a backup", func(s *apiv1.BackupScheduleChange, v string) error {
+		s.Mode = apiv1.BackupMode(v)
+		return nil
+	}},
+	{"paused", "yes to stop it for now", func(s *apiv1.BackupScheduleChange, v string) error {
+		var on *bool
+		err := yesOrNo(&on, v)
+		s.Paused = on != nil && *on
+		return err
+	}},
+}
+
+const defaultKeep = 14
+
+var weekdays = []apiv1.Weekday{apiv1.Monday, apiv1.Tuesday, apiv1.Wednesday, apiv1.Thursday, apiv1.Friday, apiv1.Saturday, apiv1.Sunday}
+
+func listed(list string) []string {
+	return slices.DeleteFunc(strings.Split(list, ","), func(s string) bool { return s == "" })
+}
+
+func yesOrNo(to **bool, v string) error {
+	if v != "yes" && v != "no" {
+		return errors.New("use yes or no")
+	}
+	*to = new(v == "yes")
+	return nil
+}
+
+func addDestination(cmd *cobra.Command, c *change, args []string) error {
+	var body apiv1.BackupDestinationCreate
+	if err := apply(destinationSettings, &body, args[1:]); err != nil {
+		return usageError{err}
+	}
+	if body.Path == "" {
+		return usageError{errors.New("path= is missing: it is a directory of the node, such as /mnt/backups")}
+	}
+	if c.dryRun {
+		return usageError{errors.New("a destination has no plan: --dry-run does not apply")}
+	}
+	api, err := c.conn.open()
+	if err != nil {
+		return err
+	}
+	resp, err := api.AddBackupDestinationWithResponse(cmd.Context(), args[0], body)
+	if err != nil {
+		return client.Check(err, nil, nil)
+	}
+	if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+		return err
+	}
+	if resp.JSON201 == nil {
+		return errAnswer
+	}
+	caution(cmd.ErrOrStderr(), resp.JSON201.Notes)
+	if list, err := api.ListBackupDestinationsWithResponse(cmd.Context()); err == nil && list.JSON200 != nil && !list.JSON200.KeySaved {
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "The backups are encrypted. Keep a copy of their key away from this node, or nothing will open them if it is lost: \"vfctl backup-key FILE\"")
+	}
+	return c.out.print(cmd.OutOrStdout(), resp.JSON201, func(w io.Writer) {
+		_, _ = fmt.Fprintf(w, "backups can now go to %s, which has %s free\n", args[0], size(resp.JSON201.Free))
+	})
+}
+
+func deleteDestination(ctx context.Context, api *client.Client, name string, dryRun bool) (*apiv1.Plan, error) {
+	resp, err := api.DeleteBackupDestinationWithResponse(ctx, name, &apiv1.DeleteBackupDestinationParams{DryRun: dryRun})
+	if err != nil {
+		return nil, client.Check(err, nil, nil)
+	}
+	return resp.JSON200, client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
+}
+
+func addSchedule(cmd *cobra.Command, c *change, args []string) error {
+	body := apiv1.BackupScheduleChange{Time: "02:00", Keep: defaultKeep}
+	if err := apply(scheduleSettings, &body, args[1:]); err != nil {
+		return usageError{err}
+	}
+	if !body.All && !body.State && len(body.Groups)+len(body.Instances) == 0 {
+		return usageError{errors.New("for= is missing: use for=all, or names")}
+	}
+	if c.dryRun {
+		return usageError{errors.New("a schedule has no plan: --dry-run does not apply")}
+	}
+	api, err := c.conn.open()
+	if err != nil {
+		return err
+	}
+	resp, err := api.SetBackupScheduleWithResponse(cmd.Context(), args[0], body)
+	if err != nil {
+		return client.Check(err, nil, nil)
+	}
+	if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+		return err
+	}
+	if resp.JSON200 == nil {
+		return errAnswer
+	}
+	return c.out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
+		if resp.JSON200.Paused {
+			_, _ = fmt.Fprintf(w, "%s is kept, and paused\n", args[0])
+			return
+		}
+		_, _ = fmt.Fprintf(w, "%s will run on %s\n", args[0], moment(resp.JSON200.NextRunAt))
+	})
+}
+
+func deleteSchedule(ctx context.Context, api *client.Client, name string, dryRun bool) (*apiv1.Plan, error) {
+	resp, err := api.DeleteBackupScheduleWithResponse(ctx, name, &apiv1.DeleteBackupScheduleParams{DryRun: dryRun})
+	if err != nil {
+		return nil, client.Check(err, nil, nil)
+	}
+	return resp.JSON200, client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
+}
+
+func deleteBackup(ctx context.Context, api *client.Client, id string, dryRun bool) (*apiv1.Plan, error) {
+	resp, err := api.DeleteBackupWithResponse(ctx, id, &apiv1.DeleteBackupParams{DryRun: dryRun})
+	if err != nil {
+		return nil, client.Check(err, nil, nil)
+	}
+	return resp.JSON200, client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
+}
+
+func short(id string) string { return id[max(0, len(id)-shortID):] }
+
+func listBackups(cmd *cobra.Command, c *client.Client, out *output) error {
+	resp, err := c.ListBackupsWithResponse(cmd.Context(), &apiv1.ListBackupsParams{})
+	if err != nil {
+		return client.Check(err, nil, nil)
+	}
+	if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+		return err
+	}
+	return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
+		rows := [][]string{{"ID", "OF", "MADE", "STATUS", "SIZE", "QUALITY", "TO", "BY"}}
+		for _, b := range resp.JSON200.Items {
+			of, by, status := b.Instance, string(b.Reason), string(b.Status)
+			if b.State {
+				of = "(state of VirtualFleet)"
+			}
+			if b.Schedule != "" {
+				by = b.Schedule
+			}
+			switch {
+			case b.Status == apiv1.BackupSucceeded && b.Error != "":
+				status = "DAMAGED: " + b.Error
+			case b.Error != "":
+				status += ": " + b.Error
+			case b.Read > 0:
+				status += ", " + size(b.Read) + " read"
+			}
+			rows = append(rows, []string{short(b.Id), of, moment(&b.CreatedAt), status, size(b.Size), string(b.Consistency), b.Destination, by})
+		}
+		table(w, rows)
+	})
+}
+
+func listDestinations(cmd *cobra.Command, c *client.Client, out *output) error {
+	resp, err := c.ListBackupDestinationsWithResponse(cmd.Context())
+	if err != nil {
+		return client.Check(err, nil, nil)
+	}
+	if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+		return err
+	}
+	return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
+		rows := [][]string{{"NAME", "PATH", "STATE", "FREE", "BACKUPS", "SIZE", "SCHEDULES"}}
+		for _, d := range resp.JSON200.Items {
+			state := "ready"
+			if d.Problem != "" {
+				state = d.Problem
+			}
+			rows = append(rows, []string{d.Name, d.Path, state, size(d.Free), strconv.Itoa(d.Backups), size(d.Size), few(d.Schedules)})
+		}
+		table(w, rows)
+	})
+}
+
+func listSchedules(cmd *cobra.Command, c *client.Client, out *output) error {
+	resp, err := c.ListBackupSchedulesWithResponse(cmd.Context())
+	if err != nil {
+		return client.Check(err, nil, nil)
+	}
+	if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+		return err
+	}
+	return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
+		rows := [][]string{{"NAME", "SAVES", "TO", "AT", "KEEPS", "NEXT", "LAST"}}
+		for _, s := range resp.JSON200.Items {
+			next := "paused"
+			if !s.Paused {
+				next = moment(s.NextRunAt)
+			}
+			last := moment(s.LastRunAt)
+			if s.Problem != "" {
+				last = "cannot run: " + s.Problem
+			}
+			rows = append(rows, []string{s.Name, saves(s), s.Destination, runsAt(s), keeps(s), next, last})
+		}
+		table(w, rows)
+	})
+}
+
+func saves(s apiv1.BackupSchedule) string {
+	what := slices.Clone(s.Instances)
+	for _, g := range s.Groups {
+		what = append(what, "group:"+g)
+	}
+	if s.All {
+		what = append(what, "all")
+	}
+	if s.State {
+		what = append(what, "state")
+	}
+	text := few(what)
+	if len(s.Except) > 0 {
+		text += " but " + few(s.Except)
+	}
+	return text
+}
+
+func runsAt(s apiv1.BackupSchedule) string {
+	if len(s.Days) == 0 {
+		return s.Time
+	}
+	days := make([]string, 0, len(s.Days))
+	for _, d := range s.Days {
+		days = append(days, string(d)[:3])
+	}
+	return s.Time + " " + strings.Join(days, ",")
+}
+
+func keeps(s apiv1.BackupSchedule) string {
+	var out []string
+	if s.Keep > 0 {
+		out = append(out, strconv.Itoa(s.Keep))
+	}
+	if s.KeepDays > 0 {
+		out = append(out, strconv.Itoa(s.KeepDays)+"d")
+	}
+	if len(out) == 0 {
+		return "all"
+	}
+	return strings.Join(out, ",")
+}
+
+// ended waits for the end of a backup.
+func (c *change) ended(cmd *cobra.Command, api *client.Client, b *apiv1.Backup) error {
+	for !c.noWait && (b.Status == apiv1.BackupWaiting || b.Status == apiv1.BackupRunning) {
+		select {
+		case <-cmd.Context().Done():
+			return errors.New("no longer waiting, but the backup goes on in the server")
+		case <-time.After(logRetry):
+		}
+		resp, err := api.GetBackupWithResponse(cmd.Context(), b.Id)
+		if err == nil {
+			err = client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
+		}
+		if err != nil {
+			if cmd.Context().Err() != nil {
+				continue
+			}
+			if isNotFound(err) {
+				return errors.New("this backup was canceled")
+			}
+			return client.Check(err, nil, nil)
+		}
+		if resp.JSON200 == nil {
+			return errAnswer
+		}
+		b = resp.JSON200
+	}
+	if err := c.out.print(cmd.OutOrStdout(), b, func(w io.Writer) {
+		switch b.Status {
+		case apiv1.BackupSucceeded:
+			_, _ = fmt.Fprintf(w, "%s saved to %s: backup %s, %s\n", b.Instance, b.Destination, short(b.Id), size(b.Size))
+			caution(cmd.ErrOrStderr(), b.Warnings)
+		case apiv1.BackupFailed:
+		default:
+			_, _ = fmt.Fprintf(w, "backup %s of %s requested\n", short(b.Id), b.Instance)
+		}
+	}); err != nil {
+		return err
+	}
+	if b.Status == apiv1.BackupFailed {
+		return fmt.Errorf("the backup of %s failed: %s", b.Instance, clean(b.Error))
+	}
+	return nil
+}
+
+func newBackupCommand() *cobra.Command {
+	var c change
+	cmd := &cobra.Command{
+		Use:   "backup NAME [KEY=VALUE...]",
+		Short: "Save an instance and its data",
+		Long: "Save an instance and its data to a destination, that \"vfctl add destination\" made.\n\n" +
+			"Parameters:\n" + settingHelp(backupSettings),
+		Example: "  vfctl add destination nas path=/mnt/nas/virtualfleet\n  vfctl backup web\n  vfctl backup db mode=stop to=nas",
+		Args:    usageArgs(cobra.MinimumNArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var body apiv1.BackupCreate
+			if err := apply(backupSettings, &body, args[1:]); err != nil {
+				return usageError{err}
+			}
+			api, err := c.conn.open()
+			if err != nil {
+				return err
+			}
+			resp, err := api.BackUpInstanceWithResponse(cmd.Context(), args[0], body)
+			if err != nil {
+				return client.Check(err, nil, nil)
+			}
+			if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+				return err
+			}
+			if resp.JSON202 == nil {
+				return errAnswer
+			}
+			return c.ended(cmd, api, resp.JSON202)
+		},
+		ValidArgsFunction: completeFirst(completeNames(&c.conn, apiv1.OwnershipManaged), backupSettings),
+	}
+	c.addWaitFlags(cmd)
+	return cmd
+}
+
+// completeFirst offers a name, then settings.
+func completeFirst[T any](names cobra.CompletionFunc, settings []keyed[T]) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, typed string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if len(args) == 0 {
+			return names(cmd, args, typed)
+		}
+		return completeSettings(settings), cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
+	}
+}
+
+func newRestoreCommand() *cobra.Command {
+	var c change
+	cmd := &cobra.Command{
+		Use:   "restore BACKUP [KEY=VALUE...]",
+		Short: "Give the data of a backup back to an instance, or to a new one",
+		Long: "Give the data of a backup back to the instance that it comes from. What this instance holds now is saved first, and kept for a week.\n" +
+			"With as=, or when the instance is gone, the backup makes a new instance.\n\nParameters:\n" + settingHelp(restoreSettings),
+		Example: "  vfctl list backup\n  vfctl restore 1f0c93ab\n  vfctl restore 1f0c93ab as=web-yesterday",
+		Args:    usageArgs(cobra.MinimumNArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var body apiv1.BackupRestore
+			if err := apply(restoreSettings, &body, args[1:]); err != nil {
+				return usageError{err}
+			}
+			return c.agreed(cmd, func(api *client.Client, dryRun bool) (answer, error) {
+				body.Restart = !dryRun // that is what was agreed to
+				resp, err := api.RestoreBackupWithResponse(cmd.Context(), args[0], &apiv1.RestoreBackupParams{DryRun: dryRun}, body)
+				if err != nil {
+					return answer{}, err
+				}
+				return answer{resp.HTTPResponse, resp.JSON200, resp.JSON202, resp.JSONDefault}, nil
+			})
+		},
+		ValidArgsFunction: completeFirst(func(cmd *cobra.Command, _ []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			return completeBackups(cmd, &c.conn)
+		}, restoreSettings),
+	}
+	c.addFlags(cmd)
+	c.addYes(cmd)
+	return cmd
+}
+
+func newVerifyCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:     "verify BACKUP",
+		Short:   "Read a backup to its end, to make sure that it is not damaged",
+		Example: "  vfctl verify 1f0c93ab",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			resp, err := api.CheckBackupWithResponse(cmd.Context(), args[0])
+			if err != nil {
+				return client.Check(err, nil, nil)
+			}
+			if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+				return err
+			}
+			if resp.JSON202 == nil {
+				return errAnswer
+			}
+			before := resp.JSON202.CheckedAt
+			for {
+				select {
+				case <-cmd.Context().Done():
+					return errors.New("no longer waiting, but the check goes on in the server")
+				case <-time.After(logRetry):
+				}
+				now, err := api.GetBackupWithResponse(cmd.Context(), args[0])
+				if err == nil {
+					err = client.Check(nil, now.HTTPResponse, now.JSONDefault)
+				}
+				if err != nil {
+					return client.Check(err, nil, nil)
+				}
+				b := now.JSON200
+				if b == nil {
+					return errAnswer
+				}
+				if b.CheckedAt == nil || before != nil && !b.CheckedAt.After(*before) {
+					continue
+				}
+				if b.Error != "" {
+					return fmt.Errorf("this backup cannot be trusted: %s", clean(b.Error))
+				}
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the backup %s of %s is right\n", short(b.Id), b.Instance)
+				return nil
+			}
+		},
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			return completeBackups(cmd, &conn)
+		},
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func newRunScheduleCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:     "run-schedule NAME",
+		Short:   "Make the backups of a schedule now",
+		Example: "  vfctl run-schedule nightly\n  vfctl list backup",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			resp, err := api.RunBackupScheduleWithResponse(cmd.Context(), args[0])
+			if err != nil {
+				return client.Check(err, nil, nil)
+			}
+			if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "its backups wait for their turn: \"vfctl list backup\" shows them")
+			return nil
+		},
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			return completeSchedules(cmd, &conn)
+		},
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func newScanCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:     "scan DESTINATION",
+		Short:   "Look in a destination for the backups that VirtualFleet does not know",
+		Example: "  vfctl scan nas",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			resp, err := api.ScanBackupDestinationWithResponse(cmd.Context(), args[0])
+			if err != nil {
+				return client.Check(err, nil, nil)
+			}
+			if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+				return err
+			}
+			if resp.JSON200 == nil {
+				return errAnswer
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%d backups are in the list again\n", resp.JSON200.Found)
+			if n := resp.JSON200.Unreadable; n > 0 {
+				caution(cmd.ErrOrStderr(), []string{fmt.Sprintf("%d others cannot be read: they are damaged, or another key encrypted them", n)})
+			}
+			return nil
+		},
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			return completeDestinations(cmd, &conn)
+		},
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func newBackupKeyCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:   "backup-key [FILE]",
+		Short: "Write the key that opens the backups to a file, to keep it elsewhere",
+		Long: "Write the key that opens the backups to a new file, or show it. Whoever has it can read every backup, and without it nobody can.\n" +
+			"Keep it away from this node, such as in a password manager.",
+		Example: "  vfctl backup-key virtualfleet-backup.key",
+		Args:    usageArgs(cobra.MaximumNArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			var file *os.File
+			if len(args) == 1 { // before the server believes that it is safe
+				if file, err = os.OpenFile(args[0], os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err != nil {
+					return err
+				}
+				defer func() { _ = file.Close() }()
+			}
+			resp, err := api.TakeBackupKeyWithResponse(cmd.Context())
+			if err == nil {
+				err = client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
+			}
+			if err == nil && resp.JSON200 == nil {
+				err = errAnswer
+			}
+			if err != nil {
+				if file != nil {
+					_ = os.Remove(args[0])
+				}
+				return client.Check(err, nil, nil)
+			}
+			if file == nil {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), resp.JSON200.Key)
+				return nil
+			}
+			if _, err := fmt.Fprintln(file, resp.JSON200.Key); err != nil {
+				return err
+			}
+			if err := file.Sync(); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the key is in %s: move it away from this node\n", args[0])
+			return nil
+		},
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func newBackupStateCommand() *cobra.Command {
+	var c change
+	cmd := &cobra.Command{
+		Use:   "backup-state FILE|to=DESTINATION",
+		Short: "Save what VirtualFleet itself knows, in a file or in a destination",
+		Long: "Save what VirtualFleet knows of the instances, its accounts, its keys and its certificate, in one encrypted file. It does not have the data of the instances.\n" +
+			"\"vfctl restore-state\" puts it back, with the key that \"vfctl backup-key\" gives.",
+		Example: "  vfctl backup-state virtualfleet.state\n  vfctl backup-state to=nas",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := c.conn.open()
+			if err != nil {
+				return err
+			}
+			if to, ok := strings.CutPrefix(args[0], "to="); ok {
+				resp, err := api.BackUpStateWithResponse(cmd.Context(), apiv1.StateBackupCreate{Destination: to})
+				if err != nil {
+					return client.Check(err, nil, nil)
+				}
+				if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+					return err
+				}
+				if resp.JSON202 == nil {
+					return errAnswer
+				}
+				return c.ended(cmd, api, resp.JSON202)
+			}
+			n, err := downloadState(cmd.Context(), api, args[0])
+			if err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the state of VirtualFleet is in %s, %s\n", args[0], size(n))
+			return nil
+		},
+	}
+	c.addWaitFlags(cmd)
+	return cmd
+}
+
+// downloadState leaves nothing under the name that was asked until it is whole.
+func downloadState(ctx context.Context, api *client.Client, path string) (int64, error) {
+	if _, err := os.Lstat(path); err == nil {
+		return 0, fmt.Errorf("%s exists: choose another name", path)
+	}
+	file, err := os.CreateTemp(filepath.Dir(path), ".virtualfleet-*") // mode 0600
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.Remove(file.Name()) }()
+	n, err := api.DownloadState(ctx, file)
+	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return 0, err
+	}
+	return n, os.Rename(file.Name(), path)
+}
+
+func newRestoreStateCommand() *cobra.Command {
+	var dir, keyFile string
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   "restore-state FILE",
+		Short: "Put back what VirtualFleet knew, while its server is stopped",
+		Long: "Put back what \"vfctl backup-state\" or a schedule saved. In a destination, it is the file virtualfleet-state/ID/1-state.zst.age.\n" +
+			"The server must be stopped. The files that are there move to a directory next to them: nothing is lost. The instances do not change.",
+		Example: "  systemctl stop virtualfleet\n  vfctl restore-state virtualfleet.state --key virtualfleet-backup.key\n  systemctl start virtualfleet",
+		Args:    usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if keyFile == "" {
+				return usageError{errors.New("--key is missing: it is the file that \"vfctl backup-key\" wrote")}
+			}
+			text, err := os.ReadFile(keyFile) //nolint:gosec // the user chose it
+			if err != nil {
+				return err
+			}
+			key, err := backup.ParseKey(string(text))
+			if err != nil {
+				return err
+			}
+			file, err := os.Open(args[0])
+			if err != nil {
+				return err
+			}
+			defer func() { _ = file.Close() }()
+			if !yes {
+				plan := &apiv1.Plan{Actions: []string{
+					"move the state in " + dir + " aside, if there is one", "put back the one of " + args[0],
+					"leave the instances as they are: those that it does not know become external or orphans",
+				}}
+				if err := confirm(cmd, plan); err != nil {
+					return err
+				}
+			}
+			done, err := statefile.Restore(cmd.Context(), file, key, dir)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			_, _ = fmt.Fprintf(w, "the state is back in %s: start the server\n", dir)
+			if done.Aside != "" {
+				_, _ = fmt.Fprintf(w, "what was there is in %s\n", done.Aside)
+			}
+			if done.Interrupted > 0 {
+				_, _ = fmt.Fprintf(w, "%d operations were under way then: they will show as failed\n", done.Interrupted)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&dir, "state-dir", defaultStateDir, "directory of the state")
+	cmd.Flags().StringVar(&keyFile, "key", "", "file that holds the key of the backups")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask for confirmation")
+	return cmd
+}
+
+var completeBackups = offer(func(ctx context.Context, c *client.Client) (out []cobra.Completion) {
+	resp, err := c.ListBackupsWithResponse(ctx, &apiv1.ListBackupsParams{})
+	if err != nil || resp.JSON200 == nil {
+		return nil
+	}
+	for _, b := range resp.JSON200.Items {
+		out = append(out, cobra.CompletionWithDesc(short(b.Id), clean(b.Instance+", "+moment(&b.CreatedAt))))
+	}
+	return out
+})
+
+var completeDestinations = offer(func(ctx context.Context, c *client.Client) (out []cobra.Completion) {
+	resp, err := c.ListBackupDestinationsWithResponse(ctx)
+	if err != nil || resp.JSON200 == nil {
+		return nil
+	}
+	for _, d := range resp.JSON200.Items {
+		out = append(out, cobra.CompletionWithDesc(d.Name, clean(d.Path)))
+	}
+	return out
+})
+
+var completeSchedules = offer(func(ctx context.Context, c *client.Client) (out []cobra.Completion) {
+	resp, err := c.ListBackupSchedulesWithResponse(ctx)
+	if err != nil || resp.JSON200 == nil {
+		return nil
+	}
+	for _, s := range resp.JSON200.Items {
+		out = append(out, cobra.CompletionWithDesc(s.Name, clean(saves(s))))
+	}
+	return out
+})

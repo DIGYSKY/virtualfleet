@@ -1,0 +1,41 @@
+title: PostgreSQL
+summary:
+  en: The relational database that most apps know.
+  fr: La base de données relationnelle que la plupart des applications connaissent.
+category: database
+website: https://www.postgresql.org
+license: PostgreSQL
+lines:
+  - { name: "18", version: "18.7" }
+  - { name: "19", version: "19.0" }
+service: postgres
+port: 5432
+questions:
+  - name: DB_NAME
+    label: { en: Database, fr: Base de données }
+    default: app
+    pattern: "[a-z_][a-z0-9_]{0,62}"
+    fixed: true
+  - name: DB_USER
+    label: { en: User, fr: Utilisateur }
+    default: app
+    pattern: "[a-z_][a-z0-9_]{0,62}"
+    refused: "pg_.*"
+    fixed: true
+  - name: POOL
+    label: { en: Share the connections (PgBouncer), fr: Partager les connexions (PgBouncer) }
+    hint:
+      en: For apps that open many short connections. They get a second address for what needs a connection of its own, such as migrations.
+      fr: Pour les applications qui ouvrent beaucoup de connexions courtes. Elles reçoivent une seconde adresse pour ce qui demande une vraie connexion, comme les migrations.
+    option: true
+secrets:
+  - name: PASSWORD
+gives:
+  - { name: DATABASE_URL, value: "postgresql://${DB_USER}:${PASSWORD}@${APP}:5432/${DB_NAME}", secret: true, unless: POOL }
+  - { name: DATABASE_URL, value: "postgresql://${DB_USER}:${PASSWORD}@${APP}-pool:5432/${DB_NAME}", secret: true, when: POOL }
+  - { name: DATABASE_DIRECT_URL, value: "postgresql://${DB_USER}:${PASSWORD}@${APP}:5432/${DB_NAME}", secret: true, when: POOL }
+  - { name: PGHOST, value: "${APP}" }
+  - { name: PGPORT, value: "5432" }
+  - { name: PGDATABASE, value: "${DB_NAME}" }
+  - { name: PGUSER, value: "${DB_USER}" }
+  - { name: PGPASSWORD, value: "${PASSWORD}", secret: true }

@@ -1,0 +1,139 @@
+/*
+ * The only place where a colour, a font or a radius is given a value.
+ * Components use the names below, never a raw value. Contrasts are WCAG 2.2 AA:
+ * 4.5:1 for text on every surface, 3:1 for field borders and gauges.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #f3f5f2;
+  --surface: #ffffff;
+  --hover: #eef1ec;
+  --track: #e6eae5;
+  --line: #dbe0db; /* decorative separators only */
+  --field: #7f8c88; /* borders that tell where a control is */
+
+  --ink: #101a1c;
+  --muted: #55625f;
+
+  --brand: #0b47c9; /* the logo only */
+  --accent: #0b47c9; /* links, focus, selection */
+  --accent-soft: #e4ebfb;
+  --action: #0b47c9; /* background of the main button */
+  --action-hover: #0939a3;
+  --on-action: #ffffff;
+
+  --success: #0a7355;
+  --warning: #8a5a00;
+  --warning-soft: #fff0c2;
+  --danger: #b8290f;
+  --danger-soft: #fde6df;
+  --danger-action: #b8290f;
+  --danger-action-hover: #96200b;
+
+  --gauge: #0b47c9;
+  --gauge-other: #4a5f9c;
+  --gauge-second: #0f8a78; /* second line of a chart */
+  --gauge-warning: #a86f00;
+
+  --scrim: rgb(8 16 18 / 0.62);
+  --shadow-color: rgb(8 16 18 / 0.18);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0a1113;
+  --surface: #121b1e;
+  --hover: #1a262a;
+  --track: #1d292d;
+  --line: #26343a;
+  --field: #64757b;
+
+  --ink: #e9efec;
+  --muted: #9aa9a6;
+
+  --brand: #6f97ff;
+  --accent: #8fb0ff;
+  --accent-soft: #17264a;
+  --action: #2b5fe3;
+  --action-hover: #2453cb;
+
+  --success: #4fcfa4;
+  --warning: #ffd15c;
+  --warning-soft: #33290c;
+  --danger: #ff9478;
+  --danger-soft: #3a1a13;
+  --danger-action: #b93a20;
+  --danger-action-hover: #a02f18;
+
+  --gauge: #4a7af0;
+  --gauge-other: #8595c4;
+  --gauge-second: #2fa58f;
+  --gauge-warning: #e8a800;
+
+  --scrim: rgb(0 0 0 / 0.66);
+  --shadow-color: rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-track: var(--track);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-on-action: var(--on-action);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-action: var(--danger-action);
+  --color-danger-action-hover: var(--danger-action-hover);
+  --color-gauge: var(--gauge);
+  --color-gauge-other: var(--gauge-other);
+  --color-gauge-second: var(--gauge-second);
+  --color-gauge-warning: var(--gauge-warning);
+  /* Who takes the machine: white text on them, in both themes. */
+  --color-share: var(--action);
+  --color-share-external: #1d6f8f;
+  --color-share-system: #4a5f9c;
+  --color-scrim: var(--scrim);
+  /* Terminals, logs and commands stay dark in both themes. */
+  --color-terminal: #0c1416;
+  --color-terminal-line: #26343a;
+  --color-terminal-ink: #dfe8e5;
+  --color-terminal-muted: #92a3a0;
+  --color-terminal-error: #f0876f;
+  --color-terminal-found: #f2c94c;
+
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", Menlo, monospace;
+
+  --text-*: initial;
+  --text-xs: 0.8125rem; /* 13 */
+  --text-sm: 0.875rem; /* 14 */
+  --text-base: 0.9375rem; /* 15 */
+  --text-lg: 1.0625rem; /* 17, section title */
+  --text-xl: 1.375rem; /* 22, dialog title */
+  --text-2xl: 1.875rem; /* 30, page title */
+  --text-4xl: 2.875rem; /* 46, key figure */
+
+  --radius-*: initial;
+  --radius-sm: 4px; /* tags, gauges */
+  --radius-md: 6px; /* controls */
+  --radius-lg: 10px; /* cards */
+  --radius-xl: 12px; /* dialogs */
+
+  --shadow-*: initial;
+  --shadow-popup: 0 8px 28px var(--shadow-color);
+  --shadow-dialog: 0 24px 70px var(--shadow-color);
+}

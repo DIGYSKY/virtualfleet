@@ -1,0 +1,31 @@
+title: Gitea
+summary:
+  en: A forge for Git, with its pull requests and its tickets.
+  fr: Une forge Git, avec ses demandes de fusion et ses tickets.
+category: tools
+website: https://about.gitea.com
+license: MIT
+lines:
+  - { name: "1", version: "1.27.3" }
+service: gitea
+port: 3000
+domain: required
+questions:
+  - name: ADMIN_USER
+    label: { en: Administrator, fr: Administrateur }
+    default: gitea
+    pattern: "[A-Za-z0-9][A-Za-z0-9_.-]{0,38}[A-Za-z0-9]"
+    refused: "admin|api|user|explore|assets|login"
+    fixed: true
+  - name: ADMIN_EMAIL
+    label: { en: "E-mail of the administrator", fr: "Adresse e-mail de l'administrateur" }
+    pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+"
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: "${ADMIN_USER}" }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }
+note:
+  en: The administrator creates the accounts. The code goes over HTTPS, not SSH.
+  fr: L'administrateur crée les comptes. Le code passe par HTTPS, pas par SSH.

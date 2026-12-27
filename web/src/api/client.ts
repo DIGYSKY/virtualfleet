@@ -1,0 +1,95 @@
+import createClient from "openapi-fetch";
+import type { components, paths } from "./schema";
+
+export type Schemas = components["schemas"];
+export type Instance = Schemas["Instance"];
+export type InstanceDetail = Schemas["InstanceDetail"];
+export type InstanceType = Schemas["InstanceType"];
+export type InstanceCreate = Schemas["InstanceCreate"];
+export type Alert = Schemas["Alert"];
+export type History = Schemas["History"];
+export type InstanceLoad = Schemas["InstanceLoad"];
+export type Load = Schemas["Load"];
+export type Period = Schemas["HistoryPeriod"];
+export type Settings = Schemas["Settings"];
+export type StorageLoad = Schemas["StorageLoad"];
+export type ConsoleMode = Schemas["ConsoleMode"];
+export type LogLine = Schemas["LogLine"];
+export type Group = Schemas["Group"];
+export type Network = Schemas["Network"];
+export type NetworkCard = Schemas["NetworkCard"];
+export type NetworkCreate = Schemas["NetworkCreate"];
+export type Backup = Schemas["Backup"];
+export type Channel = Schemas["Channel"];
+export type Snapshot = Schemas["Snapshot"];
+export type BackupDestination = Schemas["BackupDestination"];
+export type BackupMode = Schemas["BackupMode"];
+export type BackupSchedule = Schemas["BackupSchedule"];
+export type BackupScheduleChange = Schemas["BackupScheduleChange"];
+export type Weekday = Schemas["Weekday"];
+export type Volume = Schemas["Volume"];
+export type Pool = Schemas["Pool"];
+export type Forge = Schemas["Forge"];
+export type Repository = Schemas["Repository"];
+export type Trigger = Schemas["Trigger"];
+export type Script = Schemas["Script"];
+export type SharedSecret = Schemas["SharedSecret"];
+export type ScriptInput = Schemas["ScriptInput"];
+export type ScriptRun = Schemas["ScriptRun"];
+export type DnsAccess = Schemas["DnsAccess"];
+export type Domain = Schemas["Domain"];
+export type Subdomain = Schemas["Subdomain"];
+export type Registry = Schemas["Registry"];
+export type StoredImage = Schemas["StoredImage"];
+export type Operation = Schemas["Operation"];
+export type Entrypoint = Schemas["Entrypoint"];
+export type EntrypointChange = Schemas["EntrypointChange"];
+export type EntrypointInstance = Schemas["EntrypointInstance"];
+export type CheckResult = Schemas["CheckResult"];
+export type Measure = Schemas["Measure"];
+export type Scaling = Schemas["Scaling"];
+export type ScalingChange = Schemas["ScalingChange"];
+export type ScalingRule = Schemas["ScalingRule"];
+export type Role = Schemas["Role"];
+export type Actor = Schemas["Actor"];
+export type Session = Schemas["Session"];
+export type Account = Schemas["Account"];
+export type Invitation = Schemas["Invitation"];
+export type Token = Schemas["Token"];
+export type AuditEntry = Schemas["AuditEntry"];
+export type AuditResult = Schemas["AuditResult"];
+export type Project = Schemas["Project"];
+export type App = Schemas["App"];
+export type Previews = Schemas["Previews"];
+export type PreviewsChange = Schemas["PreviewsChange"];
+export type PullRequest = Schemas["PullRequest"];
+export type CatalogApp = Schemas["CatalogApp"];
+export type AppAccess = Schemas["AppAccess"];
+export type AppChange = Schemas["AppChange"];
+export type Release = Schemas["Release"];
+export type OperationAction = Operation["action"];
+
+export type ErrorCode = Schemas["Error"]["code"] | "unreachable";
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message = "",
+    readonly details: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+/** Typed from api/openapi.yaml by `pnpm run api`. The browser adds the session cookie. */
+export const api = createClient<paths>({ baseUrl: "/api/v1", fetch: (request) => globalThis.fetch(request) });
+
+/** Gives the data, or throws an ApiError. */
+export async function ask<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const answer = await call.catch(() => {
+    throw new ApiError("unreachable");
+  });
+  if (answer.response.ok) return answer.data as T;
+  const error = answer.error as Partial<Schemas["Error"]> | undefined;
+  throw new ApiError(error?.code ?? "internal", error?.message, error?.details);
+}

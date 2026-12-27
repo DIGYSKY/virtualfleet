@@ -1,0 +1,19 @@
+title: Valkey
+summary:
+  en: The free successor of Redis, for caches, sessions and queues.
+  fr: Le successeur libre de Redis, pour les caches, les sessions et les files d'attente.
+category: database
+website: https://valkey.io
+license: BSD-3-Clause
+lines:
+  - { name: "9", version: "9.2.2" }
+steps: true
+service: valkey
+port: 6379
+secrets:
+  - name: PASSWORD
+gives:
+  - { name: REDIS_URL, value: "redis://default:${PASSWORD}@${APP}:6379/0", secret: true }
+  - { name: REDIS_HOST, value: "${APP}" }
+  - { name: REDIS_PORT, value: "6379" }
+  - { name: REDIS_PASSWORD, value: "${PASSWORD}", secret: true }

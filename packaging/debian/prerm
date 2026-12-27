@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+
+# During an update, the old version serves until the new one is in place.
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	deb-systemd-invoke stop virtualfleet.service
+fi

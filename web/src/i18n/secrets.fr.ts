@@ -1,0 +1,86 @@
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** Values that a group shares: passwords, keys and tokens. */
+export const secretsFr = {
+  secrets: {
+    title: "Secrets",
+    note: "Un mot de passe ou une clé à un seul endroit, pour tout un groupe ou un projet.",
+    noteOf: "Les applications du projet les utilisent par leur nom. Chiffrés sur le nœud.",
+    empty: "Aucun secret partagé",
+    emptyHint:
+      "Ajoutez un mot de passe ou une clé une fois : chaque variable qui en a besoin le choisit dans une liste.",
+    search: "Rechercher un secret",
+    noMatch: "Aucun secret ne correspond",
+    name: "Nom",
+    group: "Groupe ou projet",
+    owner: "Groupe",
+    groupHint: "Seules les instances et les applications de ce groupe pourront l'utiliser.",
+    users: "Utilisé par",
+    unused: "Personne",
+    changed: "Valeur changée",
+    app: (name: string) => `application ${name}`,
+    late: "À relancer",
+    menu: "Actions",
+    menuOf: (name: string) => `Actions du secret ${name}`,
+
+    add: "Ajouter un secret",
+    addTitle: "Ajouter un secret",
+    addSubmit: "Ajouter le secret",
+    addFailed: "Le secret n'a pas été ajouté",
+    added: (name: string) => `Le secret ${name} est ajouté`,
+    edit: "Modifier",
+    editTitle: (name: string) => `Modifier le secret ${name}`,
+    save: "Enregistrer",
+    saveFailed: "Le secret n'a pas été enregistré",
+    saved: (name: string) => `Le secret ${name} est enregistré`,
+    nameHint: "Par exemple db-password. Il ne change plus ensuite.",
+    badName:
+      "Lettres sans accent, chiffres, points, tirets et soulignés, en commençant par une lettre ou un chiffre.",
+    taken: (name: string) => `Ce groupe a déjà un secret ${name}.`,
+    value: "Valeur",
+    newValue: "Nouvelle valeur",
+    newValueHint: "Laissez vide pour garder celle d'aujourd'hui.",
+    noValue: "Donnez une valeur, ou générez-la.",
+    generate: "Générer une valeur",
+    lines: "Saisir sur plusieurs lignes",
+    about: "À quoi il sert",
+
+    reveal: "Voir la valeur",
+    revealTitle: (name: string) => `Valeur de ${name}`,
+    revealHint: "Cette lecture est notée dans le journal d'activité.",
+    revealFailed: "La valeur n'a pas pu être lue",
+
+    relaunch: "Relancer",
+    relaunchTitle: (name: string) => `Donner la nouvelle valeur de ${name}`,
+    relaunchHint:
+      "Un programme ne lit ses variables qu'à son démarrage : ceux-ci ont encore l'ancienne valeur.",
+    relaunchInstance: "Le conteneur est recréé avec ses volumes : il s'arrête un moment s'il est en marche.",
+    relaunchApp: "La même version est déployée de nouveau.",
+    relaunchSubmit: (n: number) => `Relancer (${n})`,
+    relaunchFailed: "La relance n'a pas commencé",
+    relaunched: "La relance a commencé",
+    later: "Plus tard",
+    upToDate: "Tout ce qui l'utilise a déjà sa valeur.",
+
+    remove: "Supprimer",
+    removeTitle: (name: string) => `Supprimer le secret ${name} ?`,
+    removeBody: "Sa valeur est perdue. Aucune instance ni application ne l'utilise.",
+    removed: (name: string) => `Le secret ${name} est supprimé`,
+    removeFailed: (name: string) => `Le secret ${name} n'a pas été supprimé`,
+    used: "Des variables l'utilisent encore : donnez-leur une autre valeur d'abord.",
+
+    of: (n: number) => `Il garde ${plural(n, "secret", "secrets")} : supprimez-les d'abord.`,
+    stayWithGroup: (n: number, group: string) =>
+      `Le groupe ${group} reste, avec ${plural(n, "secret", "secrets")}.`,
+
+    pick: "Secret partagé",
+    from: (name: string) => `Secret partagé ${name}`,
+    use: "Prendre un secret partagé",
+    type: "Saisir une valeur",
+    choose: "Choisissez un secret.",
+    choice: "À choisir",
+    none: (group: string) => `Le groupe ${group} n'a encore aucun secret.`,
+    missing: (name: string, group: string) => `Le groupe ${group} n'a pas de secret ${name}.`,
+    shared: "Secrets partagés",
+  },
+};

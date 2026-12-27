@@ -1,0 +1,169 @@
+# Install VirtualFleet
+
+## What you need
+
+- Debian 13, Ubuntu 24.04 or Ubuntu 26.04, on a 64-bit x86 processor, with `root` access.
+- For virtual machines: virtualization turned on in the BIOS ("AMD-V" or "SVM", "Intel VT-x").
+- 2 GB free for VirtualFleet and the engines, plus the space of your instances.
+
+Docker and libvirt may be missing: the installation offers to add them. Those that are already there do not change, and what runs keeps running.
+
+## Install
+
+```sh
+curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
+```
+
+This script adds the repository of VirtualFleet to `apt`, installs the package, then starts `vfctl setup`. To read it first, open its address in a browser. To do the same by hand:
+
+```sh
+sudo install -d -m 755 /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/virtualfleet.asc https://apt.virtualfleet.fr/virtualfleet.asc
+sudo tee /etc/apt/sources.list.d/virtualfleet.sources <<'END'
+Types: deb
+URIs: https://apt.virtualfleet.fr
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/virtualfleet.asc
+END
+sudo apt update
+sudo apt install virtualfleet
+sudo vfctl setup
+```
+
+`vfctl setup` asks three questions at most:
+
+1. **Install Docker?** It comes from the official repository of Docker: the version of the distribution is too old to build images without a known vulnerability.
+2. **Install libvirt and QEMU?** They come from your distribution. On Debian 13, this version of libvirt [does not delete every snapshot](backups.md#delete-any-snapshot-on-debian-13).
+3. **Open the interface to your network?** Yes is advised, to open it from your other computers. If the node has a public address, no is advised: the whole Internet could reach it.
+
+Then it shows the address to open and an installation code. You can run the command again without risk: it only asks for what is missing. When nobody can answer, `sudo vfctl setup --yes` takes the advised answers, and `--docker`, `--vms` and `--listen` impose others.
+
+## Open the interface for the first time
+
+1. Open the address that is shown, such as `https://192.168.1.10:7443`.
+2. **The browser shows a warning**, such as "Your connection is not private". This is expected: the certificate comes from your node, and not from an authority that browsers know. The connection is encrypted. To make sure that you talk to the right node, compare the SHA-256 fingerprint of the certificate with the one that `vfctl setup` printed. Then choose "Advanced", "Proceed".
+3. Give the installation code, and create the administrator account.
+
+The warning comes back on each new device. A [domain with a recognized certificate](#open-the-interface-elsewhere) makes it go away.
+
+## Keep two keys safe
+
+Copy these two files away from the node, for example to a password manager:
+
+| File | Without it |
+| --- | --- |
+| `/var/lib/virtualfleet/secret.key` | Nobody can read the secrets stored in VirtualFleet |
+| `/var/lib/virtualfleet/backup.key` | Nobody can read the backups |
+
+## Open the interface elsewhere
+
+**From the local network.** `sudo vfctl setup --listen=network` opens it to the whole network, `--listen=local` to the node only, `--listen=192.168.1.10:7443` on a single address. If the firewall `ufw` is active, let the port in: `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`.
+
+**From another computer, without opening anything.** An SSH tunnel is enough:
+
+```sh
+ssh -L 7443:127.0.0.1:7443 user@node    # then https://127.0.0.1:7443
+```
+
+**With a domain and a recognized certificate.** In "Settings", "Access to the interface", or on the command line:
+
+```sh
+sudo vfctl settings domain=virtualfleet.example.org tls=auto
+```
+
+The interface then shares the port 443 with your entrypoints, and only answers the local network. The previous address still works ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). If the domain does not open at home, your router may refuse that a public name leads to a private address: add an exception for this domain.
+
+**From the Internet.** "Open to the Internet" in the same place, or on the command line:
+
+```sh
+sudo vfctl settings internet=on     # internet=off to close it
+```
+
+**The whole Internet then sees the sign-in page, and an administrator who signs in there controls the whole machine.** A VPN remains safer. What to know:
+
+- Each account must have two-factor authentication on this domain. Turn on yours first, in "My account".
+- It takes a recognized certificate, and the router must send the port 443 to the node.
+- `admin.token`, the first visit and the invitations do not work there: they stay on the local address.
+- Behind a relay that hides the address of the visitors, failed attempts to sign in block everybody for 15 minutes. The local address stays open.
+
+## Use the command line
+
+On the node, `sudo vfctl list` works at once. To do without `sudo`, join the group `virtualfleet`, then open a new session. This group gives every right on the node, as the group `docker` does:
+
+```sh
+sudo usermod -aG virtualfleet $USER
+```
+
+To drive the node from another computer, see [the remote command line](accounts.md#the-remote-command-line).
+
+## Update
+
+```sh
+sudo apt update && sudo apt upgrade
+```
+
+Your instances keep running. The visitors of your entrypoints wait for a few seconds, while VirtualFleet restarts. A connection that lasts, such as a console or a big download, has 20 seconds to end before it is cut.
+
+Before a change of format, VirtualFleet copies its database next to it, in `/var/lib/virtualfleet/virtualfleet.db.before-…`.
+
+### Go back to the previous version
+
+```sh
+apt list --all-versions virtualfleet
+sudo apt install --allow-downgrades virtualfleet=1.0.0
+sudo apt-mark hold virtualfleet            # "unhold" to get the updates again
+```
+
+If the log then says that the database is too recent, put back the copy made before the update. What changed in VirtualFleet since then is lost, your instances are not:
+
+```sh
+sudo systemctl stop virtualfleet
+cd /var/lib/virtualfleet
+sudo mkdir recent && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recent/    # the last two may be missing
+sudo cp -a virtualfleet.db.before-0023-… virtualfleet.db    # the most recent copy
+sudo systemctl start virtualfleet
+```
+
+## When something is wrong
+
+```sh
+sudo vfctl doctor
+```
+
+The command looks at the system, the service, Docker, libvirt, the virtualization, the firewall, the rights, the ports and the space, then gives the command that fixes each problem. It changes nothing.
+
+| Mark | Meaning |
+| --- | --- |
+| ✓ | Fine |
+| ? | Cannot tell, often for want of being `root` |
+| ! | A part will not work |
+| ✗ | VirtualFleet cannot work |
+
+Read the log of the service with `sudo journalctl -u virtualfleet -n 100`. The installation code is in it at each start, as long as there is no account.
+
+## Uninstall
+
+```sh
+sudo apt remove virtualfleet               # or purge, to remove /etc/virtualfleet as well
+```
+
+The virtual machines and the containers stay and keep running. Two things stop:
+
+- **The entrypoints no longer answer**, so your sites do not either.
+- **The firewall of the virtual machines does not come back** at the next start of the node. A virtual machine that others can reach is then exposed.
+
+`/var/lib/virtualfleet` stays as well, with its keys: install VirtualFleet again and everything is as you left it. To erase it for good, with the only key of your backups: `sudo rm -r /var/lib/virtualfleet`.
+
+## What is installed
+
+| Path | Role |
+| --- | --- |
+| `/usr/bin/vfctl` | The program: the server, the web interface and the command line |
+| `virtualfleet.service` | The server. It runs as the account `virtualfleet`, not as `root` |
+| `virtualfleet-firewall.service` | Puts back the firewall of the virtual machines at startup, before them |
+| `/etc/virtualfleet/environment` | The address of the interface, written by `vfctl setup` |
+| `/var/lib/virtualfleet` | The state: database, keys, certificate, history |
+| `/run/virtualfleet/virtualfleet.sock` | The door of the command line |
+
+The account `virtualfleet` is in the groups `docker` and `libvirt`. It prevents accidents, but it does not protect the node from VirtualFleet itself: whoever drives Docker can do anything ([ADR-0044](../adr/0044-installation-et-mises-a-jour.md)).

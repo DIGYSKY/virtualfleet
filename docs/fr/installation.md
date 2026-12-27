@@ -1,0 +1,169 @@
+# Installer VirtualFleet
+
+## Ce qu'il faut
+
+- Debian 13, Ubuntu 24.04 ou Ubuntu 26.04, sur un processeur x86 64 bits, avec un accès `root`.
+- Pour des machines virtuelles : la virtualisation activée dans le BIOS (« AMD-V » ou « SVM », « Intel VT-x »).
+- 2 Go libres pour VirtualFleet et les moteurs, plus la place de vos instances.
+
+Docker et libvirt peuvent manquer : l'installation propose de les ajouter. Ceux qui sont déjà là ne changent pas, et ce qui tourne continue de tourner.
+
+## Installer
+
+```sh
+curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
+```
+
+Ce script ajoute le dépôt de VirtualFleet à `apt`, installe le paquet, puis lance `vfctl setup`. Pour le lire avant, ouvrez son adresse dans un navigateur. Pour faire la même chose à la main :
+
+```sh
+sudo install -d -m 755 /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/virtualfleet.asc https://apt.virtualfleet.fr/virtualfleet.asc
+sudo tee /etc/apt/sources.list.d/virtualfleet.sources <<'END'
+Types: deb
+URIs: https://apt.virtualfleet.fr
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/virtualfleet.asc
+END
+sudo apt update
+sudo apt install virtualfleet
+sudo vfctl setup
+```
+
+`vfctl setup` pose au plus trois questions :
+
+1. **Installer Docker ?** Il vient du dépôt officiel de Docker : la version de la distribution est trop ancienne pour construire des images sans faille connue.
+2. **Installer libvirt et QEMU ?** Ils viennent de votre distribution. Sur Debian 13, cette version de libvirt [ne supprime pas tous les instantanés](backups.md#supprimer-tous-les-instantanés-sur-debian-13).
+3. **Ouvrir l'interface à votre réseau ?** Oui est conseillé, pour l'ouvrir depuis vos autres ordinateurs. Si le nœud a une adresse publique, non est conseillé : tout Internet pourrait la joindre.
+
+Il affiche ensuite l'adresse à ouvrir et un code d'installation. La commande se relance sans risque : elle ne demande que ce qui manque. Sans personne pour répondre, `sudo vfctl setup --yes` prend les réponses conseillées, et `--docker`, `--vms` et `--listen` en imposent d'autres.
+
+## Ouvrir l'interface la première fois
+
+1. Ouvrez l'adresse affichée, comme `https://192.168.1.10:7443`.
+2. **Le navigateur affiche un avertissement**, du genre « Votre connexion n'est pas privée ». C'est normal : le certificat vient de votre nœud et non d'une autorité connue des navigateurs. La connexion est bien chiffrée. Pour vérifier que vous parlez au bon nœud, comparez l'empreinte SHA-256 du certificat avec celle que `vfctl setup` a affichée. Puis choisissez « Avancé », « Continuer ».
+3. Donnez le code d'installation, et créez le compte administrateur.
+
+L'avertissement revient sur chaque nouvel appareil. Un [domaine avec un certificat reconnu](#ouvrir-linterface-ailleurs) le fait disparaître.
+
+## Mettre deux clés à l'abri
+
+Copiez ces deux fichiers ailleurs que sur le nœud, par exemple dans un gestionnaire de mots de passe :
+
+| Fichier | Sans lui |
+| --- | --- |
+| `/var/lib/virtualfleet/secret.key` | Les secrets enregistrés dans VirtualFleet sont illisibles |
+| `/var/lib/virtualfleet/backup.key` | Les sauvegardes sont illisibles |
+
+## Ouvrir l'interface ailleurs
+
+**Depuis le réseau local.** `sudo vfctl setup --listen=network` l'ouvre à tout le réseau, `--listen=local` au nœud seulement, `--listen=192.168.1.10:7443` sur une seule adresse. Si le pare-feu `ufw` est actif, autorisez le port : `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`.
+
+**Depuis un autre ordinateur, sans rien ouvrir.** Un tunnel SSH suffit :
+
+```sh
+ssh -L 7443:127.0.0.1:7443 utilisateur@nœud    # puis https://127.0.0.1:7443
+```
+
+**Avec un domaine et un certificat reconnu.** Dans « Réglages », « Accès à l'interface », ou en ligne de commande :
+
+```sh
+sudo vfctl settings domain=virtualfleet.exemple.fr tls=auto
+```
+
+L'interface partage alors le port 443 avec vos points d'entrée, et ne répond qu'au réseau local. L'adresse d'avant marche toujours ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). Si le domaine ne s'ouvre pas chez vous, votre box refuse peut-être qu'un nom public mène à une adresse privée : ajoutez-y une exception pour ce domaine.
+
+**Depuis Internet.** « Ouvrir à Internet » au même endroit, ou en ligne de commande :
+
+```sh
+sudo vfctl settings internet=on     # internet=off pour refermer
+```
+
+**Tout Internet voit alors la page de connexion, et un administrateur qui s'y connecte contrôle toute la machine.** Un VPN reste plus sûr. Ce qu'il faut savoir :
+
+- Chaque compte doit avoir la double authentification sur ce domaine. Activez d'abord la vôtre, dans « Mon compte ».
+- Il faut un certificat reconnu, et la box doit envoyer le port 443 au nœud.
+- `admin.token`, la première visite et les invitations n'y marchent pas : ils restent sur l'adresse locale.
+- Derrière un relais qui cache l'adresse des visiteurs, des essais de connexion ratés bloquent tout le monde pendant 15 minutes. L'adresse locale reste ouverte.
+
+## Utiliser la ligne de commande
+
+Sur le nœud, `sudo vfctl list` marche tout de suite. Pour vous passer de `sudo`, entrez dans le groupe `virtualfleet`, puis ouvrez une nouvelle session. Ce groupe donne tous les droits sur le nœud, comme le groupe `docker` :
+
+```sh
+sudo usermod -aG virtualfleet $USER
+```
+
+Pour piloter le nœud depuis un autre ordinateur, voir [la ligne de commande à distance](accounts.md#la-ligne-de-commande-à-distance).
+
+## Mettre à jour
+
+```sh
+sudo apt update && sudo apt upgrade
+```
+
+Vos instances continuent de tourner. Les visiteurs de vos points d'entrée attendent quelques secondes, le temps du redémarrage de VirtualFleet. Une connexion qui dure, comme une console ou un gros téléchargement, a 20 secondes pour finir avant d'être coupée.
+
+Avant un changement de format, VirtualFleet copie sa base à côté, dans `/var/lib/virtualfleet/virtualfleet.db.before-…`.
+
+### Revenir à la version d'avant
+
+```sh
+apt list --all-versions virtualfleet
+sudo apt install --allow-downgrades virtualfleet=1.0.0
+sudo apt-mark hold virtualfleet            # « unhold » pour reprendre les mises à jour
+```
+
+Si le journal dit alors que la base est trop récente, remettez la copie faite avant la mise à jour. Ce qui a été changé dans VirtualFleet depuis est perdu, pas vos instances :
+
+```sh
+sudo systemctl stop virtualfleet
+cd /var/lib/virtualfleet
+sudo mkdir recente && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recente/    # les deux derniers peuvent manquer
+sudo cp -a virtualfleet.db.before-0023-… virtualfleet.db    # la copie la plus récente
+sudo systemctl start virtualfleet
+```
+
+## Quand quelque chose ne va pas
+
+```sh
+sudo vfctl doctor
+```
+
+La commande regarde le système, le service, Docker, libvirt, la virtualisation, le pare-feu, les droits, les ports et la place, puis donne la commande qui corrige chaque manque. Elle ne change rien.
+
+| Marque | Sens |
+| --- | --- |
+| ✓ | En ordre |
+| ? | Impossible à savoir, souvent faute d'être `root` |
+| ! | Une partie ne marchera pas |
+| ✗ | VirtualFleet ne peut pas travailler |
+
+Le journal du service se lit avec `sudo journalctl -u virtualfleet -n 100`. Le code d'installation y est écrit à chaque démarrage, tant qu'il n'y a pas de compte.
+
+## Désinstaller
+
+```sh
+sudo apt remove virtualfleet               # ou purge, pour retirer aussi /etc/virtualfleet
+```
+
+Les VM et les conteneurs restent et tournent toujours. Deux choses s'arrêtent :
+
+- **Les points d'entrée ne répondent plus**, donc vos sites non plus.
+- **Le pare-feu des VM ne revient pas** au prochain démarrage du nœud. Une VM que d'autres peuvent joindre devient alors exposée.
+
+`/var/lib/virtualfleet` reste aussi, avec ses clés : réinstaller VirtualFleet reprend tout où vous en étiez. Pour l'effacer pour de bon, avec la seule clé de vos sauvegardes : `sudo rm -r /var/lib/virtualfleet`.
+
+## Ce qui est installé
+
+| Chemin | Rôle |
+| --- | --- |
+| `/usr/bin/vfctl` | Le programme : le serveur, l'interface web et la ligne de commande |
+| `virtualfleet.service` | Le serveur. Il tourne avec le compte `virtualfleet`, pas avec `root` |
+| `virtualfleet-firewall.service` | Remet le pare-feu des VM au démarrage, avant elles |
+| `/etc/virtualfleet/environment` | L'adresse de l'interface, écrite par `vfctl setup` |
+| `/var/lib/virtualfleet` | L'état : base, clés, certificat, historique |
+| `/run/virtualfleet/virtualfleet.sock` | La porte de la ligne de commande |
+
+Le compte `virtualfleet` est membre des groupes `docker` et `libvirt`. Il évite des accidents, mais ne protège pas le nœud de VirtualFleet lui-même : qui commande Docker peut tout faire ([ADR-0044](../adr/0044-installation-et-mises-a-jour.md)).
