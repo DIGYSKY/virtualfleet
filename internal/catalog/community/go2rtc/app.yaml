@@ -1,0 +1,25 @@
+title: go2rtc
+summary:
+  en: Ultimate camera streaming application with support for dozens formats and protocols.
+category: media
+website: https://go2rtc.org/
+logo: go2rtc.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/go2rtc
+images:
+  - alexxit/go2rtc:1.9.14
+volumes:
+  - go2rtc-config
+lines:
+  - name: "1"
+    version: 1.9.14
+service: go2rtc
+port: 1984
+domain: optional
+questions:
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

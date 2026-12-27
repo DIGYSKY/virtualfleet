@@ -1,0 +1,46 @@
+services:
+  all-in-one:
+    image: daveearley/hi.events-all-in-one:v1.9.0-beta
+    restart: always
+    environment:
+      - VITE_FRONTEND_URL=${URL}
+      - APP_FRONTEND_URL=${URL}
+      - VITE_API_URL_CLIENT=${URL}/api
+      - VITE_API_URL_SERVER=http://localhost:80/api
+      - VITE_STRIPE_PUBLISHABLE_KEY
+      - LOG_CHANNEL=stderr
+      - QUEUE_CONNECTION=sync
+      - MAIL_MAILER=array
+      - APP_KEY
+      - JWT_SECRET
+      - FILESYSTEM_PUBLIC_DISK=public
+      - FILESYSTEM_PRIVATE_DISK=local
+      - APP_CDN_URL=${URL}/storage
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - MAIL_MAILER
+      - MAIL_HOST
+      - MAIL_PORT
+      - MAIL_USERNAME
+      - MAIL_PASSWORD
+      - MAIL_FROM_ADDRESS
+      - MAIL_FROM_NAME
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: elestio/postgres:16
+    restart: always
+    environment:
+      - POSTGRES_DB
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+    volumes:
+      - pg_hi-events_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  pg_hi-events_data:

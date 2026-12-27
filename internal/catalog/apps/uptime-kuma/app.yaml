@@ -5,6 +5,7 @@ summary:
 category: tools
 website: https://uptime.kuma.pet
 license: MIT
+logo: uptime-kuma.svg
 lines:
   - { name: "2", version: "2.5.13" }
 steps: true

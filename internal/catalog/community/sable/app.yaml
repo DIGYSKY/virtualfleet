@@ -1,0 +1,32 @@
+title: Sable
+summary:
+  en: Sable is a modern, high-performance DNS platform with recursive and authoritative DNS, blocking, DNSSEC, observability, clustering, and a polished web console.
+category: security
+website: https://www.sabledns.io
+logo: sable.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sable
+images:
+  - ghcr.io/drudge/sable:1.6.1
+volumes:
+  - sable-data
+lines:
+  - name: "1"
+    version: 1.6.1
+service: sable
+port: 5380
+domain: optional
+questions:
+  - name: SABLE_WEB_UPDATES
+    label:
+      en: SABLE_WEB_UPDATES
+      fr: SABLE_WEB_UPDATES
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true

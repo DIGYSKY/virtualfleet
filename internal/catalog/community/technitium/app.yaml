@@ -1,0 +1,17 @@
+title: Technitium DNS Server
+summary:
+  en: Technitium DNS Server is a self-hosted, privacy-focused DNS server for your network - an authoritative and recursive resolver with a web console, DNS-over-HTTPS/TLS, blocking and detailed logging.
+category: tools
+website: https://technitium.com/
+logo: technitium.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/technitium
+images:
+  - technitium/dns-server:15.6.2
+volumes:
+  - technitium-config
+lines:
+  - name: "1"
+    version: 15.6.2
+service: technitium
+port: 5380
+domain: optional

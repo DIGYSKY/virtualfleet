@@ -1,0 +1,25 @@
+title: Nitropage with PostgreSQL
+summary:
+  en: Nitropage is a free and open-source, extensible visual page builder based on SolidStart, with reusable presets and layouts, a publishing workflow with revisions and a starter kit of ready-made blocks.
+category: database
+website: https://nitropage.org
+logo: nitropage-postgres.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/nitropage-postgres
+images:
+  - codeberg.org/nitropage/nitropage:0.70.3
+  - postgres:16-alpine
+volumes:
+  - nitropage-pgdata
+lines:
+  - name: "1"
+    version: 0.70.3
+service: nitropage
+port: 3000
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

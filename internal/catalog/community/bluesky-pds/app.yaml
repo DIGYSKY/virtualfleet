@@ -1,0 +1,138 @@
+title: Bluesky PDS
+summary:
+  en: Bluesky PDS is a personal data server for Bluesky.
+category: tools
+website: https://bsky.social/about
+logo: bluesky-pds.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bluesky-pds
+images:
+  - ghcr.io/bluesky-social/pds:0.4.182
+volumes:
+  - pds-data
+lines:
+  - name: "1"
+    version: 0.4.182
+service: pds
+port: 3000
+domain: required
+questions:
+  - name: LOG_ENABLED
+    label:
+      en: LOG_ENABLED
+      fr: LOG_ENABLED
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_ADMIN_EMAIL
+    label:
+      en: PDS_ADMIN_EMAIL
+      fr: PDS_ADMIN_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_BLOBSTORE_DISK_LOCATION
+    label:
+      en: PDS_BLOBSTORE_DISK_LOCATION
+      fr: PDS_BLOBSTORE_DISK_LOCATION
+    default: /pds/blocks
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_BLOB_UPLOAD_LIMIT
+    label:
+      en: PDS_BLOB_UPLOAD_LIMIT
+      fr: PDS_BLOB_UPLOAD_LIMIT
+    default: "104857600"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_BSKY_APP_VIEW_DID
+    label:
+      en: PDS_BSKY_APP_VIEW_DID
+      fr: PDS_BSKY_APP_VIEW_DID
+    default: did:web:api.bsky.app
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_BSKY_APP_VIEW_URL
+    label:
+      en: PDS_BSKY_APP_VIEW_URL
+      fr: PDS_BSKY_APP_VIEW_URL
+    default: https://api.bsky.app
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_CRAWLERS
+    label:
+      en: PDS_CRAWLERS
+      fr: PDS_CRAWLERS
+    default: https://bsky.network
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_DATA_DIRECTORY
+    label:
+      en: PDS_DATA_DIRECTORY
+      fr: PDS_DATA_DIRECTORY
+    default: /pds
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_DID_PLC_URL
+    label:
+      en: PDS_DID_PLC_URL
+      fr: PDS_DID_PLC_URL
+    default: https://plc.directory
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_EMAIL_FROM_ADDRESS
+    label:
+      en: PDS_EMAIL_FROM_ADDRESS
+      fr: PDS_EMAIL_FROM_ADDRESS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_EMAIL_SMTP_URL
+    label:
+      en: PDS_EMAIL_SMTP_URL
+      fr: PDS_EMAIL_SMTP_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_REPORT_SERVICE_DID
+    label:
+      en: PDS_REPORT_SERVICE_DID
+      fr: PDS_REPORT_SERVICE_DID
+    default: did:plc:ar7c4by46qjdydhdevvrndac
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PDS_REPORT_SERVICE_URL
+    label:
+      en: PDS_REPORT_SERVICE_URL
+      fr: PDS_REPORT_SERVICE_URL
+    default: https://mod.bsky.app/xrpc/com.atproto.moderation.createReport
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SERVICE_URL_PDS_3000
+    label:
+      en: SERVICE_URL_PDS_3000
+      fr: SERVICE_URL_PDS_3000
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: JWT_SECRET
+    hex: 32
+  - name: ROTATION_KEY
+    hex: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+  - name: ROTATION_KEY
+    value: ${ROTATION_KEY}
+    secret: true
+env:
+  PDS_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  PDS_HOSTNAME: ${DOMAIN}
+  PDS_JWT_SECRET: ${JWT_SECRET}
+  PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX: ${ROTATION_KEY}

@@ -1,0 +1,17 @@
+title: SpacetimeDB
+summary:
+  en: SpacetimeDB is a relational database with a built-in server runtime.
+category: database
+website: https://spacetimedb.com/
+logo: spacetimedb.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/spacetimedb
+images:
+  - clockworklabs/spacetime:v2.6.1
+volumes:
+  - spacetimedb-data
+lines:
+  - name: "1"
+    version: v2.6.1
+service: spacetimedb
+port: 3000
+domain: optional

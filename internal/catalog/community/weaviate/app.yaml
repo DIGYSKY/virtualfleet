@@ -1,0 +1,17 @@
+title: Weaviate
+summary:
+  en: Weaviate is an open-source vector database that stores both objects and vectors, letting you build semantic search, RAG and recommendation features with GraphQL and REST APIs.
+category: database
+website: https://weaviate.io
+logo: weaviate.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/weaviate
+images:
+  - semitechnologies/weaviate:1.41.0
+volumes:
+  - weaviate-data
+lines:
+  - name: "1"
+    version: 1.41.0
+service: weaviate
+port: 8080
+domain: optional

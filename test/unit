@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Runs the unit tests. Those of the slow packages go in several groups at once:
+# they mostly wait, so one after the other they leave the processor idle.
+# test/unit [NUMBER OF GROUPS AT ONCE]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CGO_ENABLED=1 # the race detector needs it
+at_once=${1:-$(getconf _NPROCESSORS_ONLN)}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export work
+
+# Package and number of groups. Change them when a package gets slow.
+slow="internal/core 6
+internal/api 4
+internal/cli 2"
+
+others=$(go list ./... | grep -vE "/($(echo "$slow" | cut -d' ' -f1 | paste -sd'|' -))\$")
+status=0
+# shellcheck disable=SC2086 # one argument for each package
+go test -race -coverprofile="$work/others.cover" $others || status=1
+# Compiles once what all the groups share.
+echo "$slow" | cut -d' ' -f1 | sed 's|^|./|' | xargs go test -race -cover -run '^$' >/dev/null || exit 1
+
+# The last group takes what the others do not name: no test can be forgotten.
+while read -r package groups; do
+	names=$(cat "$package"/*_test.go | sed -nE 's/^func ((Test|Fuzz|Example)[A-Za-z0-9_]*)\(.*/\1/p' | grep -vx TestMain | sort)
+	pick() { echo "$names" | awk -v n="$groups" "(NR - 1) % n $1" | paste -sd'|' -; }
+	for ((i = 0; i < groups - 1; i++)); do
+		echo "$package $i -run ^($(pick "== $i"))\$"
+	done
+	echo "$package $i -skip ^($(pick "!= $i"))\$"
+done <<<"$slow" >"$work/list"
+
+group() {
+	local log="$work/${1//\//-}-$2" code=0
+	go test -race -coverprofile="$log.cover" "$3" "$4" "./$1" >"$log.log" 2>&1 || code=1
+	cat "$log.log" # at once, so that groups do not mix
+	return $code
+}
+export -f group
+# shellcheck disable=SC2016 # for the shell that xargs starts
+xargs -P "$at_once" -L 1 bash -c 'group "$@"' _ <"$work/list" || status=1
+
+{ echo "mode: atomic"; cat "$work"/*.cover | grep -v '^mode:'; } >coverage.out
+exit $status

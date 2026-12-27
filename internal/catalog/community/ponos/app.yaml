@@ -1,0 +1,100 @@
+title: Ponos
+summary:
+  en: 'A harness around Claude Code that runs your tasks — code or not — from Notion or its own board: a ticket comes back as a pull request on GitHub, a text, an action carried out or a post, and nothing s…'
+category: ai
+website: https://the-ponos.app/
+logo: ponos.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ponos
+images:
+  - ghcr.io/hermez-agency/ponos:0.2.0
+volumes:
+  - ponos-claude
+  - ponos-data
+  - ponos-gh
+  - ponos-workspace
+lines:
+  - name: "1"
+    version: 0.2.0
+service: ponos
+port: 8787
+domain: required
+questions:
+  - name: ANTHROPIC_API_KEY
+    label:
+      en: ANTHROPIC_API_KEY
+      fr: ANTHROPIC_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CLAUDE_CODE_OAUTH_TOKEN
+    label:
+      en: CLAUDE_CODE_OAUTH_TOKEN
+      fr: CLAUDE_CODE_OAUTH_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GH_TOKEN
+    label:
+      en: GH_TOKEN
+      fr: GH_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENROUTER_API_KEY
+    label:
+      en: OPENROUTER_API_KEY
+      fr: OPENROUTER_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PONOS_LANGUAGE
+    label:
+      en: PONOS_LANGUAGE
+      fr: PONOS_LANGUAGE
+    default: en
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PONOS_NOTION_TOKEN
+    label:
+      en: PONOS_NOTION_TOKEN
+      fr: PONOS_NOTION_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PONOS_SLACK_TOKEN
+    label:
+      en: PONOS_SLACK_TOKEN
+      fr: PONOS_SLACK_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PONOS_TELEGRAM_TOKEN
+    label:
+      en: PONOS_TELEGRAM_TOKEN
+      fr: PONOS_TELEGRAM_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: API_TOKEN
+    length: 48
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: API_TOKEN
+    value: ${API_TOKEN}
+    secret: true
+env:
+  PONOS_WEB_EMAIL: admin@${DOMAIN}
+  PONOS_WEB_PASSWORD: ${ADMIN_PASSWORD}
+  PONOS_WEB_TOKEN: ${API_TOKEN}

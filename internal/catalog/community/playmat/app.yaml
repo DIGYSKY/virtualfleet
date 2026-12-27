@@ -1,0 +1,41 @@
+title: Playmat
+summary:
+  en: 'Self-hosted web client and server for XMage, the open-source Magic: The Gathering rules engine.'
+category: media
+website: https://arcanite24.github.io/playmat/
+logo: playmat.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/playmat
+images:
+  - ghcr.io/arcanite24/playmat:v0.4.0
+volumes:
+  - playmat_data
+lines:
+  - name: "1"
+    version: v0.4.0
+service: playmat
+port: 8080
+domain: required
+questions:
+  - name: XMAGE_MEMORY
+    label:
+      en: XMAGE_MEMORY
+      fr: XMAGE_MEMORY
+    default: 2g
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: XMAGE_SERVER_NAME
+    label:
+      en: XMAGE_SERVER_NAME
+      fr: XMAGE_SERVER_NAME
+    default: Playmat
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  XMAGE_ADMIN_PASSWORD: ${ADMIN_PASSWORD}

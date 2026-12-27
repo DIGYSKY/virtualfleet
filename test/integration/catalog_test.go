@@ -8,11 +8,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
+	"github.com/DIGYSKY/virtualfleet/internal/catalog"
 	"github.com/DIGYSKY/virtualfleet/internal/cli"
 	"github.com/DIGYSKY/virtualfleet/internal/client"
 	"github.com/DIGYSKY/virtualfleet/internal/source/sourcetest"
@@ -21,7 +23,12 @@ import (
 // catalogServer has no authority for its certificates: nothing leaves the test.
 func catalogServer(t *testing.T) (c *client.Client, project string) {
 	t.Helper()
-	state := t.TempDir()
+	// The path of a socket is short, and t.TempDir has the name of the test.
+	state, err := os.MkdirTemp("", "vf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(state) })
 	c, _ = serve(t, state, "--acme-directory", "https://127.0.0.1:1/directory")
 	if code := cli.Execute(t.Context(), []string{"--socket", filepath.Join(state, "a.sock"), "add", "destination", "disk", "path=" + shelf(t)}, strings.NewReader(""), testWriter{t}, testWriter{t}); code != cli.ExitOK {
 		t.Fatal("no destination")
@@ -162,6 +169,19 @@ func TestEveryAppOfTheCatalog(t *testing.T) {
 			check: inside("vaultwarden", `curl -fsS -o /dev/null -D - --data-urlencode "token=$ADMIN_TOKEN" http://127.0.0.1/admin`),
 		},
 		{template: "uptime-kuma", check: beside("curlimages/curl:latest", `curl -fsSL "http://$HOST:3001/" && curl -fsS "http://$HOST:3001/api/entry-page"`), want: `"entryPage"`},
+		{template: "wordpress", check: beside("curlimages/curl:latest", `curl -fsSL -H "Host: `+domain+`" "http://$HOST/wp-admin/install.php"`), want: "WordPress"},
+		{template: "n8n", https: true, check: inside("n8n", `wget -q -O - http://127.0.0.1:5678/rest/settings`), want: `"showSetupOnFirstLoad":true`},
+		{template: "immich", check: inside("server", `curl -fsS http://127.0.0.1:2283/api/server/config`), want: `"isInitialized":false`},
+		{template: "paperless-ngx", check: inside("web", `curl -fsS -u "$ADMIN_USER:$ADMIN_PASSWORD" http://127.0.0.1:8000/api/users/`), want: `"is_superuser":true`},
+		// Its first letters are capitals or not, from one start to the next.
+		{template: "jellyfin", check: inside("jellyfin", `curl -fsS http://127.0.0.1:8096/System/Info/Public`), want: `tartupWizardCompleted":false`},
+		{template: "umami", check: inside("umami", `curl -fsS -H "Content-Type: application/json" -d '{"username":"admin","password":"umami"}' http://127.0.0.1:3000/api/auth/login`), want: `"token"`},
+		{template: "grafana", check: inside("grafana", `curl -fsS -u "$ADMIN_USER:$ADMIN_PASSWORD" http://127.0.0.1:3000/api/user`), want: `"isGrafanaAdmin":true`},
+		{template: "metabase", check: inside("metabase", `curl -fsS http://127.0.0.1:3000/api/session/properties`), want: `"has-user-setup":false`},
+		{template: "meilisearch", check: beside("curlimages/curl:latest", `curl -fsS -H "Authorization: Bearer $MEILISEARCH_API_KEY" "$MEILISEARCH_HOST/keys"`), want: `"results"`},
+		{template: "authentik", check: inside("server", `ak shell -c "from authentik.core.models import User; print('works', User.objects.get(username='akadmin').check_password('$ADMIN_PASSWORD'))"`), want: "works True"},
+		{template: "stirling-pdf", check: inside("pdf", `curl -fsS -H "Content-Type: application/json" -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASSWORD\"}" http://127.0.0.1:8080/api/v1/auth/login`), want: "token"},
+		{template: "rabbitmq", check: beside("curlimages/curl:latest", `curl -fsS -u "$USER:$PASSWORD" "http://$HOST:15672/api/whoami"`), want: `"administrator"`},
 		{template: "nextcloud", line: "34", next: "35", check: cloud, want: `"id":"admin"`},
 	} {
 		if wanted != "all" && !slices.Contains(strings.Split(wanted, ","), a.template) {
@@ -184,7 +204,7 @@ func TestEveryAppOfTheCatalog(t *testing.T) {
 					body.Domain = domain
 				}
 			}
-			if a.template == "gitea" {
+			if a.template == "gitea" || a.template == "authentik" {
 				body.Answers["ADMIN_EMAIL"] = "camille@example.org"
 			}
 			check := func() {
@@ -221,6 +241,46 @@ func TestEveryAppOfTheCatalog(t *testing.T) {
 					t.Log(b.Instance, b.Size, b.Consistency, b.Warnings)
 				}
 			}
+			removeApp(ctx, t, c, body.Name)
+		})
+	}
+}
+
+// Some apps of the community start and answer. Nobody promises it for all of them: it only
+// tells whether the conversion still makes sense.
+func TestAppsOfTheCommunity(t *testing.T) {
+	wanted := os.Getenv("VF_COMMUNITY")
+	if wanted == "" {
+		t.Skip("set VF_COMMUNITY to some names, such as miniflux,linkwarden")
+	}
+	for name := range strings.SplitSeq(wanted, ",") {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
+			defer cancel()
+			c, project := catalogServer(t)
+			template, err := catalog.Find(catalog.CommunityPrefix + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := apiv1.Installation{Name: unique("it"), Template: template.Name, Domain: "app.example.org", Answers: map[string]string{}}
+			for _, q := range template.Questions {
+				if q.Default == "" && !q.Optional {
+					body.Answers[q.Name] = "camille@example.org"
+				}
+			}
+			install(ctx, t, c, project, body)
+			var code string
+			for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(3 * time.Second) {
+				out, _ := exec.Command("docker", "run", "--rm", "--network", body.Name, "curlimages/curl:latest", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+					"-H", "Host: "+body.Domain, "-H", "X-Forwarded-Proto: https", "http://"+template.Service+":"+strconv.Itoa(int(template.Port))+"/").Output()
+				if code = string(out); len(code) == 3 && code >= "200" && code < "500" {
+					break
+				}
+			}
+			if code < "200" || code >= "500" {
+				t.Errorf("it answers %q", code)
+			}
+			t.Log(code)
 			removeApp(ctx, t, c, body.Name)
 		})
 	}

@@ -1,0 +1,17 @@
+title: Heimdall
+summary:
+  en: 'Heimdall is an application dashboard and launcher for your self-hosted services: organise links into a clean start page with icons, categories, search and optional per-app status pings.'
+category: tools
+website: https://heimdall.site
+logo: heimdall.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/heimdall
+images:
+  - linuxserver/heimdall:2.8.4
+volumes:
+  - config
+lines:
+  - name: "1"
+    version: 2.8.4
+service: heimdall
+port: 80
+domain: optional

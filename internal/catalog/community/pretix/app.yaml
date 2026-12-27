@@ -1,0 +1,95 @@
+title: Pretix
+summary:
+  en: Ticket shop application for conferences, festivals, concerts, tech events, shows, workshops, etc.
+category: business
+website: https://pretix.eu/
+logo: pretix.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pretix
+images:
+  - postgres:16-alpine
+  - pretix/standalone:2026.8.0
+  - redis:7-alpine
+volumes:
+  - pretix-config
+  - pretix-data
+  - pretix-postgres
+  - pretix-redis
+lines:
+  - name: "1"
+    version: 2026.8.0
+service: pretix
+port: 80
+domain: required
+questions:
+  - name: PRETIX_CURRENCY
+    label:
+      en: PRETIX_CURRENCY
+      fr: PRETIX_CURRENCY
+    default: EUR
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_INSTANCE_NAME
+    label:
+      en: PRETIX_INSTANCE_NAME
+      fr: PRETIX_INSTANCE_NAME
+    default: pretix
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_FROM
+    label:
+      en: PRETIX_MAIL_FROM
+      fr: PRETIX_MAIL_FROM
+    default: tickets@example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_HOST
+    label:
+      en: PRETIX_MAIL_HOST
+      fr: PRETIX_MAIL_HOST
+    default: localhost
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_PASSWORD
+    label:
+      en: PRETIX_MAIL_PASSWORD
+      fr: PRETIX_MAIL_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_PORT
+    label:
+      en: PRETIX_MAIL_PORT
+      fr: PRETIX_MAIL_PORT
+    default: "25"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_TLS
+    label:
+      en: PRETIX_MAIL_TLS
+      fr: PRETIX_MAIL_TLS
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PRETIX_MAIL_USER
+    label:
+      en: PRETIX_MAIL_USER
+      fr: PRETIX_MAIL_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: SECRET_KEY
+    length: 64
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+env:
+  PRETIX_SECRET_KEY: ${SECRET_KEY}
+  PRETIX_URL: ${URL}

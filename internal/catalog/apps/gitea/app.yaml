@@ -5,6 +5,7 @@ summary:
 category: tools
 website: https://about.gitea.com
 license: MIT
+logo: gitea.svg
 lines:
   - { name: "1", version: "1.27.3" }
 service: gitea

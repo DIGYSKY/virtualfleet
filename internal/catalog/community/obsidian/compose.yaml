@@ -1,0 +1,16 @@
+services:
+  obsidian:
+    image: lscr.io/linuxserver/obsidian:1.15.1
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      - CUSTOM_USER=${OBSIDIAN_USER}
+      - PASSWORD=${OBSIDIAN_PASSWORD}
+    volumes:
+      - obsidian-config:/config
+    expose:
+      - "3000"
+volumes:
+  obsidian-config:

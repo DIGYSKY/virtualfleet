@@ -1,0 +1,35 @@
+title: smtp4dev
+summary:
+  en: Fake SMTP email server for development and testing, with a web UI to inspect received mail.
+category: communication
+website: https://github.com/rnwood/smtp4dev
+logo: smtp4dev.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/smtp4dev
+images:
+  - rnwood/smtp4dev:v3.16
+volumes:
+  - smtp4dev-data
+lines:
+  - name: "1"
+    version: v3.16
+service: smtp4dev
+port: 80
+domain: optional
+questions:
+  - name: SMTP4DEV_USER
+    label:
+      en: SMTP4DEV_USER
+      fr: SMTP4DEV_USER
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: WEB_PASSWORD
+    length: 24
+access:
+  - name: WEB_PASSWORD
+    value: ${WEB_PASSWORD}
+    secret: true
+env:
+  SMTP4DEV_PASSWORD: ${WEB_PASSWORD}

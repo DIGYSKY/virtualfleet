@@ -1,0 +1,27 @@
+title: Ferret
+summary:
+  en: 'Self-hosted home inventory: find anything you own.'
+category: ai
+website: https://github.com/ferret-project/ferret
+logo: ferret.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ferret
+images:
+  - ghcr.io/ferret-project/ferret:2026.11.4
+volumes:
+  - ferret-data
+lines:
+  - name: "1"
+    version: 2026.11.4
+service: ferret
+port: 8787
+domain: required
+questions:
+  - name: TRUSTED_PROXIES
+    label:
+      en: TRUSTED_PROXIES
+      fr: TRUSTED_PROXIES
+    default: 172.16.0.0/12
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  PUBLIC_URL: ${URL}

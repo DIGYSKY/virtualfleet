@@ -1,0 +1,57 @@
+x-environment: &default-environment
+  DATABASE_URL: postgres://postgres:${DATABASE_URL_PASSWORD}@postgres:5432/postgres
+  VALKEY_URL: redis://valkey:6379
+  SECRET_KEY: ${SECRET_KEY}
+  PORT: ${GLITCHTIP_PORT:-8000}
+  EMAIL_URL: consolemail://
+  GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL}
+  ENABLE_ADMIN: ${ENABLE_ADMIN:-False}
+  ENABLE_OPENAPI: ${ENABLE_OPENAPI:-False}
+  GLITCHTIP_ENABLE_MCP: ${ENABLE_MCP:-False}
+  GLITCHTIP_ENABLE_DUCKDB: ${ENABLE_DUCKDB:-False}
+x-depends_on: &default-depends_on
+  - postgres
+  - valkey
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: "trust"
+    restart: unless-stopped
+    volumes:
+      - pg-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+  valkey:
+    image: valkey/valkey:9
+    restart: unless-stopped
+  web:
+    image: glitchtip/glitchtip:7.0
+    expose:
+      - ${GLITCHTIP_PORT}
+    environment: *default-environment
+    restart: unless-stopped
+    volumes:
+      - uploads:/code/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+  migrate:
+    image: glitchtip/glitchtip:7.0
+    command: ./bin/run-migrate.sh
+    environment: *default-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+volumes:
+  pg-data:
+  uploads:

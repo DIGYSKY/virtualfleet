@@ -1,0 +1,18 @@
+title: Meilisearch
+summary:
+  en: A search engine for your apps, that answers while one types.
+  fr: Un moteur de recherche pour vos applications, qui répond pendant la saisie.
+category: database
+website: https://www.meilisearch.com
+license: MIT
+logo: meilisearch.svg
+lines:
+  - { name: "1", version: "1.60.2" }
+service: meilisearch
+port: 7700
+domain: optional
+secrets:
+  - name: MASTER_KEY
+gives:
+  - { name: MEILISEARCH_HOST, value: "http://${APP}:7700" }
+  - { name: MEILISEARCH_API_KEY, value: "${MASTER_KEY}", secret: true }

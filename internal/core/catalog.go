@@ -88,6 +88,9 @@ func (s *Service) InstallApp(ctx context.Context, req InstallRequest) (App, erro
 	if err != nil {
 		return App{}, err
 	}
+	if t.Retired {
+		return App{}, instance.Errorf(instance.CodeNotFound, "%s is no longer in the catalog", t.Title)
+	}
 	line, err := t.Line(req.Line)
 	if err != nil {
 		return App{}, err
@@ -294,6 +297,10 @@ func (s *Service) UpdateApp(ctx context.Context, req UpdateRequest) (Release, er
 	if live != nil && live.Tag == t.Label(line) {
 		return Release{}, invalid("%q already has the version %s", a.Name, live.Tag)
 	}
+	args, err := t.Answer(nil, c.Args)
+	if err != nil {
+		return Release{}, err
+	}
 	update := store.AppUpdate{Version: t.Label(line), Unsaved: req.NoBackup}
 	if live != nil && !req.NoBackup {
 		d, err := s.destination(ctx, req.Destination)
@@ -302,7 +309,17 @@ func (s *Service) UpdateApp(ctx context.Context, req UpdateRequest) (Release, er
 		}
 		update.Destination = d.Name
 	}
-	if a, err = s.deployer.edit(ctx, a.ID, func(a *store.App) { a.Config.Update = update }); err != nil {
+	if a, err = s.deployer.edit(ctx, a.ID, func(a *store.App) {
+		a.Config.Update = update
+		// The new version may ask for more than the one that was installed.
+		if a.Config.Args == nil {
+			a.Config.Args = map[string]string{}
+		}
+		maps.Copy(a.Config.Args, args)
+		secrets := t.Passwords(a.Config.Secrets)
+		maps.Copy(secrets, a.Config.Secrets)
+		a.Config.Secrets = secrets
+	}); err != nil {
 		return Release{}, err
 	}
 	return s.addRelease(ctx, a, Release{Branch: line.Name, Tag: t.Label(line)})

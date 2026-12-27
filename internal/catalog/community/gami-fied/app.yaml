@@ -1,0 +1,60 @@
+title: Gami.Fied
+summary:
+  en: Gami.Fied is a gamification engine for any app.
+category: development
+website: https://gami.fied.cc
+logo: gami-fied.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gami-fied
+images:
+  - ghcr.io/gami-fied/gami-api:1.3.2
+  - ghcr.io/gami-fied/gami-dashboard:1.3.2
+  - ghcr.io/gami-fied/gami-worker:1.3.2
+  - postgres:17-alpine
+  - redis:7-alpine
+volumes:
+  - backups_data
+  - postgres_data
+  - redis_data
+lines:
+  - name: "1"
+    version: 1.3.2
+service: gami-dashboard
+port: 3000
+domain: required
+questions:
+  - name: GAMI_VERSION
+    label:
+      en: GAMI_VERSION
+      fr: GAMI_VERSION
+    default: 1.3.2
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: BETTER_AUTH_SECRET
+    base64: 48
+  - name: ENCRYPTION_MASTER_KEY
+    base64: 48
+  - name: PLATFORM_BOOTSTRAP_SECRET
+    base64: 48
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 32
+access:
+  - name: BETTER_AUTH_SECRET
+    value: ${BETTER_AUTH_SECRET}
+    secret: true
+  - name: ENCRYPTION_MASTER_KEY
+    value: ${ENCRYPTION_MASTER_KEY}
+    secret: true
+  - name: PLATFORM_BOOTSTRAP_SECRET
+    value: ${PLATFORM_BOOTSTRAP_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+env:
+  PUBLIC_URL: ${URL}

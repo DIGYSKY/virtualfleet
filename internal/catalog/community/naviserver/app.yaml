@@ -1,0 +1,58 @@
+title: NaviServer
+summary:
+  en: A lightweight Minecraft server manager with a web interface, CLI, automatic JVM management, monitoring, and support for Vanilla, Paper, Fabric, Forge, and NeoForge.
+category: tools
+website: https://github.com/andre-carbajal/NaviServer
+logo: naviserver.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/naviserver
+images:
+  - ghcr.io/andre-carbajal/naviserver:2.4.5
+volumes:
+  - naviserver-data
+lines:
+  - name: "1"
+    version: 2.4.5
+service: naviserver
+port: 23008
+domain: optional
+questions:
+  - name: CURSEFORGE_API_KEY
+    label:
+      en: CURSEFORGE_API_KEY
+      fr: CURSEFORGE_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NAVISERVER_ALLOWED_ORIGINS
+    label:
+      en: NAVISERVER_ALLOWED_ORIGINS
+      fr: NAVISERVER_ALLOWED_ORIGINS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NAVISERVER_HOST
+    label:
+      en: NAVISERVER_HOST
+      fr: NAVISERVER_HOST
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NAVISERVER_PORT
+    label:
+      en: NAVISERVER_PORT
+      fr: NAVISERVER_PORT
+    default: "23008"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: NAVISERVER_CLI_TOKEN
+    length: 64
+  - name: NAVISERVER_SECRET_KEY
+    length: 64
+access:
+  - name: NAVISERVER_CLI_TOKEN
+    value: ${NAVISERVER_CLI_TOKEN}
+    secret: true
+  - name: NAVISERVER_SECRET_KEY
+    value: ${NAVISERVER_SECRET_KEY}
+    secret: true

@@ -1,0 +1,127 @@
+title: Feedbacks
+summary:
+  en: Self-hosted website feedback, browser evidence and MCP handoff for coding assistants.
+category: development
+website: https://feedbacks.softinator.ai
+logo: feedbacks.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/feedbacks
+images:
+  - alpine:3.22
+  - chrislusf/seaweedfs:4.48
+  - postgres:17-bookworm
+  - softinator/feedbacks@sha256:f7d759e671b48906a4aa5deff92b4644a73a6a4239f32b4cebba5cfcef8cc97b
+volumes:
+  - feedbacks-postgres
+  - feedbacks-s3
+  - feedbacks-s3-config
+lines:
+  - name: "1"
+    version: f7d759e671b4
+service: feedbacks
+port: 3000
+domain: required
+questions:
+  - name: TRUST_PROXY_HOPS
+    label:
+      en: TRUST_PROXY_HOPS
+      fr: TRUST_PROXY_HOPS
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DATABASE_POOL_MAX
+    label:
+      en: DATABASE_POOL_MAX
+      fr: DATABASE_POOL_MAX
+    default: "10"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: GITHUB_APPS_JSON
+    label:
+      en: GITHUB_APPS_JSON
+      fr: GITHUB_APPS_JSON
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GITHUB_APP_ID
+    label:
+      en: GITHUB_APP_ID
+      fr: GITHUB_APP_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GITHUB_APP_PRIVATE_KEY_BASE64
+    label:
+      en: GITHUB_APP_PRIVATE_KEY_BASE64
+      fr: GITHUB_APP_PRIVATE_KEY_BASE64
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GITHUB_APP_SLUG
+    label:
+      en: GITHUB_APP_SLUG
+      fr: GITHUB_APP_SLUG
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_BUCKET
+    label:
+      en: S3_BUCKET
+      fr: S3_BUCKET
+    default: feedbacks
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_ENDPOINT
+    label:
+      en: S3_ENDPOINT
+      fr: S3_ENDPOINT
+    default: https://s3:8333
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_REGION
+    label:
+      en: S3_REGION
+      fr: S3_REGION
+    default: us-east-1
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TURNSTILE_SECRET_KEY
+    label:
+      en: TURNSTILE_SECRET_KEY
+      fr: TURNSTILE_SECRET_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TURNSTILE_SITE_KEY
+    label:
+      en: TURNSTILE_SITE_KEY
+      fr: TURNSTILE_SITE_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ORGANIZATION_ID
+    uuid: true
+  - name: POSTGRES_PASSWORD
+    hex: 32
+  - name: S3_ACCESS_KEY
+    hex: 10
+  - name: S3_SECRET_KEY
+    hex: 20
+access:
+  - name: ORGANIZATION_ID
+    value: ${ORGANIZATION_ID}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: S3_ACCESS_KEY
+    value: ${S3_ACCESS_KEY}
+    secret: true
+  - name: S3_SECRET_KEY
+    value: ${S3_SECRET_KEY}
+    secret: true
+env:
+  APP_ORIGIN: ${URL}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}

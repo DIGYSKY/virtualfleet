@@ -1,0 +1,71 @@
+title: LLDAP
+summary:
+  en: LLDAP is a lightweight LDAP server for authentication - a simpler alternative to OpenLDAP and Active Directory with a clean web UI for managing users and groups.
+category: security
+website: https://github.com/lldap/lldap
+logo: lldap.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/lldap
+images:
+  - lldap/lldap:v0.6.4-debian
+volumes:
+  - lldap-data
+lines:
+  - name: "1"
+    version: v0.6.4-debian
+service: lldap
+port: 17170
+domain: optional
+questions:
+  - name: LLDAP_DATABASE_URL
+    label:
+      en: LLDAP_DATABASE_URL
+      fr: LLDAP_DATABASE_URL
+    default: sqlite:///data/lldap.db?mode=rwc
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: LLDAP_JWT_SECRET
+    label:
+      en: LLDAP_JWT_SECRET
+      fr: LLDAP_JWT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LLDAP_LDAP_BASE_DN
+    label:
+      en: LLDAP_LDAP_BASE_DN
+      fr: LLDAP_LDAP_BASE_DN
+    default: dc=example,dc=com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LLDAP_LDAP_USER_DN
+    label:
+      en: LLDAP_LDAP_USER_DN
+      fr: LLDAP_LDAP_USER_DN
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: LLDAP_LDAP_USER_EMAIL
+    label:
+      en: LLDAP_LDAP_USER_EMAIL
+      fr: LLDAP_LDAP_USER_EMAIL
+    default: admin@example.com
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: KEY_SEED
+    length: 32
+  - name: ADMIN_PASSWORD
+    length: 24
+access:
+  - name: KEY_SEED
+    value: ${KEY_SEED}
+    secret: true
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  LLDAP_KEY_SEED: ${KEY_SEED}
+  LLDAP_LDAP_USER_PASS: ${ADMIN_PASSWORD}

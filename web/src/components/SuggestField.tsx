@@ -1,10 +1,11 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import clsx from "clsx";
 import type { Ref } from "react";
+import { AppLogo } from "./AppLogo";
 import { type Common, control, Wrap } from "./Field";
 import { Tag } from "./State";
 
-export type Suggestion = { value: string; label: string; note?: string; tag?: string };
+export type Suggestion = { value: string; label: string; note?: string; tag?: string; logo?: string };
 
 export type SuggestFieldProps = Common & {
   value: string;
@@ -65,13 +66,16 @@ export function SuggestField({
                   <Autocomplete.Item
                     key={item.value}
                     value={item}
-                    className="flex cursor-default flex-col px-3 py-1.75 outline-none data-highlighted:bg-accent-soft"
+                    className="flex cursor-default items-center gap-2.5 px-3 py-1.75 outline-none data-highlighted:bg-accent-soft"
                   >
-                    <span className="flex items-baseline gap-2">
-                      <span className="min-w-0 break-all font-medium">{item.label}</span>
-                      {item.tag && <Tag>{item.tag}</Tag>}
+                    {item.logo && <AppLogo file={item.logo} title={item.label} size="sm" />}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 break-all font-medium">{item.label}</span>
+                        {item.tag && <Tag>{item.tag}</Tag>}
+                      </span>
+                      {item.note && <span className="line-clamp-1 text-muted text-sm">{item.note}</span>}
                     </span>
-                    {item.note && <span className="line-clamp-1 text-muted text-sm">{item.note}</span>}
                   </Autocomplete.Item>
                 )}
               </Autocomplete.List>

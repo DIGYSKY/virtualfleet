@@ -1,0 +1,39 @@
+title: Miniflux
+summary:
+  en: Miniflux is a minimalist and opinionated feed reader for self-hosted RSS and Atom subscriptions.
+category: tools
+website: https://miniflux.app/
+logo: miniflux.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/miniflux
+images:
+  - miniflux/miniflux:2.2.19
+  - postgres:18-alpine
+volumes:
+  - miniflux-db
+lines:
+  - name: "1"
+    version: 2.2.19
+service: miniflux
+port: 8080
+domain: required
+questions:
+  - name: ADMIN_USERNAME
+    label:
+      en: ADMIN_USERNAME
+      fr: ADMIN_USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

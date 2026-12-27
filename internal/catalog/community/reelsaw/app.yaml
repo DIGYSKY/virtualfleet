@@ -1,0 +1,90 @@
+title: Reelsaw
+summary:
+  en: 'Reelsaw is a self-hosted, AI-powered video clipper: paste a YouTube link or upload a video and it transcribes it, asks a language model for the most clippable moments, reframes the speaker into verti…'
+category: ai
+website: https://reelsaw.com
+logo: reelsaw.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/reelsaw
+images:
+  - ghcr.io/osbytes/reelsaw:0.18.2
+  - postgres:17-alpine
+volumes:
+  - data
+  - pgdata
+lines:
+  - name: "1"
+    version: 0.18.2
+service: reelsaw
+port: 3000
+domain: required
+questions:
+  - name: AI_MODEL
+    label:
+      en: AI_MODEL
+      fr: AI_MODEL
+    default: openai:gpt-4o-mini
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ANTHROPIC_API_KEY
+    label:
+      en: ANTHROPIC_API_KEY
+      fr: ANTHROPIC_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DEEPGRAM_API_KEY
+    label:
+      en: DEEPGRAM_API_KEY
+      fr: DEEPGRAM_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GOOGLE_GENERATIVE_AI_API_KEY
+    label:
+      en: GOOGLE_GENERATIVE_AI_API_KEY
+      fr: GOOGLE_GENERATIVE_AI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GROQ_API_KEY
+    label:
+      en: GROQ_API_KEY
+      fr: GROQ_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENAI_API_KEY
+    label:
+      en: OPENAI_API_KEY
+      fr: OPENAI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SIGNUP_MODE
+    label:
+      en: SIGNUP_MODE
+      fr: SIGNUP_MODE
+    default: open
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TRANSCRIPTION_MODEL
+    label:
+      en: TRANSCRIPTION_MODEL
+      fr: TRANSCRIPTION_MODEL
+    default: openai:whisper-1
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: BETTER_AUTH_SECRET
+    base64: 48
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: BETTER_AUTH_SECRET
+    value: ${BETTER_AUTH_SECRET}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}

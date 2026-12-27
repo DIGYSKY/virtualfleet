@@ -1,0 +1,25 @@
+services:
+  commento:
+    image: registry.gitlab.com/commento/commento:v1.8.0
+    expose:
+      - "8080"
+    environment:
+      - COMMENTO_ORIGIN=${COMMENTO_ORIGIN}
+      - COMMENTO_POSTGRES=${COMMENTO_POSTGRES}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:11
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  postgres-data:

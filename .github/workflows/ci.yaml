@@ -38,6 +38,9 @@ jobs:
       # The tests open the ports 80 and 443, and the runner is not root.
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
       - run: make test
+      # Names what holds a port that the tests wanted.
+      - if: failure()
+        run: sudo ss -ltnp
       - run: make build-all
       - run: make notices
 

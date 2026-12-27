@@ -1,0 +1,16 @@
+title: Next Image Transformation
+summary:
+  en: Next Image Transformation is an open-source, self-hostable image optimization service — a drop-in replacement for Vercel's Next.js Image Optimization.
+category: tools
+website: https://images.coollabs.io/
+logo: next-image-transformation.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/next-image-transformation
+images:
+  - darthsim/imgproxy:v3.31.4
+  - ghcr.io/coollabsio/next-image-transformation:0.0.3
+lines:
+  - name: "1"
+    version: 0.0.3
+service: next-image-transformation
+port: 3000
+domain: optional

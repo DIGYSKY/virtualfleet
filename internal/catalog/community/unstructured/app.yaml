@@ -1,0 +1,15 @@
+title: Unstructured
+summary:
+  en: Unstructured is an open-source ETL tool that converts complex documents (PDF, HTML, Word, Excel, images and 50+ other file types) into clean, structured JSON for language models.
+category: ai
+website: https://unstructured.io
+logo: unstructured.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/unstructured
+images:
+  - quay.io/unstructured-io/unstructured-api:0.1.16
+lines:
+  - name: "1"
+    version: 0.1.16
+service: unstructured
+port: 8000
+domain: optional

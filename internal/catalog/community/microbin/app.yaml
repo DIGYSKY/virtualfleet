@@ -1,0 +1,40 @@
+title: MicroBin
+summary:
+  en: MicroBin is a super tiny, feature rich, configurable, self-hosted pastebin web application - share text snippets and files through expiring, optionally password-protected links.
+category: tools
+website: https://microbin.eu/
+logo: microbin.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/microbin
+images:
+  - danielszabo99/microbin:2.1.4
+volumes:
+  - microbin-data
+lines:
+  - name: "1"
+    version: 2.1.4
+service: microbin
+port: 8080
+domain: optional
+questions:
+  - name: MICROBIN_AUTH_PASSWORD
+    label:
+      en: MICROBIN_AUTH_PASSWORD
+      fr: MICROBIN_AUTH_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MICROBIN_AUTH_USERNAME
+    label:
+      en: MICROBIN_AUTH_USERNAME
+      fr: MICROBIN_AUTH_USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: MICROBIN_AUTH_PASSWORD_
+    length: 40
+access:
+  - name: MICROBIN_AUTH_PASSWORD_
+    value: ${MICROBIN_AUTH_PASSWORD_}
+    secret: true

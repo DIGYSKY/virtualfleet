@@ -1,0 +1,25 @@
+title: Martin
+summary:
+  en: Martin is a fast, lightweight tile server from the MapLibre project that generates and serves vector tiles (MVT) from PostGIS databases in real time, with a built-in web UI and catalog of tile source…
+category: tools
+website: https://maplibre.org/martin/
+logo: martin.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/martin
+images:
+  - ghcr.io/maplibre/martin:1.16.1
+  - postgis/postgis:16-3.4-alpine
+volumes:
+  - martin-pgdata
+lines:
+  - name: "1"
+    version: 1.16.1
+service: martin
+port: 3000
+domain: optional
+secrets:
+  - name: PG_PASSWORD
+    length: 32
+access:
+  - name: PG_PASSWORD
+    value: ${PG_PASSWORD}
+    secret: true

@@ -1,0 +1,36 @@
+title: PodFetch
+summary:
+  en: PodFetch is a sleek, self-hosted podcast manager that automatically downloads new episodes, offers a web UI for listening and managing podcasts, and provides a GPodder-compatible sync API for mobile…
+category: media
+website: https://samtv12345.github.io/PodFetch/
+logo: podfetch.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/podfetch
+images:
+  - samuel19982/podfetch:v5.2.2
+volumes:
+  - podfetch-db
+  - podfetch-podcasts
+lines:
+  - name: "1"
+    version: v5.2.2
+service: podfetch
+port: 8000
+domain: optional
+questions:
+  - name: USERNAME
+    label:
+      en: USERNAME
+      fr: USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  PASSWORD: ${ADMIN_PASSWORD}

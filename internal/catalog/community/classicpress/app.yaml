@@ -1,0 +1,36 @@
+title: ClassicPress
+summary:
+  en: ClassicPress is a community-led open source content management system for creators.
+category: web
+website: https://www.classicpress.net/
+logo: classicpress.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/classicpress
+images:
+  - classicpress/classicpress:php8.3-apache
+  - mariadb:10.6
+volumes:
+  - db-data
+  - wordpress-data
+lines:
+  - name: "1"
+    version: php8.3-apache
+service: classicpress
+port: 80
+domain: optional
+questions:
+  - name: DB_PASSWORD
+    label:
+      en: DB_PASSWORD
+      fr: DB_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_ROOT_PASSWORD
+    label:
+      en: DB_ROOT_PASSWORD
+      fr: DB_ROOT_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true

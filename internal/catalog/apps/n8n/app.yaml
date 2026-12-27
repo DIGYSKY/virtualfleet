@@ -1,0 +1,20 @@
+title: n8n
+summary:
+  en: Links services and AI models in workflows, without much code.
+  fr: Relie des services et des modèles d'IA dans des automatisations, presque sans code.
+category: automation
+website: https://n8n.io
+license: Sustainable Use License
+logo: n8n.svg
+lines:
+  - { name: "3", version: "3.7.6" }
+service: n8n
+port: 5678
+domain: required
+https: true
+secrets:
+  - name: DB_PASSWORD
+  - { name: ENCRYPTION_KEY, hex: 32 }
+note:
+  en: "Open it at once: the first person to come creates the administrator. Its license limits some commercial uses, such as selling it as a service."
+  fr: "Ouvrez-le tout de suite : la première personne qui arrive crée le compte administrateur. Sa licence limite certains usages commerciaux, comme le vendre en tant que service."

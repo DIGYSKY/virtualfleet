@@ -1,0 +1,17 @@
+title: OpenFamily
+summary:
+  en: Self-hosted family organizer with shared calendars, chores, shopping lists, recipes, meal planning, pantry and household budget.
+category: tools
+website: https://openfamily.fr/
+logo: openfamily.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openfamily
+images:
+  - ghcr.io/nexaflowfrance/openfamily:2.2.0
+volumes:
+  - openfamily-data
+lines:
+  - name: "1"
+    version: 2.2.0
+service: openfamily
+port: 3000
+domain: optional

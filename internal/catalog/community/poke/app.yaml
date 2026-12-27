@@ -1,0 +1,15 @@
+title: Poke
+summary:
+  en: Poke is an open-source, self-hosted alternative to YouTube.
+category: media
+website: https://poketube.fun/
+logo: poke.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/poke
+images:
+  - codeberg.org/poketube/poke:amd64
+lines:
+  - name: "1"
+    version: amd64
+service: poke
+port: 6003
+domain: optional

@@ -1,0 +1,15 @@
+title: Thanos
+summary:
+  en: Highly available Prometheus setup with long-term storage and a global query view.
+category: monitoring
+website: https://thanos.io
+logo: thanos.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/thanos
+images:
+  - quay.io/thanos/thanos:v0.42.5
+lines:
+  - name: "1"
+    version: v0.42.5
+service: thanos
+port: 10902
+domain: optional

@@ -1,0 +1,118 @@
+title: Firefly III
+summary:
+  en: Firefly III is a personal finance manager for tracking budgets and expenses.
+category: business
+website: https://www.firefly-iii.org/
+logo: firefly-iii.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/firefly-iii
+images:
+  - alpine:3.22
+  - fireflyiii/core:version-6.6.3
+  - mariadb:11.8
+volumes:
+  - firefly-iii-db
+  - firefly-iii-upload
+lines:
+  - name: "1"
+    version: version-6.6.3
+service: firefly-iii
+port: 8080
+domain: required
+questions:
+  - name: DB_DATABASE
+    label:
+      en: DB_DATABASE
+      fr: DB_DATABASE
+    default: firefly
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_USERNAME
+    label:
+      en: DB_USERNAME
+      fr: DB_USERNAME
+    default: firefly
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DEFAULT_LANGUAGE
+    label:
+      en: DEFAULT_LANGUAGE
+      fr: DEFAULT_LANGUAGE
+    default: en_US
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DEFAULT_LOCALE
+    label:
+      en: DEFAULT_LOCALE
+      fr: DEFAULT_LOCALE
+    default: equal
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MYSQL_DATABASE
+    label:
+      en: MYSQL_DATABASE
+      fr: MYSQL_DATABASE
+    default: firefly
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MYSQL_RANDOM_ROOT_PASSWORD
+    label:
+      en: MYSQL_RANDOM_ROOT_PASSWORD
+      fr: MYSQL_RANDOM_ROOT_PASSWORD
+    default: "yes"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MYSQL_USER
+    label:
+      en: MYSQL_USER
+      fr: MYSQL_USER
+    default: firefly
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SITE_OWNER
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: TRUSTED_PROXIES
+    label:
+      en: TRUSTED_PROXIES
+      fr: TRUSTED_PROXIES
+    default: '**'
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: APP_KEY_
+    base64: 32
+  - name: DB_PASSWORD
+    length: 32
+  - name: CRON_TOKEN
+    hex: 16
+access:
+  - name: APP_KEY_
+    value: ${APP_KEY_}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: CRON_TOKEN
+    value: ${CRON_TOKEN}
+    secret: true
+env:
+  APP_KEY: base64:${APP_KEY_}
+  APP_URL: ${URL}
+  MYSQL_PASSWORD: ${DB_PASSWORD}
+  STATIC_CRON_TOKEN: ${CRON_TOKEN}

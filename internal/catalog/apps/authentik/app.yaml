@@ -1,0 +1,28 @@
+title: Authentik
+summary:
+  en: One account for all your apps, with two-factor authentication.
+  fr: Un seul compte pour toutes vos applications, avec la double authentification.
+category: security
+website: https://goauthentik.io
+license: MIT
+logo: authentik.svg
+lines:
+  - { name: "2026", version: "2026.11.1" }
+service: server
+port: 9000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label: { en: "E-mail of the administrator", fr: "Adresse e-mail de l'administrateur" }
+    pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+"
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+  - name: DB_PASSWORD
+  - { name: SECRET_KEY, hex: 32 }
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: akadmin }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }
+note:
+  en: "It comes with its own database. The first start takes a few minutes."
+  fr: "Il vient avec sa propre base de données. Le premier démarrage prend quelques minutes."

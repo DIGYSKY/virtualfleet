@@ -1,0 +1,33 @@
+title: Linkwarden
+summary:
+  en: Linkwarden is an open-source bookmark manager for saving, organizing, and archiving links.
+category: tools
+website: https://linkwarden.app/
+logo: linkwarden.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/linkwarden
+images:
+  - ghcr.io/linkwarden/linkwarden:v2.9.3
+  - postgres:17-alpine
+volumes:
+  - linkwarden-data
+  - postgres-data
+lines:
+  - name: "1"
+    version: v2.9.3
+service: linkwarden
+port: 3000
+domain: required
+secrets:
+  - name: NEXT_SECRET
+    base64: 32
+  - name: POSTGRES_PASSWORD
+access:
+  - name: NEXT_SECRET
+    value: ${NEXT_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  NEXTAUTH_SECRET: ${NEXT_SECRET}
+  NEXTAUTH_URL: ${URL}/api/v1/auth

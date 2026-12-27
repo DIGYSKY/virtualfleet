@@ -1,0 +1,28 @@
+title: Obscura Browser
+summary:
+  en: Headless browser for AI agents with authenticated remote MCP and Chrome DevTools Protocol endpoints.
+category: ai
+website: https://github.com/h4ckf0r0day/obscura
+logo: obscura.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/obscura
+images:
+  - caddy:2.10.2-alpine
+  - h4ckf0r0day/obscura:0.2.1
+volumes:
+  - obscura-data
+lines:
+  - name: "1"
+    version: 2.10.2-alpine
+service: caddy
+port: 80
+domain: required
+secrets:
+  - name: API_TOKEN
+    length: 48
+access:
+  - name: API_TOKEN
+    value: ${API_TOKEN}
+    secret: true
+env:
+  OBSCURA_API_TOKEN: ${API_TOKEN}
+  OBSCURA_HOST: ${DOMAIN}

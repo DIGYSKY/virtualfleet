@@ -1,0 +1,86 @@
+services:
+  koel:
+    image: phanan/koel:10.0.0
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: koel-mariadb
+      DB_DATABASE: koel
+      DB_USERNAME: koel
+      DB_PASSWORD: ${db_password}
+      APP_KEY: ${app_key}
+      APP_URL: https://${main_domain}
+      FORCE_HTTPS: "true"
+    volumes:
+      - koel-music:/music
+      - koel-images:/var/www/html/storage/app/public/images
+      - koel-search:/var/www/html/storage/search-indexes
+    depends_on:
+      koel-mariadb:
+        condition: service_healthy
+      koel-init:
+        condition: service_completed_successfully
+  koel-init:
+    image: phanan/koel:10.0.0
+    restart: "no"
+    user: www-data
+    entrypoint: ["/bin/sh", "-c", "cd /var/www/html && php artisan koel:init --no-assets --no-scheduler --no-interaction"]
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: koel-mariadb
+      DB_DATABASE: koel
+      DB_USERNAME: koel
+      DB_PASSWORD: ${db_password}
+      APP_KEY: ${app_key}
+      APP_URL: https://${main_domain}
+      FORCE_HTTPS: "true"
+    volumes:
+      - koel-music:/music
+      - koel-images:/var/www/html/storage/app/public/images
+      - koel-search:/var/www/html/storage/search-indexes
+    depends_on:
+      koel-mariadb:
+        condition: service_healthy
+  koel-mariadb:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: koel
+      MARIADB_USER: koel
+      MARIADB_PASSWORD: ${db_password}
+    volumes:
+      - koel-mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  koel-proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    expose:
+      - "8080"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /etc/caddy/Caddyfile <<'EOF'
+        :8080 {
+            reverse_proxy koel:80 {
+                header_up X-Forwarded-Proto https
+                header_up X-Forwarded-Host {host}
+                header_up X-Forwarded-Port 443
+            }
+        }
+        EOF
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    depends_on:
+      koel:
+        condition: service_started
+volumes:
+  koel-music:
+  koel-images:
+  koel-search:
+  koel-mariadb-data:

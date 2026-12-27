@@ -4,7 +4,41 @@ import { quote } from "@/lib/commandLine";
 import { check, newDraft } from "./draft";
 import { isDomain, type LinkDraft, linkWord, namesOf } from "./projects";
 
-export const categories = ["database", "storage", "tools", "security"] as const;
+export const categories = [
+  "database",
+  "storage",
+  "tools",
+  "security",
+  "web",
+  "media",
+  "analytics",
+  "monitoring",
+  "automation",
+  "ai",
+  "communication",
+  "business",
+  "development",
+] as const;
+
+export type Category = (typeof categories)[number];
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The apps of one part of the catalog that have all the words. */
+export function findApps(
+  apps: readonly CatalogApp[],
+  { community, category, text }: { community: boolean; category: Category | "all"; text: string },
+) {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  return apps.filter((a) => {
+    if (!!a.community !== community || (category !== "all" && a.category !== category)) return false;
+    const about = plain(`${a.title} ${a.name} ${a.summary.fr} ${a.summary.en}`);
+    return words.every((word) => about.includes(word));
+  });
+}
+
+/** The name that an app gets from its template: community/ghost gives ghost. */
+export const shortName = (template: string) => template.replace(/^.*\//, "").replace(/[^a-z0-9-]/g, "-");
 
 export type InstallDraft = {
   template: string;
@@ -49,7 +83,8 @@ export function checkInstall(
   const domain = d.domain.trim();
   if (a.domain === "required" && !domain) wrong.domain = t.catalog.needsDomain(a.title);
   else if (domain && !isDomain(domain)) wrong.domain = t.apps.badDomain;
-  for (const q of a.questions) if (!d.answers[q.name]?.trim()) wrong[`answer.${q.name}`] = t.catalog.missing;
+  for (const q of a.questions)
+    if (!q.optional && !d.answers[q.name]?.trim()) wrong[`answer.${q.name}`] = t.catalog.missing;
   return wrong;
 }
 

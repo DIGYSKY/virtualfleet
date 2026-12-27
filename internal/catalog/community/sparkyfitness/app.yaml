@@ -1,0 +1,49 @@
+title: SparkyFitness
+summary:
+  en: 'SparkyFitness is a self-hosted fitness and nutrition tracker: log food, exercise, body measurements and water, set goals, and view reports and trends — a privacy-respecting alternative to MyFitnessPa…'
+category: tools
+website: https://github.com/CodeWithCJ/SparkyFitness
+logo: sparkyfitness.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sparkyfitness
+images:
+  - codewithcj/sparkyfitness:v1.12.1
+  - codewithcj/sparkyfitness_server:v1.12.1
+  - postgres:18-alpine
+volumes:
+  - backup
+  - pgdata
+  - uploads
+lines:
+  - name: "1"
+    version: v1.12.1
+service: sparkyfitness
+port: 80
+domain: required
+secrets:
+  - name: AUTH_SECRET
+    base64: 64
+  - name: ENCRYPTION_KEY
+    hex: 32
+  - name: APP_DB_PASSWORD
+    length: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: APP_DB_PASSWORD
+    value: ${APP_DB_PASSWORD}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}
+  SPARKY_FITNESS_API_ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  SPARKY_FITNESS_APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+  SPARKY_FITNESS_DB_PASSWORD: ${POSTGRES_PASSWORD}

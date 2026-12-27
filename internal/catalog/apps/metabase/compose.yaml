@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: metabase
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["db:/var/lib/postgresql"]
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 1g
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "metabase"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+
+  metabase:
+    image: metabase/metabase:v${VERSION}
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${DB_PASSWORD}
+      MB_ENCRYPTION_SECRET_KEY: ${ENCRYPTION_KEY}
+      MB_SITE_URL: ${URL}
+      MB_ANON_TRACKING_ENABLED: "false"
+    depends_on:
+      db: { condition: service_healthy }
+    cpus: 2
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 5m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  db:

@@ -1,0 +1,17 @@
+title: Termix
+summary:
+  en: Termix is a self-hosted, plugin-based server management platform — SSH terminal, tunneling, file management and host monitoring for all your servers, right from the browser.
+category: development
+website: https://termix.site/
+logo: termix.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/termix
+images:
+  - ghcr.io/termix-ssh/termix:26.11.1
+volumes:
+  - termix-data
+lines:
+  - name: "1"
+    version: 26.11.1
+service: termix
+port: 8080
+domain: optional

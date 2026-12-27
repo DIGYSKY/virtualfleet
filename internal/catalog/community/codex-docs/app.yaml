@@ -1,0 +1,51 @@
+title: CodeX Docs
+summary:
+  en: CodeX is a comprehensive platform that brings together passionate engineers, designers, and specialists to create high-quality open-source projects.
+category: development
+website: https://codex.so
+logo: codex-docs.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/codex-docs
+images:
+  - ghcr.io/codex-team/codex.docs:v2.2
+  - mongo:4
+volumes:
+  - db
+  - mongo-data
+  - uploads
+lines:
+  - name: "1"
+    version: v2.2
+service: codex
+port: 3000
+domain: optional
+questions:
+  - name: MONGO_USERNAME
+    label:
+      en: MONGO_USERNAME
+      fr: MONGO_USERNAME
+    default: mongo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: AUTH_PASSWORD
+    label:
+      en: AUTH_PASSWORD
+      fr: AUTH_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AUTH_SECRET
+    label:
+      en: AUTH_SECRET
+      fr: AUTH_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MONGO_PASSWORD
+    label:
+      en: MONGO_PASSWORD
+      fr: MONGO_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true

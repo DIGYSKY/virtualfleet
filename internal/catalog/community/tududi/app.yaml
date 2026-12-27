@@ -1,0 +1,42 @@
+title: Tududi
+summary:
+  en: A self-hosted task manager with boards, lists and team collaboration.
+category: tools
+website: https://tududi.com
+logo: tududi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/tududi
+images:
+  - chrisvel/tududi:2.1.7
+  - postgres:16-alpine
+volumes:
+  - tududi-backups
+  - tududi-postgres
+  - tududi-uploads
+lines:
+  - name: "1"
+    version: 2.1.7
+service: tududi
+port: 3002
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 16
+  - name: SESSION_SECRET
+    base64: 64
+  - name: USER_PASSWORD
+    length: 16
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: SESSION_SECRET
+    value: ${SESSION_SECRET}
+    secret: true
+  - name: USER_PASSWORD
+    value: ${USER_PASSWORD}
+    secret: true
+env:
+  app_url: ${URL}
+  db_password: ${DB_PASSWORD}
+  session_secret: ${SESSION_SECRET}
+  user_password: ${USER_PASSWORD}

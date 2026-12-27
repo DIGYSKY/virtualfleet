@@ -1,0 +1,17 @@
+title: Gotify
+summary:
+  en: Gotify is a simple server for sending and receiving self-hosted push notifications.
+category: tools
+website: https://gotify.net/
+logo: gotify.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gotify
+images:
+  - gotify/server:2.9.1
+volumes:
+  - gotify_data
+lines:
+  - name: "1"
+    version: 2.9.1
+service: gotify
+port: 80
+domain: optional

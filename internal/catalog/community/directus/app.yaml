@@ -1,0 +1,71 @@
+title: Directus
+summary:
+  en: Directus is an open-source headless CMS that adds an API and admin app to your SQL database.
+category: web
+website: https://directus.io/
+logo: directus.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/directus
+images:
+  - directus/directus:12.1.1
+  - postgis/postgis:13-master
+  - redis:6
+volumes:
+  - directus_database
+  - directus_extensions
+  - directus_uploads
+lines:
+  - name: "1"
+    version: 12.1.1
+service: directus
+port: 8055
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: DB_NAME
+    label:
+      en: DB_NAME
+      fr: DB_NAME
+    default: directus
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_USER
+    label:
+      en: DB_USER
+      fr: DB_USER
+    default: directus
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: LICENSE_KEY
+    label:
+      en: LICENSE_KEY
+      fr: LICENSE_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+  - name: DB_PASSWORD
+    length: 32
+  - name: DIRECTUS_SECRET
+    base64: 64
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DIRECTUS_SECRET
+    value: ${DIRECTUS_SECRET}
+    secret: true
+env:
+  PUBLIC_URL: ${URL}

@@ -1,0 +1,25 @@
+title: SuperTokens with MySQL
+summary:
+  en: SuperTokens is an open-source authentication core - sign-up, sign-in, sessions, password reset and MFA - that your own backend talks to over HTTP.
+category: security
+website: https://supertokens.com
+logo: supertokens-mysql.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/supertokens-mysql
+images:
+  - mysql:8.4
+  - supertokens/supertokens-mysql:10.1.4
+volumes:
+  - supertokens-mysql-data
+lines:
+  - name: "1"
+    version: 10.1.4
+service: supertokens-mysql
+port: 3567
+domain: optional
+secrets:
+  - name: MYSQL_ROOT_PASSWORD
+    length: 32
+access:
+  - name: MYSQL_ROOT_PASSWORD
+    value: ${MYSQL_ROOT_PASSWORD}
+    secret: true

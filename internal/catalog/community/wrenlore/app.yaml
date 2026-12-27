@@ -1,0 +1,35 @@
+title: WrenLore
+summary:
+  en: A self-hosted team wiki for people and AI agents with real-time editing, SAML and a built-in MCP server.
+category: ai
+website: https://wrenlore.com/
+logo: wrenlore.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/wrenlore
+images:
+  - ghcr.io/wrenlore/wrenlore:0.2.0
+  - pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+  - redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+volumes:
+  - wrenlore-postgres
+  - wrenlore-redis
+  - wrenlore-storage
+lines:
+  - name: "1"
+    version: 0.2.0
+service: wrenlore
+port: 3000
+domain: required
+secrets:
+  - name: APP_SECRET
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    hex: 24
+access:
+  - name: APP_SECRET
+    value: ${APP_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}

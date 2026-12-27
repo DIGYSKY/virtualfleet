@@ -1,0 +1,17 @@
+title: OpenBao
+summary:
+  en: OpenBao is an open-source, community-driven fork of HashiCorp Vault under the Linux Foundation for managing secrets, encryption keys and certificates.
+category: security
+website: https://openbao.org/
+logo: openbao.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openbao
+images:
+  - openbao/openbao:2.7.2
+volumes:
+  - openbao-data
+lines:
+  - name: "1"
+    version: 2.7.2
+service: openbao
+port: 8200
+domain: required

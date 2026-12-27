@@ -1,0 +1,43 @@
+services:
+  web:
+    image: odoo:17.0
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=${PASSWORD}
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+      - config:/etc/odoo
+      - addons:/mnt/extra-addons
+    configs:
+      - source: config-odoo-conf
+        target: /etc/odoo/odoo.conf
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=odoo
+      - POSTGRES_PASSWORD=${PASSWORD}
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  odoo-web-data:
+  odoo-db-data:
+  config: {}
+  addons: {}
+configs:
+  config-odoo-conf:
+    content: |
+      [options]
+      addons_path = /mnt/extra-addons
+      data_dir = /var/lib/odoo
+      proxy_mode = True

@@ -1,0 +1,31 @@
+title: MyLinks
+summary:
+  en: Self-hostable bookmark manager to organize, search and share your favorite links.
+category: tools
+website: https://www.mylinks.app
+logo: my-links.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/my-links
+images:
+  - postgres:18-alpine
+  - sonny93/my-links:5.3.0
+volumes:
+  - postgres-data
+lines:
+  - name: "1"
+    version: 5.3.0
+service: my-links
+port: 3333
+domain: required
+secrets:
+  - name: APP_KEY
+    base64: 32
+  - name: DB_PASSWORD
+access:
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}

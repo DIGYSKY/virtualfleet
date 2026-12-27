@@ -1,0 +1,26 @@
+title: Jean
+summary:
+  en: 'Jean is an open-source AI coding-agent manager by CoolLabs: a desktop and server app to run, orchestrate and chat with multiple AI coding backends (Claude Code, Codex and others) across your projects…'
+category: ai
+website: https://jean.build
+logo: jean.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/jean
+images:
+  - ghcr.io/coollabsio/jean-server:v1.0.20
+volumes:
+  - jean-data
+lines:
+  - name: "1"
+    version: v1.0.20
+service: jean
+port: 3456
+domain: required
+secrets:
+  - name: JEAN_TOKEN
+    length: 48
+access:
+  - name: JEAN_TOKEN
+    value: ${JEAN_TOKEN}
+    secret: true
+env:
+  APP_URL: ${URL}

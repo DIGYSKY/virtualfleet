@@ -1,0 +1,32 @@
+title: DbGate
+summary:
+  en: DbGate is a modern web-based database manager for MySQL, PostgreSQL, SQL Server, MongoDB, Redis, SQLite and more — browse data, run queries, import and export, all from one interface.
+category: database
+website: https://www.dbgate.io
+logo: dbgate.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dbgate
+images:
+  - dbgate/dbgate:7.3.6
+volumes:
+  - dbgate_data
+lines:
+  - name: "1"
+    version: 7.3.6
+service: dbgate
+port: 3000
+domain: optional
+secrets:
+  - name: DBGATE_LOGIN
+    hex: 4
+    prefix: u
+  - name: DBGATE_PASSWORD
+    length: 32
+access:
+  - name: DBGATE_LOGIN
+    value: ${DBGATE_LOGIN}
+  - name: DBGATE_PASSWORD
+    value: ${DBGATE_PASSWORD}
+    secret: true
+env:
+  LOGIN: ${DBGATE_LOGIN}
+  PASSWORD: ${DBGATE_PASSWORD}

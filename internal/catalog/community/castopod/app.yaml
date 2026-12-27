@@ -1,0 +1,45 @@
+title: Castopod
+summary:
+  en: 'Castopod is a free, open-source podcast hosting platform made for podcasters who want to engage and interact with their audience: publish episodes, follow download analytics, and federate with the Fe…'
+category: media
+website: https://castopod.org
+logo: castopod.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/castopod
+images:
+  - castopod/castopod:1.15.7
+  - mariadb:12.1
+  - redis:8.4-alpine
+volumes:
+  - castopod-cache
+  - castopod-db
+  - castopod-media
+lines:
+  - name: "1"
+    version: 1.15.7
+service: castopod
+port: 8080
+domain: required
+secrets:
+  - name: ANALYTICS_SALT
+    length: 64
+  - name: DB_PASSWORD
+    length: 32
+  - name: DB_ROOT_PASSWORD
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 32
+access:
+  - name: ANALYTICS_SALT
+    value: ${ANALYTICS_SALT}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DB_ROOT_PASSWORD
+    value: ${DB_ROOT_PASSWORD}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+env:
+  CP_BASEURL: ${URL}

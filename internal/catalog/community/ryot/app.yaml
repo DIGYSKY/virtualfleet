@@ -1,0 +1,29 @@
+title: Ryot
+summary:
+  en: A self-hosted platform for tracking various media types including movies, TV shows, video games, books, audiobooks, and more.
+category: media
+website: https://ryot.io/
+logo: ryot.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ryot
+images:
+  - ignisda/ryot:v7.10
+  - postgres:16-alpine
+volumes:
+  - ryot-postgres-data
+lines:
+  - name: "1"
+    version: v7.10
+service: ryot-app
+port: 8000
+domain: optional
+secrets:
+  - name: ADMIN_ACCESS_TOKEN
+    base64: 32
+  - name: POSTGRES_PASSWORD
+access:
+  - name: ADMIN_ACCESS_TOKEN
+    value: ${ADMIN_ACCESS_TOKEN}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

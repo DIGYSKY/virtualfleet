@@ -1,0 +1,18 @@
+title: MotionEye
+summary:
+  en: Web frontend for the motion daemon to view and manage cameras, with motion detection and recording.
+category: media
+website: https://github.com/motioneye-project/motioneye
+logo: motioneye.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/motioneye
+images:
+  - ghcr.io/motioneye-project/motioneye:0.44.0
+volumes:
+  - motioneye-config
+  - motioneye-media
+lines:
+  - name: "1"
+    version: 0.44.0
+service: motioneye
+port: 8765
+domain: optional

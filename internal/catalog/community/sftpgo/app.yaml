@@ -1,0 +1,18 @@
+title: SFTPGo
+summary:
+  en: SFTPGo is a full-featured and highly configurable SFTP, HTTP/S, FTP/S, and WebDAV server.
+category: storage
+website: https://sftpgo.com/
+logo: sftpgo.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sftpgo
+images:
+  - drakkan/sftpgo:v2.7.3
+volumes:
+  - sftpgo_data
+  - sftpgo_home
+lines:
+  - name: "1"
+    version: v2.7.3
+service: sftpgo
+port: 8080
+domain: optional

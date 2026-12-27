@@ -1,0 +1,30 @@
+title: Parseable
+summary:
+  en: Fast observability and log analytics platform on object storage
+category: monitoring
+website: https://www.parseable.com/
+logo: parseable.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/parseable
+images:
+  - parseable/parseable:v1.6.0
+volumes:
+  - parseable-data
+  - parseable-staging
+lines:
+  - name: "1"
+    version: v1.6.0
+service: parseable
+port: 8000
+domain: optional
+secrets:
+  - name: PARSEABLE_PASSWORD
+    length: 32
+  - name: PARSEABLE_USERNAME
+    hex: 4
+    prefix: u
+access:
+  - name: PARSEABLE_PASSWORD
+    value: ${PARSEABLE_PASSWORD}
+    secret: true
+  - name: PARSEABLE_USERNAME
+    value: ${PARSEABLE_USERNAME}

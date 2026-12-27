@@ -1,0 +1,19 @@
+title: Label Studio
+summary:
+  en: Label Studio is an open-source data labeling and annotation platform for text, images, audio, video and time-series data, with ML-assisted pre-labeling — the standard tool for building training datas…
+category: ai
+website: https://labelstud.io
+logo: labelstudio.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/labelstudio
+images:
+  - heartexlabs/label-studio:1.23.2
+volumes:
+  - labelstudio-data
+lines:
+  - name: "1"
+    version: 1.23.2
+service: labelstudio
+port: 8080
+domain: required
+env:
+  APP_URL: ${URL}

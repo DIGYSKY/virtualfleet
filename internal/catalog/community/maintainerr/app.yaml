@@ -1,0 +1,17 @@
+title: Maintainerr
+summary:
+  en: Rule-based collection manager that automatically cleans up watched media on Plex, Jellyfin and Emby.
+category: media
+website: https://maintainerr.info
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/maintainerr
+images:
+  - busybox:1.37
+  - ghcr.io/maintainerr/maintainerr:3.34.0
+volumes:
+  - maintainerr-data
+lines:
+  - name: "1"
+    version: 3.34.0
+service: maintainerr
+port: 6246
+domain: optional

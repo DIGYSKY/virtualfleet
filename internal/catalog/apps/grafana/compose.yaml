@@ -1,0 +1,23 @@
+services:
+  grafana:
+    image: grafana/grafana:${VERSION}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: ${URL}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes: ["data:/var/lib/grafana"]
+    cpus: 2
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 2m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:

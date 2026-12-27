@@ -1,0 +1,15 @@
+title: Kroki
+summary:
+  en: Kroki renders diagrams from text for many diagram languages (PlantUML, Graphviz, BlockDiag and more) through a web UI and an HTTP API.
+category: tools
+website: https://kroki.io
+logo: kroki.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kroki
+images:
+  - yuzutech/kroki:0.38.0
+lines:
+  - name: "1"
+    version: 0.38.0
+service: kroki
+port: 8000
+domain: optional

@@ -1,0 +1,24 @@
+title: Jupyter Notebook
+summary:
+  en: Jupyter Notebook (with JupyterLab) from the official Jupyter Docker Stacks base-notebook image - create and share documents with live Python code, equations, visualizations and narrative text, with p…
+category: development
+website: https://jupyter.org
+logo: jupyter-notebook.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/jupyter-notebook
+images:
+  - jupyter/base-notebook:notebook-7.0.6
+volumes:
+  - jupyter-work
+lines:
+  - name: "1"
+    version: notebook-7.0.6
+service: jupyter-notebook
+port: 8888
+domain: optional
+secrets:
+  - name: JUPYTER_TOKEN
+    length: 32
+access:
+  - name: JUPYTER_TOKEN
+    value: ${JUPYTER_TOKEN}
+    secret: true

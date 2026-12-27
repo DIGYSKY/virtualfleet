@@ -1,0 +1,43 @@
+title: Hoarder
+summary:
+  en: Hoarder is an open source "Bookmark Everything" app that uses AI for automatically tagging the content you throw at it.
+category: tools
+website: https://hoarder.app/
+logo: hoarder.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hoarder
+images:
+  - gcr.io/zenika-hub/alpine-chrome:124
+  - getmeili/meilisearch:v1.6
+  - ghcr.io/hoarder-app/hoarder:0.22.0
+volumes:
+  - hoarder-data
+  - meilisearch-data
+lines:
+  - name: "1"
+    version: 0.22.0
+service: web
+port: 3000
+domain: required
+questions:
+  - name: DISABLE_SIGNUPS
+    label:
+      en: DISABLE_SIGNUPS
+      fr: DISABLE_SIGNUPS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: MEILI_MASTER_KEY
+    base64: 32
+  - name: NEXT_SECRET
+    base64: 32
+access:
+  - name: MEILI_MASTER_KEY
+    value: ${MEILI_MASTER_KEY}
+    secret: true
+  - name: NEXT_SECRET
+    value: ${NEXT_SECRET}
+    secret: true
+env:
+  NEXTAUTH_SECRET: ${NEXT_SECRET}
+  NEXTAUTH_URL: ${URL}

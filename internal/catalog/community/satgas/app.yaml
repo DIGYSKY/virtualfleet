@@ -1,0 +1,28 @@
+title: Satgas
+summary:
+  en: Your own AI team, self-hosted.
+category: ai
+website: https://github.com/zeative/satgas
+logo: satgas.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/satgas
+images:
+  - ghcr.io/zeative/satgas:0.1.13
+volumes:
+  - satgas-data
+  - satgas-home
+lines:
+  - name: "1"
+    version: 0.1.13
+service: satgas
+port: 4317
+domain: required
+secrets:
+  - name: SIGN_IN_TOKEN
+    length: 32
+access:
+  - name: SIGN_IN_TOKEN
+    value: ${SIGN_IN_TOKEN}
+    secret: true
+env:
+  SATGAS_PUBLIC_URL: ${URL}
+  SATGAS_TOKEN: ${SIGN_IN_TOKEN}

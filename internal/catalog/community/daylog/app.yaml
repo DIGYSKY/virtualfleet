@@ -1,0 +1,162 @@
+title: daylog
+summary:
+  en: Self-hosted notes and boards with markdown, sharing and real-time collaboration.
+category: tools
+website: https://daylog.artifacts.mx
+logo: daylog.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/daylog
+images:
+  - davidartifacts/daylog:v1.5.0
+  - postgres:16.16-alpine
+  - redis:7.4.12-alpine
+volumes:
+  - daylog-postgres
+  - daylog-redis
+  - daylog-storage
+lines:
+  - name: "1"
+    version: v1.5.0
+service: daylog
+port: 3000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: ADMIN_EMAIL
+      fr: ADMIN_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ADMIN_NAME
+    label:
+      en: ADMIN_NAME
+      fr: ADMIN_NAME
+    default: Admin
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ADMIN_PASSWORD
+    label:
+      en: ADMIN_PASSWORD
+      fr: ADMIN_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: daylog
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: daylog
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: S3_ACCESS_KEY_ID
+    label:
+      en: S3_ACCESS_KEY_ID
+      fr: S3_ACCESS_KEY_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_BUCKET
+    label:
+      en: S3_BUCKET
+      fr: S3_BUCKET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_ENDPOINT
+    label:
+      en: S3_ENDPOINT
+      fr: S3_ENDPOINT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_REGION
+    label:
+      en: S3_REGION
+      fr: S3_REGION
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: S3_SECRET_ACCESS_KEY
+    label:
+      en: S3_SECRET_ACCESS_KEY
+      fr: S3_SECRET_ACCESS_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOW_SPONSOR_FOOTER
+    label:
+      en: SHOW_SPONSOR_FOOTER
+      fr: SHOW_SPONSOR_FOOTER
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SERVER_HOST
+    label:
+      en: SMTP_SERVER_HOST
+      fr: SMTP_SERVER_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SERVER_PASS
+    label:
+      en: SMTP_SERVER_PASS
+      fr: SMTP_SERVER_PASS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SERVER_PORT
+    label:
+      en: SMTP_SERVER_PORT
+      fr: SMTP_SERVER_PORT
+    default: "587"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SERVER_USER
+    label:
+      en: SMTP_SERVER_USER
+      fr: SMTP_SERVER_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: UNSPLASH_ACCESS_KEY
+    label:
+      en: UNSPLASH_ACCESS_KEY
+      fr: UNSPLASH_ACCESS_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ENCRYPTION_KEY
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    hex: 16
+  - name: REDIS_PASSWORD
+    hex: 16
+  - name: SETUP_TOKEN
+    hex: 24
+access:
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: SETUP_TOKEN
+    value: ${SETUP_TOKEN}
+    secret: true
+env:
+  APP_URL: ${URL}
+  ENCRYPTION_MASTER_KEY: ${ENCRYPTION_KEY}

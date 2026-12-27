@@ -1,0 +1,17 @@
+title: Tessera
+summary:
+  en: Self-hosted file and note sharing that cleans up after itself.
+category: storage
+website: https://github.com/Limatura/tessera
+logo: tessera.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/tessera
+images:
+  - ghcr.io/limatura/tessera:1.0.1
+volumes:
+  - tessera-data
+lines:
+  - name: "1"
+    version: 1.0.1
+service: tessera
+port: 12923
+domain: optional

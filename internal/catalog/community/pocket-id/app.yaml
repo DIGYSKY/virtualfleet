@@ -1,0 +1,34 @@
+title: Pocket ID
+summary:
+  en: Pocket ID is a simple OpenID Connect and OAuth 2.0 provider that lets users authenticate to applications with passkeys.
+category: security
+website: https://pocket-id.org/
+logo: pocket-id.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pocket-id
+images:
+  - pocketid/pocket-id:v2.14.0
+volumes:
+  - pocket-id-data
+lines:
+  - name: "1"
+    version: v2.14.0
+service: pocket-id
+port: 1411
+domain: required
+questions:
+  - name: TRUST_PROXY
+    label:
+      en: TRUST_PROXY
+      fr: TRUST_PROXY
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ENCRYPTION_KEY
+    base64: 32
+access:
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+env:
+  APP_URL: ${URL}

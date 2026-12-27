@@ -1,0 +1,17 @@
+title: OliveTin
+summary:
+  en: OliveTin gives safe and simple access to predefined shell commands from a web interface - run diagnostics, backups and service actions from your phone or browser with one click.
+category: automation
+website: https://olivetin.app/
+logo: olivetin.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/olivetin
+images:
+  - jamesread/olivetin:3000.24.0
+volumes:
+  - olivetin-config
+lines:
+  - name: "1"
+    version: 3000.24.0
+service: olivetin
+port: 1337
+domain: optional

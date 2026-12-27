@@ -1,0 +1,28 @@
+title: Commento
+summary:
+  en: Commento is a comments widget designed to enhance the interaction on your website.
+category: communication
+website: https://commento.io/
+logo: commento.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/commento
+images:
+  - postgres:11
+  - registry.gitlab.com/commento/commento:v1.8.0
+volumes:
+  - postgres-data
+lines:
+  - name: "1"
+    version: v1.8.0
+service: commento
+port: 8080
+domain: required
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 16
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  COMMENTO_ORIGIN: ${URL}
+  COMMENTO_POSTGRES: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable

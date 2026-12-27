@@ -1,0 +1,29 @@
+title: AI Relay
+summary:
+  en: Lightweight personal multi-relay AI API gateway uniting OpenAI (/v1, /v1/responses), Claude (/v1/messages), and Gemini Native (/v1beta) for Claude Code, Codex, and Antigravity with Tier failover, 429…
+category: ai
+website: https://airelay.moyuday.com/demo
+logo: ai-relay.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ai-relay
+images:
+  - ghcr.io/moyufamily/ai-relay:3.3.2
+volumes:
+  - ai-relay-data
+lines:
+  - name: "1"
+    version: 3.3.2
+service: ai-relay
+port: 3000
+domain: required
+secrets:
+  - name: RELAY_ADMIN_KEY
+    length: 32
+  - name: RELAY_API_KEY
+    length: 32
+access:
+  - name: RELAY_ADMIN_KEY
+    value: ${RELAY_ADMIN_KEY}
+    secret: true
+  - name: RELAY_API_KEY
+    value: ${RELAY_API_KEY}
+    secret: true

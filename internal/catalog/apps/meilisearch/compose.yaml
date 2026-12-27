@@ -1,0 +1,23 @@
+services:
+  meilisearch:
+    image: getmeili/meilisearch:v${VERSION}
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MASTER_KEY}
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_EXPERIMENTAL_DUMPLESS_UPGRADE: "true"
+    volumes: ["data:/meili_data"]
+    cpus: 2
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7700/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 1m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:

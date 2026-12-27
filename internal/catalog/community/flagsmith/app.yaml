@@ -1,0 +1,32 @@
+title: Flagsmith
+summary:
+  en: Flagsmith is an open-source feature flagging and remote config service.
+category: tools
+website: https://www.flagsmith.com/
+logo: flagsmith.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/flagsmith
+images:
+  - docker.flagsmith.com/flagsmith/flagsmith:2.177.1
+  - postgres:15.5-alpine
+volumes:
+  - pgdata
+lines:
+  - name: "1"
+    version: 2.177.1
+service: flagsmith
+port: 8000
+domain: required
+secrets:
+  - name: DATABASE_PASSWORD
+    length: 16
+  - name: DJANGO_SECRET_KEY
+    length: 8
+access:
+  - name: DATABASE_PASSWORD
+    value: ${DATABASE_PASSWORD}
+    secret: true
+  - name: DJANGO_SECRET_KEY
+    value: ${DJANGO_SECRET_KEY}
+    secret: true
+env:
+  FLAGSMITH_DOMAIN: ${DOMAIN}

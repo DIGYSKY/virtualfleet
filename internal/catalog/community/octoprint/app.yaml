@@ -1,0 +1,17 @@
+title: OctoPrint
+summary:
+  en: OctoPrint is the web interface for your 3D printer — control and monitor prints remotely, upload G-code, watch progress and webcam feeds, and extend it with plugins, all from the browser.
+category: monitoring
+website: https://octoprint.org
+logo: octoprint.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/octoprint
+images:
+  - octoprint/octoprint:1.11.8
+volumes:
+  - octoprint_data
+lines:
+  - name: "1"
+    version: 1.11.8
+service: octoprint
+port: 5000
+domain: optional

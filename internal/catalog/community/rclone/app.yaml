@@ -1,0 +1,28 @@
+title: Rclone
+summary:
+  en: Sync files to and from cloud storage, with the rclone web GUI for managing remotes and transfers.
+category: storage
+website: https://rclone.org
+logo: rclone.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/rclone
+images:
+  - caddy:2-alpine
+  - rclone/rclone:1.76.0
+volumes:
+  - rclone-cache
+  - rclone-config
+  - rclone-data
+lines:
+  - name: "1"
+    version: 2-alpine
+service: proxy
+port: 8080
+domain: optional
+questions:
+  - name: admin_password
+    label:
+      en: admin_password
+      fr: admin_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

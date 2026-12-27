@@ -1,0 +1,18 @@
+title: Fava
+summary:
+  en: Web interface for Beancount double-entry accounting with charts and reports.
+category: business
+website: https://beancount.github.io/fava/
+logo: fava.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/fava
+images:
+  - busybox:1.37
+  - yegle/fava:v1.30
+volumes:
+  - fava-data
+lines:
+  - name: "1"
+    version: v1.30
+service: fava
+port: 5000
+domain: optional

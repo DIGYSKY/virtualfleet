@@ -1,0 +1,36 @@
+title: LinkAce
+summary:
+  en: A self-hosted bookmark archive with link monitoring and archiving.
+category: tools
+website: https://www.linkace.org
+logo: linkace.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/linkace
+images:
+  - linkace/linkace:v2.6.5
+  - mariadb:11.4
+volumes:
+  - linkace-data
+  - linkace-db
+lines:
+  - name: "1"
+    version: v2.6.5
+service: linkace
+port: 80
+domain: required
+secrets:
+  - name: APP_KEY
+    base64: 32
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  app_key: base64:${APP_KEY}
+  app_url: ${URL}
+  db_password: ${DB_PASSWORD}
+  trusted_hosts: ${DOMAIN}

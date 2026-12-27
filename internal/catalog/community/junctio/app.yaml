@@ -1,0 +1,35 @@
+title: Junctio
+summary:
+  en: Self-hosted MCP gateway that puts stdio, Docker and remote MCP servers behind one endpoint per client, with API key or OAuth downstream auth and upstream tokens refreshed before they expire.
+category: ai
+website: https://junctio.org
+logo: junctio.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/junctio
+images:
+  - ghcr.io/k2so-dev/junctio:0.3.3
+volumes:
+  - junctio-cache
+  - junctio-data
+lines:
+  - name: "1"
+    version: 0.3.3
+service: junctio
+port: 3000
+domain: required
+questions:
+  - name: JUNCTIO_TRUST_PROXY
+    label:
+      en: JUNCTIO_TRUST_PROXY
+      fr: JUNCTIO_TRUST_PROXY
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: JUNCTIO_SECRET
+    hex: 32
+access:
+  - name: JUNCTIO_SECRET
+    value: ${JUNCTIO_SECRET}
+    secret: true
+env:
+  JUNCTIO_BASE_URL: ${URL}

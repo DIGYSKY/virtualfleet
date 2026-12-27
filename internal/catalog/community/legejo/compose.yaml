@@ -1,0 +1,12 @@
+services:
+  legejo:
+    image: slurvdjur/legejo:1.33.0
+    restart: unless-stopped
+    expose:
+      - "3000"
+    env_file:
+      - .env
+    volumes:
+      - legejo-data:/data
+volumes:
+  legejo-data:

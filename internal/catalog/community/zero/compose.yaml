@@ -1,0 +1,35 @@
+services:
+  zero-cache:
+    image: rocicorp/zero:1.12.0
+    restart: unless-stopped
+    environment:
+      ZERO_UPSTREAM_DB: postgres://postgres:${DB_PASSWORD}@upstream-db:5432/zero
+      ZERO_CVR_DB: postgres://postgres:${DB_PASSWORD}@upstream-db:5432/zero
+      ZERO_CHANGE_DB: postgres://postgres:${DB_PASSWORD}@upstream-db:5432/zero
+      ZERO_REPLICA_FILE: /data/replica.db
+      ZERO_ADMIN_PASSWORD: ${ZERO_ADMIN_PASSWORD:?required}
+    volumes:
+      - zero-data:/data
+    expose:
+      - "4848"
+    depends_on:
+      upstream-db:
+        condition: service_healthy
+  upstream-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: postgres -c wal_level=logical
+    environment:
+      POSTGRES_DB: zero
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    volumes:
+      - zero-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  zero-data:
+  zero-pgdata:

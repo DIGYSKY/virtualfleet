@@ -1,0 +1,11 @@
+services:
+  marimo:
+    image: ghcr.io/marimo-team/marimo:0.25.2
+    restart: unless-stopped
+    command: marimo edit --token-password ${MARIMO_TOKEN} --allow-origins ${APP_URL} --host 0.0.0.0 -p 2718
+    volumes:
+      - marimo_data:/app
+    expose:
+      - "2718"
+volumes:
+  marimo_data:

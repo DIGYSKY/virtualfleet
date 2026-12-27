@@ -1,0 +1,141 @@
+title: Bonfire
+summary:
+  en: 'Federated social networking toolkit for communities: customizable digital spaces with ActivityPub federation, flexible boundaries and moderation tools.'
+category: tools
+website: https://bonfirenetworks.org
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bonfire
+images:
+  - bonfirenetworks/bonfire:1.0.5-social-amd64
+  - getmeili/meilisearch:v1.11
+  - postgis/postgis:17-3.5-alpine
+volumes:
+  - bonfire-uploads
+  - db-data
+  - search-data
+lines:
+  - name: "1"
+    version: 1.0.5-social-amd64
+service: bonfire
+port: 4000
+domain: required
+questions:
+  - name: APP_NAME
+    label:
+      en: APP_NAME
+      fr: APP_NAME
+    default: Bonfire
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PUBLIC_PORT
+    label:
+      en: PUBLIC_PORT
+      fr: PUBLIC_PORT
+    default: "80"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: UPLOAD_LIMIT
+    label:
+      en: UPLOAD_LIMIT
+      fr: UPLOAD_LIMIT
+    default: "20"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DB_MIGRATE_INDEXES_CONCURRENTLY
+    label:
+      en: DB_MIGRATE_INDEXES_CONCURRENTLY
+      fr: DB_MIGRATE_INDEXES_CONCURRENTLY
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MAIL_BACKEND
+    label:
+      en: MAIL_BACKEND
+      fr: MAIL_BACKEND
+    default: none
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_DOMAIN
+    label:
+      en: MAIL_DOMAIN
+      fr: MAIL_DOMAIN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_FROM
+    label:
+      en: MAIL_FROM
+      fr: MAIL_FROM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_KEY
+    label:
+      en: MAIL_KEY
+      fr: MAIL_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_PASSWORD
+    label:
+      en: MAIL_PASSWORD
+      fr: MAIL_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_PORT
+    label:
+      en: MAIL_PORT
+      fr: MAIL_PORT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_SERVER
+    label:
+      en: MAIL_SERVER
+      fr: MAIL_SERVER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_USER
+    label:
+      en: MAIL_USER
+      fr: MAIL_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ENCRYPTION_SALT
+    length: 32
+  - name: MEILI_MASTER_KEY
+    length: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: RELEASE_COOKIE
+    length: 32
+  - name: SECRET_KEY_BASE
+    length: 64
+  - name: SIGNING_SALT
+    length: 32
+access:
+  - name: ENCRYPTION_SALT
+    value: ${ENCRYPTION_SALT}
+    secret: true
+  - name: MEILI_MASTER_KEY
+    value: ${MEILI_MASTER_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: RELEASE_COOKIE
+    value: ${RELEASE_COOKIE}
+    secret: true
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+  - name: SIGNING_SALT
+    value: ${SIGNING_SALT}
+    secret: true
+env:
+  BONFIRE_HOSTNAME: ${DOMAIN}

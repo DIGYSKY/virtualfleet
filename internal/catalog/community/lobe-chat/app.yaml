@@ -1,0 +1,22 @@
+title: Lobe Chat
+summary:
+  en: Lobe Chat - an open-source, modern-design AI chat framework.
+category: communication
+website: https://chat-preview.lobehub.com/
+logo: lobe-chat.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/lobe-chat
+images:
+  - lobehub/lobe-chat:v1.26.1
+lines:
+  - name: "1"
+    version: v1.26.1
+service: lobe-chat
+port: 3210
+domain: optional
+secrets:
+  - name: OPENAI_API_KEY
+    length: 32
+access:
+  - name: OPENAI_API_KEY
+    value: ${OPENAI_API_KEY}
+    secret: true

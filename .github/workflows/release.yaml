@@ -35,6 +35,9 @@ jobs:
       # The tests open the ports 80 and 443, and the runner is not root.
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
       - run: make test
+      # Names what holds a port that the tests wanted.
+      - if: failure()
+        run: sudo ss -ltnp
       - run: make deb sbom ARCHITECTURES=amd64
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

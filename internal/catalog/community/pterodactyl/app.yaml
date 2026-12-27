@@ -1,0 +1,83 @@
+title: Pterodactyl
+summary:
+  en: A free, open-source game server management panel.
+category: tools
+website: https://pterodactyl.io
+logo: pterodactyl.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pterodactyl
+images:
+  - ghcr.io/pterodactyl/panel:v2.0.0
+  - mariadb:11.4
+  - redis:7-alpine
+volumes:
+  - pterocerts
+  - pterodb
+  - pterologs
+  - pteronginx
+  - pterovar
+lines:
+  - name: "1"
+    version: v2.0.0
+service: panel
+port: 80
+domain: optional
+questions:
+  - name: CACHE_DRIVER
+    label:
+      en: CACHE_DRIVER
+      fr: CACHE_DRIVER
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DB_HOST
+    label:
+      en: DB_HOST
+      fr: DB_HOST
+    default: database
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_PORT
+    label:
+      en: DB_PORT
+      fr: DB_PORT
+    default: "3306"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: QUEUE_DRIVER
+    label:
+      en: QUEUE_DRIVER
+      fr: QUEUE_DRIVER
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_HOST
+    label:
+      en: REDIS_HOST
+      fr: REDIS_HOST
+    default: cache
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SESSION_DRIVER
+    label:
+      en: SESSION_DRIVER
+      fr: SESSION_DRIVER
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: DB_ROOT_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DB_ROOT_PASSWORD
+    value: ${DB_ROOT_PASSWORD}
+    secret: true
+env:
+  MYSQL_PASSWORD: ${DB_PASSWORD}
+  MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}

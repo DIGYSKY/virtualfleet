@@ -1,0 +1,34 @@
+title: SiteWatcher
+summary:
+  en: Website uptime and response-time monitoring with TLS certificate and domain expiry warnings and public status pages.
+category: monitoring
+website: https://github.com/NikKurkov/sitewatcher
+logo: sitewatcher.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sitewatcher
+images:
+  - ghcr.io/nikkurkov/sitewatcher@sha256:c66f8916f531331b11c732ee389f2d255e68f21707e155e5db76454c54894e8d
+volumes:
+  - sitewatcher-data
+lines:
+  - name: "1"
+    version: c66f8916f531
+service: web
+port: 8080
+domain: required
+questions:
+  - name: SITEWATCHER_WEB_HTTPS
+    label:
+      en: SITEWATCHER_WEB_HTTPS
+      fr: SITEWATCHER_WEB_HTTPS
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SITEWATCHER_WEB_TRUST_PROXY
+    label:
+      en: SITEWATCHER_WEB_TRUST_PROXY
+      fr: SITEWATCHER_WEB_TRUST_PROXY
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  SITEWATCHER_WEB_ALLOWED_HOSTS: ${DOMAIN}

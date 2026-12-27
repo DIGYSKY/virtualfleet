@@ -1,0 +1,25 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:${VERSION}
+    environment:
+      JELLYFIN_PublishedServerUrl: ${URL}
+    volumes:
+      - config:/config
+      - cache:/cache
+      - media:/media
+    cpus: 4
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8096/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 2m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  cache:
+  config:
+  media:

@@ -1,0 +1,35 @@
+title: Moodle
+summary:
+  en: 'Moodle is the world''s most popular open-source learning management system: build courses with activities and resources, quizzes, assignments, grades and certificates for schools, universities and wor…'
+category: tools
+website: https://moodle.org
+logo: moodle.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/moodle
+images:
+  - erseco/alpine-moodle:5.3
+  - postgres:17-alpine
+volumes:
+  - moodledata
+  - moodlehtml
+  - pgdata
+lines:
+  - name: "1"
+    version: "5.3"
+service: moodle
+port: 8080
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: MOODLE_ADMIN_PASSWORD
+    length: 24
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: MOODLE_ADMIN_PASSWORD
+    value: ${MOODLE_ADMIN_PASSWORD}
+    secret: true
+env:
+  MOODLE_ADMIN_PASSWORD: Md1!${MOODLE_ADMIN_PASSWORD}
+  SITE_URL: ${URL}

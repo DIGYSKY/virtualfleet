@@ -1,0 +1,15 @@
+title: Super Productivity
+summary:
+  en: Super Productivity is a free, open-source to-do list, time tracker and daily planner for focused personal work.
+category: tools
+website: https://super-productivity.com
+logo: super-productivity.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/super-productivity
+images:
+  - johannesjo/super-productivity:v20.3.2
+lines:
+  - name: "1"
+    version: v20.3.2
+service: super-productivity
+port: 80
+domain: optional

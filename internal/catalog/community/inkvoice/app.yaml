@@ -1,0 +1,38 @@
+title: Inkvoice
+summary:
+  en: 'Open-source invoicing for freelancers and small teams: invoices, online payments (Stripe & PayPal), expenses, multi-currency and reports.'
+category: business
+website: https://inkvoice.app
+logo: inkvoice.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/inkvoice
+images:
+  - ghcr.io/pigontech/inkvoice:0.3.0
+volumes:
+  - inkvoice-data
+lines:
+  - name: "1"
+    version: 0.3.0
+service: inkvoice
+port: 3000
+domain: optional
+questions:
+  - name: ADMIN_USER
+    label:
+      en: ADMIN_USER
+      fr: ADMIN_USER
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ADMIN_PASS
+    length: 16
+  - name: JWT_SECRET
+    length: 48
+access:
+  - name: ADMIN_PASS
+    value: ${ADMIN_PASS}
+    secret: true
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true

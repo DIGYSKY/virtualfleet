@@ -1,0 +1,49 @@
+title: Kaneo
+summary:
+  en: Kaneo - an open source project management platform focused on simplicity and efficiency.
+category: tools
+website: https://kaneo.app/
+logo: kaneo.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kaneo
+images:
+  - ghcr.io/usekaneo/kaneo:2.35.0
+  - postgres:16-alpine
+volumes:
+  - postgres_data
+lines:
+  - name: "1"
+    version: 2.35.0
+service: kaneo
+port: 5173
+domain: required
+questions:
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: kaneo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: kaneo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: AUTH_SECRET
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  KANEO_CLIENT_URL: ${URL}

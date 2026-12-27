@@ -12,6 +12,7 @@ First public version: one node.
 - Adoption of what already runs, without interrupting it.
 - Entrypoints with load balancing, replicas, automatic scaling and automatic certificates.
 - Apps from a Git repository, from a Docker Compose file or from a catalog, with a preview for each pull request.
+- A catalog in two parts, with logos: apps that are tried with VirtualFleet, and apps of the community that nobody has tried and that get no right on the node.
 - Networks, storage, domains and subdomains, firewall of the virtual machines.
 - Consoles, logs, metrics, alerts and notifications.
 - Backups, restoration and snapshots.

@@ -1,0 +1,48 @@
+title: OpenTodo
+summary:
+  en: Open-source, local-first task manager.
+category: tools
+website: https://open-todo.app
+logo: opentodo.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/opentodo
+images:
+  - ghcr.io/opentodoapp/opentodo:1.20.0
+volumes:
+  - opentodo-data
+lines:
+  - name: "1"
+    version: 1.20.0
+service: opentodo
+port: 8080
+domain: optional
+questions:
+  - name: OPENTODO_ALLOW_SIGNUP
+    label:
+      en: OPENTODO_ALLOW_SIGNUP
+      fr: OPENTODO_ALLOW_SIGNUP
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENTODO_BASE_URL
+    label:
+      en: OPENTODO_BASE_URL
+      fr: OPENTODO_BASE_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENTODO_TRUSTED_PROXIES
+    label:
+      en: OPENTODO_TRUSTED_PROXIES
+      fr: OPENTODO_TRUSTED_PROXIES
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: SETUP_TOKEN
+    length: 32
+access:
+  - name: SETUP_TOKEN
+    value: ${SETUP_TOKEN}
+    secret: true
+env:
+  OPENTODO_SETUP_TOKEN: ${SETUP_TOKEN}

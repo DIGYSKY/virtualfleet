@@ -1,0 +1,210 @@
+title: Seafile
+summary:
+  en: Seafile is an open-source file sync and sharing platform.
+category: storage
+website: https://seafile.com
+logo: seafile.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/seafile
+images:
+  - mariadb:10.11
+  - redis:8.8
+  - seafileltd/sdoc-server:2.0.11
+  - seafileltd/seafile-mc:14.0.9
+volumes:
+  - seadoc-data
+  - seafile-data
+  - seafile-mysql-db
+lines:
+  - name: "1"
+    version: 14.0.9
+service: seafile
+port: 80
+domain: required
+questions:
+  - name: CACHE_PROVIDER
+    label:
+      en: CACHE_PROVIDER
+      fr: CACHE_PROVIDER
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_GO_FILESERVER
+    label:
+      en: ENABLE_GO_FILESERVER
+      fr: ENABLE_GO_FILESERVER
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_SEADOC
+    label:
+      en: ENABLE_SEADOC
+      fr: ENABLE_SEADOC
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_SEAFDAV
+    label:
+      en: ENABLE_SEAFDAV
+      fr: ENABLE_SEAFDAV
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INIT_SEAFILE_ADMIN_EMAIL
+    label:
+      en: INIT_SEAFILE_ADMIN_EMAIL
+      fr: INIT_SEAFILE_ADMIN_EMAIL
+    default: admin@example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_HOST
+    label:
+      en: REDIS_HOST
+      fr: REDIS_HOST
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_PORT
+    label:
+      en: REDIS_PORT
+      fr: REDIS_PORT
+    default: "6379"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEAFDAV_WORKERS
+    label:
+      en: SEAFDAV_WORKERS
+      fr: SEAFDAV_WORKERS
+    default: "5"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEAFILE_MYSQL_DB_HOST
+    label:
+      en: SEAFILE_MYSQL_DB_HOST
+      fr: SEAFILE_MYSQL_DB_HOST
+    default: seafile-db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_MYSQL_DB_USER
+    label:
+      en: SEAFILE_MYSQL_DB_USER
+      fr: SEAFILE_MYSQL_DB_USER
+    default: seafile
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_SERVER_PROTOCOL
+    label:
+      en: SEAFILE_SERVER_PROTOCOL
+      fr: SEAFILE_SERVER_PROTOCOL
+    default: https
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TIME_ZONE
+    label:
+      en: TIME_ZONE
+      fr: TIME_ZONE
+    default: Etc/UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MD_FILE_COUNT_LIMIT
+    label:
+      en: MD_FILE_COUNT_LIMIT
+      fr: MD_FILE_COUNT_LIMIT
+    default: "100000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NON_ROOT
+    label:
+      en: NON_ROOT
+      fr: NON_ROOT
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEADOC_MYSQL_DB_NAME
+    label:
+      en: SEADOC_MYSQL_DB_NAME
+      fr: SEADOC_MYSQL_DB_NAME
+    default: ${SEAFILE_MYSQL_DB_SEAHUB_DB_NAME:-seahub_db}
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_LOG_TO_STDOUT
+    label:
+      en: SEAFILE_LOG_TO_STDOUT
+      fr: SEAFILE_LOG_TO_STDOUT
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEAFILE_MYSQL_DB_CCNET_DB_NAME
+    label:
+      en: SEAFILE_MYSQL_DB_CCNET_DB_NAME
+      fr: SEAFILE_MYSQL_DB_CCNET_DB_NAME
+    default: ccnet_db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_MYSQL_DB_PORT
+    label:
+      en: SEAFILE_MYSQL_DB_PORT
+      fr: SEAFILE_MYSQL_DB_PORT
+    default: "3306"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_MYSQL_DB_SEAFILE_DB_NAME
+    label:
+      en: SEAFILE_MYSQL_DB_SEAFILE_DB_NAME
+      fr: SEAFILE_MYSQL_DB_SEAFILE_DB_NAME
+    default: seafile_db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEAFILE_MYSQL_DB_SEAHUB_DB_NAME
+    label:
+      en: SEAFILE_MYSQL_DB_SEAHUB_DB_NAME
+      fr: SEAFILE_MYSQL_DB_SEAHUB_DB_NAME
+    default: seahub_db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SITE_ROOT
+    label:
+      en: SITE_ROOT
+      fr: SITE_ROOT
+    default: /
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: MYSQL_ROOT_PASSWORD
+    length: 32
+  - name: JWT_PRIVATE_KEY
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 32
+  - name: MYSQL_USER_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: MYSQL_ROOT_PASSWORD
+    value: ${MYSQL_ROOT_PASSWORD}
+    secret: true
+  - name: JWT_PRIVATE_KEY
+    value: ${JWT_PRIVATE_KEY}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: MYSQL_USER_PASSWORD
+    value: ${MYSQL_USER_PASSWORD}
+    secret: true
+env:
+  INIT_SEAFILE_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  INIT_SEAFILE_MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+  SEADOC_SERVER_URL: ${URL}/sdoc-server
+  SEAFILE_MYSQL_DB_PASSWORD: ${MYSQL_USER_PASSWORD}
+  SEAFILE_SERVER_HOSTNAME: ${DOMAIN}

@@ -1,0 +1,338 @@
+title: Shopware
+summary:
+  en: One-click Shopware 6 blueprint with bundled MySQL, Redis, bootstrap, init, worker, and scheduler services.
+category: database
+website: https://www.shopware.com/
+logo: shopware.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/shopware
+images:
+  - alpine:3.21
+  - mysql:8.4
+  - redis:7.4-alpine
+  - shopware/docker-base:8.4.19-nginx
+  - shopware/shopware-cli:0.14.3-php-8.4
+volumes:
+  - database-data
+  - files
+  - media
+  - redis-data
+  - shopware-code
+  - shopware-secrets
+  - sitemap
+  - theme
+  - thumbnail
+lines:
+  - name: "1"
+    version: 8.4.19-nginx
+service: shopware
+port: 8000
+domain: required
+questions:
+  - name: APP_ENV
+    label:
+      en: APP_ENV
+      fr: APP_ENV
+    default: prod
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BLUE_GREEN_DEPLOYMENT
+    label:
+      en: BLUE_GREEN_DEPLOYMENT
+      fr: BLUE_GREEN_DEPLOYMENT
+    default: "0"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: COMPOSER_PLUGIN_LOADER
+    label:
+      en: COMPOSER_PLUGIN_LOADER
+      fr: COMPOSER_PLUGIN_LOADER
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DATABASE_HOST
+    label:
+      en: DATABASE_HOST
+      fr: DATABASE_HOST
+    default: database
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DATABASE_NAME
+    label:
+      en: DATABASE_NAME
+      fr: DATABASE_NAME
+    default: shopware
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DATABASE_PORT
+    label:
+      en: DATABASE_PORT
+      fr: DATABASE_PORT
+    default: "3306"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DATABASE_USER
+    label:
+      en: DATABASE_USER
+      fr: DATABASE_USER
+    default: shopware
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DEMO_DATA_VERSION
+    label:
+      en: DEMO_DATA_VERSION
+      fr: DEMO_DATA_VERSION
+    default: 2.1.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_DEMO_DATA
+    label:
+      en: ENABLE_DEMO_DATA
+      fr: ENABLE_DEMO_DATA
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FPM_PM
+    label:
+      en: FPM_PM
+      fr: FPM_PM
+    default: dynamic
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FPM_PM_MAX_CHILDREN
+    label:
+      en: FPM_PM_MAX_CHILDREN
+      fr: FPM_PM_MAX_CHILDREN
+    default: "20"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FPM_PM_MAX_SPARE_SERVERS
+    label:
+      en: FPM_PM_MAX_SPARE_SERVERS
+      fr: FPM_PM_MAX_SPARE_SERVERS
+    default: "6"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FPM_PM_MIN_SPARE_SERVERS
+    label:
+      en: FPM_PM_MIN_SPARE_SERVERS
+      fr: FPM_PM_MIN_SPARE_SERVERS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FPM_PM_START_SERVERS
+    label:
+      en: FPM_PM_START_SERVERS
+      fr: FPM_PM_START_SERVERS
+    default: "4"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INSTALL_ADMIN_USERNAME
+    label:
+      en: INSTALL_ADMIN_USERNAME
+      fr: INSTALL_ADMIN_USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: INSTALL_CURRENCY
+    label:
+      en: INSTALL_CURRENCY
+      fr: INSTALL_CURRENCY
+    default: EUR
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INSTALL_LOCALE
+    label:
+      en: INSTALL_LOCALE
+      fr: INSTALL_LOCALE
+    default: en-GB
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAILER_DSN
+    label:
+      en: MAILER_DSN
+      fr: MAILER_DSN
+    default: null://localhost
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MESSENGER_TRANSPORT_DSN
+    label:
+      en: MESSENGER_TRANSPORT_DSN
+      fr: MESSENGER_TRANSPORT_DSN
+    default: doctrine://default?queue_name=async
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MESSENGER_TRANSPORT_FAILURE_DSN
+    label:
+      en: MESSENGER_TRANSPORT_FAILURE_DSN
+      fr: MESSENGER_TRANSPORT_FAILURE_DSN
+    default: doctrine://default?queue_name=failed
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MESSENGER_TRANSPORT_LOW_PRIORITY_DSN
+    label:
+      en: MESSENGER_TRANSPORT_LOW_PRIORITY_DSN
+      fr: MESSENGER_TRANSPORT_LOW_PRIORITY_DSN
+    default: doctrine://default?queue_name=low_priority
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_MAX_EXECUTION_TIME
+    label:
+      en: PHP_MAX_EXECUTION_TIME
+      fr: PHP_MAX_EXECUTION_TIME
+    default: "300"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_MAX_UPLOAD_SIZE
+    label:
+      en: PHP_MAX_UPLOAD_SIZE
+      fr: PHP_MAX_UPLOAD_SIZE
+    default: 128M
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_MEMORY_LIMIT
+    label:
+      en: PHP_MEMORY_LIMIT
+      fr: PHP_MEMORY_LIMIT
+    default: 512M
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_SESSION_COOKIE_LIFETIME
+    label:
+      en: PHP_SESSION_COOKIE_LIFETIME
+      fr: PHP_SESSION_COOKIE_LIFETIME
+    default: "0"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_SESSION_GC_MAXLIFETIME
+    label:
+      en: PHP_SESSION_GC_MAXLIFETIME
+      fr: PHP_SESSION_GC_MAXLIFETIME
+    default: "1440"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_SESSION_HANDLER
+    label:
+      en: PHP_SESSION_HANDLER
+      fr: PHP_SESSION_HANDLER
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_HOST
+    label:
+      en: REDIS_HOST
+      fr: REDIS_HOST
+    default: redis
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_PORT
+    label:
+      en: REDIS_PORT
+      fr: REDIS_PORT
+    default: "6379"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_BASE_IMAGE
+    label:
+      en: SHOPWARE_BASE_IMAGE
+      fr: SHOPWARE_BASE_IMAGE
+    default: shopware/docker-base:8.4.19-nginx
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_CLI_IMAGE
+    label:
+      en: SHOPWARE_CLI_IMAGE
+      fr: SHOPWARE_CLI_IMAGE
+    default: shopware/shopware-cli:0.14.3-php-8.4
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_DOCKER_VERSION
+    label:
+      en: SHOPWARE_DOCKER_VERSION
+      fr: SHOPWARE_DOCKER_VERSION
+    default: 0.3.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_HTTP_CACHE_ENABLED
+    label:
+      en: SHOPWARE_HTTP_CACHE_ENABLED
+      fr: SHOPWARE_HTTP_CACHE_ENABLED
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_HTTP_DEFAULT_TTL
+    label:
+      en: SHOPWARE_HTTP_DEFAULT_TTL
+      fr: SHOPWARE_HTTP_DEFAULT_TTL
+    default: "7200"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SHOPWARE_VERSION
+    label:
+      en: SHOPWARE_VERSION
+      fr: SHOPWARE_VERSION
+    default: 6.7.12.1
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SYMFONY_TRUSTED_HEADERS
+    label:
+      en: SYMFONY_TRUSTED_HEADERS
+      fr: SYMFONY_TRUSTED_HEADERS
+    default: x-forwarded-for,x-forwarded-host,x-forwarded-proto,x-forwarded-port,x-forwarded-prefix
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SYMFONY_TRUSTED_PROXIES
+    label:
+      en: SYMFONY_TRUSTED_PROXIES
+      fr: SYMFONY_TRUSTED_PROXIES
+    default: private_ranges
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TRUSTED_PROXIES
+    label:
+      en: TRUSTED_PROXIES
+      fr: TRUSTED_PROXIES
+    default: private_ranges
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: APP_SECRET
+    hex: 32
+  - name: DATABASE_PASSWORD
+    hex: 16
+  - name: INSTALL_ADMIN_PASSWORD
+    length: 20
+  - name: INSTANCE_ID
+    hex: 16
+  - name: REDIS_PASSWORD
+    hex: 16
+  - name: MYSQL_ROOT_PASSWORD
+    hex: 16
+access:
+  - name: APP_SECRET
+    value: ${APP_SECRET}
+    secret: true
+  - name: DATABASE_PASSWORD
+    value: ${DATABASE_PASSWORD}
+    secret: true
+  - name: INSTALL_ADMIN_PASSWORD
+    value: ${INSTALL_ADMIN_PASSWORD}
+    secret: true
+  - name: INSTANCE_ID
+    value: ${INSTANCE_ID}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: MYSQL_ROOT_PASSWORD
+    value: ${MYSQL_ROOT_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}
+  DATABASE_URL: mysql://shopware:${DATABASE_PASSWORD}@database:3306/shopware?charset=utf8mb4
+  LOCK_DSN: redis://:${REDIS_PASSWORD}@redis:6379/1
+  PHP_SESSION_SAVE_PATH: tcp://redis:6379?auth=${REDIS_PASSWORD}

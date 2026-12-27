@@ -1,0 +1,24 @@
+title: Carbone
+summary:
+  en: Carbone is a high-performance, self-hosted document generation engine.
+category: automation
+website: https://carbone.io/
+logo: carbone.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/carbone
+images:
+  - carbone/carbone-ee:full-4.25.5
+volumes:
+  - template
+lines:
+  - name: "1"
+    version: full-4.25.5
+service: carbone
+port: 4000
+domain: optional
+secrets:
+  - name: CARBONE_KEY
+    length: 32
+access:
+  - name: CARBONE_KEY
+    value: ${CARBONE_KEY}
+    secret: true

@@ -4,23 +4,28 @@ import { ArrowLeft } from "lucide-react";
 import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
 import { api, ask, type CatalogApp, type Project } from "@/api/client";
 import { catalogQuery, groupsQuery, instancesQuery, projectsQuery } from "@/api/queries";
+import { AppLogo } from "@/components/AppLogo";
 import { Button, type ButtonVariant } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Dialog } from "@/components/Dialog";
-import { CheckboxField, SelectField, TextField } from "@/components/Field";
-import { Notice, Skeleton } from "@/components/Notice";
+import { CheckboxField, SearchField, SelectField, TextField } from "@/components/Field";
+import { EmptyState, Notice, Skeleton } from "@/components/Notice";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { useErrorText } from "./actions";
 import { Fields } from "./CreateEntrypoint";
 import {
+  type Category,
   categories,
   checkInstall,
+  findApps,
   freeName,
   type InstallDraft,
   installCommand,
   newInstall,
+  shortName,
   toInstallation,
 } from "./catalog";
 import { HostField } from "./HostField";
@@ -98,14 +103,19 @@ export function InstallWindow({
     draft?.name ??
     (draft
       ? freeName(
-          draft.template,
+          shortName(draft.template),
           [...apps, ...(instances?.items ?? [])].map((a) => a.name),
         )
       : "");
   const known = projects?.items ?? [];
   // One project, or none, leaves nothing to choose.
-  const target = project?.name ?? picked ?? (!projects || known.length > 1 ? "" : (known[0]?.name ?? fresh));
-  const made = typed ?? freeName(draft?.template ?? "", ["default", ...known.map((p) => p.name)]);
+  const alone = known.filter((p) => p.vm);
+  const usual = !projects || known.length > 1 ? "" : (known[0]?.name ?? fresh);
+  // Nobody has tried an app of the community: a VM of its own is a better place.
+  const target =
+    project?.name ?? picked ?? (chosen?.community && alone.length === 1 ? (alone[0]?.name ?? usual) : usual);
+  const exposed = chosen?.community && !(project ?? known.find((p) => p.name === target))?.vm;
+  const made = typed ?? freeName(shortName(draft?.template ?? ""), ["default", ...known.map((p) => p.name)]);
   const into = target === fresh ? made : target;
   const all = draft && chosen ? checkInstall(draft, name, chosen, apps, instances?.items ?? [], t) : {};
   if (!target) all.project = t.catalog.chooseProject;
@@ -189,7 +199,13 @@ export function InstallWindow({
         <Skeleton lines={8} />
       ) : draft && chosen && request ? (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-          <form id={id} ref={form} noValidate onSubmit={submit} className="min-w-0">
+          <form id={id} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+            {chosen.community && (
+              <Notice tone="warning" title={t.catalog.untried}>
+                <p className="m-0">{t.catalog.untriedHint}</p>
+                {exposed && <p className="m-0 mt-1.5">{t.catalog.preferVm}</p>}
+              </Notice>
+            )}
             <Card title={t.catalog.settings}>
               {!project && (
                 <div className="mb-4">
@@ -264,7 +280,7 @@ export function InstallWindow({
   );
 }
 
-/** The apps, by category. */
+/** The apps that VirtualFleet has tried, or those of the community, by category. */
 export function Choice({
   apps,
   onPick,
@@ -275,10 +291,64 @@ export function Choice({
   disabled?: boolean;
 }) {
   const { t, locale } = useI18n();
+  const [part, setPart] = useState<"tried" | "community">("tried");
+  const [text, setText] = useState("");
+  const [only, setOnly] = useState<Category | "all">("all");
+  const community = part === "community";
+  const found = findApps(apps, { community, category: only, text });
+  const elsewhere = findApps(apps, { community: !community, category: only, text }).length;
+  const present = categories.filter((c) => apps.some((a) => a.category === c && !!a.community === community));
+  const other = () => setPart(community ? "tried" : "community");
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <SegmentedControl
+            label={t.catalog.part}
+            segments={[
+              { value: "tried", label: t.catalog.tried, count: apps.filter((a) => !a.community).length },
+              {
+                value: "community",
+                label: t.catalog.community,
+                count: apps.filter((a) => a.community).length,
+              },
+            ]}
+            value={part}
+            onValueChange={(next) => {
+              setPart(next);
+              setOnly("all");
+            }}
+          />
+          <SearchField
+            label={t.catalog.search}
+            value={text}
+            onValueChange={setText}
+            className="min-w-0 flex-1 basis-56"
+          />
+          <div className="w-full sm:w-56">
+            <SelectField
+              label={t.catalog.kind}
+              options={[
+                { value: "all", label: t.catalog.allKinds },
+                ...present.map((c) => ({ value: c, label: t.catalog.category[c] })),
+              ]}
+              value={only}
+              onValueChange={setOnly}
+            />
+          </div>
+        </div>
+        <p className="m-0 text-muted text-sm">{community ? t.catalog.communityHint : t.catalog.triedHint}</p>
+      </div>
+      {!found.length && (
+        <EmptyState
+          title={t.catalog.nothing}
+          action={
+            elsewhere > 0 && <Button onClick={other}>{t.catalog.lookThere(elsewhere, !community)}</Button>
+          }
+        />
+      )}
       {categories.map((category) => {
-        const list = apps.filter((a) => a.category === category);
+        const list = found.filter((a) => a.category === category);
         return (
           !!list.length && (
             <section key={category} aria-label={t.catalog.category[category]}>
@@ -290,13 +360,17 @@ export function Choice({
                       type="button"
                       disabled={disabled}
                       onClick={() => onPick(a)}
-                      className="flex w-full flex-col gap-1 rounded-lg border border-line bg-surface p-4 text-left enabled:hover:border-accent disabled:cursor-not-allowed"
+                      className="flex w-full items-start gap-3 rounded-lg border border-line bg-surface p-4 text-left enabled:hover:border-accent disabled:cursor-not-allowed"
                     >
-                      <span className="flex w-full flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="font-semibold text-accent">{a.title}</span>
-                        <span className="text-muted text-sm">{a.lines[0]?.version}</span>
+                      <AppLogo file={a.logo} title={a.title} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex w-full flex-wrap items-baseline justify-between gap-x-3">
+                          <span className="font-semibold text-accent">{a.title}</span>
+                          <span className="min-w-0 break-all text-muted text-sm">{a.lines[0]?.version}</span>
+                        </span>
+                        {/* Nobody has translated those of the community. */}
+                        <span lang={a.community ? "en" : undefined}>{a.summary[locale]}</span>
                       </span>
-                      <span>{a.summary[locale]}</span>
                     </button>
                   </li>
                 ))}
@@ -305,6 +379,7 @@ export function Choice({
           )
         );
       })}
+      <p className="m-0 text-muted text-sm">{t.catalog.marks}</p>
     </div>
   );
 }
@@ -399,9 +474,9 @@ export function Questions({
   installing?: boolean;
 }) {
   const { t, locale } = useI18n();
-  return a.questions
-    .filter((q) => installing || !q.fixed)
-    .map((q) => {
+  const asked = a.questions.filter((q) => installing || !q.fixed);
+  const fields = (list: typeof asked) =>
+    list.map((q) => {
       const set = (value: string) => onChange({ ...answers, [q.name]: value });
       return q.option ? (
         <CheckboxField
@@ -415,6 +490,7 @@ export function Questions({
         <TextField
           key={q.name}
           label={q.label[locale]}
+          optional={q.optional}
           hint={[q.hint?.[locale], installing && q.fixed && t.catalog.fixed].filter(Boolean).join(" ")}
           error={wrong[`answer.${q.name}`]}
           {...plain}
@@ -423,6 +499,19 @@ export function Questions({
         />
       );
     });
+  const more = asked.filter((q) => q.optional);
+  return (
+    <>
+      {fields(asked.filter((q) => !q.optional))}
+      {more.length > 0 && (
+        <details>
+          <summary className="cursor-pointer font-medium">{t.catalog.more(more.length)}</summary>
+          <p className="mt-1.5 mb-3 text-muted text-sm">{t.catalog.moreHint}</p>
+          <Fields>{fields(more)}</Fields>
+        </details>
+      )}
+    </>
+  );
 }
 
 function About({ app: a }: { app: CatalogApp }) {
@@ -430,7 +519,12 @@ function About({ app: a }: { app: CatalogApp }) {
   return (
     <Card title={t.catalog.about}>
       <div className="flex flex-col gap-2.5">
-        <p className="m-0">{a.summary[locale]}</p>
+        <div className="flex items-start gap-3">
+          <AppLogo file={a.logo} title={a.title} />
+          <p className="m-0 min-w-0" lang={a.community ? "en" : undefined}>
+            {a.summary[locale]}
+          </p>
+        </div>
         {a.note && <p className="m-0">{a.note[locale]}</p>}
         <p className="m-0">{t.catalog.passwords}</p>
         {a.gives.length > 0 && (
@@ -439,6 +533,13 @@ function About({ app: a }: { app: CatalogApp }) {
             {locale === "fr" ? " : " : ": "}
             <span className="break-words font-mono">{a.gives.join(", ")}</span>
           </p>
+        )}
+        {a.community && (
+          <>
+            <Made title={t.catalog.images} list={a.images ?? []} />
+            {!!a.volumes?.length && <Made title={t.catalog.volumes} list={a.volumes} />}
+            <p className="m-0">{t.catalog.noRight}</p>
+          </>
         )}
         <p className="m-0 text-muted text-sm">
           <a
@@ -449,9 +550,37 @@ function About({ app: a }: { app: CatalogApp }) {
           >
             {t.catalog.site}
           </a>
-          , {t.catalog.license(a.license)}
+          {a.license && <>, {t.catalog.license(a.license)}</>}
+          {a.source && (
+            <>
+              ,{" "}
+              <a
+                href={a.source}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent underline-offset-3 hover:underline"
+              >
+                {t.catalog.source}
+              </a>
+            </>
+          )}
         </p>
       </div>
     </Card>
+  );
+}
+
+function Made({ title, list }: { title: string; list: readonly string[] }) {
+  return (
+    <div>
+      <div className="font-medium">{title}</div>
+      <ul className="m-0 list-none p-0 text-sm">
+        {list.map((name) => (
+          <li key={name} className="break-all font-mono">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

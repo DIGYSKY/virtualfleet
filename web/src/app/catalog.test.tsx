@@ -5,9 +5,9 @@ import { page } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { fr } from "@/i18n/fr";
 import { accessible } from "@/test/accessible";
-import { app, destination, image, outline, release, startServer } from "@/test/server";
+import { app, catalogApp, destination, image, outline, release, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
-import { checkLinks, freeName } from "./catalog";
+import { checkLinks, findApps, freeName, shortName } from "./catalog";
 import { type LinkDraft, newApp, toAppCreate } from "./projects";
 import "@/styles/index.css";
 
@@ -329,4 +329,44 @@ test("what a link gives comes before the example of the repository", () => {
   expect(env([])).toEqual({ DATABASE_URL: "postgresql://localhost/app", MODE: "live" });
   expect(env([{ app: "base", prefix: "", gives: ["DATABASE_URL"] }])).toEqual({ MODE: "live" });
   expect(Object.keys(env([{ app: "base", prefix: "B_", gives: ["DATABASE_URL"] }]) ?? {})).toHaveLength(2);
+});
+
+test("the community has its own part, and says that nobody has tried it", async () => {
+  visit("/catalog");
+  await expect.element(page.getByRole("button", { name: /^PostgreSQL / })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Ghost / })).not.toBeInTheDocument();
+  await page.getByRole("searchbox", { name: "Chercher une application" }).fill("ghost");
+  await button("Voir le résultat dans « Communauté »").click();
+  await accessible();
+  await page.getByRole("button", { name: /^Ghost / }).click();
+  await expect
+    .element(dialog().getByText("Personne n'a essayé cette application avec VirtualFleet"))
+    .toBeVisible();
+  await expect.element(dialog().getByText("mysql:8.0")).toBeVisible();
+  await expect.element(dialog().getByRole("link", { name: "modèle d'origine" })).toBeVisible();
+  await expect.element(dialog().getByText(/Un projet qui a sa propre VM/)).toBeVisible();
+  await expect.element(field("Nom")).toHaveValue("ghost");
+  await dialog().getByText("Réglages facultatifs (1)").click();
+  await expect.element(field("MAILER")).toBeVisible();
+  await accessible();
+});
+
+test("the apps are found without accents, in both languages", () => {
+  const apps = [
+    catalogApp({
+      name: "a",
+      title: "Paperless",
+      summary: { fr: "Range vos papiers numérisés", en: "Files your papers" },
+      category: "tools",
+    }),
+    catalogApp({ name: "community/b", title: "Ghost", community: true, category: "web" }),
+  ];
+  const names = (text: string, community = false, category: "all" | "web" = "all") =>
+    findApps(apps, { community, category, text }).map((a) => a.name);
+  expect(names("NUMERISES papiers")).toEqual(["a"]);
+  expect(names("files")).toEqual(["a"]);
+  expect(names("ghost")).toEqual([]);
+  expect(names("ghost", true)).toEqual(["community/b"]);
+  expect(names("", false, "web")).toEqual([]);
+  expect(shortName("community/odoo_17")).toBe("odoo-17");
 });

@@ -1,0 +1,17 @@
+title: Postgresus
+summary:
+  en: 'Deprecated: the project was renamed to Databasus, use the Databasus template instead.'
+category: database
+website: https://databasus.com
+logo: postgresus.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/postgresus
+images:
+  - rostislavdugin/postgresus:v2.15.3
+volumes:
+  - postgresus-data
+lines:
+  - name: "1"
+    version: v2.15.3
+service: postgresus
+port: 4005
+domain: optional

@@ -21,7 +21,43 @@ export const catalogFr = {
       storage: "Stockage",
       tools: "Outils",
       security: "Sécurité",
+      web: "Sites et contenus",
+      media: "Photos, films et loisirs",
+      analytics: "Statistiques",
+      monitoring: "Surveillance",
+      automation: "Automatisation",
+      ai: "Intelligence artificielle",
+      communication: "Communication",
+      business: "Gestion et finances",
+      development: "Développement",
     },
+    part: "Partie du catalogue",
+    tried: "Vérifié",
+    community: "Communauté",
+    triedHint:
+      "Chaque application a été essayée avec VirtualFleet : installation, réglages et redéploiement.",
+    communityHint:
+      "Des modèles publics de Dokploy, que personne n'a essayés avec VirtualFleet. Aucun n'obtient de droit sur le nœud. Leurs descriptions sont en anglais.",
+    search: "Chercher une application",
+    kind: "Catégorie",
+    allKinds: "Toutes les catégories",
+    nothing: "Aucune application ne correspond",
+    lookThere: (count: number, community: boolean) =>
+      `${count > 1 ? `Voir les ${count} résultats` : "Voir le résultat"} dans « ${community ? "Communauté" : "Vérifié"} »`,
+    marks:
+      "Les logos et les noms appartiennent à leurs propriétaires. Ils servent à reconnaître les applications.",
+    untried: "Personne n'a essayé cette application avec VirtualFleet",
+    untriedHint:
+      "Elle vient d'un modèle public. Vérifiez à droite les images qu'elle télécharge et leurs éditeurs. À la première ouverture, changez le mot de passe si l'application en a un par défaut.",
+    preferVm:
+      "Un projet qui a sa propre VM l'isole mieux du reste du nœud. La page Projets permet de le créer.",
+    images: "Images téléchargées",
+    volumes: "Volumes créés",
+    noRight:
+      "Elle ne demande aucun droit sur le nœud, et n'y ouvre aucun port : elle se joint par son domaine ou depuis son projet.",
+    source: "modèle d'origine",
+    more: (count: number) => `Réglages facultatifs (${count})`,
+    moreHint: "Ils viennent du modèle, avec leurs valeurs d'origine.",
     version: "Version",
     advised: (version: string) => `${version} (conseillée)`,
     settings: "Réglages",

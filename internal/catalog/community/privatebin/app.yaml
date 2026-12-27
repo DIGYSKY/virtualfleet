@@ -1,0 +1,17 @@
+title: PrivateBin
+summary:
+  en: PrivateBin is a minimalist, open-source online pastebin where the server has zero knowledge of pasted data.
+category: tools
+website: https://privatebin.info/
+logo: privatebin.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/privatebin
+images:
+  - privatebin/nginx-fpm-alpine:2.0.4
+volumes:
+  - privatebin_data
+lines:
+  - name: "1"
+    version: 2.0.4
+service: privatebin
+port: 8080
+domain: optional

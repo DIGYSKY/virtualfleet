@@ -1,0 +1,56 @@
+title: Dolibarr
+summary:
+  en: Dolibarr ERP & CRM is a modern software package that helps manage your organization's activities (contacts, quotes, invoices, orders, stocks, agenda, human resources, ecm, manufacturing).
+category: business
+website: https://www.dolibarr.org/
+logo: dolibarr.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dolibarr
+images:
+  - dolibarr/dolibarr:21.0.0
+  - mariadb:10.11
+volumes:
+  - db_data
+  - dolibarr_documents
+  - dolibarr_html
+lines:
+  - name: "1"
+    version: 21.0.0
+service: dolibarr
+port: 80
+domain: required
+questions:
+  - name: DB_NAME
+    label:
+      en: DB_NAME
+      fr: DB_NAME
+    default: dolibarr
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_USER
+    label:
+      en: DB_USER
+      fr: DB_USER
+    default: dolibarr
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: DB_PASSWORD
+    length: 32
+  - name: DB_ROOT_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DB_ROOT_PASSWORD
+    value: ${DB_ROOT_PASSWORD}
+    secret: true
+env:
+  DOLIBARR_HOST: ${DOMAIN}

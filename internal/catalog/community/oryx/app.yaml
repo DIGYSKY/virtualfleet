@@ -1,0 +1,17 @@
+title: Oryx
+summary:
+  en: Oryx (formerly SRS Stack) is an all-in-one, open-source video streaming server with a web console.
+category: media
+website: https://ossrs.io/
+logo: oryx.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/oryx
+images:
+  - ossrs/oryx:5.15.20
+volumes:
+  - oryx-data
+lines:
+  - name: "1"
+    version: 5.15.20
+service: oryx
+port: 2022
+domain: optional

@@ -1,0 +1,26 @@
+title: Easy!Appointments
+summary:
+  en: Easy!Appointments is a highly customizable web application that allows customers to book appointments with you via a sophisticated web interface.
+category: automation
+website: https://easyappointments.org
+logo: easyappointments.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/easyappointments
+images:
+  - alextselegidis/easyappointments:1.5.0
+  - mysql:8.0
+volumes:
+  - easyappointments
+  - mysql
+lines:
+  - name: "1"
+    version: 1.5.0
+service: easyappointments
+port: 80
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

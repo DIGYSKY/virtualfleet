@@ -14,7 +14,8 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 )
 
-func toText(t catalog.Text) apiv1.Text { return apiv1.Text{En: t.EN, Fr: t.FR} }
+// toText gives the English one when nobody has translated it, as for the community.
+func toText(t catalog.Text) apiv1.Text { return apiv1.Text{En: t.EN, Fr: cmp.Or(t.FR, t.EN)} }
 
 func optionalText(t catalog.Text) *apiv1.Text {
 	if t == (catalog.Text{}) {
@@ -26,11 +27,12 @@ func optionalText(t catalog.Text) *apiv1.Text {
 func toCatalogApp(t catalog.Template) apiv1.CatalogApp {
 	out := apiv1.CatalogApp{
 		Name: t.Name, Title: t.Title, Summary: toText(t.Summary), Category: apiv1.CatalogAppCategory(t.Category), Website: t.Website,
-		License: t.License, Domain: apiv1.CatalogAppDomain(cmp.Or(t.Domain, "none")), Https: t.HTTPS, Note: optionalText(t.Note), Gives: []string{},
+		License: t.License, Community: t.Community(), Source: t.Source, Logo: t.Logo, Images: t.Images, Volumes: t.Volumes,
+		Domain: apiv1.CatalogAppDomain(cmp.Or(t.Domain, "none")), Https: t.HTTPS, Note: optionalText(t.Note), Gives: []string{},
 	}
 	out.Lines = mapSlice(t.Lines, func(l catalog.Line) apiv1.CatalogLine { return apiv1.CatalogLine{Line: l.Name, Version: t.Label(l)} })
 	out.Questions = mapSlice(t.Questions, func(q catalog.Question) apiv1.CatalogQuestion {
-		return apiv1.CatalogQuestion{Name: q.Name, Label: toText(q.Label), Hint: optionalText(q.Hint), Default: q.Default, Option: q.Option, Fixed: q.Fixed}
+		return apiv1.CatalogQuestion{Name: q.Name, Label: toText(q.Label), Hint: optionalText(q.Hint), Default: q.Default, Option: q.Option, Fixed: q.Fixed, Optional: q.Optional}
 	})
 	for _, v := range t.Gives {
 		if !slices.Contains(out.Gives, v.Name) {

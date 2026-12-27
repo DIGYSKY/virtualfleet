@@ -1,0 +1,15 @@
+title: Datasette
+summary:
+  en: Datasette publishes SQLite databases as an explorable web app with a JSON API.
+category: database
+website: https://datasette.io
+logo: datasette.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/datasette
+images:
+  - datasetteproject/datasette:0.65.7
+lines:
+  - name: "1"
+    version: 0.65.7
+service: datasette
+port: 8001
+domain: optional

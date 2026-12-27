@@ -1,0 +1,211 @@
+title: OpenAlgo
+summary:
+  en: OpenAlgo is an open-source algorithmic trading platform with a unified API layer across 38+ broker plugins, a strategy and flow builder, and live trading from the web UI.
+category: business
+website: https://openalgo.in
+logo: openalgo.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openalgo
+images:
+  - marketcalls/openalgo:ee12327
+volumes:
+  - openalgo_db
+  - openalgo_keys
+  - openalgo_log
+  - openalgo_strategies
+  - openalgo_tmp
+lines:
+  - name: "1"
+    version: ee12327
+service: openalgo
+port: 5000
+domain: required
+questions:
+  - name: BROKER_API_KEY
+    label:
+      en: BROKER_API_KEY
+      fr: BROKER_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BROKER_API_SECRET
+    label:
+      en: BROKER_API_SECRET
+      fr: BROKER_API_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DATABASE_URL
+    label:
+      en: DATABASE_URL
+      fr: DATABASE_URL
+    default: sqlite:////app/db/openalgo.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: ENV_CONFIG_VERSION
+    label:
+      en: ENV_CONFIG_VERSION
+      fr: ENV_CONFIG_VERSION
+    default: 1.0.7
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FLASK_DEBUG
+    label:
+      en: FLASK_DEBUG
+      fr: FLASK_DEBUG
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FLASK_ENV
+    label:
+      en: FLASK_ENV
+      fr: FLASK_ENV
+    default: production
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FLASK_HOST_IP
+    label:
+      en: FLASK_HOST_IP
+      fr: FLASK_HOST_IP
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FLASK_PORT
+    label:
+      en: FLASK_PORT
+      fr: FLASK_PORT
+    default: "5000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: HEALTH_DATABASE_URL
+    label:
+      en: HEALTH_DATABASE_URL
+      fr: HEALTH_DATABASE_URL
+    default: sqlite:////app/db/health.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: HISTORIFY_DATABASE_URL
+    label:
+      en: HISTORIFY_DATABASE_URL
+      fr: HISTORIFY_DATABASE_URL
+    default: sqlite:////app/db/historify.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: LATENCY_DATABASE_URL
+    label:
+      en: LATENCY_DATABASE_URL
+      fr: LATENCY_DATABASE_URL
+    default: sqlite:////app/db/latency.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: LOGS_DATABASE_URL
+    label:
+      en: LOGS_DATABASE_URL
+      fr: LOGS_DATABASE_URL
+    default: sqlite:////app/db/logs.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MKL_NUM_THREADS
+    label:
+      en: MKL_NUM_THREADS
+      fr: MKL_NUM_THREADS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NGROK_ALLOW
+    label:
+      en: NGROK_ALLOW
+      fr: NGROK_ALLOW
+    default: "FALSE"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NUMBA_NUM_THREADS
+    label:
+      en: NUMBA_NUM_THREADS
+      fr: NUMBA_NUM_THREADS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NUMEXPR_NUM_THREADS
+    label:
+      en: NUMEXPR_NUM_THREADS
+      fr: NUMEXPR_NUM_THREADS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OMP_NUM_THREADS
+    label:
+      en: OMP_NUM_THREADS
+      fr: OMP_NUM_THREADS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENBLAS_NUM_THREADS
+    label:
+      en: OPENBLAS_NUM_THREADS
+      fr: OPENBLAS_NUM_THREADS
+    default: "2"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SANDBOX_DATABASE_URL
+    label:
+      en: SANDBOX_DATABASE_URL
+      fr: SANDBOX_DATABASE_URL
+    default: sqlite:////app/db/sandbox.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: STRATEGY_MEMORY_LIMIT_MB
+    label:
+      en: STRATEGY_MEMORY_LIMIT_MB
+      fr: STRATEGY_MEMORY_LIMIT_MB
+    default: "1024"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: Asia/Kolkata
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEBSOCKET_HOST
+    label:
+      en: WEBSOCKET_HOST
+      fr: WEBSOCKET_HOST
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEBSOCKET_PORT
+    label:
+      en: WEBSOCKET_PORT
+      fr: WEBSOCKET_PORT
+    default: "8765"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: API_KEY_PEPPER
+    length: 32
+  - name: APP_KEY
+    length: 32
+  - name: FERNET_SALT
+    length: 32
+access:
+  - name: API_KEY_PEPPER
+    value: ${API_KEY_PEPPER}
+    secret: true
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: FERNET_SALT
+    value: ${FERNET_SALT}
+    secret: true
+env:
+  HOST_SERVER: ${URL}
+  REDIRECT_URL: ${URL}/<broker>/callback
+  VALID_BROKERS: fivepaisa,fivepaisaxts,aliceblue,angel,arrow,compositedge,dhan,dhan_sandbox,definedge,deltaexchange,firstock,flattrade,fyers,groww,hdfcsecurities,hdfcsky,ibulls,iifl,iiflcapital,indmoney,jainamxts,kotak,motilal,mstock,nubra,nuvama,paytm,pocketful,rmoney,rupeezy,sahi,samco,shoonya,tradejini,tradesmart,upstox,wisdom,zebu,zerodha
+  WEBSOCKET_URL: wss://${DOMAIN}

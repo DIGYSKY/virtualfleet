@@ -1,0 +1,24 @@
+title: ArangoDB
+summary:
+  en: ArangoDB is a native multi-model database with flexible data models for documents, graphs, and key-values.
+category: database
+website: https://www.arangodb.com/
+logo: arangodb.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/arangodb
+images:
+  - arangodb:3.12.4
+volumes:
+  - data
+lines:
+  - name: "1"
+    version: 3.12.4
+service: arangodb
+port: 8529
+domain: optional
+secrets:
+  - name: ARANGO_PASSWORD
+    length: 16
+access:
+  - name: ARANGO_PASSWORD
+    value: ${ARANGO_PASSWORD}
+    secret: true

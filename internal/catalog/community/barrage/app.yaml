@@ -1,0 +1,42 @@
+title: Barrage
+summary:
+  en: Barrage is a minimalistic Deluge WebUI app with full mobile support.
+category: tools
+website: https://github.com/maulik9898/barrage
+logo: barrage.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/barrage
+images:
+  - maulik9898/barrage:0.3.0
+lines:
+  - name: "1"
+    version: 0.3.0
+service: barrage
+port: 3000
+domain: required
+questions:
+  - name: DELUGE_URL
+    label:
+      en: DELUGE_URL
+      fr: DELUGE_URL
+    default: http://your-deluge-ip:8112
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: BARRAGE_PASSWORD
+    length: 16
+  - name: DELUGE_PASSWORD
+    length: 16
+  - name: NEXTAUTH_SECRET
+    base64: 32
+access:
+  - name: BARRAGE_PASSWORD
+    value: ${BARRAGE_PASSWORD}
+    secret: true
+  - name: DELUGE_PASSWORD
+    value: ${DELUGE_PASSWORD}
+    secret: true
+  - name: NEXTAUTH_SECRET
+    value: ${NEXTAUTH_SECRET}
+    secret: true
+env:
+  NEXTAUTH_URL: ${URL}

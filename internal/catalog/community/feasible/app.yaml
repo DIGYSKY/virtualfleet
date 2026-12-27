@@ -1,0 +1,36 @@
+title: Feasible
+summary:
+  en: 'Feasible is self-hosted web analytics with no cookies: one Go binary with a SQLite database per account.'
+category: analytics
+website: https://feasible.lol/
+logo: feasible.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/feasible
+images:
+  - ghcr.io/feasible-analytics/feasible:0.0.79
+volumes:
+  - feasible-data
+lines:
+  - name: "1"
+    version: 0.0.79
+service: feasible
+port: 19301
+domain: required
+questions:
+  - name: FEASIBLE_INGEST_TRUSTED_PROXIES
+    label:
+      en: FEASIBLE_INGEST_TRUSTED_PROXIES
+      fr: FEASIBLE_INGEST_TRUSTED_PROXIES
+    default: 10.0.0.0/8,172.16.0.0/12
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: INGEST_SALT
+    length: 64
+access:
+  - name: INGEST_SALT
+    value: ${INGEST_SALT}
+    secret: true
+env:
+  FEASIBLE_APP_BASE_URL: ${URL}
+  FEASIBLE_INGEST_SALT: ${INGEST_SALT}
+  FEASIBLE_OPERATOR_EMAIL: admin@${DOMAIN}

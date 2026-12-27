@@ -1,0 +1,45 @@
+title: HedgeDoc
+summary:
+  en: HedgeDoc is a collaborative Markdown editor for teams that need real-time notes, documentation, and knowledge sharing.
+category: web
+website: https://hedgedoc.org/
+logo: hedgedoc.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hedgedoc
+images:
+  - postgres:17.7-alpine
+  - quay.io/hedgedoc/hedgedoc:1.10.8
+volumes:
+  - hedgedoc_database
+  - hedgedoc_uploads
+lines:
+  - name: "1"
+    version: 1.10.8
+service: hedgedoc
+port: 3000
+domain: required
+questions:
+  - name: CMD_PROTOCOL_USESSL
+    label:
+      en: CMD_PROTOCOL_USESSL
+      fr: CMD_PROTOCOL_USESSL
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CMD_URL_ADDPORT
+    label:
+      en: CMD_URL_ADDPORT
+      fr: CMD_URL_ADDPORT
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DATABASE_PASSWORD
+    length: 32
+access:
+  - name: DATABASE_PASSWORD
+    value: ${DATABASE_PASSWORD}
+    secret: true
+env:
+  CMD_DB_URL: postgres://hedgedoc:${DATABASE_PASSWORD}@database:5432/hedgedoc
+  CMD_DOMAIN: ${DOMAIN}
+  POSTGRES_PASSWORD: ${DATABASE_PASSWORD}

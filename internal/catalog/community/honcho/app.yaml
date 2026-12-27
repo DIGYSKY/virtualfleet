@@ -1,0 +1,36 @@
+title: Honcho
+summary:
+  en: Honcho is an open-source memory infrastructure for building stateful AI agents that understand people, agents and projects over time.
+category: ai
+website: https://honcho.dev
+logo: honcho.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/honcho
+images:
+  - ghcr.io/plastic-labs/honcho:v3.0.12
+  - pgvector/pgvector:pg15
+  - redis:7-alpine
+volumes:
+  - honcho-db
+  - honcho-redis
+  - lancedb-data
+lines:
+  - name: "1"
+    version: v3.0.12
+service: honcho
+port: 8000
+domain: optional
+questions:
+  - name: LLM_OPENAI_API_KEY
+    label:
+      en: LLM_OPENAI_API_KEY
+      fr: LLM_OPENAI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

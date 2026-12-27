@@ -1,0 +1,77 @@
+title: Matomo
+summary:
+  en: Matomo is an open-source web analytics platform that gives you full ownership of your data.
+category: monitoring
+website: https://matomo.org
+logo: matomo.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/matomo
+images:
+  - mariadb:10.11
+  - matomo:5.1-apache
+volumes:
+  - db
+  - matomo
+lines:
+  - name: "1"
+    version: 5.1-apache
+service: matomo
+port: 80
+domain: optional
+questions:
+  - name: MYSQL_DATABASE
+    label:
+      en: MYSQL_DATABASE
+      fr: MYSQL_DATABASE
+    default: matomo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MYSQL_USER
+    label:
+      en: MYSQL_USER
+      fr: MYSQL_USER
+    default: matomo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MATOMO_DATABASE_DB
+    label:
+      en: MATOMO_DATABASE_DB
+      fr: MATOMO_DATABASE_DB
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MATOMO_DATABASE_HOST
+    label:
+      en: MATOMO_DATABASE_HOST
+      fr: MATOMO_DATABASE_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MATOMO_DATABASE_USER
+    label:
+      en: MATOMO_DATABASE_USER
+      fr: MATOMO_DATABASE_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MYSQL_ROOT_PASSWORD
+    label:
+      en: MYSQL_ROOT_PASSWORD
+      fr: MYSQL_ROOT_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: MATOMO_DATABASE_PASSWORD
+    length: 32
+access:
+  - name: MATOMO_DATABASE_PASSWORD
+    value: ${MATOMO_DATABASE_PASSWORD}
+    secret: true
+env:
+  MYSQL_PASSWORD: ${MATOMO_DATABASE_PASSWORD}

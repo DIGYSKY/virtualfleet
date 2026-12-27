@@ -1,0 +1,19 @@
+title: Conduit
+summary:
+  en: Conduit is a simple, fast and reliable chat server powered by Matrix
+category: communication
+website: https://conduit.rs/
+logo: conduit.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/conduit
+images:
+  - registry.gitlab.com/famedly/conduit/matrix-conduit:v0.9.0
+volumes:
+  - db
+lines:
+  - name: "1"
+    version: v0.9.0
+service: homeserver
+port: 6167
+domain: required
+env:
+  MATRIX_SUBDOMAIN: ${DOMAIN}

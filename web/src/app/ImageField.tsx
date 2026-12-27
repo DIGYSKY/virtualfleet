@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { InstanceType } from "@/api/client";
 import { imagesQuery, registriesQuery } from "@/api/queries";
+import { systemLogo } from "@/components/AppLogo";
 import { SuggestField, type Suggestion } from "@/components/SuggestField";
 import { useI18n } from "@/i18n/i18n";
 import { useSettled } from "@/lib/useSettled";
@@ -49,6 +50,7 @@ export function ImageField({
           value: vm || i.name.includes(":") ? i.name : `${i.name}:`,
           label: i.title ?? i.name,
           note: vm ? i.name : i.description,
+          logo: vm ? systemLogo(i.name) : undefined,
           tag: i.official ? t.create.official : undefined,
         }))
       : [];

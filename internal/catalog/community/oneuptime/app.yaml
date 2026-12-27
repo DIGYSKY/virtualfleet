@@ -1,0 +1,71 @@
+title: OneUptime
+summary:
+  en: 'OneUptime is an open-source observability platform: uptime monitoring, status pages, incident management, on-call rotations, logs, traces and metrics in one place.'
+category: monitoring
+website: https://oneuptime.com/
+logo: oneuptime.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/oneuptime
+images:
+  - clickhouse/clickhouse-server:25.7
+  - oneuptime/app:11.5.6
+  - oneuptime/nginx:11.5.6
+  - oneuptime/probe:11.5.6
+  - postgres:15
+  - redis:7.0.12
+volumes:
+  - clickhouse-data
+  - postgres-data
+lines:
+  - name: "1"
+    version: 11.5.6
+service: ingress
+port: 7849
+domain: required
+questions:
+  - name: HTTP_PROTOCOL
+    label:
+      en: HTTP_PROTOCOL
+      fr: HTTP_PROTOCOL
+    default: http
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: CLICKHOUSE_PASSWORD
+    length: 32
+  - name: DB_PASSWORD
+    length: 32
+  - name: ENCRYPTION_SECRET
+    length: 64
+  - name: ONEUPTIME_SECRET
+    length: 64
+  - name: PROBE_KEY
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 32
+  - name: REGISTER_PROBE_KEY
+    length: 32
+access:
+  - name: CLICKHOUSE_PASSWORD
+    value: ${CLICKHOUSE_PASSWORD}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: ENCRYPTION_SECRET
+    value: ${ENCRYPTION_SECRET}
+    secret: true
+  - name: ONEUPTIME_SECRET
+    value: ${ONEUPTIME_SECRET}
+    secret: true
+  - name: PROBE_KEY
+    value: ${PROBE_KEY}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: REGISTER_PROBE_KEY
+    value: ${REGISTER_PROBE_KEY}
+    secret: true
+env:
+  DATABASE_PASSWORD: ${DB_PASSWORD}
+  HOST: ${DOMAIN}

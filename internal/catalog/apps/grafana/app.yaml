@@ -1,0 +1,25 @@
+title: Grafana
+summary:
+  en: Draws your measures, wherever they come from.
+  fr: Met en graphiques vos mesures, d'où qu'elles viennent.
+category: monitoring
+website: https://grafana.com/oss/grafana
+license: AGPL-3.0
+logo: grafana.svg
+lines:
+  - { name: "13", version: "13.4.1" }
+service: grafana
+port: 3000
+domain: optional
+questions:
+  - name: ADMIN_USER
+    label: { en: Administrator, fr: Administrateur }
+    default: admin
+    pattern: "[A-Za-z0-9][A-Za-z0-9_.-]{0,62}"
+    refused: "[^A-Za-z0-9].*"
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: "${ADMIN_USER}" }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }

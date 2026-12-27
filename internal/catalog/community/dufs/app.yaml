@@ -1,0 +1,26 @@
+title: Dufs
+summary:
+  en: Dufs is a single-binary file server written in Rust - serve and browse files over HTTP with uploads, downloads, searching, WebDAV, access control and a clean web UI.
+category: storage
+website: https://github.com/sigoden/dufs
+logo: dufs.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dufs
+images:
+  - sigoden/dufs:v0.47.0
+volumes:
+  - dufs-data
+lines:
+  - name: "1"
+    version: v0.47.0
+service: dufs
+port: 5000
+domain: optional
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  DUFS_ADMIN_PASSWORD: ${ADMIN_PASSWORD}

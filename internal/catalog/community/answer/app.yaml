@@ -1,0 +1,26 @@
+title: Answer
+summary:
+  en: Answer is an open-source Q&A platform for building a self-hosted question-and-answer service.
+category: tools
+website: https://answer.apache.org/
+logo: answer.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/answer
+images:
+  - apache/answer:1.4.1
+  - postgres:16
+volumes:
+  - answer-data
+  - db-data
+lines:
+  - name: "1"
+    version: 1.4.1
+service: answer
+port: 9080
+domain: optional
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

@@ -1,0 +1,28 @@
+title: Silex
+summary:
+  en: Silex is a free and open-source website builder for professional designers.
+category: tools
+website: https://www.silex.me
+logo: silex.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/silex
+images:
+  - silexlabs/silex:3.7.0
+volumes:
+  - silex-hosting
+  - silex-storage
+lines:
+  - name: "1"
+    version: 3.7.0
+service: silex
+port: 6805
+domain: required
+secrets:
+  - name: SESSION_SECRET
+    length: 32
+access:
+  - name: SESSION_SECRET
+    value: ${SESSION_SECRET}
+    secret: true
+env:
+  SILEX_SESSION_SECRET: ${SESSION_SECRET}
+  SILEX_URL: ${URL}

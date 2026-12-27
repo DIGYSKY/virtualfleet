@@ -1,0 +1,17 @@
+title: Grocy
+summary:
+  en: Grocy is a web-based self-hosted groceries and household management solution — stock tracking with barcode scanning, meal planning, recipes, chores and battery tracking for your home.
+category: business
+website: https://grocy.info
+logo: grocy.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/grocy
+images:
+  - linuxserver/grocy:4.7.1
+volumes:
+  - config
+lines:
+  - name: "1"
+    version: 4.7.1
+service: grocy
+port: 80
+domain: optional

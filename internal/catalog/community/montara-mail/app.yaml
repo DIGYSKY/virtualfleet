@@ -1,0 +1,160 @@
+title: Montara Mail
+summary:
+  en: 'AI mail client for teams: connect Gmail, Outlook, Yahoo, iCloud, Lark, Zoho or any IMAP mailbox and get inbox triage, summaries and suggested replies, with send/reply/forward built in.'
+category: ai
+website: https://montaramail.web.id
+logo: montara-mail.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/montara-mail
+images:
+  - ghcr.io/montara-project/montara-mail-agent/community:v1.8.0
+  - postgres:18-alpine
+volumes:
+  - postgres-data
+lines:
+  - name: "1"
+    version: v1.8.0
+service: montara-mail
+port: 8080
+domain: required
+questions:
+  - name: ANTHROPIC_API_KEY
+    label:
+      en: ANTHROPIC_API_KEY
+      fr: ANTHROPIC_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FROM_ADDRESS
+    label:
+      en: FROM_ADDRESS
+      fr: FROM_ADDRESS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GOOGLE_CLIENT_ID
+    label:
+      en: GOOGLE_CLIENT_ID
+      fr: GOOGLE_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GOOGLE_CLIENT_SECRET
+    label:
+      en: GOOGLE_CLIENT_SECRET
+      fr: GOOGLE_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_GOOGLE_CLIENT_ID
+    label:
+      en: OAUTH_GOOGLE_CLIENT_ID
+      fr: OAUTH_GOOGLE_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_GOOGLE_CLIENT_SECRET
+    label:
+      en: OAUTH_GOOGLE_CLIENT_SECRET
+      fr: OAUTH_GOOGLE_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_MICROSOFT_CLIENT_ID
+    label:
+      en: OAUTH_MICROSOFT_CLIENT_ID
+      fr: OAUTH_MICROSOFT_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_MICROSOFT_CLIENT_SECRET
+    label:
+      en: OAUTH_MICROSOFT_CLIENT_SECRET
+      fr: OAUTH_MICROSOFT_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_YAHOO_CLIENT_ID
+    label:
+      en: OAUTH_YAHOO_CLIENT_ID
+      fr: OAUTH_YAHOO_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_YAHOO_CLIENT_SECRET
+    label:
+      en: OAUTH_YAHOO_CLIENT_SECRET
+      fr: OAUTH_YAHOO_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_ZOHO_CLIENT_ID
+    label:
+      en: OAUTH_ZOHO_CLIENT_ID
+      fr: OAUTH_ZOHO_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OAUTH_ZOHO_CLIENT_SECRET
+    label:
+      en: OAUTH_ZOHO_CLIENT_SECRET
+      fr: OAUTH_ZOHO_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: montara_mail_agent
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: montara
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: RESEND_API_KEY
+    label:
+      en: RESEND_API_KEY
+      fr: RESEND_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SENTRY_DSN
+    label:
+      en: SENTRY_DSN
+      fr: SENTRY_DSN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SUPER_USER_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+secrets:
+  - name: APP_SECRET
+    base64: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: SUPER_USER_PASSWORD
+    length: 24
+access:
+  - name: APP_SECRET
+    value: ${APP_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SUPER_USER_PASSWORD
+    value: ${SUPER_USER_PASSWORD}
+    secret: true
+env:
+  SUPER_USER: ${SUPER_USER_EMAIL}:${SUPER_USER_PASSWORD}
+  TRUSTED_PROXIES: 10.0.1.0/24,173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32

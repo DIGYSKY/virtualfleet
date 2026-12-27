@@ -1,0 +1,42 @@
+services:
+  grimmory:
+    image: grimmory/grimmory:v3.5.1
+    restart: unless-stopped
+    environment:
+      USER_ID: "1000"
+      GROUP_ID: "1000"
+      TZ: ${TZ}
+      DATABASE_URL: jdbc:mariadb://mariadb:3306/grimmory?useSSL=false&allowPublicKeyRetrieval=true
+      DATABASE_USERNAME: grimmory
+      DATABASE_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - grimmory-data:/app/data
+      - grimmory-books:/books
+      - grimmory-bookdrop:/bookdrop
+    depends_on:
+      mariadb:
+        condition: service_healthy
+  mariadb:
+    image: lscr.io/linuxserver/mariadb:11.4.5
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${TZ}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: grimmory
+      MYSQL_USER: grimmory
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - grimmory-mariadb:/config
+    healthcheck:
+      test: [CMD-SHELL, mariadb-admin ping -h 127.0.0.1 || mysqladmin ping -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  grimmory-data:
+  grimmory-books:
+  grimmory-bookdrop:
+  grimmory-mariadb:

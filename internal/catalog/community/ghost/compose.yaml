@@ -1,0 +1,32 @@
+services:
+  ghost:
+    image: ghost:6-alpine
+    restart: always
+    environment:
+      database__client: mysql
+      database__connection__host: db
+      database__connection__user: root
+      database__connection__password: ${DATABASE__CONNECTION__PASSWORD}
+      database__connection__database: ghost
+      url: ${URL}
+    volumes:
+      - ghost:/var/lib/ghost/content
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DATABASE__CONNECTION__PASSWORD}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, mysqladmin ping -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  ghost:
+  db:

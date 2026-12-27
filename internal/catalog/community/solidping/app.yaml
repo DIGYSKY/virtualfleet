@@ -1,0 +1,17 @@
+title: SolidPing
+summary:
+  en: 'Distributed, self-hostable uptime monitoring: 40+ check types, multi-region workers, private agents, status pages, incidents and on-call escalation, in a single Go binary.'
+category: monitoring
+website: https://www.solidping.io
+logo: solidping.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/solidping
+images:
+  - ghcr.io/fclairamb/solidping:0.41.0
+volumes:
+  - solidping-data
+lines:
+  - name: "1"
+    version: 0.41.0
+service: solidping
+port: 4000
+domain: optional

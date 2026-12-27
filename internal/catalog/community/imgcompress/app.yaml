@@ -1,0 +1,15 @@
+title: ImgCompress
+summary:
+  en: ImgCompress is a self-hosted image processing toolbox — compression, conversion between 70+ formats, an image editor, AI upscaling and AI background removal — in a single web interface, running fully…
+category: ai
+website: https://imgcompress.karimzouine.com/
+logo: imgcompress.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/imgcompress
+images:
+  - karimz1/imgcompress:1.0.0
+lines:
+  - name: "1"
+    version: 1.0.0
+service: imgcompress
+port: 5000
+domain: optional

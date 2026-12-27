@@ -1,0 +1,24 @@
+title: ByteStash
+summary:
+  en: ByteStash is a self-hosted web application designed to store, organise, and manage your code snippets efficiently.
+category: tools
+website: https://github.com/jordan-dalby/ByteStash
+logo: bytestash.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bytestash
+images:
+  - ghcr.io/jordan-dalby/bytestash:1.5.6
+volumes:
+  - snippets
+lines:
+  - name: "1"
+    version: 1.5.6
+service: bytestash
+port: 5000
+domain: optional
+secrets:
+  - name: JWT_SECRET
+    length: 32
+access:
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true

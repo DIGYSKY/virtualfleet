@@ -34,6 +34,7 @@ type Conn struct {
 	raw    net.Conn // under the client
 
 	opening     net.Conn // on which a session opens: a daemon that waits for another may take long
+	closes      int      // calls of Close: a session that began to open before the last one must not go on
 	openingLock sync.Mutex
 }
 
@@ -65,6 +66,7 @@ func (d dialer) Dial() (net.Conn, error) {
 // Close disconnects from libvirt. A later call would connect again.
 func (c *Conn) Close() error {
 	c.openingLock.Lock()
+	c.closes++
 	if c.opening != nil {
 		_ = c.opening.Close() // whoever waits for it holds the other lock
 	}
@@ -82,10 +84,14 @@ func (c *Conn) Close() error {
 	return client.Disconnect()
 }
 
-func (c *Conn) setOpening(conn net.Conn) {
+// setOpening tells Close about conn, or closes it when Close came since closes was read.
+func (c *Conn) setOpening(conn net.Conn, closes int) {
 	c.openingLock.Lock()
 	defer c.openingLock.Unlock()
 	c.opening = conn
+	if conn != nil && c.closes != closes {
+		_ = conn.Close()
+	}
 }
 
 func (c *Conn) connect(ctx context.Context) (*golibvirt.Libvirt, error) {
@@ -94,7 +100,10 @@ func (c *Conn) connect(ctx context.Context) (*golibvirt.Libvirt, error) {
 	if err := ctx.Err(); err != nil { // nobody waits for it anymore
 		return nil, err
 	}
-	defer c.setOpening(nil)
+	c.openingLock.Lock()
+	closes := c.closes
+	c.openingLock.Unlock()
+	defer c.setOpening(nil, closes)
 	if c.client != nil && c.client.IsConnected() {
 		return c.client, nil
 	}
@@ -109,7 +118,7 @@ func (c *Conn) connect(ctx context.Context) (*golibvirt.Libvirt, error) {
 				hurry = time.AfterFunc(c.patience, func() { _ = conn.Close() })
 			}
 			raw = conn
-			c.setOpening(conn)
+			c.setOpening(conn, closes)
 			return conn, err
 		}))
 		if err := client.ConnectToURI(golibvirt.QEMUSystem); err != nil {

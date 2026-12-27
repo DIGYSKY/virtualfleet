@@ -1,0 +1,28 @@
+title: Hatchet
+summary:
+  en: Hatchet is an open-source orchestration engine for background tasks, AI agents and durable workflows — run fast and reliable background jobs at scale on a high-throughput, fault-tolerant queue, with…
+category: automation
+website: https://hatchet.run
+logo: hatchet.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hatchet
+images:
+  - ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.120.24
+  - postgres:17
+volumes:
+  - hatchet-data
+lines:
+  - name: "1"
+    version: v0.120.24
+service: hatchet
+port: 8888
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_DOMAIN: ${DOMAIN}
+  APP_URL: ${URL}

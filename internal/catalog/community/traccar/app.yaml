@@ -1,0 +1,18 @@
+title: Traccar
+summary:
+  en: Traccar is an open-source GPS tracking platform that supports 2,000+ tracker models — live positions, geofences, reports and alerts for vehicles, assets and people on one map.
+category: tools
+website: https://www.traccar.org
+logo: traccar.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/traccar
+images:
+  - traccar/traccar:6.17.0
+volumes:
+  - data
+  - logs
+lines:
+  - name: "1"
+    version: 6.17.0
+service: traccar
+port: 8082
+domain: optional

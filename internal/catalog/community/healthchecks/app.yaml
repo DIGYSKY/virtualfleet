@@ -1,0 +1,109 @@
+title: Healthchecks
+summary:
+  en: Healthchecks is an open-source cron job and background task monitoring service that alerts you when your scheduled jobs fail to check in.
+category: monitoring
+website: https://healthchecks.io/
+logo: healthchecks.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/healthchecks
+images:
+  - healthchecks/healthchecks:v4.4
+  - postgres:16-alpine
+volumes:
+  - healthchecks-db
+lines:
+  - name: "1"
+    version: v4.4
+service: healthchecks
+port: 8000
+domain: required
+questions:
+  - name: DB_NAME
+    label:
+      en: DB_NAME
+      fr: DB_NAME
+    default: healthchecks
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_USER
+    label:
+      en: DB_USER
+      fr: DB_USER
+    default: healthchecks
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DEBUG
+    label:
+      en: DEBUG
+      fr: DEBUG
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: EMAIL_HOST
+    label:
+      en: EMAIL_HOST
+      fr: EMAIL_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: EMAIL_HOST_PASSWORD
+    label:
+      en: EMAIL_HOST_PASSWORD
+      fr: EMAIL_HOST_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: EMAIL_HOST_USER
+    label:
+      en: EMAIL_HOST_USER
+      fr: EMAIL_HOST_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: EMAIL_PORT
+    label:
+      en: EMAIL_PORT
+      fr: EMAIL_PORT
+    default: "587"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: EMAIL_USE_TLS
+    label:
+      en: EMAIL_USE_TLS
+      fr: EMAIL_USE_TLS
+    default: "True"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REGISTRATION_OPEN
+    label:
+      en: REGISTRATION_OPEN
+      fr: REGISTRATION_OPEN
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SITE_NAME
+    label:
+      en: SITE_NAME
+      fr: SITE_NAME
+    default: Healthchecks
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: SECRET_KEY
+    length: 64
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+env:
+  ALLOWED_HOSTS: ${DOMAIN}
+  DEFAULT_FROM_EMAIL: healthchecks@${DOMAIN}
+  PING_ENDPOINT: ${URL}/ping/
+  SITE_ROOT: ${URL}

@@ -1,0 +1,13 @@
+services:
+  esphome:
+    image: ghcr.io/esphome/esphome:2026.11.1
+    restart: unless-stopped
+    environment:
+      - ESPHOME_USERNAME=admin
+      - ESPHOME_PASSWORD=${ESPHOME_PASSWORD}
+    volumes:
+      - esphome_config:/config
+    expose:
+      - "6052"
+volumes:
+  esphome_config:

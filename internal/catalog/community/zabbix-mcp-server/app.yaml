@@ -1,0 +1,48 @@
+title: Zabbix MCP Server
+summary:
+  en: 'MCP server that gives AI assistants (Claude, ChatGPT, VS Code, Cursor and others) the complete Zabbix API: hosts, triggers, problems, graphs, capacity forecasts and PDF reports.'
+category: monitoring
+website: https://github.com/initMAX/zabbix-mcp-server
+logo: zabbix-mcp-server.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/zabbix-mcp-server
+images:
+  - ghcr.io/initmax/zabbix-mcp-server:1.48
+volumes:
+  - zabbix-mcp-config
+lines:
+  - name: "1"
+    version: "1.48"
+service: zabbix-mcp-server
+port: 8080
+domain: required
+questions:
+  - name: ZABBIX_API_TOKEN
+    label:
+      en: ZABBIX_API_TOKEN
+      fr: ZABBIX_API_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ZABBIX_READ_ONLY
+    label:
+      en: ZABBIX_READ_ONLY
+      fr: ZABBIX_READ_ONLY
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ZABBIX_URL
+    label:
+      en: ZABBIX_URL
+      fr: ZABBIX_URL
+    default: https://zabbix.example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: MCP_AUTH_TOKEN
+    length: 48
+access:
+  - name: MCP_AUTH_TOKEN
+    value: ${MCP_AUTH_TOKEN}
+    secret: true
+env:
+  MCP_PUBLIC_URL: ${URL}

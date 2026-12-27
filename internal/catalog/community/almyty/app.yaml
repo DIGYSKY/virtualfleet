@@ -1,0 +1,45 @@
+title: almyty
+summary:
+  en: Open platform for building, deploying, and running AI agents.
+category: ai
+website: https://almyty.com
+logo: almyty.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/almyty
+images:
+  - almyty/almyty:0.2.59
+  - pgvector/pgvector:0.8.7-pg16
+  - redis:7-alpine
+volumes:
+  - almyty-postgres
+  - almyty-redis
+lines:
+  - name: "1"
+    version: 0.2.59
+service: almyty
+port: 3000
+domain: optional
+questions:
+  - name: ALLOW_INSECURE_HTTP
+    label:
+      en: ALLOW_INSECURE_HTTP
+      fr: ALLOW_INSECURE_HTTP
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ENCRYPTION_KEY
+    length: 64
+  - name: JWT_SECRET
+    length: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

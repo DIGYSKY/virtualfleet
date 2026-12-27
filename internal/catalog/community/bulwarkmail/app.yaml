@@ -1,0 +1,32 @@
+title: Bulwark Webmail
+summary:
+  en: 'Bulwark is a self-hosted webmail client for JMAP mail servers such as Stalwart: mail, calendar, contacts, and files behind one login, plus an admin dashboard.'
+category: communication
+website: https://bulwarkmail.org
+logo: bulwarkmail.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bulwarkmail
+images:
+  - ghcr.io/bulwarkmail/webmail:1.21.2
+volumes:
+  - bulwarkmail_data
+lines:
+  - name: "1"
+    version: 1.21.2
+service: bulwarkmail
+port: 3000
+domain: optional
+questions:
+  - name: HOSTNAME
+    label:
+      en: HOSTNAME
+      fr: HOSTNAME
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PORT
+    label:
+      en: PORT
+      fr: PORT
+    default: "3000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true

@@ -1,0 +1,68 @@
+title: Kimai
+summary:
+  en: Kimai is a time-tracking app for freelancers and teams.
+category: business
+website: https://www.kimai.org
+logo: kimai.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kimai
+images:
+  - kimai/kimai2:apache-2.31.0
+  - mariadb:10.11
+volumes:
+  - kimai-data
+  - mysql-data
+lines:
+  - name: "1"
+    version: apache-2.31.0
+service: app
+port: 8001
+domain: optional
+questions:
+  - name: KI_ADMINMAIL
+    label:
+      en: KI_ADMINMAIL
+      fr: KI_ADMINMAIL
+    default: admin@kimai.local
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: KI_MAILER_FROM
+    label:
+      en: KI_MAILER_FROM
+      fr: KI_MAILER_FROM
+    default: admin@kimai.local
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: KI_MAILER_URL
+    label:
+      en: KI_MAILER_URL
+      fr: KI_MAILER_URL
+    default: null://null
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: APP_SECRET
+    length: 32
+  - name: MYSQL_PASSWORD
+    length: 32
+  - name: MYSQL_ROOT_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: APP_SECRET
+    value: ${APP_SECRET}
+    secret: true
+  - name: MYSQL_PASSWORD
+    value: ${MYSQL_PASSWORD}
+    secret: true
+  - name: MYSQL_ROOT_PASSWORD
+    value: ${MYSQL_ROOT_PASSWORD}
+    secret: true
+env:
+  KI_ADMINPASS: ${ADMIN_PASSWORD}
+  KI_APP_SECRET: ${APP_SECRET}
+  KI_MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+  KI_MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}

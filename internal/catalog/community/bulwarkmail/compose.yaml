@@ -1,0 +1,13 @@
+services:
+  bulwarkmail:
+    image: ghcr.io/bulwarkmail/webmail:1.21.2
+    restart: unless-stopped
+    environment:
+      - HOSTNAME=${HOSTNAME}
+      - PORT=${PORT}
+    expose:
+      - "3000"
+    volumes:
+      - bulwarkmail_data:/app/data
+volumes:
+  bulwarkmail_data:

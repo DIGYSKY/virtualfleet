@@ -1,0 +1,37 @@
+title: Ghostfolio
+summary:
+  en: Ghostfolio is an open-source wealth management software that helps you track your assets — stocks, ETFs, cryptocurrencies and bank accounts — with performance, allocation and dividend analytics.
+category: business
+website: https://ghostfol.io
+logo: ghostfolio.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ghostfolio
+images:
+  - ghostfolio/ghostfolio:3.100.0
+  - postgres:15-alpine
+  - redis:7-alpine
+volumes:
+  - db_data
+  - redis_data
+lines:
+  - name: "1"
+    version: 3.100.0
+service: ghostfolio
+port: 3333
+domain: optional
+secrets:
+  - name: ACCESS_TOKEN_SALT
+    base64: 32
+  - name: DB_PASSWORD
+    length: 24
+  - name: JWT_SECRET_KEY
+    base64: 32
+access:
+  - name: ACCESS_TOKEN_SALT
+    value: ${ACCESS_TOKEN_SALT}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: JWT_SECRET_KEY
+    value: ${JWT_SECRET_KEY}
+    secret: true

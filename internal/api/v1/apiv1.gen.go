@@ -445,22 +445,49 @@ func (e BalancingAlgorithm) Valid() bool {
 
 // Defines values for CatalogAppCategory.
 const (
-	CategoryDatabase CatalogAppCategory = "database"
-	CategorySecurity CatalogAppCategory = "security"
-	CategoryStorage  CatalogAppCategory = "storage"
-	CategoryTools    CatalogAppCategory = "tools"
+	CategoryAI            CatalogAppCategory = "ai"
+	CategoryAnalytics     CatalogAppCategory = "analytics"
+	CategoryAutomation    CatalogAppCategory = "automation"
+	CategoryBusiness      CatalogAppCategory = "business"
+	CategoryCommunication CatalogAppCategory = "communication"
+	CategoryDatabase      CatalogAppCategory = "database"
+	CategoryDevelopment   CatalogAppCategory = "development"
+	CategoryMedia         CatalogAppCategory = "media"
+	CategoryMonitoring    CatalogAppCategory = "monitoring"
+	CategorySecurity      CatalogAppCategory = "security"
+	CategoryStorage       CatalogAppCategory = "storage"
+	CategoryTools         CatalogAppCategory = "tools"
+	CategoryWeb           CatalogAppCategory = "web"
 )
 
 // Valid indicates whether the value is a known member of the CatalogAppCategory enum.
 func (e CatalogAppCategory) Valid() bool {
 	switch e {
+	case CategoryAI:
+		return true
+	case CategoryAnalytics:
+		return true
+	case CategoryAutomation:
+		return true
+	case CategoryBusiness:
+		return true
+	case CategoryCommunication:
+		return true
 	case CategoryDatabase:
+		return true
+	case CategoryDevelopment:
+		return true
+	case CategoryMedia:
+		return true
+	case CategoryMonitoring:
 		return true
 	case CategorySecurity:
 		return true
 	case CategoryStorage:
 		return true
 	case CategoryTools:
+		return true
+	case CategoryWeb:
 		return true
 	default:
 		return false
@@ -3933,27 +3960,45 @@ type Catalog struct {
 // CatalogApp defines model for CatalogApp.
 type CatalogApp struct {
 	Category CatalogAppCategory `json:"category"`
-	Domain   CatalogAppDomain   `json:"domain"`
+
+	// Community It comes from a public collection, and nobody has tried it with VirtualFleet.
+	// It asks for no right.
+	Community bool             `json:"community,omitempty"`
+	Domain    CatalogAppDomain `json:"domain"`
 
 	// Gives The variables for the apps that are linked to it.
 	Gives []string `json:"gives"`
 
 	// Https It does not work without.
-	Https   bool   `json:"https,omitempty"`
+	Https bool `json:"https,omitempty"`
+
+	// Images For the community, all that it downloads.
+	Images []string `json:"images,omitempty"`
+
+	// License Empty when it is not known.
 	License string `json:"license"`
 
 	// Lines The major versions. The first one is the one to choose.
 	Lines []CatalogLine `json:"lines"`
-	Name  string        `json:"name"`
+
+	// Logo The name of its file, under `/logos/` of the web interface.
+	Logo string `json:"logo,omitempty"`
+	Name string `json:"name"`
 
 	// Note What to know before and after.
 	Note      *Text             `json:"note,omitempty"`
 	Questions []CatalogQuestion `json:"questions"`
 
+	// Source For the community, the template that it was made from.
+	Source string `json:"source,omitempty"`
+
 	// Summary The same text in each language.
 	Summary Text   `json:"summary"`
 	Title   string `json:"title"`
-	Website string `json:"website"`
+
+	// Volumes For the community, what keeps its data.
+	Volumes []string `json:"volumes,omitempty"`
+	Website string   `json:"website"`
 }
 
 // CatalogAppCategory defines model for CatalogApp.Category.
@@ -3964,14 +4009,14 @@ type CatalogAppDomain string
 
 // CatalogLine defines model for CatalogLine.
 type CatalogLine struct {
-	// Line The major version.
+	// Line The major version. For the community, a number that changes when the data may not open anymore.
 	Line    string `json:"line"`
 	Version string `json:"version"`
 }
 
 // CatalogQuestion defines model for CatalogQuestion.
 type CatalogQuestion struct {
-	// Default Without one, the answer is required.
+	// Default Without one, the answer is required, unless it is optional.
 	Default string `json:"default,omitempty"`
 
 	// Fixed It cannot change after the installation.
@@ -3984,6 +4029,9 @@ type CatalogQuestion struct {
 
 	// Option The answer is `true` or `false`.
 	Option bool `json:"option"`
+
+	// Optional The answer may be empty.
+	Optional bool `json:"optional,omitempty"`
 }
 
 // CertificateSource Automatic, or a certificate with its key.

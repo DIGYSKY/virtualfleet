@@ -1,0 +1,17 @@
+title: Grav
+summary:
+  en: 'Grav is a modern, fast, flat-file CMS: content lives in Markdown files, no database needed.'
+category: web
+website: https://getgrav.org
+logo: grav.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/grav
+images:
+  - getgrav/grav:php8.4
+volumes:
+  - grav_site
+lines:
+  - name: "1"
+    version: php8.4
+service: grav
+port: 80
+domain: optional

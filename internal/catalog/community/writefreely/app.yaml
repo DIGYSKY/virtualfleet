@@ -1,0 +1,19 @@
+title: WriteFreely
+summary:
+  en: WriteFreely is a minimalist, Markdown-first blogging platform.
+category: web
+website: https://writefreely.org
+logo: writefreely.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/writefreely
+images:
+  - ghcr.io/writefreely/writefreely:v0.17.3
+volumes:
+  - writefreely-data
+lines:
+  - name: "1"
+    version: v0.17.3
+service: writefreely
+port: 8080
+domain: required
+env:
+  app_url: ${URL}

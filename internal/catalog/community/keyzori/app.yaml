@@ -1,0 +1,35 @@
+title: Keyzori
+summary:
+  en: Self-hosted software license server with customer management, device access controls, sessions, and usage metering through an HTTP API and CLI.
+category: security
+website: https://github.com/keyzori/keyzori
+logo: keyzori.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/keyzori
+images:
+  - ghcr.io/keyzori/keyzori:93b5d75ac8e5a4cd0740bfe1a46b5663674767fb
+  - postgres:18.3-alpine
+  - redis:8.6.1-alpine
+volumes:
+  - postgres-data
+  - redis-data
+lines:
+  - name: "1"
+    version: 93b5d75ac8e5a4cd0740bfe1a46b5663674767fb
+service: keyzori
+port: 6284
+domain: optional
+secrets:
+  - name: ADMIN_KEY
+    hex: 16
+  - name: POSTGRES_PASSWORD
+    hex: 16
+access:
+  - name: ADMIN_KEY
+    value: ${ADMIN_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  KEYZORI_ADMIN_KEY: ${ADMIN_KEY}
+  KEYZORI_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

@@ -1,0 +1,27 @@
+title: Faraday
+summary:
+  en: Faraday is an open-source, web-based vulnerability management platform that centralizes findings from 120+ security tools into collaborative workspaces, with agents to run scans and normalize, dedupl…
+category: security
+website: https://faradaysec.com
+logo: faraday.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/faraday
+images:
+  - faradaysec/faraday:5.26.0
+  - postgres:12.7-alpine
+  - redis:8.4-alpine
+volumes:
+  - db
+  - faraday
+lines:
+  - name: "1"
+    version: 5.26.0
+service: faraday
+port: 5985
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

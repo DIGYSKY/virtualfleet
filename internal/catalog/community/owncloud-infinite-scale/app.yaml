@@ -1,0 +1,38 @@
+title: ownCloud Infinite Scale
+summary:
+  en: ownCloud Infinite Scale is a modern file sync and share platform with WebDAV and ownCloud client support.
+category: storage
+website: https://owncloud.com/infinite-scale/
+logo: owncloud-infinite-scale.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/owncloud-infinite-scale
+images:
+  - nginx:1.27-alpine
+  - owncloud/ocis:8.0.3
+volumes:
+  - owncloud-infinite-scale-config
+  - owncloud-infinite-scale-data
+  - owncloud-infinite-scale-thumbnails
+lines:
+  - name: "1"
+    version: 1.27-alpine
+service: gateway
+port: 8080
+domain: required
+questions:
+  - name: OCIS_LOG_LEVEL
+    label:
+      en: OCIS_LOG_LEVEL
+      fr: OCIS_LOG_LEVEL
+    default: info
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  IDM_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  OCIS_URL: ${URL}

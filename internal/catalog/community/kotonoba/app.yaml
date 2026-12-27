@@ -1,0 +1,50 @@
+title: Kotonoba
+summary:
+  en: A high-performance, self-hosted, multi-tenant blog CMS built with Next.js 16, SQLite, Tailwind CSS v4, and Docker.
+category: web
+website: https://github.com/trixtylab/kotonoba
+logo: kotonoba.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kotonoba
+images:
+  - ghcr.io/trixtylab/kotonoba:1.0.19
+volumes:
+  - blog_data
+lines:
+  - name: "1"
+    version: 1.0.19
+service: kotonoba
+port: 3000
+domain: required
+questions:
+  - name: DB_PATH
+    label:
+      en: DB_PATH
+      fr: DB_PATH
+    default: /app/data/kotonoba.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: NODE_ENV
+    label:
+      en: NODE_ENV
+      fr: NODE_ENV
+    default: production
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: UPLOAD_DIR
+    label:
+      en: UPLOAD_DIR
+      fr: UPLOAD_DIR
+    default: /app/data/uploads
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: JWT_SECRET
+    length: 32
+access:
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+env:
+  ADMIN_DOMAIN: ${DOMAIN}
+  SITE_URL: ${URL}

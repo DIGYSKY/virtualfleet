@@ -1,0 +1,32 @@
+title: SurrealDB
+summary:
+  en: SurrealDB is a native, open-source, multi-model database that lets you store and manage data across relational, document, graph, time-series, vector & search, and geospatial modelsâ€”all in one place.
+category: database
+website: https://surrealdb.com
+logo: surrealdb.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/surrealdb
+images:
+  - surrealdb/surrealdb:v2.3.10
+volumes:
+  - db_data
+lines:
+  - name: "1"
+    version: v2.3.10
+service: surrealdb
+port: 8000
+domain: optional
+secrets:
+  - name: SURREALDB_PASSWORD
+    length: 32
+  - name: SURREALDB_USER
+    hex: 4
+    prefix: u
+access:
+  - name: SURREALDB_PASSWORD
+    value: ${SURREALDB_PASSWORD}
+    secret: true
+  - name: SURREALDB_USER
+    value: ${SURREALDB_USER}
+env:
+  SURREAL_PASS: ${SURREALDB_PASSWORD}
+  SURREAL_USER: ${SURREALDB_USER}

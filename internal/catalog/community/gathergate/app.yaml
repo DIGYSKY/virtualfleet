@@ -1,0 +1,34 @@
+title: GatherGate
+summary:
+  en: Self-hosted, open-source client document collection portal with passwordless magic links, deterministic tax and bank ID checksum validation, per-record AES-256-GCM encryption, keyboard-first review,…
+category: tools
+website: https://gathergate.app
+logo: gathergate.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gathergate
+images:
+  - ghcr.io/faas19/gathergate:1.4.0
+volumes:
+  - gathergate_data
+lines:
+  - name: "1"
+    version: 1.4.0
+service: gathergate
+port: 3080
+domain: required
+questions:
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: MASTER_KEY
+    hex: 32
+access:
+  - name: MASTER_KEY
+    value: ${MASTER_KEY}
+    secret: true
+env:
+  BASE_URL: ${URL}

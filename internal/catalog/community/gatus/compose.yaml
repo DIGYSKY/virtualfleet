@@ -1,0 +1,32 @@
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.36.0
+    restart: unless-stopped
+    expose:
+      - 8080
+    volumes:
+      - gatus-data:/data
+    configs:
+      - source: config-yaml
+        target: /config/config.yaml
+volumes:
+  gatus-data: {}
+configs:
+  config-yaml:
+    content: |
+      storage:
+        type: sqlite
+        path: /data/data.db
+
+      ui:
+        title: Gatus
+        header: Gatus
+
+      endpoints:
+        - name: Example website
+          group: external
+          url: "https://example.org/"
+          interval: 5m
+          conditions:
+            - "[STATUS] == 200"
+            - "[CERTIFICATE_EXPIRATION] > 48h"

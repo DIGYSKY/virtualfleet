@@ -1,0 +1,27 @@
+title: WeKan
+summary:
+  en: Open-source collaborative kanban board application (Trello alternative) built with Meteor.
+category: tools
+website: https://wekan.fi
+logo: wekan.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/wekan
+images:
+  - ghcr.io/wekan/wekan:v13.64
+  - mongo:7
+volumes:
+  - wekan-data
+  - wekan-mongo-data
+lines:
+  - name: "1"
+    version: v13.64
+service: wekan
+port: 8080
+domain: optional
+questions:
+  - name: main_domain
+    label:
+      en: main_domain
+      fr: main_domain
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

@@ -1,0 +1,133 @@
+title: Nolvi
+summary:
+  en: 'Self-hosted workspace for agencies and freelancers: CRM, proposals with e-signature, projects, time tracking and Factur-X invoicing.'
+category: business
+website: https://nolvi.solidscale.tech
+logo: nolvi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/nolvi
+images:
+  - alpine/openssl:3.5.4
+  - caddy:2.10
+  - ghcr.io/nolvihq/nolvi-api:1.4.0
+  - ghcr.io/nolvihq/nolvi-facturx:1.4.0
+  - ghcr.io/nolvihq/nolvi-portal:1.4.0
+  - ghcr.io/nolvihq/nolvi-web:1.4.0
+  - postgres:16
+volumes:
+  - pgdata
+  - signing
+  - storage
+lines:
+  - name: "1"
+    version: "2.10"
+service: caddy
+port: 80
+domain: required
+questions:
+  - name: SIGNUP_MODE
+    label:
+      en: SIGNUP_MODE
+      fr: SIGNUP_MODE
+    default: closed
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: STRIPE_SECRET_KEY
+    label:
+      en: STRIPE_SECRET_KEY
+      fr: STRIPE_SECRET_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_FROM
+    label:
+      en: MAIL_FROM
+      fr: MAIL_FROM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_HOST
+    label:
+      en: SMTP_HOST
+      fr: SMTP_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_PASSWORD
+    label:
+      en: SMTP_PASSWORD
+      fr: SMTP_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_PORT
+    label:
+      en: SMTP_PORT
+      fr: SMTP_PORT
+    default: "587"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SECURE
+    label:
+      en: SMTP_SECURE
+      fr: SMTP_SECURE
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_USER
+    label:
+      en: SMTP_USER
+      fr: SMTP_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: STRIPE_WEBHOOK_SECRET
+    label:
+      en: STRIPE_WEBHOOK_SECRET
+      fr: STRIPE_WEBHOOK_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: AUTH_SECRET
+    hex: 32
+  - name: EINVOICE_KEY
+    hex: 32
+  - name: PAYMENT_LINK_SECRET
+    hex: 32
+  - name: PORTAL_JWT_SECRET
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    hex: 8
+  - name: SIGNING_PASSPHRASE
+    hex: 8
+  - name: WEBHOOK_ENCRYPTION_KEY
+    hex: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: EINVOICE_KEY
+    value: ${EINVOICE_KEY}
+    secret: true
+  - name: PAYMENT_LINK_SECRET
+    value: ${PAYMENT_LINK_SECRET}
+    secret: true
+  - name: PORTAL_JWT_SECRET
+    value: ${PORTAL_JWT_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SIGNING_PASSPHRASE
+    value: ${SIGNING_PASSPHRASE}
+    secret: true
+  - name: WEBHOOK_ENCRYPTION_KEY
+    value: ${WEBHOOK_ENCRYPTION_KEY}
+    secret: true
+env:
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}
+  BETTER_AUTH_URL: ${URL}
+  EINVOICE_CREDENTIALS_KEYS: k1:${EINVOICE_KEY}
+  PORTAL_APP_URL: ${URL}
+  SIGNING_P12_PASSPHRASE: ${SIGNING_PASSPHRASE}

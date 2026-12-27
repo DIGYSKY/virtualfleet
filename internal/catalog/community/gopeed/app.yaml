@@ -1,0 +1,34 @@
+title: Gopeed
+summary:
+  en: Gopeed is a high-speed download manager for HTTP, BitTorrent and magnet links with a web UI.
+category: media
+website: https://gopeed.com
+logo: gopeed.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gopeed
+images:
+  - liwei2633/gopeed:v2.0.0
+volumes:
+  - gopeed-downloads
+  - gopeed-storage
+lines:
+  - name: "1"
+    version: v2.0.0
+service: gopeed
+port: 9999
+domain: optional
+questions:
+  - name: GOPEED_USERNAME
+    label:
+      en: GOPEED_USERNAME
+      fr: GOPEED_USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: GOPEED_PASSWORD
+    length: 16
+access:
+  - name: GOPEED_PASSWORD
+    value: ${GOPEED_PASSWORD}
+    secret: true

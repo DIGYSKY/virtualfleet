@@ -1,0 +1,68 @@
+title: Converter Studio Workbench
+summary:
+  en: Self-hosted file conversion workbench with offline tabular and CLI conversions, watched-folder NAS automation, and optional Converter Studio Cloud API support for 615 formats.
+category: tools
+website: https://converter.studio
+logo: converter-studio.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/converter-studio
+images:
+  - ghcr.io/tariksucu/converter-studio-workbench:1.0.0
+volumes:
+  - converter-studio-input
+  - converter-studio-output
+lines:
+  - name: "1"
+    version: 1.0.0
+service: converter-studio
+port: 8080
+domain: optional
+questions:
+  - name: CONVERTER_STUDIO_API_KEY
+    label:
+      en: CONVERTER_STUDIO_API_KEY
+      fr: CONVERTER_STUDIO_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: HOST
+    label:
+      en: HOST
+      fr: HOST
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PORT
+    label:
+      en: PORT
+      fr: PORT
+    default: "8080"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WATCH_USE_CLOUD
+    label:
+      en: WATCH_USE_CLOUD
+      fr: WATCH_USE_CLOUD
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WATCH_INPUT_DIR
+    label:
+      en: WATCH_INPUT_DIR
+      fr: WATCH_INPUT_DIR
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WATCH_OUTPUT_DIR
+    label:
+      en: WATCH_OUTPUT_DIR
+      fr: WATCH_OUTPUT_DIR
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WATCH_RULES
+    label:
+      en: WATCH_RULES
+      fr: WATCH_RULES
+    default: '{"csv":"json","tsv":"csv"}'
+    pattern: '[^\x00-\x1f]*'
+    optional: true

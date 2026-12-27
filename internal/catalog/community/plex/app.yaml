@@ -1,0 +1,19 @@
+title: Plex
+summary:
+  en: Plex Media Server organizes your movies, TV shows, music and photos and streams them to all your devices.
+category: media
+website: https://www.plex.tv/
+logo: plex.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/plex
+images:
+  - plexinc/pms-docker:1.43.6.11212-fa660d0cd
+volumes:
+  - config
+  - data
+  - transcode
+lines:
+  - name: "1"
+    version: 1.43.6.11212-fa660d0cd
+service: plex
+port: 32400
+domain: optional

@@ -1,0 +1,40 @@
+title: Louez
+summary:
+  en: 'Open-source equipment rental platform: a branded booking storefront with live availability, plus a back office for reservations, customers, PDF contracts and revenue statistics.'
+category: business
+website: https://louez.io
+logo: louez.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/louez
+images:
+  - minio/minio:RELEASE.2025-09-07T16-13-09Z
+  - mysql:8.4
+  - synapsr/louez:2.1.0
+volumes:
+  - louez-data
+  - minio-data
+  - mysql-data
+lines:
+  - name: "1"
+    version: 2.1.0
+service: louez
+port: 3000
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: DB_ROOT_PASSWORD
+    length: 32
+  - name: MINIO_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DB_ROOT_PASSWORD
+    value: ${DB_ROOT_PASSWORD}
+    secret: true
+  - name: MINIO_PASSWORD
+    value: ${MINIO_PASSWORD}
+    secret: true
+env:
+  LOUEZ_HOST: ${DOMAIN}

@@ -1,0 +1,39 @@
+title: Sequin
+summary:
+  en: 'Sequin is a change data capture (CDC) platform for PostgreSQL: it captures row changes via logical replication and streams them to sinks such as Kafka, SQS, HTTP endpoints and more, with a web consol…'
+category: database
+website: https://sequinstream.com
+logo: sequin.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sequin
+images:
+  - postgres:16
+  - redis:7
+  - sequin/sequin:v0.14.6
+volumes:
+  - sequin-pgdata
+  - sequin-redisdata
+lines:
+  - name: "1"
+    version: v0.14.6
+service: sequin
+port: 7376
+domain: required
+secrets:
+  - name: PG_PASSWORD
+    length: 32
+  - name: SECRET_KEY_BASE
+    base64: 64
+  - name: VAULT_KEY
+    base64: 32
+access:
+  - name: PG_PASSWORD
+    value: ${PG_PASSWORD}
+    secret: true
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+  - name: VAULT_KEY
+    value: ${VAULT_KEY}
+    secret: true
+env:
+  APP_DOMAIN: ${DOMAIN}

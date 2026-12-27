@@ -1,0 +1,27 @@
+title: Flower
+summary:
+  en: Real-time monitor and web admin for Celery task queues.
+category: monitoring
+website: https://github.com/mher/flower
+logo: flower.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/flower
+images:
+  - mher/flower:2.2.0
+  - redis:7-alpine
+volumes:
+  - flower-redis
+lines:
+  - name: "1"
+    version: 2.2.0
+service: flower
+port: 5555
+domain: optional
+secrets:
+  - name: FLOWER_BASIC_AUTH_
+    length: 16
+access:
+  - name: FLOWER_BASIC_AUTH_
+    value: ${FLOWER_BASIC_AUTH_}
+    secret: true
+env:
+  FLOWER_BASIC_AUTH: admin:${FLOWER_BASIC_AUTH_}

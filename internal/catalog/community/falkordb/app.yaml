@@ -1,0 +1,37 @@
+title: FalkorDB
+summary:
+  en: A high-performance graph database for knowledge graphs, GraphRAG, agent memory, fraud detection and other relationship-heavy workloads.
+category: database
+website: https://www.falkordb.com/
+logo: falkordb.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/falkordb
+images:
+  - falkordb/falkordb:v4.20.4-alpine
+volumes:
+  - falkordb_browser_data
+  - falkordb_data
+lines:
+  - name: "1"
+    version: v4.20.4-alpine
+service: falkordb
+port: 3000
+domain: required
+secrets:
+  - name: AUTH_SECRET
+    base64: 48
+  - name: ENCRYPTION_KEY
+    hex: 16
+  - name: FALKORDB_PASSWORD
+    hex: 16
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: FALKORDB_PASSWORD
+    value: ${FALKORDB_PASSWORD}
+    secret: true
+env:
+  AUTH_URL: ${URL}

@@ -87,7 +87,8 @@ Un script `deploy-vm.sh` y crée ses VM à l'intérieur, si le nœud autorise la
 ## Depuis le catalogue
 
 ```sh
-vfctl catalog                                     # PostgreSQL, MariaDB, Valkey, Garage, Nextcloud, Gitea, Vaultwarden, Uptime Kuma
+vfctl catalog                                     # les applications vérifiées : PostgreSQL, Nextcloud, WordPress, Immich, Grafana…
+vfctl catalog --community                         # celles de la communauté
 vfctl catalog postgresql                          # ses versions, ce qu'il demande et ce qu'il donne
 vfctl add app base project=boutique template=postgresql var.POOL=true   # avec PgBouncer
 vfctl set app vitrine link=base && vfctl deploy vitrine   # vitrine reçoit DATABASE_URL, et joint la base
@@ -99,3 +100,5 @@ vfctl update nuage version=35 to=nas              # après une sauvegarde de ses
 VirtualFleet configure l'application et crée ses mots de passe, qu'il garde chiffrés. `link=base:STATS_` met un préfixe devant les variables, quand deux applications donnent les mêmes ; `link=` retire toutes les liaisons. Les deux applications sont dans le même projet. Dans l'interface web : l'onglet « Catalogue », qui peut aussi créer le projet, ou « Installer une application » dans un projet.
 
 Une nouvelle version de VirtualFleet apporte celles des applications, et rien ne se met à jour tout seul. Les données sont sauvegardées avant le changement, pour 30 jours ; `backup=no` s'en passe. PostgreSQL et MariaDB gardent la version majeure de leur installation ([ADR-0040](../adr/0040-catalogue-d-applications.md)).
+
+La partie **Communauté** vient des modèles publics de Dokploy, convertis et embarqués. Personne ne les a essayés avec VirtualFleet, et aucun n'obtient de droit sur le nœud : ceux qui en demandent sont absents. Leur nom commence par `community/`, comme dans `template=community/ghost`. Avant d'installer, regardez les images téléchargées et leurs éditeurs, préférez un projet qui a sa propre VM, et changez le mot de passe par défaut s'il y en a un ([ADR-0046](../adr/0046-catalogue-de-la-communaute.md)).

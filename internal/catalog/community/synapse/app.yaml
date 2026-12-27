@@ -1,0 +1,41 @@
+title: Synapse
+summary:
+  en: Synapse is the reference homeserver implementation for Matrix, an open standard for secure, decentralised, real-time communication.
+category: communication
+website: https://element-hq.github.io/synapse/latest/
+logo: synapse.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/synapse
+images:
+  - matrixdotorg/synapse:v1.156.0
+  - postgres:16-alpine
+volumes:
+  - postgres-data
+  - synapse-data
+lines:
+  - name: "1"
+    version: v1.156.0
+service: synapse
+port: 8008
+domain: required
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: REGISTRATION_SHARED_SECRET
+    length: 32
+  - name: MACAROON_SECRET_KEY
+    length: 32
+  - name: FORM_SECRET
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: REGISTRATION_SHARED_SECRET
+    value: ${REGISTRATION_SHARED_SECRET}
+    secret: true
+  - name: MACAROON_SECRET_KEY
+    value: ${MACAROON_SECRET_KEY}
+    secret: true
+  - name: FORM_SECRET
+    value: ${FORM_SECRET}
+    secret: true

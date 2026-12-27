@@ -1,0 +1,108 @@
+title: Documenso
+summary:
+  en: Documenso is the open source alternative to DocuSign for signing documents digitally
+category: tools
+website: https://documenso.com/
+logo: documenso.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/documenso
+images:
+  - documenso/documenso:v1.12.10
+  - postgres:16
+volumes:
+  - documenso-data
+lines:
+  - name: "1"
+    version: v1.12.10
+service: documenso
+port: 3000
+domain: required
+questions:
+  - name: DOCUMENSO_PORT
+    label:
+      en: DOCUMENSO_PORT
+      fr: DOCUMENSO_PORT
+    default: "3000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_COUNTRY_NAME
+    label:
+      en: CERT_INFO_COUNTRY_NAME
+      fr: CERT_INFO_COUNTRY_NAME
+    default: US
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_EMAIL
+    label:
+      en: CERT_INFO_EMAIL
+      fr: CERT_INFO_EMAIL
+    default: admin@example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_LOCALITY_NAME
+    label:
+      en: CERT_INFO_LOCALITY_NAME
+      fr: CERT_INFO_LOCALITY_NAME
+    default: City
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_ORGANIZATIONAL_UNIT
+    label:
+      en: CERT_INFO_ORGANIZATIONAL_UNIT
+      fr: CERT_INFO_ORGANIZATIONAL_UNIT
+    default: IT Department
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_ORGANIZATION_NAME
+    label:
+      en: CERT_INFO_ORGANIZATION_NAME
+      fr: CERT_INFO_ORGANIZATION_NAME
+    default: Organization
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_INFO_STATE_OR_PROVIDENCE
+    label:
+      en: CERT_INFO_STATE_OR_PROVIDENCE
+      fr: CERT_INFO_STATE_OR_PROVIDENCE
+    default: State
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CERT_VALID_DAYS
+    label:
+      en: CERT_VALID_DAYS
+      fr: CERT_VALID_DAYS
+    default: "365"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NEXT_PRIVATE_SIGNING_LOCAL_FILE_PASSPHRASE
+    label:
+      en: NEXT_PRIVATE_SIGNING_LOCAL_FILE_PASSPHRASE
+      fr: NEXT_PRIVATE_SIGNING_LOCAL_FILE_PASSPHRASE
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: NEXTAUTH_SECRET
+    base64: 32
+  - name: ENCRYPTION_KEY
+    length: 32
+  - name: SECONDARY_ENCRYPTION_KEY
+    length: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: NEXTAUTH_SECRET
+    value: ${NEXTAUTH_SECRET}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: SECONDARY_ENCRYPTION_KEY
+    value: ${SECONDARY_ENCRYPTION_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  DOCUMENSO_HOST: ${DOMAIN}
+  NEXT_PRIVATE_ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: ${SECONDARY_ENCRYPTION_KEY}

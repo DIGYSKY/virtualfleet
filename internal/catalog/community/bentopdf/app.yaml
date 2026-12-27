@@ -1,0 +1,15 @@
+title: BentoPDF
+summary:
+  en: BentoPDF is a lightweight PDF conversion microservice that exposes a simple HTTP API for generating PDFs.
+category: development
+website: https://bentopdf.com/
+logo: bentopdf.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bentopdf
+images:
+  - ghcr.io/alam00000/bentopdf-simple:sha-72d20bb
+lines:
+  - name: "1"
+    version: sha-72d20bb
+service: bentopdf
+port: 8080
+domain: optional

@@ -1,0 +1,15 @@
+title: MockServer
+summary:
+  en: HTTP mock server and proxy for testing APIs, with a live dashboard of requests and expectations.
+category: development
+website: https://www.mock-server.com
+logo: mockserver.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mockserver
+images:
+  - mockserver/mockserver:9.4.0
+lines:
+  - name: "1"
+    version: 9.4.0
+service: mockserver
+port: 1080
+domain: optional

@@ -1,0 +1,31 @@
+title: BookStack
+summary:
+  en: BookStack is a wiki platform for organizing documentation.
+category: web
+website: https://www.bookstackapp.com
+logo: bookstack.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bookstack
+images:
+  - lscr.io/linuxserver/bookstack:24.12.1
+  - mariadb:10.11
+volumes:
+  - config
+  - db_data
+lines:
+  - name: "1"
+    version: 24.12.1
+service: bookstack
+port: 80
+domain: required
+secrets:
+  - name: APP_KEY
+    length: 32
+  - name: DB_PASSWORD
+    length: 16
+access:
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

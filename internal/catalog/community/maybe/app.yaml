@@ -1,0 +1,64 @@
+title: Maybe
+summary:
+  en: Maybe is a self-hosted finance tracking application designed to simplify budgeting and expenses.
+category: business
+website: https://maybe.finance/
+logo: maybe.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/maybe
+images:
+  - ghcr.io/maybe-finance/maybe:sha-68c570eed8810fd59b5b33cca51bbad5eabb4cb4
+  - postgres:16
+volumes:
+  - db-data
+lines:
+  - name: "1"
+    version: sha-68c570eed8810fd59b5b33cca51bbad5eabb4cb4
+service: app
+port: 3000
+domain: optional
+questions:
+  - name: GOOD_JOB_EXECUTION_MODE
+    label:
+      en: GOOD_JOB_EXECUTION_MODE
+      fr: GOOD_JOB_EXECUTION_MODE
+    default: async
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RAILS_ASSUME_SSL
+    label:
+      en: RAILS_ASSUME_SSL
+      fr: RAILS_ASSUME_SSL
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RAILS_FORCE_SSL
+    label:
+      en: RAILS_FORCE_SSL
+      fr: RAILS_FORCE_SSL
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SELF_HOSTED
+    label:
+      en: SELF_HOSTED
+      fr: SELF_HOSTED
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: SECRET_KEY_BASE
+    base64: 64
+  - name: SYNTH_API_KEY
+    base64: 32
+  - name: DATABASE_URL_PASSWORD
+    length: 32
+access:
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+  - name: SYNTH_API_KEY
+    value: ${SYNTH_API_KEY}
+    secret: true
+  - name: DATABASE_URL_PASSWORD
+    value: ${DATABASE_URL_PASSWORD}
+    secret: true

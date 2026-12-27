@@ -1,0 +1,104 @@
+title: Excaliself
+summary:
+  en: 'Self-hosted Excalidraw for you and your team: an open-source alternative to Excalidraw+.'
+category: tools
+website: https://excaliself.com/
+logo: excaliself.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/excaliself
+images:
+  - ghcr.io/maciekzygmunt/excaliself:0.15.1
+  - postgres:17-alpine
+volumes:
+  - excaliself-db
+lines:
+  - name: "1"
+    version: 0.15.1
+service: excaliself
+port: 3000
+domain: required
+questions:
+  - name: GOOGLE_CLIENT_ID
+    label:
+      en: GOOGLE_CLIENT_ID
+      fr: GOOGLE_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GOOGLE_CLIENT_SECRET
+    label:
+      en: GOOGLE_CLIENT_SECRET
+      fr: GOOGLE_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MICROSOFT_CLIENT_ID
+    label:
+      en: MICROSOFT_CLIENT_ID
+      fr: MICROSOFT_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MICROSOFT_CLIENT_SECRET
+    label:
+      en: MICROSOFT_CLIENT_SECRET
+      fr: MICROSOFT_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MICROSOFT_TENANT_ID
+    label:
+      en: MICROSOFT_TENANT_ID
+      fr: MICROSOFT_TENANT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OIDC_CLIENT_ID
+    label:
+      en: OIDC_CLIENT_ID
+      fr: OIDC_CLIENT_ID
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OIDC_CLIENT_SECRET
+    label:
+      en: OIDC_CLIENT_SECRET
+      fr: OIDC_CLIENT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OIDC_ISSUER
+    label:
+      en: OIDC_ISSUER
+      fr: OIDC_ISSUER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OIDC_NAME
+    label:
+      en: OIDC_NAME
+      fr: OIDC_NAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SSO_ALLOWED_DOMAINS
+    label:
+      en: SSO_ALLOWED_DOMAINS
+      fr: SSO_ALLOWED_DOMAINS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: AUTH_SECRET
+    length: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  BASE_URL: ${URL}
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}

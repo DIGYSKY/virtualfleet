@@ -1,0 +1,17 @@
+title: CloudBeaver
+summary:
+  en: CloudBeaver Community is a free, open-source web database manager from the DBeaver team.
+category: database
+website: https://cloudbeaver.io
+logo: cloudbeaver.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/cloudbeaver
+images:
+  - dbeaver/cloudbeaver:26.2.5
+volumes:
+  - cloudbeaver-data
+lines:
+  - name: "1"
+    version: 26.2.5
+service: cloudbeaver
+port: 8978
+domain: optional

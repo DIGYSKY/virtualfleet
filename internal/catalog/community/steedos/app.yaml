@@ -1,0 +1,17 @@
+title: Steedos
+summary:
+  en: Steedos is an open-source low-code platform and alternative to Salesforce, designed to help you build enterprise applications like CRM with clicks, not code.
+category: business
+website: https://www.steedos.com/
+logo: steedos.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/steedos
+images:
+  - steedos/steedos-community:3.0.14
+volumes:
+  - steedos-data
+lines:
+  - name: "1"
+    version: 3.0.14
+service: steedos
+port: 80
+domain: required

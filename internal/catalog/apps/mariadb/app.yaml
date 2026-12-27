@@ -5,6 +5,7 @@ summary:
 category: database
 website: https://mariadb.org
 license: GPL-2.0
+logo: mariadb.svg
 lines:
   - { name: "12.3", version: "12.3.4" }
   - { name: "11.8", version: "11.8.10" }

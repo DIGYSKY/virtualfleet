@@ -1,0 +1,28 @@
+title: NodeBB
+summary:
+  en: 'NodeBB is a modern forum platform built on Node.js: real-time posting and notifications, categories, tags, chats, plugins and themes — designed as a successor to classic forum software.'
+category: communication
+website: https://nodebb.org
+logo: nodebb.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/nodebb
+images:
+  - ghcr.io/nodebb/nodebb:4.16.9
+  - mongo:7-jammy
+volumes:
+  - build
+  - config
+  - mongo-data
+  - uploads
+lines:
+  - name: "1"
+    version: 4.16.9
+service: nodebb
+port: 4567
+domain: optional
+secrets:
+  - name: MONGO_PASSWORD
+    length: 32
+access:
+  - name: MONGO_PASSWORD
+    value: ${MONGO_PASSWORD}
+    secret: true

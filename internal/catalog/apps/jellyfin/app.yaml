@@ -1,0 +1,16 @@
+title: Jellyfin
+summary:
+  en: Plays your films, your series and your music on all your screens.
+  fr: Lit vos films, vos séries et votre musique sur tous vos écrans.
+category: media
+website: https://jellyfin.org
+license: GPL-2.0
+logo: jellyfin.svg
+lines:
+  - { name: "10", version: "10.11.11" }
+service: jellyfin
+port: 8096
+domain: optional
+note:
+  en: "Open it at once: the first person to come creates the administrator. The films go in the volume named media."
+  fr: "Ouvrez-le tout de suite : la première personne qui arrive crée le compte administrateur. Les films vont dans le volume nommé media."

@@ -1,0 +1,38 @@
+title: HyperDX
+summary:
+  en: HyperDX searches and visualizes logs, traces, metrics, and session replays.
+category: monitoring
+website: https://hyperdx.io/
+logo: hyperdx.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hyperdx
+images:
+  - clickhouse/clickhouse-server:26.5.7.64-alpine
+  - clickhouse/clickstack-otel-collector:2.38.0
+  - hyperdx/hyperdx:2.38.0
+  - mongo:8.0.29
+volumes:
+  - clickhouse-data
+  - clickhouse-logs
+  - mongodb-config
+  - mongodb-data
+  - otel-supervisor
+lines:
+  - name: "1"
+    version: 2.38.0
+service: hyperdx
+port: 8080
+domain: required
+secrets:
+  - name: CLICKHOUSE_PASSWORD
+    length: 32
+  - name: SESSION_SECRET
+    length: 64
+access:
+  - name: CLICKHOUSE_PASSWORD
+    value: ${CLICKHOUSE_PASSWORD}
+    secret: true
+  - name: SESSION_SECRET
+    value: ${SESSION_SECRET}
+    secret: true
+env:
+  HYPERDX_URL: ${URL}

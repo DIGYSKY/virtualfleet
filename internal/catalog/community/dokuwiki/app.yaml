@@ -1,0 +1,17 @@
+title: DokuWiki
+summary:
+  en: 'DokuWiki is a simple, lightweight wiki that needs no database: pages are stored as plain text files, with version history, access control and hundreds of plugins — ideal for documentation, knowledge…'
+category: web
+website: https://www.dokuwiki.org/
+logo: dokuwiki.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dokuwiki
+images:
+  - linuxserver/dokuwiki:version-2026-07-14c
+volumes:
+  - dokuwiki_config
+lines:
+  - name: "1"
+    version: version-2026-07-14c
+service: dokuwiki
+port: 80
+domain: optional

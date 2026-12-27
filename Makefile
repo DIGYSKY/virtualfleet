@@ -36,9 +36,8 @@ sbom: notices ## List what the binary holds, in the CycloneDX format
 	mkdir -p dist/release
 	node packaging/sbom.mjs $(PACKAGE_VERSION) > dist/release/virtualfleet.cdx.json
 
-# The race detector needs cgo. Only the test binaries are concerned.
 test: ## Unit tests
-	CGO_ENABLED=1 go test -race -coverprofile=coverage.out ./...
+	test/unit
 
 test-integration: ## Tests against a real Docker and libvirt (Linux only)
 	go test -tags integration -count=1 -timeout 20m -skip '^TestFirewallOnARealKernel$$' ./test/integration/...

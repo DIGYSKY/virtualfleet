@@ -1,0 +1,62 @@
+title: Confluence
+summary:
+  en: Confluence is a powerful team collaboration and knowledge-sharing tool.
+category: web
+website: https://confluence.atlassian.com
+logo: confluence.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/confluence
+images:
+  - atlassian/confluence-server:8.6-ubuntu-jdk17
+volumes:
+  - confluence-data
+lines:
+  - name: "1"
+    version: 8.6-ubuntu-jdk17
+service: confluence
+port: 8090
+domain: required
+questions:
+  - name: CATALINA_CONNECTOR_SCHEME
+    label:
+      en: CATALINA_CONNECTOR_SCHEME
+      fr: CATALINA_CONNECTOR_SCHEME
+    default: http
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CATALINA_CONNECTOR_SECURE
+    label:
+      en: CATALINA_CONNECTOR_SECURE
+      fr: CATALINA_CONNECTOR_SECURE
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: JVM_MAXIMUM_MEMORY
+    label:
+      en: JVM_MAXIMUM_MEMORY
+      fr: JVM_MAXIMUM_MEMORY
+    default: 4096m
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: JVM_MINIMUM_MEMORY
+    label:
+      en: JVM_MINIMUM_MEMORY
+      fr: JVM_MINIMUM_MEMORY
+    default: 2048m
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: JVM_MAX_MEM
+    label:
+      en: JVM_MAX_MEM
+      fr: JVM_MAX_MEM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: JVM_MIN_MEM
+    label:
+      en: JVM_MIN_MEM
+      fr: JVM_MIN_MEM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  CATALINA_CONNECTOR_PROXYNAME: ${DOMAIN}

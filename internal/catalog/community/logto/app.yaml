@@ -1,0 +1,30 @@
+title: Logto
+summary:
+  en: Logto is an open-source Identity and Access Management (IAM) platform designed to streamline Customer Identity and Access Management (CIAM) and Workforce Identity Management.
+category: security
+website: https://logto.io/
+logo: logto.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/logto
+images:
+  - ghcr.io/logto-io/logto:1.41.0
+  - postgres:17-alpine
+volumes:
+  - logto-connectors
+  - postgres-data
+lines:
+  - name: "1"
+    version: 1.41.0
+service: app
+port: 3001
+domain: required
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  LOGTO_ADMIN_ENDPOINT: ${URL}
+  LOGTO_ENDPOINT: ${URL}
+  LOGTO_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

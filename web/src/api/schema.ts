@@ -5577,7 +5577,7 @@ export interface components {
             items: components["schemas"]["CatalogApp"][];
         };
         CatalogLine: {
-            /** @description The major version. */
+            /** @description The major version. For the community, a number that changes when the data may not open anymore. */
             line: string;
             version: string;
         };
@@ -5586,9 +5586,23 @@ export interface components {
             title: string;
             summary: components["schemas"]["Text"];
             /** @enum {string} */
-            category: "database" | "storage" | "tools" | "security";
+            category: "database" | "storage" | "tools" | "security" | "ai" | "analytics" | "automation" | "business" | "communication" | "development" | "media" | "monitoring" | "web";
             website: string;
+            /** @description Empty when it is not known. */
             license: string;
+            /**
+             * @description It comes from a public collection, and nobody has tried it with VirtualFleet.
+             *     It asks for no right.
+             */
+            community?: boolean;
+            /** @description For the community, the template that it was made from. */
+            source?: string;
+            /** @description The name of its file, under `/logos/` of the web interface. */
+            logo?: string;
+            /** @description For the community, all that it downloads. */
+            images?: string[];
+            /** @description For the community, what keeps its data. */
+            volumes?: string[];
             /** @description The major versions. The first one is the one to choose. */
             lines: components["schemas"]["CatalogLine"][];
             /** @enum {string} */
@@ -5605,8 +5619,10 @@ export interface components {
             name: string;
             label: components["schemas"]["Text"];
             hint?: components["schemas"]["Text"];
-            /** @description Without one, the answer is required. */
+            /** @description Without one, the answer is required, unless it is optional. */
             default?: string;
+            /** @description The answer may be empty. */
+            optional?: boolean;
             /** @description The answer is `true` or `false`. */
             option: boolean;
             /** @description It cannot change after the installation. */

@@ -255,90 +255,9 @@ server.operations = [
   finished_at: ago(Number(minutes)),
 }));
 
-/** The sheets of internal/catalog/apps. */
-const sheet = (
-  name: string,
-  title: string,
-  category: CatalogApp["category"],
-  license: string,
-  version: string,
-  en: string,
-  fr: string,
-) => catalogApp({ name, title, category, license, summary: { en, fr }, lines: [{ line: version, version }] });
-server.catalog = [
-  sheet(
-    "postgresql",
-    "PostgreSQL",
-    "database",
-    "PostgreSQL",
-    "18",
-    "The relational database that most apps know.",
-    "La base de données relationnelle que la plupart des applications connaissent.",
-  ),
-  sheet(
-    "mariadb",
-    "MariaDB",
-    "database",
-    "GPL-2.0",
-    "12",
-    "The database of the apps written for MySQL, such as WordPress.",
-    "La base des applications écrites pour MySQL, comme WordPress.",
-  ),
-  sheet(
-    "valkey",
-    "Valkey",
-    "database",
-    "BSD-3-Clause",
-    "9",
-    "The free successor of Redis, for caches, sessions and queues.",
-    "Le successeur libre de Redis, pour les caches, les sessions et les files d'attente.",
-  ),
-  sheet(
-    "garage",
-    "Garage",
-    "storage",
-    "AGPL-3.0",
-    "2",
-    "S3 storage, for the files that apps keep.",
-    "Un stockage S3, pour les fichiers que gardent les applications.",
-  ),
-  sheet(
-    "nextcloud",
-    "Nextcloud",
-    "tools",
-    "AGPL-3.0",
-    "35",
-    "Files, calendars and contacts, shared between people and devices.",
-    "Des fichiers, des agendas et des contacts, partagés entre personnes et appareils.",
-  ),
-  sheet(
-    "gitea",
-    "Gitea",
-    "tools",
-    "MIT",
-    "1",
-    "A forge for Git, with its pull requests and its tickets.",
-    "Une forge Git, avec ses demandes de fusion et ses tickets.",
-  ),
-  sheet(
-    "uptime-kuma",
-    "Uptime Kuma",
-    "tools",
-    "MIT",
-    "2",
-    "Watches sites and services, and tells you when one goes down.",
-    "Surveille des sites et des services, et prévient quand l'un d'eux tombe.",
-  ),
-  sheet(
-    "vaultwarden",
-    "Vaultwarden",
-    "security",
-    "AGPL-3.0",
-    "1",
-    "Passwords for a family or a team, with the apps of Bitwarden.",
-    "Les mots de passe d'une famille ou d'une équipe, avec les applications de Bitwarden.",
-  ),
-];
+// The sheets of internal/catalog, read by shoot.mjs.
+declare const sheets: Pick<CatalogApp, "name" | "title">[] | undefined;
+if (typeof sheets !== "undefined") server.catalog = sheets.map(catalogApp);
 
 // The simulated server only knows rising lines and a node of its own.
 const waves: Record<string, [middle: number, swing: number]> = {

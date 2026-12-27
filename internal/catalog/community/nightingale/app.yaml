@@ -1,0 +1,26 @@
+title: Nightingale (n9e)
+summary:
+  en: Open-Source Alerting for Your Existing Stack.
+category: monitoring
+website: https://n9e.io/
+logo: nightingale.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/nightingale
+images:
+  - flashcatcloud/nightingale:9.4.0
+volumes:
+  - nightingale-data
+lines:
+  - name: "1"
+    version: 9.4.0
+service: nightingale
+port: 17000
+domain: optional
+secrets:
+  - name: INITIAL_PASSWORD
+    base64: 24
+access:
+  - name: INITIAL_PASSWORD
+    value: ${INITIAL_PASSWORD}
+    secret: true
+env:
+  N9E_INITIAL_PASSWORD: ${INITIAL_PASSWORD}

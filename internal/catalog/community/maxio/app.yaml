@@ -1,0 +1,29 @@
+title: MaxIO
+summary:
+  en: MaxIO is a lightweight, single-binary S3-compatible object storage server written in Rust
+category: storage
+website: https://github.com/coollabsio/maxio
+logo: maxio.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/maxio
+images:
+  - ghcr.io/coollabsio/maxio:0.2.1
+volumes:
+  - maxio-data
+lines:
+  - name: "1"
+    version: 0.2.1
+service: maxio
+port: 9000
+domain: optional
+secrets:
+  - name: MAXIO_ACCESS_KEY
+    length: 20
+  - name: MAXIO_SECRET_KEY
+    length: 20
+access:
+  - name: MAXIO_ACCESS_KEY
+    value: ${MAXIO_ACCESS_KEY}
+    secret: true
+  - name: MAXIO_SECRET_KEY
+    value: ${MAXIO_SECRET_KEY}
+    secret: true

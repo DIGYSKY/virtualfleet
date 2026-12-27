@@ -1,0 +1,17 @@
+title: GitBucket
+summary:
+  en: Self-hosted Git platform powered by Scala with GitHub API compatibility, issues, pull requests and wiki.
+category: development
+website: https://gitbucket.github.io
+logo: gitbucket.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gitbucket
+images:
+  - ghcr.io/gitbucket/gitbucket:4.48.0
+volumes:
+  - gitbucket-data
+lines:
+  - name: "1"
+    version: 4.48.0
+service: gitbucket
+port: 8080
+domain: optional

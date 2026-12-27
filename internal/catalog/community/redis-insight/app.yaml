@@ -1,0 +1,17 @@
+title: Redis Insight
+summary:
+  en: Redis Insight is the official visual GUI for Redis by Redis - browse and edit keys, run commands in the built-in CLI, profile queries and monitor your Redis databases.
+category: database
+website: https://redis.io/insight/
+logo: redis-insight.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/redis-insight
+images:
+  - redis/redisinsight:3.10.2
+volumes:
+  - redisinsight-data
+lines:
+  - name: "1"
+    version: 3.10.2
+service: redis-insight
+port: 5540
+domain: optional

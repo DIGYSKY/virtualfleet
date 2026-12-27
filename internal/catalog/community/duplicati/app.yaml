@@ -1,0 +1,47 @@
+title: Duplicati
+summary:
+  en: Duplicati is a free, open-source backup solution that offers zero-trust, fully encrypted backups for your data
+category: storage
+website: https://duplicati.com/
+logo: duplicati.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/duplicati
+images:
+  - lscr.io/linuxserver/duplicati:2.3.0
+volumes:
+  - backups
+  - duplicati-config
+  - restore
+  - source
+lines:
+  - name: "1"
+    version: 2.3.0
+service: duplicati
+port: 8200
+domain: optional
+questions:
+  - name: APP_RELEASE
+    label:
+      en: APP_RELEASE
+      fr: APP_RELEASE
+    default: 2.3.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: Europe/Vienna
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DUPLICATI__WEBSERVICE_PASSWORD
+    length: 16
+  - name: SETTINGS_ENCRYPTION_KEY
+    length: 32
+access:
+  - name: DUPLICATI__WEBSERVICE_PASSWORD
+    value: ${DUPLICATI__WEBSERVICE_PASSWORD}
+    secret: true
+  - name: SETTINGS_ENCRYPTION_KEY
+    value: ${SETTINGS_ENCRYPTION_KEY}
+    secret: true

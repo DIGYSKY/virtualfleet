@@ -1,0 +1,49 @@
+title: TRMNL LaraPaper
+summary:
+  en: LaraPaper is a self-hosted application (BYOS) to manage TRMNL e-ink devices.
+category: tools
+website: https://docs.usetrmnl.com/go/diy/byos
+logo: trmnl-larapaper.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/trmnl-larapaper
+images:
+  - ghcr.io/usetrmnl/larapaper:0.46.0
+volumes:
+  - trmnl-database
+  - trmnl-storage
+lines:
+  - name: "1"
+    version: 0.46.0
+service: trmnl-larapaper
+port: 8080
+domain: required
+questions:
+  - name: APP_TIMEZONE
+    label:
+      en: APP_TIMEZONE
+      fr: APP_TIMEZONE
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FORCE_HTTPS
+    label:
+      en: FORCE_HTTPS
+      fr: FORCE_HTTPS
+    default: "0"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PHP_OPCACHE_ENABLE
+    label:
+      en: PHP_OPCACHE_ENABLE
+      fr: PHP_OPCACHE_ENABLE
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REGISTRATION_ENABLED
+    label:
+      en: REGISTRATION_ENABLED
+      fr: REGISTRATION_ENABLED
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  APP_URL: ${DOMAIN}

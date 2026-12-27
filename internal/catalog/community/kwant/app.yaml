@@ -1,0 +1,35 @@
+title: kwant
+summary:
+  en: Open-source, self-hosted team of AI bots in one Rust binary + SQLite — with isolated spaces, @mention handoffs, routines, approvals, MCP tools, and local Ollama support.
+category: ai
+website: https://kwant.si
+logo: kwant.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kwant
+images:
+  - ghcr.io/alexsergivan/kwnt:0.12.28
+volumes:
+  - kwant-data
+lines:
+  - name: "1"
+    version: 0.12.28
+service: kwant
+port: 8799
+domain: required
+questions:
+  - name: KWNT_SIGNIN_HINT
+    label:
+      en: KWNT_SIGNIN_HINT
+      fr: KWNT_SIGNIN_HINT
+    default: Copy KWNT_API_TOKEN from this service's Environment tab in Dokploy.
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: API_TOKEN
+    hex: 32
+access:
+  - name: API_TOKEN
+    value: ${API_TOKEN}
+    secret: true
+env:
+  KWNT_ALLOWED_ORIGINS: ${URL},${URL}
+  KWNT_API_TOKEN: ${API_TOKEN}

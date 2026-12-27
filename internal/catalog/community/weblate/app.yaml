@@ -1,0 +1,85 @@
+title: Weblate
+summary:
+  en: Weblate is a libre web-based continuous localization platform with tight version control integration, quality checks, and support for over 50 file formats including PO, XLIFF, JSON, and Android resou…
+category: tools
+website: https://weblate.org/
+logo: weblate.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/weblate
+images:
+  - postgres:18-alpine
+  - redis:8-alpine
+  - weblate/weblate:2026.7.1.1
+volumes:
+  - weblate-cache
+  - weblate-data
+  - weblate-postgres-data
+  - weblate-redis-data
+lines:
+  - name: "1"
+    version: 2026.7.1.1
+service: weblate
+port: 8080
+domain: required
+questions:
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: weblate
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: weblate
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: WEBLATE_ADMIN_NAME
+    label:
+      en: WEBLATE_ADMIN_NAME
+      fr: WEBLATE_ADMIN_NAME
+    default: Weblate Admin
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEBLATE_ENABLE_HTTPS
+    label:
+      en: WEBLATE_ENABLE_HTTPS
+      fr: WEBLATE_ENABLE_HTTPS
+    default: "0"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEBLATE_REGISTRATION_OPEN
+    label:
+      en: WEBLATE_REGISTRATION_OPEN
+      fr: WEBLATE_REGISTRATION_OPEN
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEBLATE_SITE_TITLE
+    label:
+      en: WEBLATE_SITE_TITLE
+      fr: WEBLATE_SITE_TITLE
+    default: Weblate
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: ADMIN_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  WEBLATE_ADMIN_EMAIL: admin@${DOMAIN}
+  WEBLATE_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  WEBLATE_DEFAULT_FROM_EMAIL: weblate@${DOMAIN}
+  WEBLATE_SERVER_EMAIL: weblate@${DOMAIN}
+  WEBLATE_SITE_DOMAIN: ${DOMAIN}

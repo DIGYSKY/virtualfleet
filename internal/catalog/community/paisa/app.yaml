@@ -1,0 +1,17 @@
+title: Paisa
+summary:
+  en: Personal finance manager built on the plain-text ledger format, with dashboards, budgets and reports for your accounts and investments.
+category: business
+website: https://paisa.fyi
+logo: paisa.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/paisa
+images:
+  - ananthakumaran/paisa:v0.8.1
+volumes:
+  - paisa-data
+lines:
+  - name: "1"
+    version: v0.8.1
+service: paisa
+port: 7500
+domain: optional

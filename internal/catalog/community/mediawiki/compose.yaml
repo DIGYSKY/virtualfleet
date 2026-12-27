@@ -1,0 +1,58 @@
+services:
+  mediawiki:
+    image: mediawiki:1.47.0
+    restart: unless-stopped
+    expose:
+      - "80"
+    volumes:
+      - mediawiki-images:/var/www/html/images
+    configs:
+      - source: localsettings-php
+        target: /var/www/html/LocalSettings.php
+    depends_on:
+      mediawiki-mariadb:
+        condition: service_healthy
+  mediawiki-mariadb:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: mediawiki
+      MARIADB_USER: mediawiki
+      MARIADB_PASSWORD: ${db_password}
+    volumes:
+      - mediawiki-mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  mediawiki-images:
+  mediawiki-mariadb-data:
+configs:
+  localsettings-php:
+    content: |
+      <?php
+      # Placeholder LocalSettings.php shipped by the Dokploy template.
+      #
+      # MediaWiki is not configured yet. This file is only loaded on normal
+      # wiki pages (the installer at /mw-config/ does not load it), so it
+      # shows setup guidance instead of a fatal error. After completing the
+      # installer, replace the ENTIRE content of this file mount in Dokploy
+      # with the LocalSettings.php file the installer offers for download,
+      # then redeploy. See the template README for the database settings
+      # and the public-editing lockdown snippet.
+      if ( !defined( 'MEDIAWIKI' ) ) {
+      	exit;
+      }
+      echo '<h1>MediaWiki setup</h1>';
+      echo '<p>This wiki is not configured yet. ';
+      echo '<a href="/mw-config/">Run the MediaWiki installer</a> ';
+      echo 'immediately, before sharing this URL: the installer is open ';
+      echo 'to the first visitor, who becomes the administrator.</p>';
+      echo '<p>When the installer finishes, download the generated ';
+      echo '<code>LocalSettings.php</code>, paste its full contents into ';
+      echo 'this file mount in Dokploy (replacing this placeholder), ';
+      echo 'and redeploy the stack.</p>';
+      exit;

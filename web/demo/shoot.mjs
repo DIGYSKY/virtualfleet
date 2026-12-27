@@ -1,6 +1,6 @@
 // Takes the pictures of the README again: `pnpm pictures`, with Chrome and cwebp installed.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -13,6 +13,29 @@ const pages = {
   catalog: "/catalog",
 };
 const web = fileURLToPath(new URL("..", import.meta.url));
+
+/** The sheets of a folder of internal/catalog: only what the list shows. */
+function sheets(folder, prefix = "") {
+  const root = `${web}../internal/catalog/${folder}`;
+  const names = readdirSync(root).filter((name) => existsSync(`${root}/${name}/app.yaml`));
+  return names.map((name) => {
+    const text = readFileSync(`${root}/${name}/app.yaml`, "utf8");
+    const read = (key) => text.match(new RegExp(`^ *${key}: "?(.*?)"?$`, "m"))?.[1];
+    const line = text.match(/^lines:\n\s+- (?:\{ )?name: "?([^",}\n]+)/m)?.[1];
+    return {
+      name: prefix + name,
+      title: read("title"),
+      summary: { en: read("en"), fr: read("fr") ?? read("en") },
+      category: read("category"),
+      license: read("license") ?? "",
+      logo: read("logo"),
+      community: prefix !== "",
+      lines: [{ line, version: line }],
+    };
+  });
+}
+const catalog = [...sheets("apps"), ...sheets("community", "community/")];
+
 const vite = await createServer({ root: web, server: { proxy: {} } });
 await vite.listen();
 const [address] = vite.resolvedUrls.local; // another port when the first one is taken
@@ -30,11 +53,12 @@ async function shoot(locale, theme) {
   });
   context.setDefaultTimeout(15_000);
   await context.addInitScript(
-    ([l, t]) => {
+    ([l, t, c]) => {
+      window.sheets = c;
       localStorage.setItem("virtualfleet.locale", l);
       localStorage.setItem("virtualfleet.theme", t);
     },
-    [locale, theme],
+    [locale, theme, catalog],
   );
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(`${locale} ${theme}: ${error.message}`));

@@ -1,0 +1,30 @@
+title: Chief-Onboarding
+summary:
+  en: Chief-Onboarding is a comprehensive, self-hosted onboarding and employee management platform designed for businesses to streamline their onboarding processes.
+category: tools
+website: https://chiefonboarding.com/
+logo: chiefonboarding.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/chiefonboarding
+images:
+  - chiefonboarding/chiefonboarding:v2.2.5
+  - postgres:13
+volumes:
+  - postgres_data
+lines:
+  - name: "1"
+    version: v2.2.5
+service: chiefonboarding
+port: 8000
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 16
+  - name: SECRET_KEY
+    length: 16
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true

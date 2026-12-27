@@ -1,0 +1,17 @@
+title: Pyroscope
+summary:
+  en: Continuous profiling platform that finds CPU and memory hot paths down to the line of code, with flame-graph visualisation.
+category: monitoring
+website: https://grafana.com/oss/pyroscope/
+logo: pyroscope.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pyroscope
+images:
+  - grafana/pyroscope:1.18.1
+volumes:
+  - pyroscope-data
+lines:
+  - name: "1"
+    version: 1.18.1
+service: pyroscope
+port: 4040
+domain: optional

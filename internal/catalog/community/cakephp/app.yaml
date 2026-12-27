@@ -1,0 +1,60 @@
+title: CakePHP 5
+summary:
+  en: CakePHP 5 starter app running on the themusicdev/php-apache 8.5 Apache + PHP runtime image, backed by MariaDB.
+category: web
+website: https://cakephp.org/
+logo: cakephp.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/cakephp
+images:
+  - ghcr.io/themusicdev/cakephp-hello:1.0.0
+  - mariadb:11
+volumes:
+  - mariadb-data
+lines:
+  - name: "1"
+    version: 1.0.0
+service: cakephp
+port: 80
+domain: optional
+questions:
+  - name: DEBUG
+    label:
+      en: DEBUG
+      fr: DEBUG
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MARIADB_DATABASE
+    label:
+      en: MARIADB_DATABASE
+      fr: MARIADB_DATABASE
+    default: cakephp
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: DATABASE_PASSWORD
+    length: 32
+  - name: ROOT_PASSWORD
+    length: 32
+  - name: DATABASE_USERNAME
+    hex: 4
+    prefix: u
+  - name: SECURITY_SALT
+    base64: 32
+access:
+  - name: DATABASE_PASSWORD
+    value: ${DATABASE_PASSWORD}
+    secret: true
+  - name: ROOT_PASSWORD
+    value: ${ROOT_PASSWORD}
+    secret: true
+  - name: DATABASE_USERNAME
+    value: ${DATABASE_USERNAME}
+  - name: SECURITY_SALT
+    value: ${SECURITY_SALT}
+    secret: true
+env:
+  MARIADB_PASSWORD: ${DATABASE_PASSWORD}
+  MARIADB_ROOT_PASSWORD: ${ROOT_PASSWORD}
+  MARIADB_USER: ${DATABASE_USERNAME}

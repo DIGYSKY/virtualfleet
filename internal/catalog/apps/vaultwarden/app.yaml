@@ -5,6 +5,7 @@ summary:
 category: security
 website: https://github.com/dani-garcia/vaultwarden
 license: AGPL-3.0
+logo: vaultwarden.svg
 lines:
   - { name: "1", version: "1.38.0" }
 service: vaultwarden

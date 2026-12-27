@@ -1,0 +1,74 @@
+title: Dossier
+summary:
+  en: Dossier is a personal job search app with a career profile, resume and cover letter drafting, PDF export, and an application tracking board.
+category: ai
+website: https://github.com/AienTech/dossier
+logo: dossier.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dossier
+images:
+  - ghcr.io/aientech/dossier:v1.16.0
+  - postgres:18.6-alpine
+volumes:
+  - dossier-data
+  - dossier-postgres
+lines:
+  - name: "1"
+    version: v1.16.0
+service: dossier
+port: 3000
+domain: optional
+questions:
+  - name: DOSSIER_BACKUP_RETENTION_DAYS
+    label:
+      en: DOSSIER_BACKUP_RETENTION_DAYS
+      fr: DOSSIER_BACKUP_RETENTION_DAYS
+    default: "14"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DOSSIER_TELEMETRY
+    label:
+      en: DOSSIER_TELEMETRY
+      fr: DOSSIER_TELEMETRY
+    default: "off"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DOSSIER_JOBS_ARBEITSAGENTUR
+    label:
+      en: DOSSIER_JOBS_ARBEITSAGENTUR
+      fr: DOSSIER_JOBS_ARBEITSAGENTUR
+    default: "off"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DOSSIER_PASSWORD
+    label:
+      en: DOSSIER_PASSWORD
+      fr: DOSSIER_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+  - name: DOSSIER_SECRET
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    hex: 24
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: DOSSIER_SECRET
+    value: ${DOSSIER_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  DOSSIER_ADMIN_PASSWORD: ${ADMIN_PASSWORD}

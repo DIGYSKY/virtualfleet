@@ -1,0 +1,18 @@
+title: FileGator
+summary:
+  en: FileGator is a simple self-hosted web file manager with multi-user support.
+category: storage
+website: https://filegator.io/
+logo: filegator.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/filegator
+images:
+  - filegator/filegator:v7.14.3
+volumes:
+  - filegator_private
+  - filegator_repository
+lines:
+  - name: "1"
+    version: v7.14.3
+service: filegator
+port: 8080
+domain: optional

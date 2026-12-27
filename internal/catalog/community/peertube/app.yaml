@@ -1,0 +1,44 @@
+title: PeerTube
+summary:
+  en: PeerTube is a decentralized, federated video platform (ActivityPub) — host and share videos on your own instance, stream with peer-to-peer assistance, and follow channels across the fediverse.
+category: media
+website: https://joinpeertube.org
+logo: peertube.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/peertube
+images:
+  - chocobozzz/peertube:v8.3.2
+  - postgres:15-alpine
+  - redis:7-alpine
+volumes:
+  - pg-data
+  - pt-config
+  - pt-data
+  - redis-data
+lines:
+  - name: "1"
+    version: v8.3.2
+service: peertube
+port: 9000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: PEERTUBE_SECRET
+    hex: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: PEERTUBE_SECRET
+    value: ${PEERTUBE_SECRET}
+    secret: true
+env:
+  WEBSERVER_HOSTNAME: ${DOMAIN}

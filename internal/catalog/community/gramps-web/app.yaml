@@ -1,0 +1,36 @@
+title: Gramps Web
+summary:
+  en: Gramps Web is a self-hosted web interface for the Gramps genealogy system - build, browse and share your family tree online, with bidirectional sync to Gramps Desktop.
+category: tools
+website: https://www.grampsweb.org/
+logo: gramps-web.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gramps-web
+images:
+  - ghcr.io/gramps-project/grampsweb:26.11.3
+  - redis:7-alpine
+volumes:
+  - gramps_cache
+  - gramps_db
+  - gramps_index
+  - gramps_media
+  - gramps_redis
+  - gramps_secret
+  - gramps_thumb_cache
+  - gramps_tmp
+  - gramps_users
+lines:
+  - name: "1"
+    version: 26.11.3
+service: gramps-web
+port: 5000
+domain: required
+secrets:
+  - name: SECRET_KEY
+    length: 32
+access:
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+env:
+  APP_URL: ${URL}
+  GRAMPSWEB_SECRET_KEY: ${SECRET_KEY}

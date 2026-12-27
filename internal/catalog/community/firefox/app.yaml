@@ -1,0 +1,17 @@
+title: Firefox
+summary:
+  en: Firefox running in a Docker container, accessible from any web browser through a noVNC web interface.
+category: web
+website: https://www.mozilla.org/firefox/
+logo: firefox.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/firefox
+images:
+  - jlesage/firefox:v26.11.3
+volumes:
+  - config
+lines:
+  - name: "1"
+    version: v26.11.3
+service: firefox
+port: 5800
+domain: optional

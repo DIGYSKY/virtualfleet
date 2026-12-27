@@ -1,0 +1,32 @@
+title: Semaphore
+summary:
+  en: Modern web UI for running Ansible, Terraform, OpenTofu, PowerShell and Bash tasks with schedules and logs.
+category: automation
+website: https://semaphoreui.com
+logo: semaphore.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/semaphore
+images:
+  - semaphoreui/semaphore:v2.20.23
+volumes:
+  - semaphore-data
+lines:
+  - name: "1"
+    version: v2.20.23
+service: semaphore
+port: 3000
+domain: optional
+questions:
+  - name: access_key_encryption
+    label:
+      en: access_key_encryption
+      fr: access_key_encryption
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: admin_password
+    label:
+      en: admin_password
+      fr: admin_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

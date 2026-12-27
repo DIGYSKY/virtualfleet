@@ -1,0 +1,29 @@
+title: SillyTavern
+summary:
+  en: SillyTavern is a web interface for interacting with large language models, with character cards, chat history, and support for many model APIs.
+category: ai
+website: https://sillytavern.app
+logo: sillytavern.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sillytavern
+images:
+  - ghcr.io/sillytavern/sillytavern:1.19.1
+volumes:
+  - config
+  - data
+  - extensions
+  - plugins
+lines:
+  - name: "1"
+    version: 1.19.1
+service: sillytavern
+port: 8000
+domain: optional
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 16
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  SILLYTAVERN_BASICAUTHUSER_PASSWORD: ${ADMIN_PASSWORD}

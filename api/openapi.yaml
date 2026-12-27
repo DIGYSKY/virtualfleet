@@ -5733,7 +5733,7 @@ components:
       type: object
       required: [line, version]
       properties:
-        line: { type: string, description: The major version. }
+        line: { type: string, description: "The major version. For the community, a number that changes when the data may not open anymore." }
         version: { type: string }
     CatalogApp:
       type: object
@@ -5744,10 +5744,19 @@ components:
         summary: { $ref: "#/components/schemas/Text" }
         category:
           type: string
-          enum: [database, storage, tools, security]
-          x-enum-varnames: [CategoryDatabase, CategoryStorage, CategoryTools, CategorySecurity]
+          enum: [database, storage, tools, security, ai, analytics, automation, business, communication, development, media, monitoring, web]
+          x-enum-varnames: [CategoryDatabase, CategoryStorage, CategoryTools, CategorySecurity, CategoryAI, CategoryAnalytics, CategoryAutomation, CategoryBusiness, CategoryCommunication, CategoryDevelopment, CategoryMedia, CategoryMonitoring, CategoryWeb]
         website: { type: string }
-        license: { type: string }
+        license: { type: string, description: Empty when it is not known. }
+        community:
+          type: boolean
+          description: |
+            It comes from a public collection, and nobody has tried it with VirtualFleet.
+            It asks for no right.
+        source: { type: string, description: "For the community, the template that it was made from." }
+        logo: { type: string, description: "The name of its file, under `/logos/` of the web interface." }
+        images: { type: array, items: { type: string }, description: "For the community, all that it downloads." }
+        volumes: { type: array, items: { type: string }, description: "For the community, what keeps its data." }
         lines:
           type: array
           description: The major versions. The first one is the one to choose.
@@ -5772,7 +5781,8 @@ components:
         hint:
           x-go-type-skip-optional-pointer: false
           allOf: [{ $ref: "#/components/schemas/Text" }]
-        default: { type: string, description: "Without one, the answer is required." }
+        default: { type: string, description: "Without one, the answer is required, unless it is optional." }
+        optional: { type: boolean, description: The answer may be empty. }
         option: { type: boolean, description: "The answer is `true` or `false`." }
         fixed: { type: boolean, description: It cannot change after the installation. }
     Installation:

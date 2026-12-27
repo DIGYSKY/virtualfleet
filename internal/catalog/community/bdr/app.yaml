@@ -1,0 +1,72 @@
+title: BDR Self-Hosted
+summary:
+  en: 'BDR Self-Hosted is an open source backup and disaster recovery platform: a single control plane with a web panel, agents for Linux, Windows and macOS, and client-side encrypted backups powered by Kop…'
+category: storage
+website: https://juansoler.github.io/bdr/
+logo: bdr.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bdr
+images:
+  - alpine:3.20
+  - ghcr.io/juansoler/bdr-control:v0.33.0
+volumes:
+  - bdr-data
+lines:
+  - name: "1"
+    version: v0.33.0
+service: bdr
+port: 8080
+domain: required
+questions:
+  - name: BDR_AGENT_PORT
+    label:
+      en: BDR_AGENT_PORT
+      fr: BDR_AGENT_PORT
+    default: "8443"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BDR_KOPIA_PORT
+    label:
+      en: BDR_KOPIA_PORT
+      fr: BDR_KOPIA_PORT
+    default: "51515"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BDR_ADMIN_EMAIL
+    label:
+      en: BDR_ADMIN_EMAIL
+      fr: BDR_ADMIN_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BDR_ADMIN_PASSWORD
+    label:
+      en: BDR_ADMIN_PASSWORD
+      fr: BDR_ADMIN_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: BDR_ADMIN_TOKEN
+    hex: 16
+  - name: BDR_KOPIA_CONTROL_PASSWORD
+    hex: 16
+  - name: BDR_KOPIA_PASSWORD
+    hex: 16
+  - name: BDR_SECRET_KEY
+    base64: 32
+access:
+  - name: BDR_ADMIN_TOKEN
+    value: ${BDR_ADMIN_TOKEN}
+    secret: true
+  - name: BDR_KOPIA_CONTROL_PASSWORD
+    value: ${BDR_KOPIA_CONTROL_PASSWORD}
+    secret: true
+  - name: BDR_KOPIA_PASSWORD
+    value: ${BDR_KOPIA_PASSWORD}
+    secret: true
+  - name: BDR_SECRET_KEY
+    value: ${BDR_SECRET_KEY}
+    secret: true
+env:
+  BDR_PUBLIC_HOST: ${DOMAIN}
+  BDR_PUBLIC_URL: ${URL}

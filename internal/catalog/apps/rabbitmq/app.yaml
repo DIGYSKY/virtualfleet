@@ -1,0 +1,23 @@
+title: RabbitMQ
+summary:
+  en: Carries messages between your apps, and keeps them until they are read.
+  fr: Fait passer des messages entre vos applications, et les garde jusqu'à leur lecture.
+category: database
+website: https://www.rabbitmq.com
+license: MPL-2.0
+logo: rabbitmq.svg
+lines:
+  - { name: "4", version: "4.4.2" }
+service: rabbitmq
+port: 15672
+domain: optional
+secrets:
+  - name: PASSWORD
+gives:
+  - { name: AMQP_URL, value: "amqp://app:${PASSWORD}@${APP}:5672", secret: true }
+access:
+  - { name: USER, label: { en: User, fr: Utilisateur }, value: app }
+  - { name: PASSWORD, label: { en: Password, fr: Mot de passe }, value: "${PASSWORD}", secret: true }
+note:
+  en: "The domain leads to its console, and not to the messages."
+  fr: "Le domaine mène à sa console, et non aux messages."

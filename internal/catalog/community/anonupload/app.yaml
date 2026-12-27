@@ -1,0 +1,39 @@
+title: AnonUpload
+summary:
+  en: AnonUpload is a secure, anonymous file sharing application that does not require a database.
+category: storage
+website: https://anonupload.com/
+logo: anonupload.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/anonupload
+images:
+  - ghcr.io/supernova3339/anonfiles:1
+volumes:
+  - uploads
+lines:
+  - name: "1"
+    version: "1"
+service: anonupload
+port: 80
+domain: optional
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: CONTACT_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 16
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true

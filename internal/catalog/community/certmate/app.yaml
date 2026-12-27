@@ -1,0 +1,63 @@
+title: CertMate
+summary:
+  en: CertMate is an SSL certificate management system with a web UI and REST API.
+category: security
+website: https://www.certmate.org/
+logo: certmate.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/certmate
+images:
+  - fabriziosalmi/certmate:2.60.0
+volumes:
+  - certmate_backups
+  - certmate_certificates
+  - certmate_data
+  - certmate_logs
+lines:
+  - name: "1"
+    version: 2.60.0
+service: certmate
+port: 8000
+domain: optional
+questions:
+  - name: BEHIND_PROXY
+    label:
+      en: BEHIND_PROXY
+      fr: BEHIND_PROXY
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CLOUDFLARE_TOKEN
+    label:
+      en: CLOUDFLARE_TOKEN
+      fr: CLOUDFLARE_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LETSENCRYPT_EMAIL
+    label:
+      en: LETSENCRYPT_EMAIL
+      fr: LETSENCRYPT_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LOG_LEVEL
+    label:
+      en: LOG_LEVEL
+      fr: LOG_LEVEL
+    default: INFO
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: API_BEARER_TOKEN
+    label:
+      en: API_BEARER_TOKEN
+      fr: API_BEARER_TOKEN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SECRET_KEY
+    label:
+      en: SECRET_KEY
+      fr: SECRET_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

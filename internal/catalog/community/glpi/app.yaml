@@ -1,0 +1,19 @@
+title: GLPI Project
+summary:
+  en: The most complete open source service management software
+category: tools
+website: https://glpi-project.org/
+logo: glpi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/glpi
+images:
+  - elestio/glpi:10.0.16
+  - mysql:9.1.0
+volumes:
+  - glpi-mysql-data
+  - glpi-www-data
+lines:
+  - name: "1"
+    version: 10.0.16
+service: glpi-web
+port: 80
+domain: optional

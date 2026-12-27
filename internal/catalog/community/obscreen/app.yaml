@@ -1,0 +1,27 @@
+title: Obscreen
+summary:
+  en: A self-hosted digital signage platform to manage playlists and display images, videos, and web pages on TVs, computers, tablets, or any browser.
+category: media
+website: https://obscreen.com/
+logo: obscreen.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/obscreen
+images:
+  - obscreen/obscreen:v2026.12.13
+volumes:
+  - obscreen-data
+  - obscreen-license
+lines:
+  - name: "1"
+    version: v2026.12.13
+service: obscreen
+port: 5000
+domain: required
+secrets:
+  - name: SECRET_KEY
+    hex: 16
+access:
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+env:
+  EXTERNAL_URL: ${URL}

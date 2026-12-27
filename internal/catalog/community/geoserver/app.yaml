@@ -1,0 +1,73 @@
+title: GeoServer & PostGIS
+summary:
+  en: An open-source server for sharing geospatial data, paired with a PostGIS database.
+category: tools
+website: https://geoserver.org/
+logo: geoserver.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/geoserver
+images:
+  - kartoza/geoserver:2.24.1
+  - postgis/postgis:17-3.4
+volumes:
+  - geoserver-data
+  - postgis-data
+lines:
+  - name: "1"
+    version: 2.24.1
+service: geoserver
+port: 8080
+domain: optional
+questions:
+  - name: GEOSERVER_ADMIN_PASSWORD
+    label:
+      en: GEOSERVER_ADMIN_PASSWORD
+      fr: GEOSERVER_ADMIN_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GEOSERVER_ADMIN_USER
+    label:
+      en: GEOSERVER_ADMIN_USER
+      fr: GEOSERVER_ADMIN_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: INITIAL_MEMORY
+    label:
+      en: INITIAL_MEMORY
+      fr: INITIAL_MEMORY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAXIMUM_MEMORY
+    label:
+      en: MAXIMUM_MEMORY
+      fr: MAXIMUM_MEMORY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_PASSWORD
+    label:
+      en: POSTGRES_PASSWORD
+      fr: POSTGRES_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true

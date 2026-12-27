@@ -1,0 +1,19 @@
+title: LANraragi
+summary:
+  en: LANraragi is a web application for archival and reading of manga and comics.
+category: tools
+website: https://lanraragi.info
+logo: lanraragi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/lanraragi
+images:
+  - difegue/lanraragi:v.0.9.82
+volumes:
+  - content
+  - database
+  - thumb
+lines:
+  - name: "1"
+    version: v.0.9.82
+service: lanraragi
+port: 3000
+domain: optional

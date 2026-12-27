@@ -1,0 +1,15 @@
+services:
+  libreoffice:
+    image: lscr.io/linuxserver/libreoffice:25.8.7
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${TZ}
+      PASSWORD: ${PASSWORD_}
+    volumes:
+      - libreoffice-config:/config
+    expose:
+      - "3000"
+volumes:
+  libreoffice-config:

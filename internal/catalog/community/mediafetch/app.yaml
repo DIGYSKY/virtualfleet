@@ -1,0 +1,68 @@
+title: MediaFetch
+summary:
+  en: A tiny, self-hosted web wrapper for yt-dlp to download video and audio.
+category: media
+website: https://www.lukedunsmore.com/mediafetch
+logo: mediafetch.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mediafetch
+images:
+  - lukedunsmoto/mediafetch:1.3.5
+volumes:
+  - mediafetch_data
+lines:
+  - name: "1"
+    version: 1.3.5
+service: mediafetch
+port: 3002
+domain: optional
+questions:
+  - name: BASIC_AUTH_PASS
+    label:
+      en: BASIC_AUTH_PASS
+      fr: BASIC_AUTH_PASS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BASIC_AUTH_USER
+    label:
+      en: BASIC_AUTH_USER
+      fr: BASIC_AUTH_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: JOB_TIMEOUT_MS
+    label:
+      en: JOB_TIMEOUT_MS
+      fr: JOB_TIMEOUT_MS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAX_CONCURRENT_JOBS
+    label:
+      en: MAX_CONCURRENT_JOBS
+      fr: MAX_CONCURRENT_JOBS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OUTPUT_DIR
+    label:
+      en: OUTPUT_DIR
+      fr: OUTPUT_DIR
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PUBLIC_BASE_URL
+    label:
+      en: PUBLIC_BASE_URL
+      fr: PUBLIC_BASE_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: VERSION_CHECK_TTL_MS
+    label:
+      en: VERSION_CHECK_TTL_MS
+      fr: VERSION_CHECK_TTL_MS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

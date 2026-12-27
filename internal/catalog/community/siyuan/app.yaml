@@ -1,0 +1,24 @@
+title: SiYuan
+summary:
+  en: 'SiYuan is a privacy-first, self-hosted personal knowledge management system: block-based notes with bidirectional links, a visual graph, flashcards and rich export — your own local-first notebook, sy…'
+category: tools
+website: https://siyuan.io
+logo: siyuan.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/siyuan
+images:
+  - b3log/siyuan:v3.8.12
+volumes:
+  - siyuan_workspace
+lines:
+  - name: "1"
+    version: v3.8.12
+service: siyuan
+port: 6806
+domain: optional
+secrets:
+  - name: ACCESS_AUTH_CODE
+    length: 32
+access:
+  - name: ACCESS_AUTH_CODE
+    value: ${ACCESS_AUTH_CODE}
+    secret: true

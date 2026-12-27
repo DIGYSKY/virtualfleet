@@ -1,0 +1,27 @@
+title: Trackhop
+summary:
+  en: Trackhop keeps your playlists in sync between music services (Spotify, YouTube Music, TIDAL, Navidrome, Jellyfin, Plex, Last.fm and more), one way or both ways, on a schedule, from a web page on your…
+category: media
+website: https://trackhop.org
+logo: trackhop.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/trackhop
+images:
+  - ghcr.io/xlollx/trackhop:2.4.4
+volumes:
+  - trackhop-data
+lines:
+  - name: "1"
+    version: 2.4.4
+service: trackhop
+port: 8080
+domain: required
+secrets:
+  - name: PASSWORD
+    length: 24
+access:
+  - name: PASSWORD
+    value: ${PASSWORD}
+    secret: true
+env:
+  SONGPORT_PASSWORD: ${PASSWORD}
+  SONGPORT_URL: ${URL}

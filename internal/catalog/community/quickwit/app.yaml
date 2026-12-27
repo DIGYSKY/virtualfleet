@@ -1,0 +1,17 @@
+title: Quickwit
+summary:
+  en: Cloud-native search engine for logs and traces, with a web UI and REST API.
+category: monitoring
+website: https://quickwit.io
+logo: quickwit.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/quickwit
+images:
+  - quickwit/quickwit:0.9.3
+volumes:
+  - quickwit-data
+lines:
+  - name: "1"
+    version: 0.9.3
+service: quickwit
+port: 7280
+domain: optional

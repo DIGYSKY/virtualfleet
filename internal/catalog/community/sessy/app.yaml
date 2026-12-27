@@ -1,0 +1,29 @@
+title: Sessy
+summary:
+  en: Sessy is open-source email observability for Amazon SES.
+category: monitoring
+website: https://sessy.do
+logo: sessy.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sessy
+images:
+  - ghcr.io/marckohlbrugge/sessy:sha-10e2f64
+volumes:
+  - sessy-storage
+lines:
+  - name: "1"
+    version: sha-10e2f64
+service: sessy
+port: 80
+domain: optional
+secrets:
+  - name: HTTP_AUTH_PASSWORD
+    length: 32
+  - name: SECRET_KEY_BASE
+    length: 128
+access:
+  - name: HTTP_AUTH_PASSWORD
+    value: ${HTTP_AUTH_PASSWORD}
+    secret: true
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true

@@ -1,0 +1,43 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:16
+    environment:
+      - USER_UID=${USER_UID}
+      - USER_GID=${USER_GID}
+      - FORGEJO__database__DB_TYPE=postgres
+      - FORGEJO__database__HOST=db:5432
+      - FORGEJO__database__NAME=forgejo
+      - FORGEJO__database__USER=forgejo
+      - FORGEJO__database__PASSWD=${FORGEJO__DATABASE__PASSWD}
+      - FORGEJO__server__DOMAIN=${FORGEJO_DOMAIN}
+      - FORGEJO__server__SSH_DOMAIN=${FORGEJO_SSH_DOMAIN}
+      - FORGEJO__server__ROOT_URL=${URL}/
+    restart: always
+    expose:
+      - 3000
+      - 22
+    volumes:
+      - forgejo_server:/data
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17
+    restart: always
+    environment:
+      - POSTGRES_USER=forgejo
+      - POSTGRES_PASSWORD=${FORGEJO__DATABASE__PASSWD}
+      - POSTGRES_DB=forgejo
+    volumes:
+      - forgejo_db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  forgejo_db:
+    driver: local
+  forgejo_server:
+    driver: local

@@ -1,0 +1,41 @@
+title: Grimmory
+summary:
+  en: Grimmory is a self-hosted digital library for your ebooks, comics, and audiobooks, with smart shelves, metadata lookup, a built-in reader, BookDrop imports, and Kobo, KOReader and OPDS sync, backed b…
+category: database
+website: https://grimmory.org
+logo: grimmory.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/grimmory
+images:
+  - grimmory/grimmory:v3.5.1
+  - lscr.io/linuxserver/mariadb:11.4.5
+volumes:
+  - grimmory-bookdrop
+  - grimmory-books
+  - grimmory-data
+  - grimmory-mariadb
+lines:
+  - name: "1"
+    version: v3.5.1
+service: grimmory
+port: 6060
+domain: optional
+questions:
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: Etc/UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: DB_ROOT_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: DB_ROOT_PASSWORD
+    value: ${DB_ROOT_PASSWORD}
+    secret: true

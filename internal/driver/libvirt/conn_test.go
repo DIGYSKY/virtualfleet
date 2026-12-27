@@ -87,6 +87,33 @@ func TestCloseDoesNotWaitForTheDaemon(t *testing.T) {
 	}
 }
 
+// Close may come once the daemon has accepted, but before we know the connection.
+func TestCloseWhileDialing(t *testing.T) {
+	ours, theirs := net.Pipe()
+	defer func() { _ = theirs.Close() }()
+	dialing, dialed := make(chan struct{}), make(chan struct{})
+	c := &Conn{dials: []dialer{func(context.Context) (net.Conn, error) {
+		close(dialing)
+		<-dialed
+		return ours, nil
+	}}}
+	go func() { _, _ = c.Version(t.Context()) }()
+	<-dialing
+	closed := make(chan struct{})
+	go func() { _ = c.Close(); close(closed) }()
+	for asked := false; !asked; time.Sleep(time.Millisecond) {
+		c.openingLock.Lock()
+		asked = c.closes > 0
+		c.openingLock.Unlock()
+	}
+	close(dialed)
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Error("the connection does not close")
+	}
+}
+
 func TestFormatUUID(t *testing.T) {
 	u := golibvirt.UUID{0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef}
 	if got, want := formatUUID(u), "01234567-89ab-cdef-0123-456789abcdef"; got != want {

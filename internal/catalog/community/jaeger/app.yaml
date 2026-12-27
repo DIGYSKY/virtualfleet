@@ -1,0 +1,15 @@
+title: Jaeger
+summary:
+  en: Distributed tracing platform for monitoring and troubleshooting microservices, with a web UI for searching and visualising traces.
+category: monitoring
+website: https://www.jaegertracing.io
+logo: jaeger.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/jaeger
+images:
+  - jaegertracing/jaeger:2.23.0
+lines:
+  - name: "1"
+    version: 2.23.0
+service: jaeger
+port: 16686
+domain: optional

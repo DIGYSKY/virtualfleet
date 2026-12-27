@@ -1,0 +1,37 @@
+title: Palworld
+summary:
+  en: 'A Palworld dedicated server in Docker: host a persistent multiplayer world for up to 32 players, with automatic game updates on boot, scheduled backups, RCON and a REST API for administration.'
+category: media
+website: https://www.pocketpair.jp/palworld
+logo: palworld.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/palworld
+images:
+  - thijsvanloef/palworld-server-docker:v2.8.1-linux
+volumes:
+  - data
+lines:
+  - name: "1"
+    version: v2.8.1-linux
+service: palworld
+port: 8212
+domain: optional
+questions:
+  - name: SERVER_NAME
+    label:
+      en: SERVER_NAME
+      fr: SERVER_NAME
+    default: Palworld Dokploy
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 16
+  - name: SERVER_PASSWORD
+    length: 16
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: SERVER_PASSWORD
+    value: ${SERVER_PASSWORD}
+    secret: true

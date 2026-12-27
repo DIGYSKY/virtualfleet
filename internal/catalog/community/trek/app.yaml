@@ -1,0 +1,55 @@
+title: TREK
+summary:
+  en: A minimalist, self-hosted trip planner with Kanban-style task boards, budgets, packing lists, interactive maps, real-time collaboration, and OIDC single sign-on.
+category: tools
+website: https://github.com/mauriceboe/TREK
+logo: trek.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/trek
+images:
+  - mauriceboe/trek:3.3.0
+volumes:
+  - trek-data
+  - trek-uploads
+lines:
+  - name: "1"
+    version: 3.3.0
+service: trek
+port: 3000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: LOG_LEVEL
+    label:
+      en: LOG_LEVEL
+      fr: LOG_LEVEL
+    default: info
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 16
+  - name: ENCRYPTION_KEY
+    length: 64
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+env:
+  ALLOWED_ORIGINS: ${URL}
+  APP_URL: ${URL}

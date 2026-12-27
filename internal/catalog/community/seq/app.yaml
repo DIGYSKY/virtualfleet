@@ -1,0 +1,35 @@
+title: Seq
+summary:
+  en: Seq is a self-hosted search, analysis, and alerting server for structured application logs and events.
+category: monitoring
+website: https://datalust.co/seq
+logo: seq.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/seq
+images:
+  - datalust/seq:2025.2
+volumes:
+  - seq-data
+lines:
+  - name: "1"
+    version: "2025.2"
+service: seq
+port: 80
+domain: required
+questions:
+  - name: ACCEPT_EULA
+    label:
+      en: ACCEPT_EULA
+      fr: ACCEPT_EULA
+    default: "Y"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  SEQ_API_CANONICALURI: ${URL}
+  SEQ_FIRSTRUN_ADMINPASSWORD: ${ADMIN_PASSWORD}

@@ -1,0 +1,17 @@
+title: Bludit
+summary:
+  en: Bludit is a flat-file CMS - a fast, simple and extensible content management system and blog engine that stores everything in JSON files, with no database to manage.
+category: web
+website: https://www.bludit.com/
+logo: bludit.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/bludit
+images:
+  - bludit/docker:3.20.0
+volumes:
+  - bludit-content
+lines:
+  - name: "1"
+    version: 3.20.0
+service: bludit
+port: 80
+domain: optional

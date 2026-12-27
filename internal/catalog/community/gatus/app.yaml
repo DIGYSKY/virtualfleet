@@ -1,0 +1,17 @@
+title: Gatus
+summary:
+  en: Gatus is an automated service health dashboard for monitoring HTTP, DNS, TCP, ICMP, and other endpoints.
+category: monitoring
+website: https://gatus.io/
+logo: gatus.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gatus
+images:
+  - ghcr.io/twin/gatus:v5.36.0
+volumes:
+  - gatus-data
+lines:
+  - name: "1"
+    version: v5.36.0
+service: gatus
+port: 8080
+domain: optional

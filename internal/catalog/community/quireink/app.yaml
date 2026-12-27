@@ -1,0 +1,18 @@
+title: Quire Ink
+summary:
+  en: 'A self-hosted blog in one container: a real editor over Markdown with tables, footnotes and mathematics, scheduled publishing, newsletters over your own SMTP, comments with a built-in spam gate, cook…'
+category: web
+website: https://quireink.com
+logo: quireink.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/quireink
+images:
+  - quireink/quireink:2.2.1
+volumes:
+  - quireink-data
+  - quireink-uploads
+lines:
+  - name: "1"
+    version: 2.2.1
+service: quireink
+port: 3000
+domain: required

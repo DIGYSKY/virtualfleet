@@ -1,0 +1,26 @@
+title: Ghost
+summary:
+  en: Ghost is an open-source publishing platform for blogs, newsletters, and paid memberships.
+category: web
+website: https://ghost.org/
+logo: ghost.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ghost
+images:
+  - ghost:6-alpine
+  - mysql:8.0
+volumes:
+  - db
+  - ghost
+lines:
+  - name: "1"
+    version: 6-alpine
+service: ghost
+port: 2368
+domain: required
+secrets:
+  - name: DATABASE__CONNECTION__PASSWORD
+    length: 32
+access:
+  - name: DATABASE__CONNECTION__PASSWORD
+    value: ${DATABASE__CONNECTION__PASSWORD}
+    secret: true

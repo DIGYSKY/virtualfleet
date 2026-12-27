@@ -1,0 +1,17 @@
+title: Orchard Core
+summary:
+  en: Modular, multi-tenant .NET CMS and application framework with a web admin.
+category: web
+website: https://orchardcore.net
+logo: orchard-core.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/orchard-core
+images:
+  - orchardproject/orchardcore-cms-linux:3.0.1
+volumes:
+  - orchard-core-data
+lines:
+  - name: "1"
+    version: 3.0.1
+service: orchard-core
+port: 80
+domain: optional

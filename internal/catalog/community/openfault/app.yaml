@@ -1,0 +1,26 @@
+title: OpenFault
+summary:
+  en: Self-hosted, Sentry-compatible error tracker.
+category: monitoring
+website: https://openfault.dev
+logo: openfault.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openfault
+images:
+  - ghcr.io/openfault/openfault:0.1.0
+volumes:
+  - openfault-data
+lines:
+  - name: "1"
+    version: 0.1.0
+service: openfault
+port: 8080
+domain: required
+secrets:
+  - name: SETUP_TOKEN
+    length: 32
+access:
+  - name: SETUP_TOKEN
+    value: ${SETUP_TOKEN}
+    secret: true
+env:
+  OPENFAULT_SETUP_TOKEN: ${SETUP_TOKEN}

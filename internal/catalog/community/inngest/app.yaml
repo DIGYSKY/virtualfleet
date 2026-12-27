@@ -1,0 +1,115 @@
+title: Inngest
+summary:
+  en: Inngest is a developer platform for serverless event-driven workflows.
+category: automation
+website: https://www.inngest.com/
+logo: inngest.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/inngest
+images:
+  - inngest/inngest:v1.12.1
+  - postgres:16-alpine
+  - redis:7-alpine
+volumes:
+  - inngest_data
+  - postgres_data
+  - redis_data
+lines:
+  - name: "1"
+    version: v1.12.1
+service: inngest
+port: 8288
+domain: optional
+questions:
+  - name: INNGEST_JSON
+    label:
+      en: INNGEST_JSON
+      fr: INNGEST_JSON
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_LOG_LEVEL
+    label:
+      en: INNGEST_LOG_LEVEL
+      fr: INNGEST_LOG_LEVEL
+    default: info
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_POLL_INTERVAL
+    label:
+      en: INNGEST_POLL_INTERVAL
+      fr: INNGEST_POLL_INTERVAL
+    default: "60"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_QUEUE_WORKERS
+    label:
+      en: INNGEST_QUEUE_WORKERS
+      fr: INNGEST_QUEUE_WORKERS
+    default: "100"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_REDIS_URI
+    label:
+      en: INNGEST_REDIS_URI
+      fr: INNGEST_REDIS_URI
+    default: redis://redis:6379
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_RETRY_INTERVAL
+    label:
+      en: INNGEST_RETRY_INTERVAL
+      fr: INNGEST_RETRY_INTERVAL
+    default: "1"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_TICK
+    label:
+      en: INNGEST_TICK
+      fr: INNGEST_TICK
+    default: "150"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: INNGEST_VERBOSE
+    label:
+      en: INNGEST_VERBOSE
+      fr: INNGEST_VERBOSE
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: inngest
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: inngest
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: EVENT_KEY
+    hex: 32
+  - name: POSTGRES_PASSWORD
+    length: 24
+  - name: SIGNING_KEY
+    hex: 32
+access:
+  - name: EVENT_KEY
+    value: ${EVENT_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SIGNING_KEY
+    value: ${SIGNING_KEY}
+    secret: true
+env:
+  INNGEST_EVENT_KEY: ${EVENT_KEY}
+  INNGEST_POSTGRES_URI: postgresql://inngest:${POSTGRES_PASSWORD}@postgres:5432/inngest?sslmode=disable
+  INNGEST_SIGNING_KEY: ${SIGNING_KEY}

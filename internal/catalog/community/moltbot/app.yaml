@@ -1,0 +1,56 @@
+title: Moltbot
+summary:
+  en: WhatsApp gateway CLI with Pi RPC agent - self-hosted AI-powered messaging platform
+category: ai
+website: https://molt.bot
+logo: moltbot.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/moltbot
+images:
+  - ghcr.io/moltbot/clawdbot:2026.1.24-1
+volumes:
+  - moltbot-config
+  - moltbot-workspace
+lines:
+  - name: "1"
+    version: 2026.1.24-1
+service: moltbot-gateway
+port: 18789
+domain: optional
+questions:
+  - name: OPENROUTER_API_KEY
+    label:
+      en: OPENROUTER_API_KEY
+      fr: OPENROUTER_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CLAUDE_AI_SESSION_KEY
+    label:
+      en: CLAUDE_AI_SESSION_KEY
+      fr: CLAUDE_AI_SESSION_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CLAUDE_WEB_COOKIE
+    label:
+      en: CLAUDE_WEB_COOKIE
+      fr: CLAUDE_WEB_COOKIE
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CLAUDE_WEB_SESSION_KEY
+    label:
+      en: CLAUDE_WEB_SESSION_KEY
+      fr: CLAUDE_WEB_SESSION_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: GATEWAY_TOKEN
+    length: 32
+access:
+  - name: GATEWAY_TOKEN
+    value: ${GATEWAY_TOKEN}
+    secret: true
+env:
+  CLAWDBOT_GATEWAY_TOKEN: ${GATEWAY_TOKEN}

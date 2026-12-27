@@ -270,6 +270,24 @@ const nextcloud = catalogApp({
   note: { fr: "Le premier démarrage prend quelques minutes.", en: "The first start takes a few minutes." },
 });
 
+const ghost = catalogApp({
+  name: "community/ghost",
+  title: "Ghost",
+  summary: { fr: "Publishing platform.", en: "Publishing platform." },
+  category: "web",
+  website: "https://ghost.org",
+  license: "",
+  community: true,
+  logo: "ghost.png",
+  source: "https://github.com/Dokploy/templates/tree/abc/blueprints/ghost",
+  images: ["ghost:6-alpine", "mysql:8.0"],
+  volumes: ["db", "ghost"],
+  domain: "required",
+  questions: [
+    { name: "MAILER", label: { fr: "MAILER", en: "MAILER" }, default: "", option: false, optional: true },
+  ],
+});
+
 export const app = (over: Partial<App> & Pick<App, "name">): App => ({
   project: "boutique",
   repository: `https://git.exemple.fr/moi/${over.name}`,
@@ -691,7 +709,7 @@ export function startServer() {
     /** By app: how it shows its pull requests. */
     previews: {} as Record<string, Previews>,
     previewsPassword: "s3same-ouvre",
-    catalog: [postgresql, nextcloud] as CatalogApp[],
+    catalog: [postgresql, nextcloud, ghost] as CatalogApp[],
     installRefusal: "",
     /** The versions of each app, newest first. */
     releases: {} as Record<string, Release[]>,

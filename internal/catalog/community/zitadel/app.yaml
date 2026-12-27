@@ -1,0 +1,87 @@
+title: Zitadel
+summary:
+  en: Open-source identity and access management platform with multi-tenancy, OpenID Connect, SAML, and OAuth 2.0 support.
+category: security
+website: https://zitadel.com/
+logo: zitadel.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/zitadel
+images:
+  - ghcr.io/zitadel/zitadel:v4.16.0
+  - postgres:17-alpine
+volumes:
+  - postgres_data
+lines:
+  - name: "1"
+    version: v4.16.0
+service: zitadel
+port: 8080
+domain: required
+questions:
+  - name: ZITADEL_EXTERNALPORT
+    label:
+      en: ZITADEL_EXTERNALPORT
+      fr: ZITADEL_EXTERNALPORT
+    default: "80"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ZITADEL_EXTERNALSECURE
+    label:
+      en: ZITADEL_EXTERNALSECURE
+      fr: ZITADEL_EXTERNALSECURE
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_FIRSTNAME
+    label:
+      en: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_FIRSTNAME
+      fr: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_FIRSTNAME
+    default: Admin
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_LASTNAME
+    label:
+      en: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_LASTNAME
+      fr: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_LASTNAME
+    default: User
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ZITADEL_TLSMODE
+    label:
+      en: ZITADEL_TLSMODE
+      fr: ZITADEL_TLSMODE
+    default: disabled
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD
+    length: 32
+  - name: ADMIN_USERNAME
+    hex: 4
+    prefix: u
+  - name: ZITADEL_MASTERKEY
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD
+    value: ${ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD}
+    secret: true
+  - name: ADMIN_USERNAME
+    value: ${ADMIN_USERNAME}
+  - name: ZITADEL_MASTERKEY
+    value: ${ZITADEL_MASTERKEY}
+    secret: true
+env:
+  ZITADEL_EXTERNALDOMAIN: ${DOMAIN}
+  ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_ADDRESS: ${ADMIN_EMAIL}
+  ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: ${ADMIN_USERNAME}

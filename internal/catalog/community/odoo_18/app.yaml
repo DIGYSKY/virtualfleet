@@ -1,0 +1,28 @@
+title: Odoo
+summary:
+  en: Odoo is a free and open source business management software that helps you manage your company's operations.
+category: business
+website: https://odoo.com/
+logo: odoo-18.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/odoo_18
+images:
+  - odoo:18.0
+  - postgres:17
+volumes:
+  - addons
+  - config
+  - odoo-db-data
+  - odoo-web-data
+lines:
+  - name: "1"
+    version: "18.0"
+service: web
+port: 8069
+domain: optional
+secrets:
+  - name: PASSWORD
+    length: 32
+access:
+  - name: PASSWORD
+    value: ${PASSWORD}
+    secret: true

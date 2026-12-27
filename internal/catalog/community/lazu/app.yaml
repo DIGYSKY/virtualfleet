@@ -1,0 +1,61 @@
+title: Lazu
+summary:
+  en: Lazu is an open-source AI gateway in Go with a double-entry billing ledger, per-key hard spend caps, and multi-provider routing for OpenAI, Anthropic, Gemini, and video generation APIs.
+category: ai
+website: https://lazu.ai
+logo: lazu.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/lazu
+images:
+  - ghcr.io/lazu-ai/lazu/api:v0.7.304
+  - ghcr.io/lazu-ai/lazu/frontend:v0.7.304
+  - postgres:16-alpine
+  - redis:7-alpine
+volumes:
+  - lazu-backend-data
+  - lazu-postgres-data
+  - lazu-redis-data
+  - lazu-telemetry-data
+lines:
+  - name: "1"
+    version: v0.7.304
+service: lazu
+port: 80
+domain: required
+questions:
+  - name: ROOT_USERNAME
+    label:
+      en: ROOT_USERNAME
+      fr: ROOT_USERNAME
+    default: root
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: CRYPTO_SECRET
+    length: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 32
+  - name: ROOT_PASSWORD
+    length: 24
+  - name: SESSION_SECRET
+    length: 64
+access:
+  - name: CRYPTO_SECRET
+    value: ${CRYPTO_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: ROOT_PASSWORD
+    value: ${ROOT_PASSWORD}
+    secret: true
+  - name: SESSION_SECRET
+    value: ${SESSION_SECRET}
+    secret: true
+env:
+  FRONTEND_BASE_URL: ${URL}

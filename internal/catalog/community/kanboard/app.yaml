@@ -1,0 +1,18 @@
+title: Kanboard
+summary:
+  en: Kanboard is a free and open-source Kanban project management software — visual boards, swimlanes, task automation and no bloat, focused on simplicity and minimalism.
+category: tools
+website: https://kanboard.org
+logo: kanboard.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kanboard
+images:
+  - kanboard/kanboard:v1.2.58
+volumes:
+  - data
+  - plugins
+lines:
+  - name: "1"
+    version: v1.2.58
+service: kanboard
+port: 80
+domain: optional

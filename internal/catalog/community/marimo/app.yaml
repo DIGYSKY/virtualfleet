@@ -1,0 +1,26 @@
+title: marimo
+summary:
+  en: 'marimo is an open-source reactive Python notebook: notebooks are stored as pure Python files that version cleanly with git, cells automatically re-run when their inputs change, and any notebook can a…'
+category: development
+website: https://marimo.io
+logo: marimo.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/marimo
+images:
+  - ghcr.io/marimo-team/marimo:0.25.2
+volumes:
+  - marimo_data
+lines:
+  - name: "1"
+    version: 0.25.2
+service: marimo
+port: 2718
+domain: required
+secrets:
+  - name: MARIMO_TOKEN
+    length: 32
+access:
+  - name: MARIMO_TOKEN
+    value: ${MARIMO_TOKEN}
+    secret: true
+env:
+  APP_URL: ${URL}

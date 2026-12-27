@@ -1,0 +1,33 @@
+title: Zero
+summary:
+  en: Zero is a general-purpose sync engine for the web by Rocicorp.
+category: database
+website: https://zero.rocicorp.dev/
+logo: zero.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/zero
+images:
+  - postgres:17-alpine
+  - rocicorp/zero:1.12.0
+volumes:
+  - zero-data
+  - zero-pgdata
+lines:
+  - name: "1"
+    version: 1.12.0
+service: zero-cache
+port: 4848
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 16
+  - name: ADMIN_PASSWORD
+    length: 16
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  ZERO_ADMIN_PASSWORD: ${ADMIN_PASSWORD}

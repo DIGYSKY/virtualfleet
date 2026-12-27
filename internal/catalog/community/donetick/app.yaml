@@ -1,0 +1,27 @@
+title: Donetick
+summary:
+  en: A chore and task manager for households with recurring tasks and points.
+category: tools
+website: https://donetick.com
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/donetick
+images:
+  - donetick/donetick:v0.1.79
+volumes:
+  - donetick-config
+  - donetick-data
+lines:
+  - name: "1"
+    version: v0.1.79
+service: donetick
+port: 2021
+domain: required
+secrets:
+  - name: JWT_SECRET
+    base64: 64
+access:
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+env:
+  app_url: ${URL}
+  jwt_secret: ${JWT_SECRET}

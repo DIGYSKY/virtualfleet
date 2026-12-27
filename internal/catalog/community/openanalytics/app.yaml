@@ -1,0 +1,125 @@
+title: Open Analytics
+summary:
+  en: 'Open Analytics is an open-source, AI-native web analytics platform: realtime dashboards, funnels, visitor journeys, custom events, revenue analytics, and an MCP server for AI agents.'
+category: analytics
+website: https://getopen.so
+logo: openanalytics.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openanalytics
+images:
+  - alpine:3.21
+  - caddy:2-alpine
+  - ghcr.io/openlabs-so/openanalytics/api:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/clickhouse:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/collector:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/migrate:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/query-gateway:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/realtime:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/valkey:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/web:v0.5.0
+  - ghcr.io/openlabs-so/openanalytics/worker:v0.5.0
+  - postgres:17-alpine
+volumes:
+  - ch-data
+  - geoip
+  - keyring
+  - keys-api
+  - keys-gateway
+  - keys-realtime
+  - pg-data
+  - valkey-queue-data
+  - valkey-realtime-data
+lines:
+  - name: "1"
+    version: 2-alpine
+service: edge
+port: 80
+domain: required
+questions:
+  - name: OA_EMAIL_FROM
+    label:
+      en: OA_EMAIL_FROM
+      fr: OA_EMAIL_FROM
+    default: Open Analytics <analytics@analytics.example>
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OA_IMAGE_REPO
+    label:
+      en: OA_IMAGE_REPO
+      fr: OA_IMAGE_REPO
+    default: ghcr.io/openlabs-so/openanalytics
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OA_IMAGE_TAG
+    label:
+      en: OA_IMAGE_TAG
+      fr: OA_IMAGE_TAG
+    default: v0.5.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ANONYMOUS_IDENTITY_SECRET
+    base64: 64
+  - name: AUTH_SECRET
+    base64: 64
+  - name: CLICKHOUSE_INGEST_PASSWORD
+    length: 32
+  - name: CLICKHOUSE_MAINTENANCE_PASSWORD
+    length: 32
+  - name: CLICKHOUSE_MIGRATION_PASSWORD
+    length: 32
+  - name: CLICKHOUSE_READ_PASSWORD
+    length: 32
+  - name: CREDENTIAL_SOURCE_SECRET
+    base64: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: TRIAL_IDENTITY_SECRET
+    base64: 64
+  - name: VALKEY_QUEUE_PASSWORD
+    length: 32
+  - name: VALKEY_REALTIME_PASSWORD
+    length: 32
+  - name: AUTH_PASSWORD_SIGNIN
+    length: 32
+access:
+  - name: ANONYMOUS_IDENTITY_SECRET
+    value: ${ANONYMOUS_IDENTITY_SECRET}
+    secret: true
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: CLICKHOUSE_INGEST_PASSWORD
+    value: ${CLICKHOUSE_INGEST_PASSWORD}
+    secret: true
+  - name: CLICKHOUSE_MAINTENANCE_PASSWORD
+    value: ${CLICKHOUSE_MAINTENANCE_PASSWORD}
+    secret: true
+  - name: CLICKHOUSE_MIGRATION_PASSWORD
+    value: ${CLICKHOUSE_MIGRATION_PASSWORD}
+    secret: true
+  - name: CLICKHOUSE_READ_PASSWORD
+    value: ${CLICKHOUSE_READ_PASSWORD}
+    secret: true
+  - name: CREDENTIAL_SOURCE_SECRET
+    value: ${CREDENTIAL_SOURCE_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: TRIAL_IDENTITY_SECRET
+    value: ${TRIAL_IDENTITY_SECRET}
+    secret: true
+  - name: VALKEY_QUEUE_PASSWORD
+    value: ${VALKEY_QUEUE_PASSWORD}
+    secret: true
+  - name: VALKEY_REALTIME_PASSWORD
+    value: ${VALKEY_REALTIME_PASSWORD}
+    secret: true
+  - name: AUTH_PASSWORD_SIGNIN
+    value: ${AUTH_PASSWORD_SIGNIN}
+    secret: true
+env:
+  API_DOMAIN: ${DOMAIN}
+  APP_DOMAIN: ${DOMAIN}
+  COLLECTOR_DOMAIN: ${DOMAIN}
+  REALTIME_DOMAIN: ${DOMAIN}

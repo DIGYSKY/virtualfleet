@@ -1,0 +1,19 @@
+title: Wizarr
+summary:
+  en: Invitation and user onboarding manager for Plex, Jellyfin and Emby media servers.
+category: media
+website: https://github.com/wizarrrr/wizarr
+logo: wizarr.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/wizarr
+images:
+  - ghcr.io/wizarrrr/wizarr:v2026.12.0
+volumes:
+  - wizarr-data
+lines:
+  - name: "1"
+    version: v2026.12.0
+service: wizarr
+port: 5690
+domain: required
+env:
+  app_url: ${URL}

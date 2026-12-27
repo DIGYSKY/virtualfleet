@@ -1,0 +1,29 @@
+title: InvoicePlane
+summary:
+  en: Self-hosted invoicing app for quotes, invoices, clients and payments.
+category: business
+website: https://www.invoiceplane.com
+logo: invoiceplane.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/invoiceplane
+images:
+  - mariadb:11.4
+  - mhzawadi/invoiceplane:1.7.2.6
+volumes:
+  - invoiceplane-db
+  - invoiceplane-uploads
+lines:
+  - name: "1"
+    version: 1.7.2.6
+service: invoiceplane
+port: 80
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 16
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  app_url: ${URL}
+  db_password: ${DB_PASSWORD}

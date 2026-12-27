@@ -1,0 +1,17 @@
+title: Jellyseerr
+summary:
+  en: Jellyseerr is a media request manager for Jellyfin, Emby, and Plex.
+category: media
+website: https://docs.jellyseerr.dev/
+logo: jellyseerr.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/jellyseerr
+images:
+  - fallenbagel/jellyseerr:2.7.3
+volumes:
+  - jellyseerr_config
+lines:
+  - name: "1"
+    version: 2.7.3
+service: jellyseerr
+port: 5055
+domain: optional

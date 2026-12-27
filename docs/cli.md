@@ -502,13 +502,16 @@ List the apps that can be installed without a repository.
 vfctl catalog [NAME]
 
 List the apps that can be installed without a repository, or say what one of them asks.
-They come with VirtualFleet, and so do their new versions.
+They come with VirtualFleet, and so do their new versions. Those of the community come from a
+public collection: nobody has tried them with VirtualFleet, and they get no right.
 
 Examples:
   vfctl catalog postgresql
+  vfctl catalog --community
   vfctl add app data template=postgresql project=shop var.DB_NAME=shop
 
 Flags:
+      --community       list the apps of the community instead of those that VirtualFleet has tried
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)

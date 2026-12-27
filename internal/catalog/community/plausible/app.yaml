@@ -1,0 +1,43 @@
+title: Plausible
+summary:
+  en: Plausible is an open-source, lightweight, and privacy-friendly web analytics tool.
+category: analytics
+website: https://plausible.io/
+logo: plausible.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/plausible
+images:
+  - clickhouse/clickhouse-server:24.12-alpine
+  - ghcr.io/plausible/community-edition:v3.2.1
+  - postgres:16-alpine
+volumes:
+  - db-data
+  - event-data
+  - event-logs
+  - plausible-data
+lines:
+  - name: "1"
+    version: v3.2.1
+service: plausible
+port: 8000
+domain: required
+secrets:
+  - name: SECRET_BASE
+    base64: 64
+  - name: TOTP_KEY
+    base64: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: SECRET_BASE
+    value: ${SECRET_BASE}
+    secret: true
+  - name: TOTP_KEY
+    value: ${TOTP_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  BASE_URL: ${URL}
+  SECRET_KEY_BASE: ${SECRET_BASE}
+  TOTP_VAULT_KEY: ${TOTP_KEY}

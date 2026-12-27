@@ -1,0 +1,25 @@
+title: GoatCounter
+summary:
+  en: GoatCounter is an open source web analytics platform available as a free donation-supported hosted service or self-hosted app.
+category: analytics
+website: https://www.goatcounter.com/
+logo: goatcounter.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/goatcounter
+images:
+  - arp242/goatcounter:2.7
+  - postgres:18-alpine
+volumes:
+  - postgres_data
+lines:
+  - name: "1"
+    version: "2.7"
+service: goatcounter
+port: 8080
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

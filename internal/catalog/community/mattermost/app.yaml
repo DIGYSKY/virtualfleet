@@ -1,0 +1,85 @@
+title: Mattermost
+summary:
+  en: Mattermost is a team chat platform and an alternative to Slack.
+category: communication
+website: https://mattermost.com/
+logo: mattermost.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mattermost
+images:
+  - mattermost/mattermost-team-edition:10.6.1
+  - postgres:17
+volumes:
+  - mattermostBleveIndexes
+  - mattermostDbData
+  - mattermostclientplugins
+  - mattermostconf
+  - mattermostdata
+  - mattermostlogs
+  - mattermostplugsin
+lines:
+  - name: "1"
+    version: 10.6.1
+service: mattermost
+port: 8065
+domain: optional
+questions:
+  - name: APP_PORT
+    label:
+      en: APP_PORT
+      fr: APP_PORT
+    default: "8065"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MM_SQLSETTINGS_DRIVERNAME
+    label:
+      en: MM_SQLSETTINGS_DRIVERNAME
+      fr: MM_SQLSETTINGS_DRIVERNAME
+    default: postgres
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: mattermost
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: mmuser
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MM_BLEVESETTINGS_INDEXDIR
+    label:
+      en: MM_BLEVESETTINGS_INDEXDIR
+      fr: MM_BLEVESETTINGS_INDEXDIR
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MM_SERVICESETTINGS_SITEURL
+    label:
+      en: MM_SERVICESETTINGS_SITEURL
+      fr: MM_SERVICESETTINGS_SITEURL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  MM_SQLSETTINGS_DATASOURCE: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable&connect_timeout=10

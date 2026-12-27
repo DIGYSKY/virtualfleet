@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["db:/var/lib/postgresql"]
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 1g
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+
+  umami:
+    image: ghcr.io/umami-software/umami:${VERSION}
+    environment:
+      DATABASE_URL: postgresql://umami:${DB_PASSWORD}@db:5432/umami
+      APP_SECRET: ${APP_SECRET}
+      TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_KEY}
+    depends_on:
+      db: { condition: service_healthy }
+    init: true
+    cpus: 1
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/heartbeat"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 2m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  db:

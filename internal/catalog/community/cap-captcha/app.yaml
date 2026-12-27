@@ -1,0 +1,26 @@
+title: Cap CAPTCHA
+summary:
+  en: Cap is a privacy-first, self-hosted CAPTCHA alternative - no puzzles, no tracking, no third parties.
+category: security
+website: https://trycap.dev
+logo: cap-captcha.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/cap-captcha
+images:
+  - tiago2/cap:4.0.22
+  - valkey/valkey:9.2.1-alpine3.24
+volumes:
+  - cap-data
+  - valkey-data
+lines:
+  - name: "1"
+    version: 4.0.22
+service: cap-captcha
+port: 3000
+domain: optional
+secrets:
+  - name: ADMIN_KEY
+    length: 32
+access:
+  - name: ADMIN_KEY
+    value: ${ADMIN_KEY}
+    secret: true

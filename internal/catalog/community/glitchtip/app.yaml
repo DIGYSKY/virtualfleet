@@ -1,0 +1,78 @@
+title: Glitchtip
+summary:
+  en: Glitchtip is simple, open source error tracking
+category: web
+website: https://glitchtip.com/
+logo: glitchtip.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/glitchtip
+images:
+  - glitchtip/glitchtip:7.0
+  - postgres:18
+  - valkey/valkey:9
+volumes:
+  - pg-data
+  - uploads
+lines:
+  - name: "1"
+    version: "7.0"
+service: web
+port: 8000
+domain: required
+questions:
+  - name: DEFAULT_FROM_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: ENABLE_ADMIN
+    label:
+      en: ENABLE_ADMIN
+      fr: ENABLE_ADMIN
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_DUCKDB
+    label:
+      en: ENABLE_DUCKDB
+      fr: ENABLE_DUCKDB
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: ENABLE_MCP
+    label:
+      en: ENABLE_MCP
+      fr: ENABLE_MCP
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_OPENAPI
+    label:
+      en: ENABLE_OPENAPI
+      fr: ENABLE_OPENAPI
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: GLITCHTIP_PORT
+    label:
+      en: GLITCHTIP_PORT
+      fr: GLITCHTIP_PORT
+    default: "8000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: SECRET_KEY
+    base64: 32
+  - name: DATABASE_URL_PASSWORD
+    length: 32
+access:
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+  - name: DATABASE_URL_PASSWORD
+    value: ${DATABASE_URL_PASSWORD}
+    secret: true
+env:
+  GLITCHTIP_DOMAIN: ${URL}

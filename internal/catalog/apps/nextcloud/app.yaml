@@ -5,6 +5,7 @@ summary:
 category: tools
 website: https://nextcloud.com
 license: AGPL-3.0
+logo: nextcloud.svg
 lines:
   - { name: "35", version: "35.0.4" }
   - { name: "34", version: "34.0.7" }

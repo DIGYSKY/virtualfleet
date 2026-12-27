@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_DB: n8n
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["db:/var/lib/postgresql"]
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 1g
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "n8n"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+
+  n8n:
+    image: n8nio/n8n:${VERSION}
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      N8N_HOST: ${DOMAIN}
+      N8N_PROTOCOL: ${PROTOCOL}
+      N8N_EDITOR_BASE_URL: ${URL}/
+      WEBHOOK_URL: ${URL}/
+      N8N_PROXY_HOPS: "1"
+    volumes: ["data:/home/node/.n8n"]
+    depends_on:
+      db: { condition: service_healthy }
+    cpus: 2
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5678/healthz/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 2m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:
+  db:

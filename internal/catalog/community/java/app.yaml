@@ -1,0 +1,46 @@
+title: Java Runtime (Multi-Version)
+summary:
+  en: Configurable Java runtime environment supporting versions 8, 11, 16, 17, and 21.
+category: tools
+website: https://java.com/
+logo: java.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/java
+images:
+  - ghcr.io/pterodactyl/yolks:java_21
+volumes:
+  - app-data
+lines:
+  - name: "1"
+    version: java_21
+service: java-app
+port: 25565
+domain: optional
+questions:
+  - name: JAVA_VERSION
+    label:
+      en: JAVA_VERSION
+      fr: JAVA_VERSION
+    default: "21"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SERVER_JARFILE
+    label:
+      en: SERVER_JARFILE
+      fr: SERVER_JARFILE
+    default: server.jar
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SERVER_PORT
+    label:
+      en: SERVER_PORT
+      fr: SERVER_PORT
+    default: "25565"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: STARTUP_COMMAND
+    label:
+      en: STARTUP_COMMAND
+      fr: STARTUP_COMMAND
+    default: java -Xmx1024M -Xms512M -jar server.jar nogui
+    pattern: '[^\x00-\x1f]*'
+    optional: true

@@ -1,0 +1,33 @@
+title: Livebook
+summary:
+  en: Interactive Elixir notebooks for code and data workflows, with collaboration and scheduled execution.
+category: tools
+website: https://livebook.dev
+logo: livebook.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/livebook
+images:
+  - busybox:1.37
+  - ghcr.io/livebook-dev/livebook:0.19.10
+volumes:
+  - livebook-data
+lines:
+  - name: "1"
+    version: 0.19.10
+service: livebook
+port: 8080
+domain: optional
+questions:
+  - name: admin_password
+    label:
+      en: admin_password
+      fr: admin_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: secret_key_base
+    label:
+      en: secret_key_base
+      fr: secret_key_base
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

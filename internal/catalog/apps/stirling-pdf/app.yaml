@@ -1,0 +1,25 @@
+title: Stirling PDF
+summary:
+  en: Merges, splits, signs and converts PDF files, without sending them elsewhere.
+  fr: Assemble, découpe, signe et convertit des PDF, sans les envoyer ailleurs.
+category: tools
+website: https://www.stirlingpdf.com
+license: MIT
+logo: stirling-pdf.svg
+lines:
+  - { name: "3", version: "3.6.3" }
+service: pdf
+port: 8080
+domain: optional
+questions:
+  - name: ADMIN_USER
+    label: { en: Administrator, fr: Administrateur }
+    default: admin
+    pattern: "[A-Za-z0-9][A-Za-z0-9_.-]{0,62}"
+    refused: "[^A-Za-z0-9].*"
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: "${ADMIN_USER}" }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }

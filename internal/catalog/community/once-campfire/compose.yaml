@@ -1,0 +1,16 @@
+services:
+  once-campfire:
+    image: ghcr.io/basecamp/once-campfire:1.5.13
+    restart: unless-stopped
+    environment:
+      - SECRET_KEY_BASE=${SECRET_KEY_BASE}
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}
+      - VAPID_SUBJECT=${VAPID_SUBJECT}
+      - SKIP_TELEMETRY=true
+    expose:
+      - "80"
+    volumes:
+      - campfire:/rails/storage
+volumes:
+  campfire:

@@ -1,0 +1,51 @@
+title: Traggo
+summary:
+  en: Traggo is a self-hosted, tag-based time tracking application - log your time with flexible tags instead of rigid projects, and analyze it with dashboards, lists and calendar views.
+category: tools
+website: https://traggo.net/
+logo: traggo.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/traggo
+images:
+  - traggo/server:0.8.3
+volumes:
+  - traggo-data
+lines:
+  - name: "1"
+    version: 0.8.3
+service: traggo
+port: 3030
+domain: optional
+questions:
+  - name: TRAGGO_DATABASE_CONNECTION
+    label:
+      en: TRAGGO_DATABASE_CONNECTION
+      fr: TRAGGO_DATABASE_CONNECTION
+    default: /data/traggo.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: TRAGGO_DATABASE_DIALECT
+    label:
+      en: TRAGGO_DATABASE_DIALECT
+      fr: TRAGGO_DATABASE_DIALECT
+    default: sqlite3
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: TRAGGO_DEFAULT_USER_NAME
+    label:
+      en: TRAGGO_DEFAULT_USER_NAME
+      fr: TRAGGO_DEFAULT_USER_NAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+env:
+  TRAGGO_DEFAULT_USER_PASS: ${ADMIN_PASSWORD}

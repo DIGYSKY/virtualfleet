@@ -1,0 +1,13 @@
+services:
+  sessy:
+    image: ghcr.io/marckohlbrugge/sessy:sha-10e2f64
+    restart: unless-stopped
+    environment:
+      HTTP_AUTH_USERNAME: admin
+      HTTP_AUTH_PASSWORD: ${HTTP_AUTH_PASSWORD}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      DISABLE_SSL: "true"
+    volumes:
+      - sessy-storage:/rails/storage
+volumes:
+  sessy-storage:

@@ -1,0 +1,28 @@
+title: Odoo
+summary:
+  en: Odoo is a suite of business management apps, including ERP, CRM, and accounting.
+category: business
+website: https://odoo.com/
+logo: odoo-19.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/odoo_19
+images:
+  - odoo:19.0
+  - postgres:17
+volumes:
+  - addons
+  - config
+  - odoo-db-data
+  - odoo-web-data
+lines:
+  - name: "1"
+    version: "19.0"
+service: web
+port: 8069
+domain: optional
+secrets:
+  - name: PASSWORD
+    length: 32
+access:
+  - name: PASSWORD
+    value: ${PASSWORD}
+    secret: true

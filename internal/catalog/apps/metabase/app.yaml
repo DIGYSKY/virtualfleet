@@ -1,0 +1,19 @@
+title: Metabase
+summary:
+  en: Asks questions to your databases, and makes dashboards of the answers.
+  fr: Pose des questions à vos bases de données, et en fait des tableaux de bord.
+category: analytics
+website: https://www.metabase.com
+license: AGPL-3.0
+logo: metabase.svg
+lines:
+  - { name: "0", version: "0.66.3.4" }
+service: metabase
+port: 3000
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+  - { name: ENCRYPTION_KEY, hex: 32 }
+note:
+  en: "Open it at once: the first person to come creates the administrator. The first start takes a few minutes."
+  fr: "Ouvrez-le tout de suite : la première personne qui arrive crée le compte administrateur. Le premier démarrage prend quelques minutes."

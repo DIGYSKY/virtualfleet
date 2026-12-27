@@ -1,0 +1,17 @@
+title: Chromium
+summary:
+  en: Chromium is an open-source browser project that is designed to provide a safer, faster, and more stable way for all users to experience the web in a containerized environment.
+category: development
+website: https://docs.linuxserver.io/images/docker-chromium
+logo: chromium.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/chromium
+images:
+  - lscr.io/linuxserver/chromium:5f5dd27e-ls102
+volumes:
+  - config
+lines:
+  - name: "1"
+    version: 5f5dd27e-ls102
+service: chromium
+port: 3000
+domain: optional

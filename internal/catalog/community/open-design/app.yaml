@@ -1,0 +1,27 @@
+title: Open Design
+summary:
+  en: Open Design is a local-first, open-source design tool with native desktop apps, a large library of design systems, and an extensible plugin ecosystem that runs across many coding agents.
+category: tools
+website: https://open-design.ai
+logo: open-design.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/open-design
+images:
+  - ghcr.io/nexu-io/od:0.16.1
+volumes:
+  - open_design_data
+lines:
+  - name: "1"
+    version: 0.16.1
+service: open-design
+port: 7456
+domain: required
+secrets:
+  - name: API_TOKEN
+    length: 32
+access:
+  - name: API_TOKEN
+    value: ${API_TOKEN}
+    secret: true
+env:
+  OD_ALLOWED_ORIGINS: ${URL},${URL}
+  OD_API_TOKEN: ${API_TOKEN}

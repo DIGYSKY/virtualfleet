@@ -1,0 +1,56 @@
+title: Open Journal Systems
+summary:
+  en: Open Journal Systems (OJS) is a journal management and publishing system that has been developed by the Public Knowledge Project through its federally funded efforts to expand and improve access to r…
+category: tools
+website: https://pkp.sfu.ca/ojs/
+logo: ojs.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/ojs
+images:
+  - mariadb:11.4
+  - pkpofficial/ojs:3_3_0-21
+volumes:
+  - ojs-db-data
+  - ojs-private-files
+  - ojs-public-files
+lines:
+  - name: "1"
+    version: 3_3_0-21
+service: ojs
+port: 80
+domain: optional
+questions:
+  - name: COMPOSE_PROJECT_NAME
+    label:
+      en: COMPOSE_PROJECT_NAME
+      fr: COMPOSE_PROJECT_NAME
+    default: ojs
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OJS_DB_NAME
+    label:
+      en: OJS_DB_NAME
+      fr: OJS_DB_NAME
+    default: ojs
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: OJS_DB_USER
+    label:
+      en: OJS_DB_USER
+      fr: OJS_DB_USER
+    default: ojs
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: MYSQL_ROOT_PASSWORD
+    length: 16
+  - name: OJS_DB_PASSWORD
+    length: 16
+access:
+  - name: MYSQL_ROOT_PASSWORD
+    value: ${MYSQL_ROOT_PASSWORD}
+    secret: true
+  - name: OJS_DB_PASSWORD
+    value: ${OJS_DB_PASSWORD}
+    secret: true

@@ -1,0 +1,27 @@
+title: Dexio
+summary:
+  en: One wiki for all your agents.
+category: ai
+website: https://dexio.wiki
+logo: dexio.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/dexio
+images:
+  - ghcr.io/dexio-wiki/dexio:1.0.0
+volumes:
+  - dexio-data
+lines:
+  - name: "1"
+    version: 1.0.0
+service: dexio
+port: 8080
+domain: required
+secrets:
+  - name: SECRET_KEY
+    length: 64
+access:
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+env:
+  DEXIO_PUBLIC_URL: ${URL}
+  DEXIO_SECRET_KEY: ${SECRET_KEY}

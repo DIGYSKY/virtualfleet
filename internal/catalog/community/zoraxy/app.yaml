@@ -1,0 +1,17 @@
+title: Zoraxy
+summary:
+  en: Zoraxy is a general purpose HTTP reverse proxy and forwarding tool - manage proxy hosts, TLS certificates, load balancing, redirection and access control from a simple web interface.
+category: tools
+website: https://github.com/tobychui/zoraxy
+logo: zoraxy.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/zoraxy
+images:
+  - zoraxydocker/zoraxy:v3.3.5
+volumes:
+  - zoraxy-config
+lines:
+  - name: "1"
+    version: v3.3.5
+service: zoraxy
+port: 8000
+domain: optional

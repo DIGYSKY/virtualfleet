@@ -1,0 +1,12 @@
+services:
+  oryx:
+    image: ossrs/oryx:5.15.20
+    restart: unless-stopped
+    volumes:
+      - oryx-data:/data
+    expose:
+      - "1935"
+      - 8000/udp
+      - 10080/udp
+volumes:
+  oryx-data: {}

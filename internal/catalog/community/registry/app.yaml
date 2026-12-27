@@ -1,0 +1,34 @@
+title: Docker Registry
+summary:
+  en: Distribution implementation for storing and distributing of Docker container images and artifacts.
+category: development
+website: https://hub.docker.com/_/registry
+logo: registry.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/registry
+images:
+  - registry:3
+volumes:
+  - registry-data
+lines:
+  - name: "1"
+    version: "3"
+service: registry
+port: 5000
+domain: optional
+secrets:
+  - name: PASSWORD
+    length: 32
+  - name: USERNAME
+    hex: 4
+    prefix: u
+  - name: REGISTRY_AUTH_HTPASSWD_REALM
+    length: 32
+access:
+  - name: PASSWORD
+    value: ${PASSWORD}
+    secret: true
+  - name: USERNAME
+    value: ${USERNAME}
+  - name: REGISTRY_AUTH_HTPASSWD_REALM
+    value: ${REGISTRY_AUTH_HTPASSWD_REALM}
+    secret: true

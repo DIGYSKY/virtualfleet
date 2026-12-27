@@ -1,0 +1,37 @@
+title: Velix API
+summary:
+  en: Self-hosted WhatsApp API with multi-instance support, webhooks, n8n node, and Chatwoot integration.
+category: ai
+website: https://velix.dev
+logo: velix-api.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/velix-api
+images:
+  - ghcr.io/paulolinder/velix-api:1.1.0
+  - postgres:16-alpine
+  - redis:7-alpine
+volumes:
+  - postgres-data
+  - redis-data
+  - velix-data
+lines:
+  - name: "1"
+    version: 1.1.0
+service: velix-api
+port: 8080
+domain: optional
+questions:
+  - name: DB_PASSWORD
+    label:
+      en: DB_PASSWORD
+      fr: DB_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: JWT_SECRET
+    label:
+      en: JWT_SECRET
+      fr: JWT_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

@@ -1,0 +1,39 @@
+title: OpenPromoter
+summary:
+  en: OpenPromoter is open-source affiliate and referral program software for SaaS.
+category: business
+website: https://openpromoter.com/
+logo: openpromoter.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openpromoter
+images:
+  - ghcr.io/openpromoter/openpromoter:0.1.3
+  - postgres:16-alpine
+volumes:
+  - openpromoter-db
+lines:
+  - name: "1"
+    version: 0.1.3
+service: openpromoter
+port: 3000
+domain: required
+secrets:
+  - name: AUTH_SECRET
+    base64: 32
+  - name: ENCRYPTION_KEY
+    base64: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}
+  EMAIL_FROM: OpenPromoter <hello@${DOMAIN}>

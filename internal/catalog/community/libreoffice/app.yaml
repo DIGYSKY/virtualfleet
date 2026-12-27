@@ -1,0 +1,39 @@
+title: LibreOffice
+summary:
+  en: LibreOffice is the free and open-source office suite — Writer, Calc, Impress, Draw, Base and Math — running in your browser as a full web desktop from the LinuxServer.io image.
+category: tools
+website: https://www.libreoffice.org/
+logo: libreoffice.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/libreoffice
+images:
+  - lscr.io/linuxserver/libreoffice:25.8.7
+volumes:
+  - libreoffice-config
+lines:
+  - name: "1"
+    version: 25.8.7
+service: libreoffice
+port: 3000
+domain: optional
+questions:
+  - name: PASSWORD
+    label:
+      en: PASSWORD
+      fr: PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: Etc/UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: PASSWORD_
+    length: 32
+access:
+  - name: PASSWORD_
+    value: ${PASSWORD_}
+    secret: true

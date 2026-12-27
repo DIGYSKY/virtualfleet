@@ -1,0 +1,17 @@
+title: Homepage
+summary:
+  en: Homepage is a customizable dashboard and start page for your apps and services.
+category: tools
+website: https://gethomepage.dev/
+logo: homepage.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/homepage
+images:
+  - ghcr.io/gethomepage/homepage:v1.13.1
+volumes:
+  - homepage-config
+lines:
+  - name: "1"
+    version: v1.13.1
+service: homepage
+port: 3000
+domain: optional

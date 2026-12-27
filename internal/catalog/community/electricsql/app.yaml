@@ -1,0 +1,30 @@
+title: ElectricSQL
+summary:
+  en: 'Electric is the real-time sync engine behind ElectricSQL: it streams changes out of Postgres (via logical replication) to clients over HTTP, so apps can sync data to the edge, browsers and devices wi…'
+category: database
+website: https://electric-sql.com
+logo: electricsql.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/electricsql
+images:
+  - electricsql/electric:1.8.1
+  - postgres:16-alpine
+volumes:
+  - electric-pgdata
+lines:
+  - name: "1"
+    version: 1.8.1
+service: electricsql
+port: 3000
+domain: optional
+secrets:
+  - name: ELECTRIC_SECRET
+    length: 32
+  - name: PG_PASSWORD
+    length: 32
+access:
+  - name: ELECTRIC_SECRET
+    value: ${ELECTRIC_SECRET}
+    secret: true
+  - name: PG_PASSWORD
+    value: ${PG_PASSWORD}
+    secret: true

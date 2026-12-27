@@ -1,0 +1,12 @@
+services:
+  quireink:
+    image: quireink/quireink:2.2.1
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${URL}
+    volumes:
+      - quireink-data:/var/lib/quire/data
+      - quireink-uploads:/var/lib/quire/uploads
+volumes:
+  quireink-data: {}
+  quireink-uploads: {}

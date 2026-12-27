@@ -58,13 +58,15 @@ func newCatalogCommand() *cobra.Command {
 	var (
 		conn connection
 		out  output
+		more bool
 	)
 	cmd := &cobra.Command{
 		Use:   "catalog [NAME]",
 		Short: "List the apps that can be installed without a repository",
 		Long: "List the apps that can be installed without a repository, or say what one of them asks.\n" +
-			"They come with VirtualFleet, and so do their new versions.",
-		Example: "  vfctl catalog postgresql\n  vfctl add app data template=postgresql project=shop var.DB_NAME=shop",
+			"They come with VirtualFleet, and so do their new versions. Those of the community come from a\n" +
+			"public collection: nobody has tried them with VirtualFleet, and they get no right.",
+		Example: "  vfctl catalog postgresql\n  vfctl catalog --community\n  vfctl add app data template=postgresql project=shop var.DB_NAME=shop",
 		Args:    usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			api, err := conn.open()
@@ -83,6 +85,8 @@ func newCatalogCommand() *cobra.Command {
 			}
 			list := resp.JSON200.Items
 			if len(args) == 0 {
+				list = slices.DeleteFunc(slices.Clone(list), func(a apiv1.CatalogApp) bool { return a.Community != more })
+				resp.JSON200.Items = list
 				return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
 					rows := [][]string{{"NAME", "VERSIONS", "WHAT IT IS"}}
 					for _, a := range list {
@@ -101,6 +105,7 @@ func newCatalogCommand() *cobra.Command {
 	}
 	conn.addFlags(cmd)
 	out.addFlag(cmd)
+	cmd.Flags().BoolVar(&more, "community", false, "list the apps of the community instead of those that VirtualFleet has tried")
 	return cmd
 }
 
@@ -113,7 +118,16 @@ func versions(a apiv1.CatalogApp) string {
 }
 
 func describeTemplate(w io.Writer, a apiv1.CatalogApp) {
-	rows := [][]string{{"name", a.Name}, {"what it is", a.Summary.En}, {"site", a.Website}, {"license", a.License}}
+	rows := [][]string{{"name", a.Name}, {"what it is", a.Summary.En}, {"site", a.Website}}
+	if a.License != "" {
+		rows = append(rows, []string{"license", a.License})
+	}
+	if a.Community {
+		rows = append(rows, []string{"tried", "no: it comes from the community"}, []string{"made from", a.Source}, []string{"images", strings.Join(a.Images, ", ")})
+		if len(a.Volumes) > 0 {
+			rows = append(rows, []string{"volumes", strings.Join(a.Volumes, ", ")})
+		}
+	}
 	for i, l := range a.Lines {
 		usual := ""
 		if i == 0 {
@@ -134,6 +148,8 @@ func describeTemplate(w io.Writer, a apiv1.CatalogApp) {
 			says += ": true or false (default)"
 		case q.Default != "":
 			says += ": " + q.Default + " by default"
+		case q.Optional:
+			says += ", optional"
 		default:
 			says += ", required"
 		}

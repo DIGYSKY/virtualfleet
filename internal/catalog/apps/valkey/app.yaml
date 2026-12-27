@@ -5,6 +5,7 @@ summary:
 category: database
 website: https://valkey.io
 license: BSD-3-Clause
+logo: valkey.svg
 lines:
   - { name: "9", version: "9.2.2" }
 steps: true

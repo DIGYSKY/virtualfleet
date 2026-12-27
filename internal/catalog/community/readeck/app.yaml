@@ -1,0 +1,17 @@
+title: Readeck
+summary:
+  en: 'Readeck is a simple, self-hosted read-it-later app: save web pages and it keeps a clean, readable copy of the article — text, images and highlights — in your own archive, forever, with labels, collec…'
+category: tools
+website: https://readeck.org/
+logo: readeck.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/readeck
+images:
+  - codeberg.org/readeck/readeck:0.23.6
+volumes:
+  - readeck_data
+lines:
+  - name: "1"
+    version: 0.23.6
+service: readeck
+port: 8000
+domain: optional

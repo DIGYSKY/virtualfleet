@@ -1,0 +1,13 @@
+services:
+  ferret:
+    image: ghcr.io/ferret-project/ferret:2026.11.4
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES}
+    volumes:
+      - ferret-data:/data
+    expose:
+      - 8787
+volumes:
+  ferret-data:

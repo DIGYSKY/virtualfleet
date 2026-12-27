@@ -1,0 +1,127 @@
+title: Snapp
+summary:
+  en: Snapp is a self-hosted screenshot sharing service with user management and authentication.
+category: security
+website: https://github.com/UraniaDev/snapp
+logo: snapp.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/snapp
+images:
+  - uraniadev/snapp:0.9-rc-020
+volumes:
+  - snapp-db
+lines:
+  - name: "1"
+    version: 0.9-rc-020
+service: snapp
+port: 3000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: ADMIN_EMAIL
+      fr: ADMIN_EMAIL
+    default: info@example.org
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ADMIN_USERNAME
+    label:
+      en: ADMIN_USERNAME
+      fr: ADMIN_USERNAME
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: APPNAME
+    label:
+      en: APPNAME
+      fr: APPNAME
+    default: Snapp
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DATABASE_PROVIDER
+    label:
+      en: DATABASE_PROVIDER
+      fr: DATABASE_PROVIDER
+    default: sqlite
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DATABASE_URL
+    label:
+      en: DATABASE_URL
+      fr: DATABASE_URL
+    default: file:./db.sqlite
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DISABLED_EMAIL_AND_PASSWORD
+    label:
+      en: DISABLED_EMAIL_AND_PASSWORD
+      fr: DISABLED_EMAIL_AND_PASSWORD
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLED_MFA
+    label:
+      en: ENABLED_MFA
+      fr: ENABLED_MFA
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_SIGNUP
+    label:
+      en: ENABLE_SIGNUP
+      fr: ENABLE_SIGNUP
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: HOST
+    label:
+      en: HOST
+      fr: HOST
+    default: 0.0.0.0
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LOG_LEVEL
+    label:
+      en: LOG_LEVEL
+      fr: LOG_LEVEL
+    default: debug
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PORT
+    label:
+      en: PORT
+      fr: PORT
+    default: "3000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PUBLIC_EXTRA_GROUPS_EDITABLE
+    label:
+      en: PUBLIC_EXTRA_GROUPS_EDITABLE
+      fr: PUBLIC_EXTRA_GROUPS_EDITABLE
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: URLS_VIA_GROUPS_ONLY
+    label:
+      en: URLS_VIA_GROUPS_ONLY
+      fr: URLS_VIA_GROUPS_ONLY
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 16
+  - name: TOKEN_SECRET
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: TOKEN_SECRET
+    value: ${TOKEN_SECRET}
+    secret: true
+env:
+  ORIGIN: ${URL}
+  PUBLIC_URL: ${DOMAIN}

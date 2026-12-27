@@ -1,0 +1,15 @@
+title: SRS
+summary:
+  en: Simple high-efficiency live streaming server for RTMP, WebRTC, HLS, HTTP-FLV and SRT, with a built-in web console and players.
+category: media
+website: https://ossrs.io
+logo: srs.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/srs
+images:
+  - ossrs/srs:v6.0-r4
+lines:
+  - name: "1"
+    version: v6.0-r4
+service: srs
+port: 8080
+domain: optional

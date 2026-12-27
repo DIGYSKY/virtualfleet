@@ -87,7 +87,8 @@ A script `deploy-vm.sh` creates its VMs inside it, if the node allows nested vir
 ## From the catalog
 
 ```sh
-vfctl catalog                                     # PostgreSQL, MariaDB, Valkey, Garage, Nextcloud, Gitea, Vaultwarden, Uptime Kuma
+vfctl catalog                                     # the verified apps: PostgreSQL, Nextcloud, WordPress, Immich, Grafana…
+vfctl catalog --community                         # those of the community
 vfctl catalog postgresql                          # its versions, what it asks for and what it gives
 vfctl add app base project=shop template=postgresql var.POOL=true   # with PgBouncer
 vfctl set app front link=base && vfctl deploy front   # front receives DATABASE_URL, and reaches the database
@@ -99,3 +100,5 @@ vfctl update cloud version=35 to=nas              # after a backup of its data
 VirtualFleet configures the app and creates its passwords, which it keeps encrypted. `link=base:STATS_` puts a prefix before the variables, when two apps give the same ones; `link=` removes all the links. Both apps are in the same project. In the web interface: the tab "Catalog", which can also create the project, or "Install an app" in a project.
 
 A new version of VirtualFleet brings those of the apps, and nothing updates by itself. The data are backed up before the change, for 30 days; `backup=no` does without. PostgreSQL and MariaDB keep the major version of their installation ([ADR-0040](../adr/0040-catalogue-d-applications.md)).
+
+The **Community** part comes from the public templates of Dokploy, converted and embedded. Nobody has tried them with VirtualFleet, and none of them gets a right on the node: those that ask for one are absent. Their name starts with `community/`, as in `template=community/ghost`. Before you install one, look at the images that it downloads and at who publishes them, prefer a project with its own VM, and change the default password if there is one ([ADR-0046](../adr/0046-catalogue-de-la-communaute.md)).

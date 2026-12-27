@@ -1,0 +1,50 @@
+title: Prefect
+summary:
+  en: Prefect is an open-source workflow orchestration platform for building, scheduling, monitoring, and managing data pipelines and Python workflows.
+category: automation
+website: https://www.prefect.io/
+logo: prefect.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/prefect
+images:
+  - postgres:14-alpine
+  - prefecthq/prefect:3.7.5-python3.12
+  - redis:7.2-alpine
+volumes:
+  - prefect-postgres-data
+  - prefect-redis-data
+lines:
+  - name: "1"
+    version: 3.7.5-python3.12
+service: prefect
+port: 4200
+domain: required
+questions:
+  - name: PREFECT_AUTH_USER
+    label:
+      en: PREFECT_AUTH_USER
+      fr: PREFECT_AUTH_USER
+    default: admin
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: USE_AUTH
+    label:
+      en: USE_AUTH
+      fr: USE_AUTH
+    default: "False"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: AUTH_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: AUTH_PASSWORD
+    value: ${AUTH_PASSWORD}
+    secret: true
+env:
+  PREFECT_AUTH_PASSWORD: ${AUTH_PASSWORD}

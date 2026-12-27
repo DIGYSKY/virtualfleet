@@ -1,0 +1,39 @@
+title: FreeLLMAPI
+summary:
+  en: FreeLLMAPI aggregates free tiers from 29 LLM providers into a single OpenAI-compatible endpoint with smart routing, automatic failover, per-key rate tracking, and encrypted key storage.
+category: ai
+website: https://freellmapi.co
+logo: freellmapi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/freellmapi
+images:
+  - ghcr.io/tashfeenahmed/freellmapi:v0.8.4
+volumes:
+  - freellmapi-data
+lines:
+  - name: "1"
+    version: v0.8.4
+service: freellmapi
+port: 3001
+domain: optional
+questions:
+  - name: NODE_ENV
+    label:
+      en: NODE_ENV
+      fr: NODE_ENV
+    default: production
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PORT
+    label:
+      en: PORT
+      fr: PORT
+    default: "3001"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ENCRYPTION_KEY
+    hex: 32
+access:
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true

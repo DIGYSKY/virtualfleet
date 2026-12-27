@@ -1,0 +1,73 @@
+title: Sure
+summary:
+  en: Sure is an open-source personal finance application for tracking accounts, transactions, budgets, investments and net worth.
+category: business
+website: https://sure.am
+logo: sure.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/sure
+images:
+  - ghcr.io/we-promise/sure:0.7.6-hotfix.2
+  - postgres:16.16-alpine
+  - redis:8.12.0-alpine
+volumes:
+  - sure-app-storage
+  - sure-postgresql-data
+  - sure-redis
+lines:
+  - name: "1"
+    version: 0.7.6-hotfix.2
+service: sure
+port: 3000
+domain: required
+questions:
+  - name: ONBOARDING_STATE
+    label:
+      en: ONBOARDING_STATE
+      fr: ONBOARDING_STATE
+    default: open
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: sure
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: sure
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: RAILS_ASSUME_SSL
+    label:
+      en: RAILS_ASSUME_SSL
+      fr: RAILS_ASSUME_SSL
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RAILS_FORCE_SSL
+    label:
+      en: RAILS_FORCE_SSL
+      fr: RAILS_FORCE_SSL
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    hex: 16
+  - name: SECRET_KEY_BASE
+    hex: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+env:
+  APP_DOMAIN: ${DOMAIN}

@@ -1,0 +1,264 @@
+title: Firecrawl
+summary:
+  en: Production-ready, authenticated Firecrawl with persistent queues, browser rendering, a generated API key, and interactive OpenAPI documentation.
+category: ai
+website: https://firecrawl.dev
+logo: firecrawl.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/firecrawl
+images:
+  - ghcr.io/firecrawl/firecrawl:2.11.230@sha256:7c5bf28dd3397be9a5bfb103adeef9adefbad352d223011da1bab606a0044416
+  - ghcr.io/firecrawl/nuq-postgres@sha256:aed86f62858f29bd971abddcdeb301c12888098d2cf5d33c1ba42b053bc460f6
+  - ghcr.io/firecrawl/playwright-service@sha256:468009bae00911d40d7120d58489a1d529362c22c45585cb9076094fe61b0025
+  - nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+  - postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+  - rabbitmq:3-management@sha256:e582c0bc7766f3342496d8485efb5a1df782b5ce3886ad017e2eaae442311f69
+  - redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+  - swaggerapi/swagger-ui:v5.32.14@sha256:3d93169968848d371a6a56ca1ab18b47a8906ba461b8eba0688866354f5431d5
+volumes:
+  - firecrawl-db-data
+  - nuq-postgres-data
+  - rabbitmq-data
+  - redis-data
+lines:
+  - name: "1"
+    version: 1.29-alpine
+service: gateway
+port: 8080
+domain: optional
+questions:
+  - name: ALLOW_LOCAL_WEBHOOKS
+    label:
+      en: ALLOW_LOCAL_WEBHOOKS
+      fr: ALLOW_LOCAL_WEBHOOKS
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BLOCK_MEDIA
+    label:
+      en: BLOCK_MEDIA
+      fr: BLOCK_MEDIA
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: BROWSER_POOL_SIZE
+    label:
+      en: BROWSER_POOL_SIZE
+      fr: BROWSER_POOL_SIZE
+    default: "5"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CRAWL_CONCURRENT_REQUESTS
+    label:
+      en: CRAWL_CONCURRENT_REQUESTS
+      fr: CRAWL_CONCURRENT_REQUESTS
+    default: "10"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DISABLE_ENGPICKER
+    label:
+      en: DISABLE_ENGPICKER
+      fr: DISABLE_ENGPICKER
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LLAMAPARSE_API_KEY
+    label:
+      en: LLAMAPARSE_API_KEY
+      fr: LLAMAPARSE_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LOGGING_LEVEL
+    label:
+      en: LOGGING_LEVEL
+      fr: LOGGING_LEVEL
+    default: INFO
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAX_CONCURRENT_JOBS
+    label:
+      en: MAX_CONCURRENT_JOBS
+      fr: MAX_CONCURRENT_JOBS
+    default: "5"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MODEL_EMBEDDING_NAME
+    label:
+      en: MODEL_EMBEDDING_NAME
+      fr: MODEL_EMBEDDING_NAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MODEL_NAME
+    label:
+      en: MODEL_NAME
+      fr: MODEL_NAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NUM_WORKERS_PER_QUEUE
+    label:
+      en: NUM_WORKERS_PER_QUEUE
+      fr: NUM_WORKERS_PER_QUEUE
+    default: "8"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OLLAMA_BASE_URL
+    label:
+      en: OLLAMA_BASE_URL
+      fr: OLLAMA_BASE_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENAI_API_KEY
+    label:
+      en: OPENAI_API_KEY
+      fr: OPENAI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENAI_BASE_URL
+    label:
+      en: OPENAI_BASE_URL
+      fr: OPENAI_BASE_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPENROUTER_API_KEY
+    label:
+      en: OPENROUTER_API_KEY
+      fr: OPENROUTER_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PROXY_PASSWORD
+    label:
+      en: PROXY_PASSWORD
+      fr: PROXY_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PROXY_SERVER
+    label:
+      en: PROXY_SERVER
+      fr: PROXY_SERVER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PROXY_USERNAME
+    label:
+      en: PROXY_USERNAME
+      fr: PROXY_USERNAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: RABBITMQ_USER
+    label:
+      en: RABBITMQ_USER
+      fr: RABBITMQ_USER
+    default: firecrawl
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SEARCHAPI_API_KEY
+    label:
+      en: SEARCHAPI_API_KEY
+      fr: SEARCHAPI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEARXNG_CATEGORIES
+    label:
+      en: SEARXNG_CATEGORIES
+      fr: SEARXNG_CATEGORIES
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEARXNG_ENDPOINT
+    label:
+      en: SEARXNG_ENDPOINT
+      fr: SEARXNG_ENDPOINT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SEARXNG_ENGINES
+    label:
+      en: SEARXNG_ENGINES
+      fr: SEARXNG_ENGINES
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SELF_HOSTED_WEBHOOK_URL
+    label:
+      en: SELF_HOSTED_WEBHOOK_URL
+      fr: SELF_HOSTED_WEBHOOK_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SLACK_WEBHOOK_URL
+    label:
+      en: SLACK_WEBHOOK_URL
+      fr: SLACK_WEBHOOK_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: APP_POSTGRES_PASSWORD
+    hex: 16
+  - name: BULL_AUTH_KEY
+    hex: 16
+  - name: FIRECRAWL_API_KEY_A
+    hex: 6
+  - name: FIRECRAWL_API_KEY_B
+    hex: 4
+  - name: FIRECRAWL_API_KEY_C
+    hex: 8
+  - name: FIRECRAWL_ORG_ID
+    uuid: true
+  - name: FIRECRAWL_TEAM_ID
+    uuid: true
+  - name: NUQ_POSTGRES_PASSWORD
+    hex: 16
+  - name: RABBITMQ_PASSWORD
+    hex: 16
+  - name: REDIS_PASSWORD
+    hex: 16
+  - name: SELF_HOSTED_WEBHOOK_HMAC_SECRET
+    hex: 16
+access:
+  - name: APP_POSTGRES_PASSWORD
+    value: ${APP_POSTGRES_PASSWORD}
+    secret: true
+  - name: BULL_AUTH_KEY
+    value: ${BULL_AUTH_KEY}
+    secret: true
+  - name: FIRECRAWL_API_KEY_A
+    value: ${FIRECRAWL_API_KEY_A}
+    secret: true
+  - name: FIRECRAWL_API_KEY_B
+    value: ${FIRECRAWL_API_KEY_B}
+    secret: true
+  - name: FIRECRAWL_API_KEY_C
+    value: ${FIRECRAWL_API_KEY_C}
+    secret: true
+  - name: FIRECRAWL_ORG_ID
+    value: ${FIRECRAWL_ORG_ID}
+    secret: true
+  - name: FIRECRAWL_TEAM_ID
+    value: ${FIRECRAWL_TEAM_ID}
+    secret: true
+  - name: NUQ_POSTGRES_PASSWORD
+    value: ${NUQ_POSTGRES_PASSWORD}
+    secret: true
+  - name: RABBITMQ_PASSWORD
+    value: ${RABBITMQ_PASSWORD}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: SELF_HOSTED_WEBHOOK_HMAC_SECRET
+    value: ${SELF_HOSTED_WEBHOOK_HMAC_SECRET}
+    secret: true
+env:
+  FIRECRAWL_API_KEY: fc-${FIRECRAWL_API_KEY_A}4${FIRECRAWL_API_KEY_B}8${FIRECRAWL_API_KEY_C}

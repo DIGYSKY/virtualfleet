@@ -1,0 +1,17 @@
+title: Shiori
+summary:
+  en: Shiori is a simple self-hosted bookmark manager with offline archive support and a web interface.
+category: tools
+website: https://go-shiori.github.io/shiori/
+logo: shiori.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/shiori
+images:
+  - ghcr.io/go-shiori/shiori:v1.8.0-2-g585ea34
+volumes:
+  - shiori-data
+lines:
+  - name: "1"
+    version: v1.8.0-2-g585ea34
+service: shiori
+port: 8080
+domain: optional

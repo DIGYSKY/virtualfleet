@@ -1,0 +1,17 @@
+title: Parca
+summary:
+  en: Continuous profiling for analysis of CPU and memory usage over time, down to the line number.
+category: monitoring
+website: https://www.parca.dev
+logo: parca.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/parca
+images:
+  - ghcr.io/parca-dev/parca:v0.30.1
+volumes:
+  - parca-data
+lines:
+  - name: "1"
+    version: v0.30.1
+service: parca
+port: 7070
+domain: optional

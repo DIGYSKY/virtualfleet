@@ -1,0 +1,21 @@
+title: Gonic
+summary:
+  en: Lightweight Subsonic-compatible music streaming server with a web player.
+category: media
+website: https://github.com/sentriz/gonic
+logo: gonic.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gonic
+images:
+  - busybox:1.37
+  - sentriz/gonic:v0.23.0
+volumes:
+  - gonic-cache
+  - gonic-data
+  - gonic-music
+  - gonic-playlists
+lines:
+  - name: "1"
+    version: v0.23.0
+service: gonic
+port: 80
+domain: optional

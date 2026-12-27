@@ -1,0 +1,80 @@
+title: Joomla
+summary:
+  en: Joomla is a flexible open-source content management system for building websites, portals, and online applications.
+category: database
+website: https://www.joomla.org/
+logo: joomla.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/joomla
+images:
+  - joomla:6.1.0-apache
+  - mariadb:11.4
+volumes:
+  - joomla-data
+  - joomla-db
+lines:
+  - name: "1"
+    version: 6.1.0-apache
+service: joomla
+port: 80
+domain: optional
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: JOOMLA_ADMIN_USER
+    label:
+      en: JOOMLA_ADMIN_USER
+      fr: JOOMLA_ADMIN_USER
+    default: Joomla Administrator
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: JOOMLA_DB_NAME
+    label:
+      en: JOOMLA_DB_NAME
+      fr: JOOMLA_DB_NAME
+    default: joomla
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: JOOMLA_DB_USER
+    label:
+      en: JOOMLA_DB_USER
+      fr: JOOMLA_DB_USER
+    default: joomla
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: JOOMLA_SITE_NAME
+    label:
+      en: JOOMLA_SITE_NAME
+      fr: JOOMLA_SITE_NAME
+    default: Joomla
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 24
+  - name: ADMIN_USERNAME
+    hex: 4
+    prefix: u
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: ADMIN_USERNAME
+    value: ${ADMIN_USERNAME}
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  JOOMLA_ADMIN_EMAIL: ${ADMIN_EMAIL}
+  JOOMLA_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  JOOMLA_ADMIN_USERNAME: ${ADMIN_USERNAME}
+  JOOMLA_DB_PASSWORD: ${DB_PASSWORD}

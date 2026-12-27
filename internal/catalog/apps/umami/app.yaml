@@ -1,0 +1,20 @@
+title: Umami
+summary:
+  en: Counts the visits of your sites, without following the visitors.
+  fr: Compte les visites de vos sites, sans suivre les visiteurs.
+category: analytics
+website: https://umami.is
+license: MIT
+logo: umami.svg
+lines:
+  - { name: "3", version: "3.5.1" }
+service: umami
+port: 3000
+domain: required
+secrets:
+  - name: DB_PASSWORD
+  - { name: APP_SECRET, hex: 32 }
+  - { name: TWO_FACTOR_KEY, hex: 32 }
+note:
+  en: "Open it at once and change the password: the first account is admin, with the password umami."
+  fr: "Ouvrez-le tout de suite et changez le mot de passe : le premier compte est admin, avec le mot de passe umami."

@@ -1,0 +1,24 @@
+title: Deno KV
+summary:
+  en: Deno KV is a self-hosted backend for Deno's built-in key-value database — ACID transactions and multiple consistency levels on a robust SQLite backend, ready for Deno processes to connect over the ne…
+category: database
+website: https://deno.com/kv
+logo: denokv.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/denokv
+images:
+  - ghcr.io/denoland/denokv:0.14.0
+volumes:
+  - denokv-data
+lines:
+  - name: "1"
+    version: 0.14.0
+service: denokv
+port: 4512
+domain: optional
+secrets:
+  - name: ACCESS_TOKEN
+    length: 32
+access:
+  - name: ACCESS_TOKEN
+    value: ${ACCESS_TOKEN}
+    secret: true

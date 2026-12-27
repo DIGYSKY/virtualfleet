@@ -1,0 +1,43 @@
+title: SilentSuite
+summary:
+  en: 'SilentSuite is an end-to-end encrypted calendar, contacts, tasks and notes suite: your browser encrypts the data before it reaches this server.'
+category: tools
+website: https://silentsuite.io
+logo: silentsuite.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/silentsuite
+images:
+  - ghcr.io/silentsuite-io/silentsuite-server:v0.5.26-beta@sha256:7feaaae98cfea326ac9c7dc417d87671aeeddeed53ed3e0fbe5c5990ae06e0c9
+  - ghcr.io/silentsuite-io/silentsuite-web-selfhost:v0.5.26-beta@sha256:ad1bfe6c08a6b2d54f7162ac38eaf828b3c5d066ea488a94bd3a82ce2e755a53
+  - nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+  - postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+volumes:
+  - silentsuite-postgres-data
+  - silentsuite-server-config
+  - silentsuite-server-data
+lines:
+  - name: "1"
+    version: 1.30.6-alpine
+service: silentsuite
+port: 8080
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    hex: 32
+  - name: INSTALLATION_PASSWORD
+    hex: 16
+  - name: REGISTRATION_SIGNING
+    hex: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: INSTALLATION_PASSWORD
+    value: ${INSTALLATION_PASSWORD}
+    secret: true
+  - name: REGISTRATION_SIGNING
+    value: ${REGISTRATION_SIGNING}
+    secret: true
+env:
+  SILENTSUITE_DB_PASSWORD: ${DB_PASSWORD}
+  SILENTSUITE_INSTALLATION_PASSWORD: ${INSTALLATION_PASSWORD}
+  SILENTSUITE_REGISTRATION_SIGNING: ${REGISTRATION_SIGNING}

@@ -1,0 +1,18 @@
+title: InfluxDB
+summary:
+  en: InfluxDB 2.7 is the platform purpose-built to collect, store, process and visualize time series data.
+category: database
+website: https://www.influxdata.com/
+logo: influxdb.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/influxdb
+images:
+  - influxdb:2.7.10
+volumes:
+  - influxdb2-config
+  - influxdb2-data
+lines:
+  - name: "1"
+    version: 2.7.10
+service: influxdb
+port: 8086
+domain: optional

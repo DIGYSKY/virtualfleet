@@ -1,0 +1,17 @@
+title: PsiTransfer
+summary:
+  en: PsiTransfer is a simple open-source self-hosted file sharing solution - upload files and share them through links with expiry, download limits and optional password protection.
+category: storage
+website: https://github.com/psi-4ward/psitransfer
+logo: psitransfer.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/psitransfer
+images:
+  - ghcr.io/psi-4ward/psitransfer:v2.4.6
+volumes:
+  - psitransfer-data
+lines:
+  - name: "1"
+    version: v2.4.6
+service: psitransfer
+port: 3000
+domain: optional

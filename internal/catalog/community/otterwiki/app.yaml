@@ -1,0 +1,17 @@
+title: Otter Wiki
+summary:
+  en: An Otter Wiki is a simple, lightweight, and fast wiki engine built with Python and Flask.
+category: web
+website: https://otterwiki.com/
+logo: otterwiki.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/otterwiki
+images:
+  - redimp/otterwiki:2
+volumes:
+  - otterwiki-data
+lines:
+  - name: "1"
+    version: "2"
+service: otterwiki
+port: 80
+domain: optional

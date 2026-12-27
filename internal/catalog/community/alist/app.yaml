@@ -1,0 +1,17 @@
+title: AList
+summary:
+  en: "ðŸ—‚ï¸\x8FA file list/WebDAV program that supports multiple storages, powered by Gin and Solidjs."
+category: storage
+website: https://alistgo.com/
+logo: alist.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/alist
+images:
+  - xhofe/alist:v3.55.0
+volumes:
+  - alist-data
+lines:
+  - name: "1"
+    version: v3.55.0
+service: alist
+port: 5244
+domain: optional

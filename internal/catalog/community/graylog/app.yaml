@@ -1,0 +1,38 @@
+title: Graylog
+summary:
+  en: Graylog Open collects, indexes, and searches logs, with dashboards and alerts.
+category: monitoring
+website: https://graylog.org/
+logo: graylog.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/graylog
+images:
+  - graylog/graylog:7.1.9
+  - mongo:8.0.29
+  - opensearchproject/opensearch:2.19.5
+volumes:
+  - graylog-data
+  - mongodb-config
+  - mongodb-data
+  - opensearch-data
+lines:
+  - name: "1"
+    version: 7.1.9
+service: graylog
+port: 9000
+domain: required
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 32
+  - name: PASSWORD_SECRET
+    length: 96
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: PASSWORD_SECRET
+    value: ${PASSWORD_SECRET}
+    secret: true
+env:
+  GRAYLOG_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  GRAYLOG_HTTP_EXTERNAL_URI: ${URL}/
+  GRAYLOG_PASSWORD_SECRET: ${PASSWORD_SECRET}

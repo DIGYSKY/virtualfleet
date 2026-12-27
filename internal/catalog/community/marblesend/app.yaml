@@ -1,0 +1,31 @@
+title: MarbleSend Community
+summary:
+  en: 'Self-hosted email marketing: contacts and groups, email design, campaigns sent through your own SMTP service, opens and clicks.'
+category: business
+website: https://marblesend.com/
+logo: marblesend.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/marblesend
+images:
+  - ghcr.io/marblesend/marblesend:1.10.7
+  - mariadb:10.11
+volumes:
+  - marblesend-app
+  - marblesend-db
+lines:
+  - name: "1"
+    version: 1.10.7
+service: marblesend
+port: 80
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+  - name: SETUP_TOKEN
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: SETUP_TOKEN
+    value: ${SETUP_TOKEN}
+    secret: true

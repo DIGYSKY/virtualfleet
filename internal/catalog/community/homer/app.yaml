@@ -1,0 +1,17 @@
+title: Homer
+summary:
+  en: Homer is a very simple static homepage for your server - a dead-simple, fast dashboard for all your services, configured with a single YAML file and searchable from the keyboard.
+category: tools
+website: https://homer-demo.netlify.app/
+logo: homer.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/homer
+images:
+  - b4bz/homer:v26.12.1
+volumes:
+  - homer-assets
+lines:
+  - name: "1"
+    version: v26.12.1
+service: homer
+port: 8080
+domain: optional

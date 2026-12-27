@@ -1,0 +1,26 @@
+services:
+  nitropage:
+    image: codeberg.org/nitropage/nitropage:0.70.3
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://nitropage:${DB_PASSWORD}@postgres:5432/nitropage
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nitropage
+      POSTGRES_USER: nitropage
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - nitropage-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: "10"
+      start_period: 2m
+volumes:
+  nitropage-pgdata:

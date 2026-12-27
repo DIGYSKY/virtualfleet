@@ -1,0 +1,26 @@
+title: Chevereto
+summary:
+  en: Chevereto is a powerful, self-hosted image and video hosting platform designed for individuals, communities, and businesses.
+category: tools
+website: https://chevereto.com/
+logo: chevereto.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/chevereto
+images:
+  - chevereto/chevereto:4
+  - mysql:8
+volumes:
+  - mysql
+  - storage
+lines:
+  - name: "1"
+    version: "4"
+service: chevereto
+port: 80
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 16
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

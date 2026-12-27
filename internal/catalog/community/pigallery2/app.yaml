@@ -1,0 +1,19 @@
+title: PiGallery2
+summary:
+  en: A fast self-hosted photo gallery that serves images and videos from a folder.
+category: media
+website: https://github.com/bpatrik/pigallery2
+logo: pigallery2.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pigallery2
+images:
+  - bpatrik/pigallery2:3.8.0
+volumes:
+  - pigallery2-config
+  - pigallery2-db
+  - pigallery2-tmp
+lines:
+  - name: "1"
+    version: 3.8.0
+service: pigallery2
+port: 80
+domain: optional

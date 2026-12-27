@@ -1,0 +1,33 @@
+title: PG Back Web
+summary:
+  en: 'PG Back Web is an open-source PostgreSQL backup manager with a user-friendly web interface: scheduled backups powered by pg_dump, local and S3 destinations, execution logs, instant download and resto…'
+category: database
+website: https://github.com/eduardolat/pgbackweb
+logo: pgbackweb.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pgbackweb
+images:
+  - eduardolat/pgbackweb:0.5.2
+  - postgres:18
+volumes:
+  - backups
+  - pgdata
+lines:
+  - name: "1"
+    version: 0.5.2
+service: pgbackweb
+port: 8085
+domain: optional
+secrets:
+  - name: ENCRYPTION_KEY
+    base64: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  PBW_ENCRYPTION_KEY: ${ENCRYPTION_KEY}

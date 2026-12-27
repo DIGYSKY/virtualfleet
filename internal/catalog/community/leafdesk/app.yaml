@@ -1,0 +1,78 @@
+title: Leafdesk
+summary:
+  en: Leafdesk is an open source workspace of pages and databases with real-time collaborative editing, AI chat and agents, an MCP server and a REST API.
+category: tools
+website: https://esmworks.github.io/leafdesk/
+logo: leafdesk.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/leafdesk
+images:
+  - ghcr.io/esmworks/leafdesk:0.10.0
+  - postgres:18-alpine
+volumes:
+  - leafdesk-db
+  - leafdesk-uploads
+lines:
+  - name: "1"
+    version: 0.10.0
+service: leafdesk
+port: 3000
+domain: required
+questions:
+  - name: AI_API_KEY
+    label:
+      en: AI_API_KEY
+      fr: AI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AI_MODEL
+    label:
+      en: AI_MODEL
+      fr: AI_MODEL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AI_PROVIDER
+    label:
+      en: AI_PROVIDER
+      fr: AI_PROVIDER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DISABLE_SIGNUP
+    label:
+      en: DISABLE_SIGNUP
+      fr: DISABLE_SIGNUP
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_FROM
+    label:
+      en: MAIL_FROM
+      fr: MAIL_FROM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_URL
+    label:
+      en: SMTP_URL
+      fr: SMTP_URL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: AUTH_SECRET
+    length: 64
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}
+  POSTGRES_PASSWORD: ${DB_PASSWORD}

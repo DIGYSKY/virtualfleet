@@ -1,0 +1,33 @@
+title: TubeSync
+summary:
+  en: YouTube PVR that automatically downloads new videos from subscribed channels and playlists.
+category: media
+website: https://github.com/meeb/tubesync
+logo: tubesync.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/tubesync
+images:
+  - ghcr.io/meeb/tubesync:v0.19.4
+volumes:
+  - tubesync-config
+  - tubesync-downloads
+lines:
+  - name: "1"
+    version: v0.19.4
+service: tubesync
+port: 4848
+domain: optional
+questions:
+  - name: admin_password
+    label:
+      en: admin_password
+      fr: admin_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: django_secret_key
+    label:
+      en: django_secret_key
+      fr: django_secret_key
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

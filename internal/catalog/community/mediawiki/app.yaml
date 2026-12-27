@@ -1,0 +1,28 @@
+title: MediaWiki
+summary:
+  en: Free and open-source wiki software, the platform behind Wikipedia, for collaborative knowledge bases.
+category: web
+website: https://www.mediawiki.org
+logo: mediawiki.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mediawiki
+images:
+  - mariadb:11.8
+  - mediawiki:1.47.0
+volumes:
+  - mediawiki-images
+  - mediawiki-mariadb-data
+lines:
+  - name: "1"
+    version: 1.47.0
+service: mediawiki
+port: 80
+domain: optional
+questions:
+  - name: db_password
+    label:
+      en: db_password
+      fr: db_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true

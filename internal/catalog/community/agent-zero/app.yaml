@@ -1,0 +1,29 @@
+title: Agent Zero
+summary:
+  en: Agent Zero is an open-source autonomous AI agent framework with memory and tool use capabilities.
+category: ai
+website: https://www.agent-zero.ai
+logo: agent-zero.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/agent-zero
+images:
+  - agent0ai/agent-zero:v1.9
+volumes:
+  - agent-zero-data
+lines:
+  - name: "1"
+    version: v1.9
+service: agent-zero
+port: 80
+domain: optional
+secrets:
+  - name: AUTH_LOGIN
+    hex: 4
+    prefix: u
+  - name: AUTH_PASSWORD
+    length: 32
+access:
+  - name: AUTH_LOGIN
+    value: ${AUTH_LOGIN}
+  - name: AUTH_PASSWORD
+    value: ${AUTH_PASSWORD}
+    secret: true

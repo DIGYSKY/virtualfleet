@@ -1,0 +1,20 @@
+title: Jotty
+summary:
+  en: A minimalist self-hosted notes and checklists app with a clean web editor.
+category: tools
+website: https://jotty.page
+logo: jotty.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/jotty
+images:
+  - busybox:1.37
+  - ghcr.io/fccview/jotty:1.31.0
+volumes:
+  - jotty-cache
+  - jotty-config
+  - jotty-data
+lines:
+  - name: "1"
+    version: 1.31.0
+service: jotty
+port: 3000
+domain: optional

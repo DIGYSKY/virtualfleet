@@ -5,6 +5,7 @@ summary:
 category: database
 website: https://www.postgresql.org
 license: PostgreSQL
+logo: postgresql.svg
 lines:
   - { name: "18", version: "18.7" }
   - { name: "19", version: "19.0" }

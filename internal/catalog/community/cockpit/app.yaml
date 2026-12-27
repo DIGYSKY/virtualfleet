@@ -1,0 +1,44 @@
+title: Cockpit
+summary:
+  en: Cockpit is a headless content platform designed to streamline the creation, connection, and delivery of content for creators, marketers, and developers.
+category: development
+website: https://getcockpit.com
+logo: cockpit.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/cockpit
+images:
+  - cockpithq/cockpit:core-2.11.0
+  - mongo:4
+volumes:
+  - config
+  - mongo-data
+  - storage
+lines:
+  - name: "1"
+    version: core-2.11.0
+service: cockpit
+port: 80
+domain: optional
+questions:
+  - name: MONGO_USERNAME
+    label:
+      en: MONGO_USERNAME
+      fr: MONGO_USERNAME
+    default: mongo
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: MONGO_PASSWORD
+    label:
+      en: MONGO_PASSWORD
+      fr: MONGO_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: SALT
+    label:
+      en: SALT
+      fr: SALT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

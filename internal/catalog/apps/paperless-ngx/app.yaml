@@ -1,0 +1,35 @@
+title: Paperless-ngx
+summary:
+  en: Files your scanned papers, reads them and finds them again.
+  fr: Range vos papiers numérisés, les lit et les retrouve.
+category: tools
+website: https://docs.paperless-ngx.com
+license: GPL-3.0
+logo: paperless-ngx.svg
+lines:
+  - { name: "3", version: "3.6.3" }
+service: web
+port: 8000
+domain: required
+questions:
+  - name: ADMIN_USER
+    label: { en: Administrator, fr: Administrateur }
+    default: admin
+    pattern: "[A-Za-z0-9][A-Za-z0-9_.-]{0,62}"
+    refused: "[^A-Za-z0-9].*"
+    fixed: true
+  - name: LANGUAGE
+    label: { en: Language of the papers, fr: Langue des documents }
+    hint: { en: "Its three letters, such as eng, fra or deu.", fr: "Ses trois lettres, par exemple eng, fra ou deu." }
+    default: eng
+    pattern: "eng|fra|deu|ita|spa"
+secrets:
+  - name: ADMIN_PASSWORD
+  - name: DB_PASSWORD
+  - { name: SECRET_KEY, hex: 32 }
+access:
+  - { name: ADMIN_USER, label: { en: Administrator, fr: Administrateur }, value: "${ADMIN_USER}" }
+  - { name: ADMIN_PASSWORD, label: { en: "First password", fr: "Premier mot de passe" }, value: "${ADMIN_PASSWORD}", secret: true }
+note:
+  en: "It comes with its own database. The first start takes a few minutes."
+  fr: "Il vient avec sa propre base de données. Le premier démarrage prend quelques minutes."

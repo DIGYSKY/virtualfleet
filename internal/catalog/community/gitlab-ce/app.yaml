@@ -1,0 +1,26 @@
+title: GitLab CE
+summary:
+  en: GitLab CE is a platform for Git repositories, CI/CD, and project management.
+category: development
+website: https://gitlab.com/
+logo: gitlab-ce.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/gitlab-ce
+images:
+  - gitlab/gitlab-ce:19.1.2-ce.0
+volumes:
+  - gitlab_config
+  - gitlab_data
+  - gitlab_logs
+lines:
+  - name: "1"
+    version: 19.1.2-ce.0
+service: gitlab
+port: 80
+domain: required
+secrets:
+  - name: GITLAB_ROOT_PASSWORD
+    length: 32
+access:
+  - name: GITLAB_ROOT_PASSWORD
+    value: ${GITLAB_ROOT_PASSWORD}
+    secret: true

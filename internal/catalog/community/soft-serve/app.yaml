@@ -1,0 +1,42 @@
+title: Soft Serve
+summary:
+  en: Soft Serve is a self-hosted Git server with an SSH TUI, HTTP Git access, Git LFS support, and simple repository management.
+category: development
+website: https://charm.sh/
+logo: soft-serve.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/soft-serve
+images:
+  - charmcli/soft-serve:v0.11.6
+volumes:
+  - soft-serve-data
+lines:
+  - name: "1"
+    version: v0.11.6
+service: soft-serve
+port: 23232
+domain: required
+questions:
+  - name: SOFT_SERVE_INITIAL_ADMIN_KEYS
+    label:
+      en: SOFT_SERVE_INITIAL_ADMIN_KEYS
+      fr: SOFT_SERVE_INITIAL_ADMIN_KEYS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SOFT_SERVE_LOG_LEVEL
+    label:
+      en: SOFT_SERVE_LOG_LEVEL
+      fr: SOFT_SERVE_LOG_LEVEL
+    default: info
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SOFT_SERVE_NAME
+    label:
+      en: SOFT_SERVE_NAME
+      fr: SOFT_SERVE_NAME
+    default: Soft Serve
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  SOFT_SERVE_HTTP_PUBLIC_URL: ${URL}
+  SOFT_SERVE_SSH_PUBLIC_URL: ssh://${DOMAIN}:23231

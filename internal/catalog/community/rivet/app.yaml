@@ -1,0 +1,26 @@
+title: Rivet
+summary:
+  en: Rivet is an open-source orchestrator for stateful, long-lived Actors - the self-hosted Rivet Engine that schedules, routes and persists actor workloads and serves its API and dashboard on port 6420.
+category: development
+website: https://rivet.dev
+logo: rivet.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/rivet
+images:
+  - rivetdev/engine:2.3.31
+volumes:
+  - rivet_data
+lines:
+  - name: "1"
+    version: 2.3.31
+service: rivet
+port: 6420
+domain: optional
+secrets:
+  - name: ADMIN_TOKEN
+    length: 32
+access:
+  - name: ADMIN_TOKEN
+    value: ${ADMIN_TOKEN}
+    secret: true
+env:
+  RIVET_ADMIN_TOKEN: ${ADMIN_TOKEN}

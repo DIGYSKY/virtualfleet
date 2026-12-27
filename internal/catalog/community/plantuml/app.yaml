@@ -1,0 +1,15 @@
+title: PlantUML Server
+summary:
+  en: Renders UML and other diagrams from text through a web UI and HTTP API.
+category: tools
+website: https://plantuml.com
+logo: plantuml.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/plantuml
+images:
+  - plantuml/plantuml-server:jetty-v1.2026.10
+lines:
+  - name: "1"
+    version: jetty-v1.2026.10
+service: plantuml
+port: 8080
+domain: optional

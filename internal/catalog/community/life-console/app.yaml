@@ -1,0 +1,28 @@
+title: Life Console
+summary:
+  en: 'Life Console is a keyboard-first planner that shows what to do right now: time-block your week from a backlog, count down deadlines and link each task to the goal it serves.'
+category: tools
+website: https://life-console.dev
+logo: life-console.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/life-console
+images:
+  - ghcr.io/tj-coding/life-console:0.2.0
+  - postgres:17-alpine
+volumes:
+  - backups
+  - db
+lines:
+  - name: "1"
+    version: 0.2.0
+service: app
+port: 8080
+domain: required
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}

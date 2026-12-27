@@ -1,0 +1,46 @@
+title: NocoBase
+summary:
+  en: NocoBase is an open-source no-code / low-code development platform — model your data, then build admin panels, workflows and plugins on top of it, all from the browser.
+category: development
+website: https://www.nocobase.com
+logo: nocobase.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/nocobase
+images:
+  - nocobase/nocobase:2.2.53
+  - postgres:16-alpine
+volumes:
+  - app-storage
+  - pg-data
+lines:
+  - name: "1"
+    version: 2.2.53
+service: nocobase
+port: 13000
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+secrets:
+  - name: ADMIN_PASSWORD
+    length: 20
+  - name: APP_KEY
+    hex: 32
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_PASSWORD
+    value: ${ADMIN_PASSWORD}
+    secret: true
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  APP_URL: ${URL}

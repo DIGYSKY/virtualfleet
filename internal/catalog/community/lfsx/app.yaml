@@ -1,0 +1,25 @@
+title: LFSX
+summary:
+  en: Self-hosted Git LFS server that keeps large binaries off your forge's metered storage.
+category: storage
+website: https://lfsx.dev
+logo: lfsx.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/lfsx
+images:
+  - ghcr.io/ferrlabs/lfsx:1.14.1
+volumes:
+  - lfsx-data
+lines:
+  - name: "1"
+    version: 1.14.1
+service: lfsx
+port: 8080
+domain: optional
+questions:
+  - name: LFSX_AUTH
+    label:
+      en: LFSX_AUTH
+      fr: LFSX_AUTH
+    default: github
+    pattern: '[^\x00-\x1f]*'
+    optional: true

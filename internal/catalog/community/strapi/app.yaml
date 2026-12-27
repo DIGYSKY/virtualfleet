@@ -1,0 +1,36 @@
+title: Strapi
+summary:
+  en: Strapi is an open-source headless CMS for building APIs and managing content.
+category: web
+website: https://strapi.io
+logo: strapi.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/strapi
+images:
+  - elestio/strapi-production:v5.33.0
+  - postgres:18
+volumes:
+  - strapi_data
+  - strapi_postgres_data
+lines:
+  - name: "1"
+    version: v5.33.0
+service: strapi
+port: 1337
+domain: optional
+secrets:
+  - name: ADMIN_JWT_SECRET
+    length: 32
+  - name: JWT_SECRET
+    length: 32
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: ADMIN_JWT_SECRET
+    value: ${ADMIN_JWT_SECRET}
+    secret: true
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

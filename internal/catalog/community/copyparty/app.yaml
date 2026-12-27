@@ -1,0 +1,25 @@
+title: Copyparty
+summary:
+  en: Copyparty is a portable file server that turns almost any device into a file server with resumable uploads and downloads, deduplication, a media player, thumbnails and a web UI - all in one file.
+category: media
+website: https://copyparty.eu/
+logo: copyparty.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/copyparty
+images:
+  - copyparty/ac:1.20.29
+volumes:
+  - copyparty-data
+lines:
+  - name: "1"
+    version: 1.20.29
+service: copyparty
+port: 3923
+domain: optional
+questions:
+  - name: COPYPARTY_ADMIN_PASSWORD
+    label:
+      en: COPYPARTY_ADMIN_PASSWORD
+      fr: COPYPARTY_ADMIN_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

@@ -1,0 +1,17 @@
+title: Change Detection
+summary:
+  en: Changedetection.io is an intelligent tool designed to monitor changes on websites.
+category: monitoring
+website: https://changedetection.io
+logo: changedetection.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/changedetection
+images:
+  - ghcr.io/dgtlmoon/changedetection.io:0.49
+volumes:
+  - datastore
+lines:
+  - name: "1"
+    version: "0.49"
+service: changedetection
+port: 5000
+domain: optional

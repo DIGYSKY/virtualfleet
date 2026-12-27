@@ -1,0 +1,48 @@
+title: AutoGPT
+summary:
+  en: AutoGPT gives you a team of AI experts for research, content, sales, and operations.
+category: ai
+website: https://agpt.co
+logo: autogpt.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/autogpt
+images:
+  - significantgravitas/autogpt:v0.12.2
+volumes:
+  - autogpt-data
+lines:
+  - name: "1"
+    version: v0.12.2
+service: autogpt
+port: 3000
+domain: required
+questions:
+  - name: AUTH_ALLOW_NEW_ACCOUNTS
+    label:
+      en: AUTH_ALLOW_NEW_ACCOUNTS
+      fr: AUTH_ALLOW_NEW_ACCOUNTS
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AUTH_SIGNUP_ALLOWLIST
+    label:
+      en: E-mail of the administrator
+      fr: Adresse e-mail de l'administrateur
+    default: ""
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+'
+    fixed: true
+  - name: OPENAI_API_KEY
+    label:
+      en: OPENAI_API_KEY
+      fr: OPENAI_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: OPEN_ROUTER_API_KEY
+    label:
+      en: OPEN_ROUTER_API_KEY
+      fr: OPEN_ROUTER_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  AUTOGPT_PUBLIC_URL: ${URL}

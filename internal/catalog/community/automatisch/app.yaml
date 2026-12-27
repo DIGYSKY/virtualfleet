@@ -1,0 +1,48 @@
+title: Automatisch
+summary:
+  en: Automatisch is a powerful, self-hosted workflow automation tool designed for connecting your apps and automating repetitive tasks.
+category: automation
+website: https://automatisch.io/docs
+logo: automatisch.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/automatisch
+images:
+  - automatischio/automatisch:0.15.0
+  - postgres:15-alpine
+  - redis:7-alpine
+volumes:
+  - postgres_data
+  - redis_data
+  - storage
+lines:
+  - name: "1"
+    version: 0.15.0
+service: automatisch
+port: 3000
+domain: required
+secrets:
+  - name: APP_SECRET_KEY
+    length: 32
+  - name: DB_PASSWORD
+    length: 16
+  - name: ENCRYPTION_KEY
+    length: 32
+  - name: REDIS_PASSWORD
+    length: 16
+  - name: WEBHOOK_SECRET_KEY
+    length: 32
+access:
+  - name: APP_SECRET_KEY
+    value: ${APP_SECRET_KEY}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: REDIS_PASSWORD
+    value: ${REDIS_PASSWORD}
+    secret: true
+  - name: WEBHOOK_SECRET_KEY
+    value: ${WEBHOOK_SECRET_KEY}
+    secret: true

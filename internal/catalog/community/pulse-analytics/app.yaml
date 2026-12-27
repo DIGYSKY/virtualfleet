@@ -1,0 +1,71 @@
+title: Pulse Analytics
+summary:
+  en: Web analytics without cookies, from Ciphera.
+category: analytics
+website: https://pulse.ciphera.net/self-hosted
+logo: pulse-analytics.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/pulse-analytics
+images:
+  - ghcr.io/ciphera-net/pulse-ce-clickhouse:1.0.2
+  - ghcr.io/ciphera-net/pulse-ce-runner:1.0.2
+  - ghcr.io/ciphera-net/pulse-ce:1.0.2
+  - postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+  - valkey/valkey:8-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+volumes:
+  - clickhouse-data
+  - postgres-data
+lines:
+  - name: "1"
+    version: 1.0.2
+service: pulse-analytics
+port: 8000
+domain: required
+questions:
+  - name: PULSE_TELEMETRY
+    label:
+      en: PULSE_TELEMETRY
+      fr: PULSE_TELEMETRY
+    default: "on"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: CLICKHOUSE_PASSWORD
+    length: 32
+  - name: LIGHTHOUSE_TOKEN
+    length: 64
+  - name: PICTURE_TOKEN
+    length: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: SECRET_KEY
+    length: 64
+  - name: SETUP_CODE
+    length: 32
+  - name: VALKEY_PASSWORD
+    length: 32
+access:
+  - name: CLICKHOUSE_PASSWORD
+    value: ${CLICKHOUSE_PASSWORD}
+    secret: true
+  - name: LIGHTHOUSE_TOKEN
+    value: ${LIGHTHOUSE_TOKEN}
+    secret: true
+  - name: PICTURE_TOKEN
+    value: ${PICTURE_TOKEN}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: SECRET_KEY
+    value: ${SECRET_KEY}
+    secret: true
+  - name: SETUP_CODE
+    value: ${SETUP_CODE}
+    secret: true
+  - name: VALKEY_PASSWORD
+    value: ${VALKEY_PASSWORD}
+    secret: true
+env:
+  LIGHTHOUSE_RUNNER_TOKEN: ${LIGHTHOUSE_TOKEN}
+  PICTURE_RUNNER_TOKEN: ${PICTURE_TOKEN}
+  PUBLIC_URL: ${URL}

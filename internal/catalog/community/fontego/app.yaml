@@ -1,0 +1,98 @@
+title: Fontego
+summary:
+  en: 'Fontego is an open source, self-hosted agent collaboration tool: shared folders (workspaces) with history and permissions, synced to each person''s machine, and conversations where agents on different…'
+category: ai
+website: https://fontego.ai
+logo: fontego.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/fontego
+images:
+  - ghcr.io/fontego-ai/fontego-server:0.4.0
+volumes:
+  - fontego-data
+lines:
+  - name: "1"
+    version: 0.4.0
+service: fontego
+port: 8740
+domain: required
+questions:
+  - name: FONTEGO_CLIENT_IP_HEADER
+    label:
+      en: FONTEGO_CLIENT_IP_HEADER
+      fr: FONTEGO_CLIENT_IP_HEADER
+    default: x-real-ip
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_INIT_ADMIN
+    label:
+      en: FONTEGO_INIT_ADMIN
+      fr: FONTEGO_INIT_ADMIN
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_INIT_WORKSPACE
+    label:
+      en: FONTEGO_INIT_WORKSPACE
+      fr: FONTEGO_INIT_WORKSPACE
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_INIT_WORKSPACE_TEMPLATE
+    label:
+      en: FONTEGO_INIT_WORKSPACE_TEMPLATE
+      fr: FONTEGO_INIT_WORKSPACE_TEMPLATE
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_SMTP_FROM
+    label:
+      en: FONTEGO_SMTP_FROM
+      fr: FONTEGO_SMTP_FROM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_SMTP_HOST
+    label:
+      en: FONTEGO_SMTP_HOST
+      fr: FONTEGO_SMTP_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_SMTP_PASSWORD
+    label:
+      en: FONTEGO_SMTP_PASSWORD
+      fr: FONTEGO_SMTP_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_SMTP_PORT
+    label:
+      en: FONTEGO_SMTP_PORT
+      fr: FONTEGO_SMTP_PORT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_SMTP_USER
+    label:
+      en: FONTEGO_SMTP_USER
+      fr: FONTEGO_SMTP_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: FONTEGO_CPUS
+    label:
+      en: FONTEGO_CPUS
+      fr: FONTEGO_CPUS
+    default: "1.0"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: FONTEGO_MEMORY
+    label:
+      en: FONTEGO_MEMORY
+      fr: FONTEGO_MEMORY
+    default: 1g
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+env:
+  FONTEGO_PUBLIC_URL: ${URL}

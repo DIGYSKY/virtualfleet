@@ -1,0 +1,42 @@
+services:
+  openbao:
+    image: openbao/openbao:2.7.2
+    restart: unless-stopped
+    command: server
+    environment:
+      BAO_ADDR: "http://127.0.0.1:8200"
+    expose:
+      - "8200"
+    volumes:
+      - openbao-data:/openbao/file
+    healthcheck:
+      test: ["CMD-SHELL", "bao status >/dev/null 2>&1; [ $$? -ne 1 ]"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    configs:
+      - source: config-openbao-hcl
+        target: /openbao/config/openbao.hcl
+volumes:
+  openbao-data:
+configs:
+  config-openbao-hcl:
+    content: |
+      ui            = true
+      disable_mlock = true
+
+      api_addr     = "${URL}"
+      cluster_addr = "https://openbao:8201"
+
+      storage "raft" {
+        path    = "/openbao/file"
+        node_id = "openbao-1"
+      }
+
+      listener "tcp" {
+        address         = "0.0.0.0:8200"
+        cluster_address = "0.0.0.0:8201"
+        # TLS is terminated by Traefik (Dokploy)
+        tls_disable     = true
+      }

@@ -1,0 +1,71 @@
+title: Kener
+summary:
+  en: Kener is an open-source status page system for monitoring and alerting.
+category: monitoring
+website: https://kener.ing/
+logo: kener.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/kener
+images:
+  - rajnandan1/kener:4.2.3
+  - redis:7-alpine
+volumes:
+  - data
+  - redis_data
+  - uploads
+lines:
+  - name: "1"
+    version: 4.2.3
+service: kener
+port: 3000
+domain: optional
+questions:
+  - name: DATABASE_URL
+    label:
+      en: DATABASE_URL
+      fr: DATABASE_URL
+    default: sqlite://./database/kener.sqlite.db
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: ORIGIN
+    label:
+      en: ORIGIN
+      fr: ORIGIN
+    default: http://localhost:3000
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: REDIS_URL
+    label:
+      en: REDIS_URL
+      fr: REDIS_URL
+    default: redis://redis:6379
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RESEND_API_KEY
+    label:
+      en: RESEND_API_KEY
+      fr: RESEND_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RESEND_SENDER_EMAIL
+    label:
+      en: RESEND_SENDER_EMAIL
+      fr: RESEND_SENDER_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: Etc/UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: KENER_SECRET_KEY
+    label:
+      en: KENER_SECRET_KEY
+      fr: KENER_SECRET_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

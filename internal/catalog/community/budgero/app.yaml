@@ -1,0 +1,27 @@
+title: Budgero
+summary:
+  en: Zero-based budgeting app with end-to-end encryption and offline use.
+category: business
+website: https://budgero.app
+logo: budgero.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/budgero
+images:
+  - budgero/budgero:v1.21.5
+volumes:
+  - budgero-data
+lines:
+  - name: "1"
+    version: v1.21.5
+service: budgero
+port: 3001
+domain: required
+secrets:
+  - name: JWT_SECRET
+    length: 64
+access:
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+env:
+  SELF_HOST_JWT_SECRET: ${JWT_SECRET}
+  WEBSOCKET_ALLOWED_ORIGINS: ${URL},${URL}

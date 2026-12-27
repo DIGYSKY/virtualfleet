@@ -1,0 +1,41 @@
+title: Once Campfire
+summary:
+  en: Campfire is a simple, self-hosted group chat application by 37signals (ONCE) - chat rooms, direct messages, @mentions and mobile support, with no subscription and your data on your own server.
+category: communication
+website: https://once.com/campfire
+logo: once-campfire.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/once-campfire
+images:
+  - ghcr.io/basecamp/once-campfire:1.5.13
+volumes:
+  - campfire
+lines:
+  - name: "1"
+    version: 1.5.13
+service: once-campfire
+port: 80
+domain: required
+questions:
+  - name: VAPID_PRIVATE_KEY
+    label:
+      en: VAPID_PRIVATE_KEY
+      fr: VAPID_PRIVATE_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: VAPID_PUBLIC_KEY
+    label:
+      en: VAPID_PUBLIC_KEY
+      fr: VAPID_PUBLIC_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: SECRET_KEY_BASE
+    base64: 64
+access:
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+env:
+  VAPID_SUBJECT: ${URL}

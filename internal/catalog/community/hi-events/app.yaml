@@ -1,0 +1,106 @@
+title: Hi.events
+summary:
+  en: Hi.Events is a self-hosted event management and ticket selling platform that allows you to create, manage and promote events easily.
+category: tools
+website: https://hi.events/
+logo: hi-events.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hi-events
+images:
+  - daveearley/hi.events-all-in-one:v1.9.0-beta
+  - elestio/postgres:16
+volumes:
+  - pg_hi-events_data
+lines:
+  - name: "1"
+    version: v1.9.0-beta
+service: all-in-one
+port: 80
+domain: required
+questions:
+  - name: MAIL_FROM_ADDRESS
+    label:
+      en: MAIL_FROM_ADDRESS
+      fr: MAIL_FROM_ADDRESS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_FROM_NAME
+    label:
+      en: MAIL_FROM_NAME
+      fr: MAIL_FROM_NAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_HOST
+    label:
+      en: MAIL_HOST
+      fr: MAIL_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_MAILER
+    label:
+      en: MAIL_MAILER
+      fr: MAIL_MAILER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_PASSWORD
+    label:
+      en: MAIL_PASSWORD
+      fr: MAIL_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_PORT
+    label:
+      en: MAIL_PORT
+      fr: MAIL_PORT
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MAIL_USERNAME
+    label:
+      en: MAIL_USERNAME
+      fr: MAIL_USERNAME
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: hievents
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: hievents
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: VITE_STRIPE_PUBLISHABLE_KEY
+    label:
+      en: VITE_STRIPE_PUBLISHABLE_KEY
+      fr: VITE_STRIPE_PUBLISHABLE_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: APP_KEY
+  - name: JWT_SECRET
+  - name: POSTGRES_PASSWORD
+access:
+  - name: APP_KEY
+    value: ${APP_KEY}
+    secret: true
+  - name: JWT_SECRET
+    value: ${JWT_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true

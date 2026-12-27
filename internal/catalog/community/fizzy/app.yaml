@@ -1,0 +1,26 @@
+title: Fizzy
+summary:
+  en: 'Fizzy is the Kanban tracking tool for issues and ideas by 37signals: boards of cards that flow through columns, with comments, mentions, assignments and notifications.'
+category: tools
+website: https://fizzy.do/
+logo: fizzy.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/fizzy
+images:
+  - ghcr.io/basecamp/fizzy:sha-071062c
+volumes:
+  - fizzy_storage
+lines:
+  - name: "1"
+    version: sha-071062c
+service: fizzy
+port: 80
+domain: required
+secrets:
+  - name: SECRET_KEY_BASE
+    length: 64
+access:
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+env:
+  BASE_URL: ${URL}

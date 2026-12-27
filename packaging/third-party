@@ -18,3 +18,5 @@ show "Go $(go env GOVERSION)" "$(go env GOROOT)"
 while IFS='|' read -r name dir; do [ -z "$name" ] || show "$name" "$dir"; done <dist/modules.txt
 (cd web && pnpm licenses list --prod --json) >dist/web-licences.json
 node packaging/third-party-web.mjs dist/web-licences.json
+show "Dokploy templates, converted for the community part of the catalog (MIT)" internal/catalog/community
+show "Dashboard Icons, the logos of the catalog (Apache-2.0)" web/public/logos

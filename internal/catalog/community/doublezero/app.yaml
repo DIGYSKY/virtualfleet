@@ -1,0 +1,62 @@
+title: Double Zero
+summary:
+  en: 00 is a self hostable SES dashboard for sending and monitoring emails with AWS
+category: communication
+website: https://github.com/technomancy-dev/00
+logo: doublezero.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/doublezero
+images:
+  - liltechnomancer/double-zero:0.2.1
+volumes:
+  - db-data
+lines:
+  - name: "1"
+    version: 0.2.1
+service: doublezero
+port: 4000
+domain: required
+questions:
+  - name: AWS_ACCESS_KEY_ID
+    label:
+      en: AWS_ACCESS_KEY_ID
+      fr: AWS_ACCESS_KEY_ID
+    default: your-aws-access-key
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AWS_REGION
+    label:
+      en: AWS_REGION
+      fr: AWS_REGION
+    default: your-aws-region
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: AWS_SECRET_ACCESS_KEY
+    label:
+      en: AWS_SECRET_ACCESS_KEY
+      fr: AWS_SECRET_ACCESS_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SQS_URL
+    label:
+      en: SQS_URL
+      fr: SQS_URL
+    default: your-aws-sqs-url
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SYSTEM_EMAIL
+    label:
+      en: SYSTEM_EMAIL
+      fr: SYSTEM_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: SECRET_KEY_BASE
+    base64: 64
+access:
+  - name: SECRET_KEY_BASE
+    value: ${SECRET_KEY_BASE}
+    secret: true
+env:
+  DOUBLEZERO_HOST: ${DOMAIN}

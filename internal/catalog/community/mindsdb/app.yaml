@@ -1,0 +1,16 @@
+title: MindsDB
+summary:
+  en: MindsDB turns databases and apps into AI knowledge bases — connect your data sources, then ask questions and build AI agents over them with SQL and a built-in editor.
+category: database
+website: https://mindsdb.com
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mindsdb
+images:
+  - mindsdb/mindsdb:v26.1.0
+volumes:
+  - mindsdb-data
+lines:
+  - name: "1"
+    version: v26.1.0
+service: mindsdb
+port: 47334
+domain: optional

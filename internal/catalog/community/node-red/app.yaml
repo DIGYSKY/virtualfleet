@@ -1,0 +1,17 @@
+title: Node-RED
+summary:
+  en: Node-RED is a flow-based programming tool for wiring together hardware devices, APIs and online services — drag nodes onto a canvas, connect them, and deploy automations for your smart home, MQTT dev…
+category: automation
+website: https://nodered.org
+logo: node-red.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/node-red
+images:
+  - nodered/node-red:5.0.10
+volumes:
+  - node_red_data
+lines:
+  - name: "1"
+    version: 5.0.10
+service: node-red
+port: 1880
+domain: optional

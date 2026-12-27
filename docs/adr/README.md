@@ -49,3 +49,4 @@ Format et règles : voir [ADR-0001](0001-consigner-les-decisions.md). Un ADR acc
 | [0043](0043-apercus-par-pull-request.md) | Aperçus par pull request | Accepté, complète 0025 et 0026 |
 | [0044](0044-installation-et-mises-a-jour.md) | Installation, service et mises à jour | Accepté, complète 0016 |
 | [0045](0045-nom-definitif.md) | Nom définitif : VirtualFleet | Accepté |
+| [0046](0046-catalogue-de-la-communaute.md) | Catalogue de la communauté et logos | Accepté, complète 0040 |

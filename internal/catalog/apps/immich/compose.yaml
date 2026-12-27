@@ -1,0 +1,65 @@
+services:
+  db:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    environment:
+      POSTGRES_DB: immich
+      POSTGRES_USER: immich
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: ["db:/var/lib/postgresql"]
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 2g
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "immich"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 1m
+
+  cache:
+    image: valkey/valkey:9.2.2-alpine
+    cpus: 1
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v${VERSION}
+    volumes: ["models:/cache"]
+    cpus: 2
+    mem_limit: 4g
+
+  server:
+    image: ghcr.io/immich-app/immich-server:v${VERSION}
+    environment:
+      DB_HOSTNAME: db
+      DB_DATABASE_NAME: immich
+      DB_USERNAME: immich
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOSTNAME: cache
+      IMMICH_MACHINE_LEARNING_URL: http://learning:3003
+      IMMICH_TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    volumes: ["data:/data"]
+    depends_on:
+      db: { condition: service_healthy }
+      cache: { condition: service_healthy }
+    cpus: 4
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:2283/api/server/ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 5m
+    networks:
+      default:
+        aliases: ["${APP}"]
+
+volumes:
+  data:
+  db:
+  models:

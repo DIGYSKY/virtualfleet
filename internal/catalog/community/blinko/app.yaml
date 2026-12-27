@@ -1,0 +1,34 @@
+title: Blinko
+summary:
+  en: Blinko is a modern web application for managing and organizing your digital content and workflows.
+category: automation
+website: https://blinko.space/
+logo: blinko.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/blinko
+images:
+  - blinkospace/blinko:1.6.3
+  - postgres:14
+volumes:
+  - blinko-db
+lines:
+  - name: "1"
+    version: 1.6.3
+service: blinko-website
+port: 1111
+domain: required
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: NEXTAUTH_SECRET
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: NEXTAUTH_SECRET
+    value: ${NEXTAUTH_SECRET}
+    secret: true
+env:
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@blinko-postgres:5432/postgres
+  NEXT_PUBLIC_BASE_URL: ${URL}
+  NEXTAUTH_URL: ${URL}

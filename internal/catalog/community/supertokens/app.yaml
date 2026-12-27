@@ -1,0 +1,25 @@
+title: SuperTokens
+summary:
+  en: SuperTokens is an open-source authentication core — sign-up, sign-in, sessions, password reset and MFA — that your own backend talks to over HTTP, with ready-made recipes and SDKs.
+category: security
+website: https://supertokens.com
+logo: supertokens.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/supertokens
+images:
+  - postgres:16-alpine
+  - registry.supertokens.io/supertokens/supertokens-postgresql:12.5.1
+volumes:
+  - pg-data
+lines:
+  - name: "1"
+    version: 12.5.1
+service: supertokens
+port: 3567
+domain: optional
+secrets:
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true

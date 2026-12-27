@@ -1,0 +1,17 @@
+title: MikroDash
+summary:
+  en: 'Real-time command center for MikroTik RouterOS v7: live CPU, traffic, wireless and client monitoring.'
+category: monitoring
+website: https://github.com/SecOps-7/MikroDash
+logo: mikrodash.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/mikrodash
+images:
+  - ghcr.io/secops-7/mikrodash:0.9.4
+volumes:
+  - mikrodash-data
+lines:
+  - name: "1"
+    version: 0.9.4
+service: mikrodash
+port: 3081
+domain: optional

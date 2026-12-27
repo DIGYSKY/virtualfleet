@@ -1,0 +1,33 @@
+title: Roundcube
+summary:
+  en: Free and open source webmail software for the masses, written in PHP.
+category: communication
+website: https://roundcube.net/
+logo: roundcube.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/roundcube
+images:
+  - roundcube/roundcubemail:1.6.9-apache
+volumes:
+  - db-sqlite
+  - www
+lines:
+  - name: "1"
+    version: 1.6.9-apache
+service: roundcubemail
+port: 80
+domain: optional
+questions:
+  - name: DEFAULT_HOST
+    label:
+      en: DEFAULT_HOST
+      fr: DEFAULT_HOST
+    default: tls://mail.example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SERVER
+    label:
+      en: SMTP_SERVER
+      fr: SMTP_SERVER
+    default: tls://mail.example.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true

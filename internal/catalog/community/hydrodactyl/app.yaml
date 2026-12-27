@@ -1,0 +1,55 @@
+title: Hydrodactyl
+summary:
+  en: Hydrodactyl is a modern, performance-focused game server management panel forked from Pterodactyl with smaller bundles and a reimagined interface.
+category: media
+website: https://hydrodactyl.dev
+logo: hydrodactyl.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/hydrodactyl
+images:
+  - ghcr.io/blueprintframework/hydrodactyl:v6.4.2
+  - mariadb:11.4
+  - redis:7-alpine
+volumes:
+  - mariadb_data
+  - panel_certs
+  - panel_logs
+  - panel_nginx
+  - panel_storage
+  - panel_var
+lines:
+  - name: "1"
+    version: v6.4.2
+service: panel
+port: 80
+domain: required
+questions:
+  - name: ADMIN_EMAIL
+    label:
+      en: ADMIN_EMAIL
+      fr: ADMIN_EMAIL
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: APP_SECRET
+    label:
+      en: APP_SECRET
+      fr: APP_SECRET
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DB_PASSWORD
+    label:
+      en: DB_PASSWORD
+      fr: DB_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: DB_ROOT_PASSWORD
+    label:
+      en: DB_ROOT_PASSWORD
+      fr: DB_ROOT_PASSWORD
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true

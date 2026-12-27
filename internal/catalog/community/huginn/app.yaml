@@ -1,0 +1,48 @@
+title: Huginn
+summary:
+  en: Build agents that monitor the web and act on your behalf — a self-hosted IFTTT/Zapier alternative.
+category: monitoring
+website: https://github.com/huginn/huginn
+logo: huginn.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/huginn
+images:
+  - busybox:1.37.0
+  - caddy:2-alpine
+  - ghcr.io/huginn/huginn:v2026.11.30
+volumes:
+  - huginn-mysql
+lines:
+  - name: "1"
+    version: 2-alpine
+service: proxy
+port: 8080
+domain: optional
+questions:
+  - name: admin_password
+    label:
+      en: admin_password
+      fr: admin_password
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: app_secret
+    label:
+      en: app_secret
+      fr: app_secret
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: invitation_code
+    label:
+      en: invitation_code
+      fr: invitation_code
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: main_domain
+    label:
+      en: main_domain
+      fr: main_domain
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true

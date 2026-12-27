@@ -1,0 +1,81 @@
+title: OpenWA
+summary:
+  en: OpenWA is a free, self-hosted WhatsApp API gateway with a REST API, webhooks, multi-session support, and a bundled web dashboard.
+category: communication
+website: https://www.open-wa.org
+logo: openwa.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/openwa
+images:
+  - ghcr.io/rmyndharis/openwa:0.25.0
+volumes:
+  - openwa-data
+lines:
+  - name: "1"
+    version: 0.25.0
+service: openwa
+port: 2785
+domain: optional
+questions:
+  - name: AUTO_START_SESSIONS
+    label:
+      en: AUTO_START_SESSIONS
+      fr: AUTO_START_SESSIONS
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: CSP_UPGRADE_INSECURE_REQUESTS
+    label:
+      en: CSP_UPGRADE_INSECURE_REQUESTS
+      fr: CSP_UPGRADE_INSECURE_REQUESTS
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENABLE_SWAGGER
+    label:
+      en: ENABLE_SWAGGER
+      fr: ENABLE_SWAGGER
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: ENGINE_TYPE
+    label:
+      en: ENGINE_TYPE
+      fr: ENGINE_TYPE
+    default: whatsapp-web.js
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MCP_ENABLED
+    label:
+      en: MCP_ENABLED
+      fr: MCP_ENABLED
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: MCP_READONLY
+    label:
+      en: MCP_READONLY
+      fr: MCP_READONLY
+    default: "true"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NODE_ENV
+    label:
+      en: NODE_ENV
+      fr: NODE_ENV
+    default: production
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: PORT
+    label:
+      en: PORT
+      fr: PORT
+    default: "2785"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: TZ
+    label:
+      en: TZ
+      fr: TZ
+    default: UTC
+    pattern: '[^\x00-\x1f]*'
+    optional: true

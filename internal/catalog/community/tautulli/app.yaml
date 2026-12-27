@@ -1,0 +1,17 @@
+title: Tautulli
+summary:
+  en: Tautulli is a monitoring and tracking tool for Plex Media Server — watch statistics, history, graphs and custom notifications for everything your Plex server streams.
+category: monitoring
+website: https://tautulli.com
+logo: tautulli.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/tautulli
+images:
+  - tautulli/tautulli:v2.19.1
+volumes:
+  - config
+lines:
+  - name: "1"
+    version: v2.19.1
+service: tautulli
+port: 8181
+domain: optional

@@ -1,0 +1,24 @@
+title: Waxum
+summary:
+  en: Waxum is a WhatsApp REST API gateway written in Rust, shipped as a single native binary.
+category: communication
+website: https://waxum.imtaqin.id
+logo: waxum.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/waxum
+images:
+  - fdciabdul/waxum:0.13.5
+volumes:
+  - waxum_data
+lines:
+  - name: "1"
+    version: 0.13.5
+service: waxum
+port: 3451
+domain: optional
+secrets:
+  - name: SUPERADMIN_TOKEN
+    length: 32
+access:
+  - name: SUPERADMIN_TOKEN
+    value: ${SUPERADMIN_TOKEN}
+    secret: true

@@ -1,0 +1,16 @@
+title: Cryptgeon
+summary:
+  en: 'Cryptgeon is a secure, end-to-end encrypted note and file sharing service inspired by PrivNote: notes are encrypted in the browser, self-destruct after being read, and the server never sees the plain…'
+category: security
+website: https://cryptgeon.org
+logo: cryptgeon.png
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/cryptgeon
+images:
+  - cupcakearmy/cryptgeon:2.9.3
+  - redis:7-alpine
+lines:
+  - name: "1"
+    version: 2.9.3
+service: cryptgeon
+port: 8000
+domain: optional

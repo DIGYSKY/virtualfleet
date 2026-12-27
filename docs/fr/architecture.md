@@ -29,7 +29,7 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `internal/api` | API HTTP, `v1` est généré depuis le contrat |
 | `internal/client` | Client de l'API, par la socket ou en HTTPS |
 | `internal/core` | Règles métier |
-| `internal/catalog` | Applications du catalogue : un fichier Compose et une fiche chacune |
+| `internal/catalog` | Applications du catalogue : un fichier Compose et une fiche chacune. `community` est écrit par `go run ./internal/catalog/convert`, jamais à la main |
 | `internal/instance` | Vocabulaire commun : instance, état, erreurs |
 | `internal/credentials` | Jeton d'administration et certificat, créés au premier démarrage |
 | `internal/store` | État dans SQLite (`/var/lib/virtualfleet/virtualfleet.db`), migrations |

@@ -1,0 +1,45 @@
+title: Formbricks
+summary:
+  en: Formbricks is an open-source survey platform for collecting user and customer feedback.
+category: analytics
+website: https://formbricks.com/
+logo: formbricks.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/formbricks
+images:
+  - ghcr.io/formbricks/formbricks:v3.1.5
+  - pgvector/pgvector:pg17
+volumes:
+  - postgres
+  - uploads
+lines:
+  - name: "1"
+    version: v3.1.5
+service: formbricks
+port: 3000
+domain: required
+secrets:
+  - name: CRON_SECRET
+    base64: 32
+  - name: ENCRYPTION_KEY
+    length: 32
+  - name: SECRET_BASE
+    base64: 64
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: CRON_SECRET
+    value: ${CRON_SECRET}
+    secret: true
+  - name: ENCRYPTION_KEY
+    value: ${ENCRYPTION_KEY}
+    secret: true
+  - name: SECRET_BASE
+    value: ${SECRET_BASE}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  NEXTAUTH_SECRET: ${SECRET_BASE}
+  NEXTAUTH_URL: ${URL}
+  WEBAPP_URL: ${URL}

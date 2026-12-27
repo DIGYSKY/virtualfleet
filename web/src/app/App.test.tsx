@@ -696,7 +696,7 @@ test("keeps the application around a page that crashes", async () => {
   await expect.element(page.getByRole("alert").getByText("Cette page a rencontré une erreur")).toBeVisible();
   await expect.element(button("Recharger la page")).toBeVisible();
   await accessible();
-  await page.getByRole("link", { name: "VirtualFleet", exact: true }).click();
+  await page.getByRole("link", { name: "VirtualFleet Core", exact: true }).click();
   await expect.element(page.getByText("Cette page a rencontré une erreur")).not.toBeInTheDocument();
 });
 

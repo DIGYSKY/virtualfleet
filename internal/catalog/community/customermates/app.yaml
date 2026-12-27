@@ -1,0 +1,69 @@
+title: Customermates
+summary:
+  en: Customermates is a CRM for contacts, organizations, deals, services and tasks, with a REST API, webhooks and an MCP endpoint for external AI clients.
+category: business
+website: https://customermates.com
+logo: customermates.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/customermates
+images:
+  - ghcr.io/customermates/customermates:sha-4f4d61c
+  - postgres:16.15-alpine
+volumes:
+  - customermates-postgres-data
+lines:
+  - name: "1"
+    version: sha-4f4d61c
+service: customermates
+port: 4000
+domain: required
+questions:
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: customermates
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: customermates
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: RESEND_API_KEY
+    label:
+      en: RESEND_API_KEY
+      fr: RESEND_API_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: RESEND_OPERATOR_EMAIL
+    label:
+      en: RESEND_OPERATOR_EMAIL
+      fr: RESEND_OPERATOR_EMAIL
+    default: mail@your-company.com
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: AUTH_SECRET
+    hex: 16
+  - name: CRON_SECRET
+    hex: 16
+  - name: POSTGRES_PASSWORD
+    hex: 8
+access:
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: CRON_SECRET
+    value: ${CRON_SECRET}
+    secret: true
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  BASE_URL: ${URL}
+  BETTER_AUTH_SECRET: ${AUTH_SECRET}

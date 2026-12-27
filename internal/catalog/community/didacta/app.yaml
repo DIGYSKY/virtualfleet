@@ -1,0 +1,159 @@
+title: Didacta
+summary:
+  en: Didacta is a fair-code, self-hosted learning platform (LMS) with multi-tenant isolation, a public course catalog, enrollment flows, gamification and a module marketplace.
+category: tools
+website: https://didacta.io
+logo: didacta.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/didacta
+images:
+  - ghcr.io/va360labs/didacta-community:0.0.1-alpha.107
+  - pgvector/pgvector:pg16
+  - redis:7-alpine
+volumes:
+  - didacta-data
+  - didacta-postgres-data
+  - didacta-redis-data
+lines:
+  - name: "1"
+    version: 0.0.1-alpha.107
+service: didacta
+port: 3000
+domain: required
+questions:
+  - name: API_PORT
+    label:
+      en: API_PORT
+      fr: API_PORT
+    default: "4000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DIDACTA_CORE_VERSION
+    label:
+      en: DIDACTA_CORE_VERSION
+      fr: DIDACTA_CORE_VERSION
+    default: 0.0.1-alpha.107
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: DIDACTA_LICENSE_KEY
+    label:
+      en: DIDACTA_LICENSE_KEY
+      fr: DIDACTA_LICENSE_KEY
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: NODE_ENV
+    label:
+      en: NODE_ENV
+      fr: NODE_ENV
+    default: production
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: didacta
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: didacta
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: REDIS_URL
+    label:
+      en: REDIS_URL
+      fr: REDIS_URL
+    default: redis://redis:6379
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_FROM
+    label:
+      en: SMTP_FROM
+      fr: SMTP_FROM
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_HOST
+    label:
+      en: SMTP_HOST
+      fr: SMTP_HOST
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_PASS
+    label:
+      en: SMTP_PASS
+      fr: SMTP_PASS
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_PORT
+    label:
+      en: SMTP_PORT
+      fr: SMTP_PORT
+    default: "587"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_SECURE
+    label:
+      en: SMTP_SECURE
+      fr: SMTP_SECURE
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: SMTP_USER
+    label:
+      en: SMTP_USER
+      fr: SMTP_USER
+    default: ""
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: STORAGE_DRIVER
+    label:
+      en: STORAGE_DRIVER
+      fr: STORAGE_DRIVER
+    default: local
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: STORAGE_ROOT
+    label:
+      en: STORAGE_ROOT
+      fr: STORAGE_ROOT
+    default: /app/data/storage
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: WEB_PORT
+    label:
+      en: WEB_PORT
+      fr: WEB_PORT
+    default: "3000"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+  - name: AUTH_SECRET
+    length: 64
+  - name: SETUP_TOKEN
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+  - name: AUTH_SECRET
+    value: ${AUTH_SECRET}
+    secret: true
+  - name: SETUP_TOKEN
+    value: ${SETUP_TOKEN}
+    secret: true
+env:
+  ADMIN_DATABASE_URL: postgresql://didacta:${POSTGRES_PASSWORD}@postgres:5432/didacta?schema=public
+  DIDACTA_SETUP_TOKEN: ${SETUP_TOKEN}
+  WEB_PUBLIC_ALLOWED_HOSTS: ${DOMAIN}
+  WEB_PUBLIC_URL: ${URL}

@@ -1,0 +1,44 @@
+title: Uptimekit
+summary:
+  en: The modern open-source status page and monitoring solution.
+category: monitoring
+website: https://uptimekit.dev/
+logo: uptimekit.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/uptimekit
+images:
+  - clickhouse/clickhouse-server:26.8-alpine
+  - ghcr.io/uptimekit/dash:5.2.1
+  - postgres:18-alpine
+  - redis:8.0-alpine
+volumes:
+  - clickhouse_data
+  - db_data
+  - redis_data
+lines:
+  - name: "1"
+    version: 5.2.1
+service: dash
+port: 3000
+domain: required
+secrets:
+  - name: SECRET_BASE
+    base64: 64
+  - name: CLICKHOUSE_PASSWORD
+    length: 32
+  - name: DB_PASSWORD
+    length: 32
+access:
+  - name: SECRET_BASE
+    value: ${SECRET_BASE}
+    secret: true
+  - name: CLICKHOUSE_PASSWORD
+    value: ${CLICKHOUSE_PASSWORD}
+    secret: true
+  - name: DB_PASSWORD
+    value: ${DB_PASSWORD}
+    secret: true
+env:
+  BETTER_AUTH_SECRET: ${SECRET_BASE}
+  BETTER_AUTH_URL: ${URL}
+  NEXT_PUBLIC_URL: ${URL}
+  POSTGRES_PASSWORD: ${DB_PASSWORD}

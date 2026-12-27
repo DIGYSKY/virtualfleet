@@ -1,0 +1,60 @@
+title: ThingsBoard
+summary:
+  en: ThingsBoard is an open-source IoT platform for device management, data collection, processing, visualization, and automation.
+category: monitoring
+website: https://thingsboard.io/
+logo: thingsboard.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/thingsboard
+images:
+  - postgres:18
+  - thingsboard/tb-node:4.3.1.1
+volumes:
+  - thingsboard-db
+  - thingsboard-install
+  - thingsboard-logs
+lines:
+  - name: "1"
+    version: 4.3.1.1
+service: thingsboard
+port: 8080
+domain: required
+questions:
+  - name: JAVA_OPTS
+    label:
+      en: JAVA_OPTS
+      fr: JAVA_OPTS
+    default: -Xms512m -Xmx2048m
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: LOAD_DEMO
+    label:
+      en: LOAD_DEMO
+      fr: LOAD_DEMO
+    default: "false"
+    pattern: '[^\x00-\x1f]*'
+    optional: true
+  - name: POSTGRES_DB
+    label:
+      en: POSTGRES_DB
+      fr: POSTGRES_DB
+    default: thingsboard
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+  - name: POSTGRES_USER
+    label:
+      en: POSTGRES_USER
+      fr: POSTGRES_USER
+    default: postgres
+    pattern: '[^\x00-\x1f]*'
+    fixed: true
+    optional: true
+secrets:
+  - name: POSTGRES_PASSWORD
+    length: 32
+access:
+  - name: POSTGRES_PASSWORD
+    value: ${POSTGRES_PASSWORD}
+    secret: true
+env:
+  SECURITY_CORS_ALLOWED_ORIGINS: ${URL},${URL}

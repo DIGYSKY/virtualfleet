@@ -1,0 +1,54 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.1.2-alpine
+    restart: unless-stopped
+    environment:
+      - MQTT_USERNAME=${MQTT_USERNAME}
+      - MQTT_PASSWORD=${MQTT_PASSWORD}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        password_file=$$(mktemp /mosquitto/data/passwordfile.XXXXXX)
+        trap 'rm -f "$$password_file"' EXIT
+        mosquitto_passwd -b -c - "$$MQTT_USERNAME" "$$MQTT_PASSWORD" > "$$password_file"
+        chown 1883:1883 "$$password_file"
+        chmod 600 "$$password_file"
+        mv -f "$$password_file" /mosquitto/data/passwordfile
+        trap - EXIT
+        exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    expose:
+      - 1883
+      - 9001
+    volumes:
+      - mosquitto_data:/mosquitto/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mosquitto_pub -h 127.0.0.1 -p 1883 -u "$$MQTT_USERNAME" -P "$$MQTT_PASSWORD" -t __healthcheck -m ok -q 1 >/dev/null 2>&1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    configs:
+      - source: mosquitto-conf
+        target: /mosquitto/config/mosquitto.conf
+volumes:
+  mosquitto_data:
+configs:
+  mosquitto-conf:
+    content: |
+      persistence true
+      persistence_location /mosquitto/data/
+      log_dest stdout
+
+      listener 1883
+      protocol mqtt
+
+      listener 9001
+      protocol websockets
+
+      allow_anonymous false
+      password_file /mosquitto/data/passwordfile

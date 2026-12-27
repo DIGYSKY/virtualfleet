@@ -1,0 +1,17 @@
+title: Baserow
+summary:
+  en: Baserow is an open source database management tool that allows you to create and manage databases.
+category: database
+website: https://baserow.io/
+logo: baserow.svg
+source: https://github.com/Dokploy/templates/tree/9e71cec2cc25d4144104d494992edcd5c63852b3/blueprints/baserow
+images:
+  - baserow/baserow:1.25.2
+volumes:
+  - baserow_data
+lines:
+  - name: "1"
+    version: 1.25.2
+service: baserow
+port: 80
+domain: required
