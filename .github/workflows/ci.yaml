@@ -35,6 +35,8 @@ jobs:
       - run: make generate-check
       - run: make lint
       - run: make audit
+      # The tests open the ports 80 and 443, and the runner is not root.
+      - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
       - run: make test
       - run: make build-all
       - run: make notices
