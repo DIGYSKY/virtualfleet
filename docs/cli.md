@@ -55,7 +55,7 @@ vfctl add vm|ctr NAME image=IMAGE [KEY=VALUE...] [-- COMMAND...]
   vfctl add forge NAME type=TYPE token-file=FILE
   vfctl add app NAME project=PROJECT repo=ADDRESS [KEY=VALUE...]
   vfctl add script NAME file=FILE [about=TEXT]
-  vfctl add dns NAME type=ovh keys-file=FILE
+  vfctl add dns NAME type=PROVIDER keys-file=FILE
   vfctl add domain DOMAIN dns=NAME [to=ADDRESSES]
   vfctl add subdomain SUBDOMAIN [to=ADDRESSES]
   vfctl add account NAME [role=ROLE]
@@ -72,7 +72,7 @@ Parameters:
   group=            lab
   vcpu=             2, or 0.5 for a container
   mem=              512M, 4G
-  network=          NAT by default. Given again, it adds another network
+  network=          NAT by default, where containers reach each other by name. Given again, it adds another network
   disk=             vm only, 20G. Given again, it adds an empty disk: 50G, 50G:POOL or NAME:50G:POOL
   user=             account created on first boot, or the one that runs the program of a container
   ssh-key=          vm only, a public key, or the path of its file (repeatable)
@@ -274,10 +274,10 @@ Comments at its top say which values it asks for, and gets in its environment:
   # vf-secret TOKEN: opens the account, and never shows
 
 Parameters of an access to a DNS provider, to create subdomains:
-  type=       ovh, the only provider for now
-  region=     eu by default, or ca
-  keys-file=  a file with the application key, the application secret and the consumer key, one per line, or /dev/stdin
-  "vfctl dns-keys DOMAIN" gives the page of OVH that creates keys for this domain only.
+  type=       ovh or cloudflare
+  region=     of an account at OVH: eu by default, or ca
+  keys-file=  a file with the keys of the provider, one per line, or /dev/stdin. For OVH: the application key, the application secret and the consumer key. For Cloudflare: the token
+  "vfctl dns-keys DOMAIN --type=PROVIDER" gives the page of the provider that creates keys.
 
 Parameters of a domain whose subdomains VirtualFleet manages. The entrypoints then create theirs by themselves:
   dns=  the access that opens it
@@ -517,6 +517,30 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl clear-cache
+
+Clear the cache of the builds of the node, or of the VM of a project.
+
+```text
+vfctl clear-cache [PROJECT]
+
+Clear the cache of the builds of the node, or of the VM of a project.
+
+Docker keeps the result of each step, for the next build to go faster. The images and the versions online stay. See its size with "vfctl list build-cache".
+
+Examples:
+  vfctl clear-cache
+  vfctl clear-cache shop --all
+
+Flags:
+      --all             also what was built without VirtualFleet, or before it kept track of the cache
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         say what would be done, and change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             do not ask for confirmation
+```
+
 ## vfctl clone
 
 Create an independent copy of a stopped instance, or of a group, and start it.
@@ -649,14 +673,17 @@ Tell where to create keys that only open some domains.
 ```text
 vfctl dns-keys DOMAIN...
 
-Tell where to create keys at OVH that only open some domains: nothing else of the account can be read or changed with them.
-The page shows three keys. Put them in a file, one per line, for "vfctl add dns".
+Tell where to create keys at a DNS provider that only open some domains: nothing else of the account can be read or changed with them.
+The page of OVH knows the domains, and shows three keys. On that of Cloudflare, choose the domains under "Zone Resources": it shows one token.
+Put the keys in a file, one per line, for "vfctl add dns".
 
 Examples:
   vfctl dns-keys example.org
+  vfctl dns-keys example.org --type=cloudflare
 
 Flags:
-      --region string   the part of OVH that has the account: eu or ca (default "eu")
+      --region string   the part of OVH that has the account: eu (by default) or ca
+      --type string     the provider: ovh or cloudflare (default "ovh")
 ```
 
 ## vfctl doctor
@@ -761,7 +788,7 @@ Flags:
 List the instances of this node, managed or not, or something else.
 
 ```text
-vfctl list [entrypoint|network|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]
+vfctl list [entrypoint|network|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]
 
 Examples:
   vfctl list --type vm --group lab
@@ -1398,16 +1425,18 @@ vfctl setup
 
 Offer to install Docker and libvirt when they are missing, and to open the web interface to the local network.
 Then show its address and the code that creates the first account. It can be run again at any time: it only asks about what is missing.
-What already runs on this node does not change.
+What already runs on this node does not change, and VirtualFleet only restarts when it has to.
 
 Examples:
   sudo vfctl setup
   sudo vfctl setup --yes                     # accept what it advises
   sudo vfctl setup --yes --vms=no --listen=local
+  sudo vfctl setup --show                    # only read the address and the code again
 
 Flags:
       --docker string   install Docker if it is missing: yes, no or ask (default "ask")
       --listen string   where the interface answers: local, network, or an address such as 192.168.1.10:7443
+      --show            only show the address of the interface and the installation code: nothing changes, nothing restarts
       --vms string      install libvirt and QEMU if they are missing: yes, no or ask (default "ask")
   -y, --yes             accept what VirtualFleet advises instead of asking
 ```

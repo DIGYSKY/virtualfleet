@@ -92,7 +92,7 @@ func (s *Service) Volumes(ctx context.Context) ([]Volume, []string, error) {
 	slices.SortFunc(out, func(a, b Volume) int {
 		return cmp.Or(cmp.Compare(a.Engine, b.Engine), cmp.Compare(a.Pool, b.Pool), cmp.Compare(a.Name, b.Name))
 	})
-	return out, warnings(failures), nil
+	return out, warnings(ctx, s.agent, instances, failures), nil
 }
 
 // names says whether the settings of an instance name a volume.

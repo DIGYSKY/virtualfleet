@@ -4,7 +4,8 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api, ask, type DnsAccess } from "@/api/client";
 import { domainsQuery, openedDomainsQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
-import { areDomains, keysPage, splitDomains } from "@/app/domains";
+import { type DnsKey, dnsProviderNames, dnsProviders } from "@/app/dnsProviders";
+import { areDomains, splitDomains } from "@/app/domains";
 import { focusFirstError } from "@/app/passwords";
 import { useRemoval } from "@/app/removal";
 import { Button, buttonClass } from "@/components/Button";
@@ -63,7 +64,7 @@ export function DnsAccessesCard({
         const over = !!a.expires_at && Date.parse(a.expires_at) < Date.now();
         return (
           <>
-            {t.dns.regions[a.region]}
+            {a.region ? t.dns.regions[a.region] : t.dns.kinds[a.type]}
             {a.expires_at && (
               <span className={`block text-sm ${over ? "text-danger" : "text-muted"}`}>
                 {(over ? t.dns.expired : t.dns.expires)(formatDay(a.expires_at, locale))}
@@ -155,16 +156,20 @@ function KeysDialog({
   const client = useQueryClient();
   const toast = useToast();
   const errorText = useErrorText();
-  const [typed, setTyped] = useState(known.length ? "" : "ovh");
-  const [region, setRegion] = useState<DnsAccess["region"]>(edited?.region ?? "eu");
+  const [provider, setProvider] = useState(edited?.type ?? "ovh");
+  const [named, setNamed] = useState<string>();
+  const [region, setRegion] = useState(edited?.region ?? "eu");
   const [scope, setScope] = useState(edited?.domains.join(" ") ?? "");
-  const [keys, setKeys] = useState({ application_key: "", application_secret: "", consumer_key: "" });
+  const [keys, setKeys] = useState<Partial<Record<DnsKey, string>>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<unknown>();
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
 
+  const { keys: needed, regions, page } = dnsProviders[provider];
+  // The first access takes the name of its provider.
+  const typed = named ?? (known.length ? "" : provider);
   const name = edited?.name ?? typed.trim();
   const domains = splitDomains(scope);
   const scoped = areDomains(domains);
@@ -173,16 +178,13 @@ function KeysDialog({
     : !edited && known.some((a) => a.name === name)
       ? t.forges.known
       : undefined;
-  const fields = [
-    ["application_key", t.dns.applicationKey],
-    ["application_secret", t.dns.applicationSecret],
-    ["consumer_key", t.dns.consumerKey],
-  ] as const;
+  const typedKey = (key: DnsKey) => keys[key]?.trim() ?? "";
+  const address = page.scoped ? (scoped ? page.of(region, domains) : undefined) : page.of();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (badName || fields.some(([key]) => !keys[key].trim())) return focusFirstError(form.current);
+    if (badName || needed.some((key) => !typedKey(key))) return focusFirstError(form.current);
     setBusy(true);
     setRefusal(undefined);
     try {
@@ -190,11 +192,9 @@ function KeysDialog({
         api.PUT("/dns-accesses/{name}", {
           ...path(name),
           body: {
-            type: "ovh",
-            region,
-            application_key: keys.application_key.trim(),
-            application_secret: keys.application_secret.trim(),
-            consumer_key: keys.consumer_key.trim(),
+            type: provider,
+            ...(regions && { region }),
+            ...Object.fromEntries(needed.map((key) => [key, typedKey(key)])),
           },
         }),
       );
@@ -233,6 +233,14 @@ function KeysDialog({
     >
       <form id={id} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
         {!edited && (
+          <SelectField
+            label={t.dns.provider}
+            options={dnsProviderNames.map((p) => ({ value: p, label: t.dns.kinds[p] }))}
+            value={provider}
+            onValueChange={setProvider}
+          />
+        )}
+        {!edited && (
           <TextField
             label={t.dns.name}
             hint={t.forges.nameHint}
@@ -240,45 +248,44 @@ function KeysDialog({
             mono
             {...plain}
             value={typed}
-            onValueChange={setTyped}
+            onValueChange={setNamed}
           />
         )}
-        <SelectField
-          label={t.dns.region}
-          options={(["eu", "ca"] as const).map((r) => ({ value: r, label: t.dns.regions[r] }))}
-          value={region}
-          onValueChange={setRegion}
-        />
-        <TextField
-          label={t.dns.scope}
-          hint={t.dns.scopeHint}
-          error={scope.trim() && !scoped ? t.dns.badScope : undefined}
-          mono
-          {...plain}
-          value={scope}
-          onValueChange={setScope}
-        />
-        {scoped && (
+        {regions && (
+          <SelectField
+            label={t.dns.region}
+            options={regions.map((r) => ({ value: r, label: t.dns.regions[r] }))}
+            value={region}
+            onValueChange={setRegion}
+          />
+        )}
+        {page.scoped && (
+          <TextField
+            label={t.dns.scope}
+            hint={t.dns.scopeHint}
+            error={scope.trim() && !scoped ? t.dns.badScope : undefined}
+            mono
+            {...plain}
+            value={scope}
+            onValueChange={setScope}
+          />
+        )}
+        {address && (
           <div>
-            <a
-              href={keysPage(region, domains)}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonClass("secondary")}
-            >
+            <a href={address} target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
               <ExternalLink aria-hidden size={16} />
-              {t.dns.create}
+              {t.dns.create[provider]}
               <span className="sr-only"> ({t.dns.newTab})</span>
             </a>
-            <p className="m-0 mt-2 text-muted text-sm">{t.dns.createHint}</p>
+            <p className="m-0 mt-2 text-muted text-sm">{t.dns.createHint[provider]}</p>
           </div>
         )}
-        {fields.map(([key, label]) => (
+        {needed.map((key) => (
           <PasswordField
             key={key}
-            label={label}
-            error={tried && !keys[key].trim() ? t.dns.noKey : undefined}
-            value={keys[key]}
+            label={t.dns.keys[key]}
+            error={tried && !typedKey(key) ? (key === "token" ? t.dns.noToken : t.dns.noKey) : undefined}
+            value={keys[key] ?? ""}
             onValueChange={(value) => setKeys((now) => ({ ...now, [key]: value }))}
           />
         ))}
@@ -291,7 +298,7 @@ function KeysDialog({
         )}
         <CodeBlock
           label={t.create.command}
-          code={`vfctl add dns ${name || "…"} type=ovh${region === "ca" ? " region=ca" : ""} keys-file=…`}
+          code={`vfctl add dns ${name || "…"} type=${provider}${regions && region !== regions[0] ? ` region=${region}` : ""} keys-file=…`}
         />
       </form>
     </Dialog>

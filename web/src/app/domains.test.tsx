@@ -6,6 +6,7 @@ import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
 import { domain, entrypoint, startServer, subdomain } from "@/test/server";
 import { App, newRouter } from "./App";
+import { dnsProviders } from "./dnsProviders";
 import {
   addressesFor,
   checkDestination,
@@ -13,7 +14,6 @@ import {
   destinationOf,
   domainOf,
   hostIn,
-  keysPage,
   nameIn,
   toLeadsTo,
 } from "./domains";
@@ -138,12 +138,14 @@ test("follows a domain that leads elsewhere", async () => {
 
 test("asks OVH for keys that open these domains only", () => {
   // The same address as internal/dns/ovh_test.go.
-  expect(keysPage("eu", ["exemple.fr"])).toBe(
+  const { page } = dnsProviders.ovh;
+  if (!page.scoped) throw new Error("the page of OVH knows the domains");
+  expect(page.of("eu", ["exemple.fr"])).toBe(
     "https://www.ovh.com/auth/api/createToken?GET=/auth/currentCredential" +
       "&GET=/domain/zone/exemple.fr/*&POST=/domain/zone/exemple.fr/*" +
       "&PUT=/domain/zone/exemple.fr/*&DELETE=/domain/zone/exemple.fr/*",
   );
-  expect(keysPage("ca", [])).toContain("https://ca.ovh.com/");
+  expect(page.of("ca", [])).toContain("https://ca.ovh.com/");
 });
 
 test("goes from the keys to a managed domain", async () => {
@@ -164,9 +166,11 @@ test("goes from the keys to a managed domain", async () => {
   await field("Domaines à ouvrir").fill("exemple.fr");
   await expect
     .element(dialog().getByRole("link", { name: /Créer les clés chez OVH/ }))
-    .toHaveAttribute("href", keysPage("eu", ["exemple.fr"]));
+    .toHaveAttribute("href", expect.stringContaining("&GET=/domain/zone/exemple.fr/*"));
   await inside("Vérifier et garder").click();
-  await expect.element(dialog().getByText("Copiez cette clé depuis la page d'OVH.").first()).toBeVisible();
+  await expect
+    .element(dialog().getByText("Copiez cette clé depuis la page du fournisseur.").first())
+    .toBeVisible();
   await dialog().getByLabelText("Application Key", { exact: true }).fill("clé");
   await dialog().getByLabelText("Application Secret", { exact: true }).fill("secret");
   await dialog().getByLabelText("Consumer Key", { exact: true }).fill("refusée");
@@ -197,6 +201,40 @@ test("goes from the keys to a managed domain", async () => {
     body: { access: "ovh", leads_to: ["ipv4", "ipv6"] },
   });
   await expect.element(text("192.0.2.10, 2001:db8::10")).toBeVisible();
+});
+
+test("asks Cloudflare for one token", async () => {
+  visit("/domains");
+  await button("Ajouter un accès").click();
+  await choose("Fournisseur", "Cloudflare");
+  // The first access takes the name of its provider.
+  await expect.element(field("Nom")).toHaveValue("cloudflare");
+  await expect.element(dialog().getByText("Région du compte")).not.toBeInTheDocument();
+  await expect.element(dialog().getByText("Domaines à ouvrir")).not.toBeInTheDocument();
+  // The same address as internal/dns/cloudflare_test.go.
+  await expect
+    .element(dialog().getByRole("link", { name: /Créer le jeton chez Cloudflare/ }))
+    .toHaveAttribute(
+      "href",
+      "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=" +
+        "%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%5D" +
+        "&accountId=*&zoneId=all&name=VirtualFleet",
+    );
+  await inside("Vérifier et garder").click();
+  await expect.element(dialog().getByText("Copiez ce jeton depuis la page du fournisseur.")).toBeVisible();
+  await dialog().getByLabelText("Jeton d'API", { exact: true }).fill(" jeton ");
+  await expect
+    .element(dialog().getByText("vfctl add dns cloudflare type=cloudflare keys-file=…"))
+    .toBeVisible();
+  await accessible();
+  await inside("Vérifier et garder").click();
+  await expect.element(text("L'accès cloudflare fonctionne")).toBeVisible();
+  expect(server.asked.at(-1)).toEqual({
+    path: "/dns-accesses/cloudflare",
+    body: { type: "cloudflare", token: "jeton" },
+  });
+  await inside("Annuler").click();
+  await expect.element(page.getByRole("cell", { name: "Cloudflare", exact: true })).toBeVisible();
 });
 
 test("adds a subdomain, but never over a record of someone else", async () => {

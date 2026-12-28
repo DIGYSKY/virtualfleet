@@ -1,9 +1,13 @@
 import type { Preview } from "@storybook/react-vite";
 import { useEffect } from "react";
+import { configure } from "storybook/test";
 import { ToastProvider } from "@/components/Toast";
 import { I18nProvider, type Locale } from "@/i18n/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import "@/styles/index.css";
+
+// On a busy machine, a window can take more than the usual second to fade in.
+configure({ asyncUtilTimeout: 5000 });
 
 export default {
   tags: ["autodocs"],

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs the tests against a real Docker and libvirt, then tells how long each one took and
+# which ones could not run.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export VF_DURATIONS="$work/durations" VF_WARNINGS="$work/warnings"
+touch "$VF_DURATIONS" "$VF_WARNINGS"
+
+status=0
+# The time limits add up to less than that of the job in ci.yaml, so that the durations show.
+# -parallel: they all come at once, and together_test.go chooses who starts.
+go test -tags integration -count=1 -timeout 30m -parallel 100 -skip '^TestFirewallOnARealKernel$' ./test/integration/... || status=1
+if [ $status = 0 ]; then
+	go test -tags integration -count=1 -timeout 5m -v -run '^TestFirewallOnARealKernel$' ./test/integration || status=1
+fi
+
+echo "How long each test took:"
+awk '$1 == "start" { running[$2] = 1 }
+	$1 == "end" { delete running[$2]; printf "%7.1fs  %-8s %s\n", $3, $4, $2 }
+	END { for (name in running) printf "%8s  %-8s %s\n", "-", "STOPPED", name }' "$VF_DURATIONS" | sort -rn
+while read -r warning; do
+	echo "::warning title=Test skipped::$warning"
+done <"$VF_WARNINGS"
+exit $status

@@ -15,18 +15,23 @@ import (
 // Kind is a provider.
 type Kind string
 
-// OVH is the first provider, with its French name OVHcloud.
-const OVH Kind = "ovh"
+// The providers, each with its driver.
+const (
+	OVH        Kind = "ovh" // with its French name OVHcloud
+	Cloudflare Kind = "cloudflare"
+)
 
 // Account opens the domains of an account at a provider. It holds secrets.
 type Account struct {
 	Kind Kind `json:"kind"`
 	// Region is the part of OVH that has the account, eu or ca.
-	Region            string    `json:"region,omitempty"`
-	ApplicationKey    string    `json:"application_key,omitempty"`
-	ApplicationSecret string    `json:"application_secret,omitempty"`
-	ConsumerKey       string    `json:"consumer_key,omitempty"`
-	ExpiresAt         time.Time `json:"expires_at,omitzero"` // when it is known
+	Region            string `json:"region,omitempty"`
+	ApplicationKey    string `json:"application_key,omitempty"`
+	ApplicationSecret string `json:"application_secret,omitempty"`
+	ConsumerKey       string `json:"consumer_key,omitempty"`
+	// Token is the only key of Cloudflare.
+	Token     string    `json:"token,omitempty"`
+	ExpiresAt time.Time `json:"expires_at,omitzero"` // when it is known
 }
 
 // Type is what a record says.
@@ -94,36 +99,6 @@ type Provider interface {
 	Update(ctx context.Context, domain string, r Record) error
 	// Delete does nothing when the record is already gone.
 	Delete(ctx context.Context, domain, id string) error
-}
-
-// New returns what talks to the provider of an account. Nothing is asked yet.
-func New(a Account) Provider { return newOVH(a, "https://"+ovhHosts[a.Region]) }
-
-// CheckAccount returns an account without the spaces that come with a copy, or
-// says what is wrong with it.
-func CheckAccount(a Account) (Account, error) {
-	if a.Kind != OVH {
-		return a, invalid("unknown DNS provider %q: use ovh", a.Kind)
-	}
-	if a.Region == "" {
-		a.Region = "eu"
-	}
-	if ovhHosts[a.Region] == "" {
-		return a, invalid("unknown region %q of OVH: use eu or ca", a.Region)
-	}
-	for _, field := range []struct {
-		name  string
-		value *string
-	}{{"application key", &a.ApplicationKey}, {"application secret", &a.ApplicationSecret}, {"consumer key", &a.ConsumerKey}} {
-		*field.value = strings.TrimSpace(*field.value)
-		if *field.value == "" {
-			return a, invalid("the %s is missing", field.name)
-		}
-		if len(*field.value) > 200 || strings.ContainsFunc(*field.value, func(r rune) bool { return r <= ' ' || r > '~' }) {
-			return a, invalid("this is not an %s", field.name)
-		}
-	}
-	return a, nil
 }
 
 // Split returns the name of a host in a domain, which is empty for the domain

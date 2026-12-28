@@ -227,6 +227,8 @@ var rules = map[string]rule{
 	"DELETE /stored-images":      manage("deleteImage"),
 	"DELETE /stored-images/old":  manage("deleteOldImages"),
 	"POST /stored-images/check":  {operation: "checkImages", needs: access.Admin}, // asks the registries, changes nothing
+	"GET /build-cache":           read("listBuildCache"),
+	"DELETE /build-cache":        manage("clearBuildCache"),
 	"GET /registries":            {operation: "listRegistries", needs: access.Admin},
 	"PUT /registries/{name}":     manage("setRegistry"),
 	"DELETE /registries/{name}":  manage("deleteRegistry"),

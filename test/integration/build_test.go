@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/source"
+	"github.com/DIGYSKY/virtualfleet/internal/source/sourcetest"
 )
 
 func code(t *testing.T, files map[string]string) string {
@@ -31,7 +35,7 @@ func code(t *testing.T, files map[string]string) string {
 }
 
 func TestDockerBuild(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -81,9 +85,36 @@ func TestDockerBuild(t *testing.T) {
 	}
 }
 
+// The code of a repository suits an image whose program is not root.
+func TestBuildFromGitWithoutRoot(t *testing.T) {
+	together(t, needs{})
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	image := "localhost/virtualfleet/" + unique("it") + ":1"
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", image).Run() })
+	f := sourcetest.New(t)
+	f.Repository("app", map[string]string{
+		"Dockerfile": "FROM " + testImage + "\nWORKDIR /app\nCOPY . .\nCOPY pages /pages\nUSER nobody\n" +
+			"CMD [\"cat\", \"/app/pages/home\", \"/pages/home\"]\n",
+		"pages/home": "hello\n",
+	})
+	node := agent.NewLocal(slog.New(slog.DiscardHandler), newDocker(t))
+	node.Builds = t.TempDir()
+	var lines []string
+	if _, err := node.Build(ctx, agent.BuildOrder{
+		Repository: source.Repository{URL: f.URL + "/app"}, Commit: f.Git(filepath.Join(f.Root, "app"), "rev-parse", "HEAD"),
+		Build: instance.Build{Image: image},
+	}, func(line string) { lines = append(lines, line) }); err != nil {
+		t.Fatalf("%v\n%s", err, strings.Join(lines, "\n"))
+	}
+	if got := dockerCLI(t, "run", "--rm", image); got != "hello\nhello" {
+		t.Errorf("the image says %q", got)
+	}
+}
+
 // BuildKit looks for a step that it did already without a look at the secrets.
 func TestDockerBuildFollowsItsSecrets(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -113,7 +144,7 @@ func TestDockerBuildFollowsItsSecrets(t *testing.T) {
 
 // What the builds of an app left goes away with it, and nothing else.
 func TestDockerDeletesTheCacheOfAnApp(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -155,7 +186,8 @@ func TestDockerDeletesTheCacheOfAnApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := build(ctx, "two", recipe("two")); err != nil {
+	two, err := build(ctx, "two", recipe("two"))
+	if err != nil {
 		t.Fatal(err)
 	}
 	failed, err := build(ctx, "failed", recipe("failed")+"RUN false\n")
@@ -194,5 +226,11 @@ func TestDockerDeletesTheCacheOfAnApp(t *testing.T) {
 	}
 	if busy, err := d.DeleteCache(ctx, one); err != nil || len(busy) > 0 {
 		t.Errorf("a second time: %v %v", busy, err)
+	}
+	if use, err := d.CacheUse(ctx, one); err != nil || use.Own != 0 || use.Size == 0 {
+		t.Errorf("what is gone takes room: %+v %v", use, err)
+	}
+	if use, err := d.CacheUse(ctx, two); err != nil || use.Own == 0 || use.Own > use.Size {
+		t.Errorf("room of the cache = %+v %v", use, err)
 	}
 }

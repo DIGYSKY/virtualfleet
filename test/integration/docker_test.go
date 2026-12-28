@@ -61,7 +61,7 @@ func findByName(t *testing.T, list []instance.Observed, name string) *instance.O
 }
 
 func TestDockerContainerLifecycle(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -195,7 +195,7 @@ func TestDockerContainerLifecycle(t *testing.T) {
 }
 
 func TestDockerLeavesExternalContainersAlone(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -251,7 +251,7 @@ func TestDockerLeavesExternalContainersAlone(t *testing.T) {
 }
 
 func TestDockerReportsAnImageThatDoesNotExist(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	d := newDocker(t)
 	m := instance.NewManaged(instance.Container, unique("id"), unique("vf-it"), "default")
 	err := d.Create(t.Context(), m, instance.Spec{Image: "localhost:1/nope:1"})

@@ -686,18 +686,42 @@ func (s *Service) ChangeEntrypoint(ctx context.Context, req EntrypointRequest) (
 	}
 	stale := before.Spec.AutoCertificate != d.Spec.AutoCertificate || d.Spec.AutoCertificate && before.Spec.Host != d.Spec.Host ||
 		d.Spec.Protocol != traffic.HTTPS
+	if stale || d.keys != nil {
+		if d.Spec.Former = ""; d.keys == nil && d.Spec.AutoCertificate {
+			if d.keys, err = s.usable(ctx, d.Entrypoint); err != nil {
+				return Entrypoint{}, err
+			}
+			if d.keys != nil {
+				d.Spec.Former = fingerprint(*d.keys)
+			}
+		}
+		stale = true
+	}
 	if err := s.store.UpdateEntrypoint(ctx, d.Entrypoint); errors.Is(err, store.ErrBusy) {
 		return Entrypoint{}, targetBusy(d.Entrypoint)
 	} else if err != nil {
 		return Entrypoint{}, err
 	}
-	if stale || d.keys != nil {
+	if stale {
 		if err := s.store.SetCertificate(ctx, d.ID, d.keys); err != nil {
 			return Entrypoint{}, err
 		}
 		s.certifier.forget(d.ID)
 	}
 	return s.entrypointChanged(ctx, d.Name, "changed")
+}
+
+// usable returns the certificate that an entrypoint already has, if visitors can go
+// on with it while an automatic one is on its way.
+func (s *Service) usable(ctx context.Context, e store.Entrypoint) (*traffic.KeyPair, error) {
+	pairs, err := s.store.Certificates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if pair, ok := pairs[e.ID]; ok && certs.Covers(pair, e.Spec.Host) == nil {
+		return &pair, nil
+	}
+	return nil, nil
 }
 
 // PlanDeleteEntrypoint says what DeleteEntrypoint would do.
@@ -796,7 +820,7 @@ func (s *Service) Entrypoints(ctx context.Context) (EntrypointList, error) {
 	if err != nil {
 		return EntrypointList{}, err
 	}
-	out := EntrypointList{Warnings: warnings(v.failures)}
+	out := EntrypointList{Warnings: v.down}
 	out.Authority = s.certifier.authorityName()
 	used, err := s.listeners(ctx)
 	if err != nil {

@@ -42,7 +42,7 @@ func toNode(n core.Node) apiv1.Node {
 		Name: n.Name, Address: n.Address, Version: n.Version,
 		Engines: mapSlice(n.Engines, func(e instance.EngineStatus) apiv1.EngineStatus {
 			return apiv1.EngineStatus{
-				Engine: apiv1.Engine(e.Engine), Available: e.Available, Version: e.Version, Error: e.Error,
+				Engine: apiv1.Engine(e.Engine), Available: e.Available, Installed: e.Installed, Version: e.Version, Error: e.Error,
 			}
 		}),
 	}

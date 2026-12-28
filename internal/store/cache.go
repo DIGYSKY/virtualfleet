@@ -38,8 +38,17 @@ func (s *SQLite) KeepBuildCache(ctx context.Context, engine, appID string, c ins
 	})
 }
 
+// BuildCache implements Store.
+func (s *SQLite) BuildCache(ctx context.Context) (map[string][]instance.CacheStep, error) {
+	return s.buildCache(ctx, "")
+}
+
 // UselessBuildCache implements Store.
 func (s *SQLite) UselessBuildCache(ctx context.Context) (map[string][]instance.CacheStep, error) {
+	return s.buildCache(ctx, "HAVING count(*) FILTER (WHERE app_id IN (SELECT id FROM apps)) = 0")
+}
+
+func (s *SQLite) buildCache(ctx context.Context, having string) (map[string][]instance.CacheStep, error) {
 	out := map[string][]instance.CacheStep{}
 	_, err := queryAll(ctx, s.db, func(rows *sql.Rows) (struct{}, error) {
 		var engine string
@@ -49,8 +58,7 @@ func (s *SQLite) UselessBuildCache(ctx context.Context) (map[string][]instance.C
 		step.UsedAt = time.UnixMilli(at).UTC()
 		out[engine] = append(out[engine], step)
 		return struct{}{}, err
-	}, `SELECT engine, step, max(used_at) FROM build_cache GROUP BY engine, step
-		HAVING count(*) FILTER (WHERE app_id IN (SELECT id FROM apps)) = 0 ORDER BY engine, step`)
+	}, `SELECT engine, step, max(used_at) FROM build_cache GROUP BY engine, step `+having+` ORDER BY engine, step`)
 	return out, err
 }
 

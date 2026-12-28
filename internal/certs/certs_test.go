@@ -84,7 +84,7 @@ func TestObtain(t *testing.T) {
 }
 
 func TestObtainByDNS(t *testing.T) {
-	o := dnstest.New(t, "example.org")
+	o := dnstest.NewOVH(t, "example.org")
 	authority := certstest.NewWith(t, 1, o.DNS)
 	account, err := certs.NewKey()
 	if err != nil {

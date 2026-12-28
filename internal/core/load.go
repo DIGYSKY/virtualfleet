@@ -220,7 +220,7 @@ func (m *monitor) measure(ctx context.Context, r agent.Reading) {
 		m.log.Error("cannot measure the load", "error", err)
 		return
 	}
-	out := Loads{Time: now, Warnings: append(warnings(r.Failures), insideFailures(managed, r.Inside)...)}
+	out := Loads{Time: now, Warnings: append(warnings(ctx, m.agent, managed, r.Failures), insideFailures(managed, r.Inside)...)}
 	var samples []metrics.Sample
 	current := map[string]reading{}
 	rates := func(name string, c instance.Counters, at time.Time, cores int) Rates {

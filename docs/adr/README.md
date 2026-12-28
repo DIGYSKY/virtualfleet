@@ -50,3 +50,6 @@ Format et règles : voir [ADR-0001](0001-consigner-les-decisions.md). Un ADR acc
 | [0044](0044-installation-et-mises-a-jour.md) | Installation, service et mises à jour | Accepté, complète 0016 |
 | [0045](0045-nom-definitif.md) | Nom définitif : VirtualFleet | Accepté |
 | [0046](0046-catalogue-de-la-communaute.md) | Catalogue de la communauté et logos | Accepté, complète 0040 |
+| [0047](0047-plusieurs-fournisseurs-dns.md) | Plusieurs fournisseurs DNS | Accepté, complète 0033 |
+| [0048](0048-langue-par-defaut.md) | Langue par défaut de l'interface | Accepté |
+| [0049](0049-reseau-commun.md) | Un réseau commun pour les nouveaux conteneurs | Accepté, complète 0021 |

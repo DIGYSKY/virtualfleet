@@ -26,6 +26,8 @@ Un point d'entrée HTTPS a besoin d'un certificat, fourni ou obtenu et renouvel�
 - Les clés ne sont pas chiffrées dans la base tant que les secrets ne le sont pas (ticket 76).
 - Un point d'entrée HTTPS peut aussi écouter sur le port 80 pour rediriger vers lui (ticket 212). C'est d'office pour un nouveau sur le port 443, et à activer sur les autres avec `redirect=on`. Le port 80 reste facultatif : s'il est pris, le point d'entrée marche quand même et dit pourquoi il ne redirige pas. Un point d'entrée HTTP sur le même domaine passe avant. La réponse est un 308, que les navigateurs retiennent : après `redirect=off`, un visiteur déjà venu peut encore passer en HTTPS.
 
+- Passer d'un certificat fourni à un certificat automatique ne coupe rien : l'ancien sert jusqu'à l'arrivée du nouveau, même si l'autorité refuse ou si le serveur redémarre, tant qu'il couvre le domaine et n'a pas expiré (2026-12-28).
+
 ## Alternatives écartées
 
 - HTTP-01 : il faut aussi le port 80, souvent pris ou fermé.

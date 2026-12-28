@@ -95,8 +95,9 @@ func dropVM(t *testing.T, names ...string) {
 // Built, run and visited inside the VM of its project. It needs
 // CAP_NET_BIND_SERVICE, as the service of VirtualFleet has.
 func TestProjectInItsOwnVM(t *testing.T) {
+	together(t, needs{minutes: 3, memory: 1536, range4: true})
 	if _, err := vsock.Dial(t.Context(), 1, 1); errors.Is(err, vsock.ErrForbidden) {
-		t.Skip(err)
+		missing(t, "CAP_NET_BIND_SERVICE", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute)
 	defer cancel()
@@ -109,7 +110,7 @@ func TestProjectInItsOwnVM(t *testing.T) {
 	f.Repository("web", map[string]string{
 		"Dockerfile": "FROM " + testImage + "\nCOPY page /www\nCMD [\"httpd\", \"-f\", \"-p\", \"8080\", \"-h\", \"/www\"]\n", "page/index.html": "one\n",
 	})
-	vfctl("add", "project", project, "vm.mem=1536M", "vm.disk=10G")
+	vfctl("add", "project", project, "vm.mem=1536M", "vm.disk=6G")
 	begin := time.Now()
 	vfctl("add", "app", app, "project="+project, "repo="+f.URL+"/web", "on=manual", "listen=8080", "--no-wait")
 	awaitRelease(ctx, t, c, app, 1)
@@ -146,6 +147,7 @@ systemd-run --unit=web --working-directory=/data python3 -m http.server 8080
 
 // A script in a new VM for each version, with a disk that they share.
 func TestDeployScript(t *testing.T) {
+	together(t, needs{minutes: 2, memory: 2048, range4: true})
 	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer cancel()
 	c, vfctl := commands(ctx, t)

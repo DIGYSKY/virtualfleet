@@ -233,9 +233,21 @@ func (s *Service) Images(ctx context.Context, kind instance.Kind, query string) 
 	return s.agent.Images(ctx, kind, query)
 }
 
-func warnings(failures map[instance.Engine]string) []string {
+// warnings names the engines that do not answer. One that is not installed only counts
+// when an instance needs it: some nodes run no VMs, or no containers.
+func warnings(ctx context.Context, a agent.Agent, managed []store.Instance, failures map[instance.Engine]string) []string {
+	if len(failures) == 0 {
+		return nil
+	}
+	missing := a.Missing(ctx)
 	var out []string
 	for engine, failure := range failures {
+		needed := slices.ContainsFunc(managed, func(i store.Instance) bool {
+			return i.ParentID == "" && instance.EngineOf(i.Kind) == engine
+		})
+		if slices.Contains(missing, engine) && !needed {
+			continue
+		}
 		out = append(out, fmt.Sprintf("%s: %s", engine, failure))
 	}
 	slices.Sort(out)
@@ -246,12 +258,13 @@ func warnings(failures map[instance.Engine]string) []string {
 type view struct {
 	instances []Instance
 	failures  map[instance.Engine]string
+	down      []string                // those of them that are worth a warning
 	inside    map[string]agent.Inside // by ID of the instance that runs the engines
 	unheard   []string                // which engines do not answer inside the instances
 }
 
 // warnings names the engines that do not answer.
-func (v view) warnings() []string { return append(warnings(v.failures), v.unheard...) }
+func (v view) warnings() []string { return slices.Concat(v.down, v.unheard) }
 
 func (s *Service) look(ctx context.Context) (view, error) {
 	parents, err := s.store.Parents(ctx)
@@ -288,7 +301,10 @@ func (s *Service) assemble(ctx context.Context, began time.Time, inventory agent
 	if err != nil {
 		return view{}, err
 	}
-	v := view{failures: inventory.Failures, inside: inventory.Inside, unheard: insideFailures(managed, inventory.Inside)}
+	v := view{
+		failures: inventory.Failures, down: warnings(ctx, s.agent, managed, inventory.Failures),
+		inside: inventory.Inside, unheard: insideFailures(managed, inventory.Inside),
+	}
 	var matched map[int]store.Instance
 	inventory.Instances, matched = match(managed, adoptions, inventory.Instances)
 	for _, a := range adoptions {

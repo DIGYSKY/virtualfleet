@@ -82,6 +82,24 @@ func TestDeployFromTheCommandLine(t *testing.T) {
 			t.Errorf("%s: exit %d %s", line, code, stderr)
 		}
 	}
+	h.ctrs.BuildElsewhere("theirs")
+	if out := h.ok("list build-cache"); !strings.Contains(out, "the node") || !strings.Contains(out, "BY VIRTUALFLEET") {
+		t.Errorf("cache = %s", out)
+	}
+	if out := h.ok("clear-cache --dry-run"); !strings.Contains(out, "builds of VirtualFleet left") || len(h.ctrs.Cache()) < 2 {
+		t.Errorf("plan of the cache = %s", out)
+	}
+	h.ok("clear-cache --yes")
+	if got := h.ctrs.Cache(); len(got) != 1 || got[0] != "theirs" {
+		t.Errorf("cache = %v", got)
+	}
+	h.ok("clear-cache --all --yes")
+	if got := h.ctrs.Cache(); len(got) != 0 {
+		t.Errorf("all the cache = %v", got)
+	}
+	if code, _, stderr := h.run("", "clear-cache shop --yes"); code == ExitOK || !strings.Contains(stderr, "no VM of its own") {
+		t.Errorf("project without a VM: exit %d %s", code, stderr)
+	}
 	if code, _, stderr := h.run("", "cancel front"); code != ExitError || !strings.Contains(stderr, "is being built") {
 		t.Errorf("cancel: exit %d %s", code, stderr)
 	}

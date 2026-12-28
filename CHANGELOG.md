@@ -4,6 +4,8 @@ What changes for those who use VirtualFleet Core. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
 First public version: one node.
 
 ### Added

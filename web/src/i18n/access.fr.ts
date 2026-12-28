@@ -330,6 +330,7 @@ export const accessFr = {
       deleteRegistry: "Compte de registre retiré",
       deleteImage: "Suppression d'une image",
       deleteOldImages: "Suppression des anciennes images",
+      clearBuildCache: "Vidage du cache de construction",
       checkImages: "Recherche de mises à jour",
       createGroup: "Création d'un groupe",
       createSecret: "Ajout d'un secret",

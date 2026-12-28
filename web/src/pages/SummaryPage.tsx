@@ -163,11 +163,15 @@ export function SummaryPage() {
                 label: engineNames[e.engine],
                 value: (
                   <div className="flex flex-wrap items-baseline gap-x-2">
-                    <StateBadge state={e.available ? "running" : "failed"}>
-                      {e.available ? t.summary.available : t.summary.unavailable}
+                    <StateBadge state={e.available ? "running" : e.installed ? "failed" : "stopped"}>
+                      {e.available
+                        ? t.summary.available
+                        : e.installed
+                          ? t.summary.unavailable
+                          : t.summary.notInstalled}
                     </StateBadge>
                     {e.version && <span className="text-muted">{e.version}</span>}
-                    {e.error && <div className="basis-full text-muted text-sm">{e.error}</div>}
+                    {e.error && e.installed && <div className="basis-full text-muted text-sm">{e.error}</div>}
                   </div>
                 ),
               }))}

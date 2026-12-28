@@ -133,15 +133,6 @@ export const needsRepair = (d: Subdomain) => ["failed", "changed", "foreign"].in
 export const splitDomains = (text: string) => split(text.toLowerCase());
 export const areDomains = (list: readonly string[]) => !!list.length && list.every((d) => isDomain(d, true));
 
-/** The page of OVH that creates keys for these domains only: see TokenURL in internal/dns/ovh.go. */
-export function keysPage(region: "eu" | "ca", domains: readonly string[]) {
-  const rights = domains.flatMap((d) =>
-    ["GET", "POST", "PUT", "DELETE"].map((method) => `${method}=/domain/zone/${encodeURIComponent(d)}/*`),
-  );
-  const site = region === "ca" ? "https://ca.ovh.com" : "https://www.ovh.com";
-  return `${site}/auth/api/createToken?${["GET=/auth/currentCredential", ...rights].join("&")}`;
-}
-
 const to = (d: Destination) => toLeadsTo(d).join(",") || "domain";
 
 export const domainCommand = (name: string, access: string, d: Destination, exists: boolean) =>

@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/DIGYSKY/virtualfleet/internal/driver/docker"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/libvirt"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
@@ -43,7 +45,8 @@ type Node struct {
 	Files        fs.FS // from the root of the node
 	Architecture string
 	Root         bool // whether this program may see everything
-	// Run calls a program and gives what it writes, on both outputs.
+	// Run calls a program and gives what it writes, on both outputs. It gives up after a few
+	// seconds, unless ctx says when.
 	Run func(ctx context.Context, name string, args ...string) (string, error)
 	// Docker and Libvirt ask the engines.
 	Docker, Libvirt func(ctx context.Context) instance.EngineStatus
@@ -164,7 +167,7 @@ func (n Node) docker(ctx context.Context, s System, status instance.EngineStatus
 	if !status.Available {
 		c.Status = Warning
 		switch {
-		case !n.Has("/usr/bin/dockerd", "/usr/sbin/dockerd", "/usr/local/bin/dockerd", "/snap/bin/docker"):
+		case !n.Has(docker.Programs...):
 			c.Detail, c.Fix = "not installed: no containers", []string{"sudo vfctl setup"}
 		case n.mayNot(status):
 			c.Status, c.Detail, c.Fix = Unknown, "your account may not talk to Docker", []string{"sudo vfctl doctor"}
@@ -190,7 +193,7 @@ func (n Node) libvirt(ctx context.Context, s System, docker, status instance.Eng
 	if !status.Available {
 		c.Status = Warning
 		switch {
-		case !n.Has("/usr/sbin/libvirtd", "/usr/sbin/virtqemud"):
+		case !n.Has(libvirt.Programs...):
 			c.Detail, c.Fix = "not installed: no VMs", []string{"sudo vfctl setup"}
 		case n.mayNot(status):
 			c.Status, c.Detail, c.Fix = Unknown, "your account may not talk to libvirt", []string{"sudo vfctl doctor"}

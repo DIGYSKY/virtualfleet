@@ -19,6 +19,7 @@ func dialUnix(ctx context.Context, path string) (net.Conn, error) {
 }
 
 func TestDockerAnswers(t *testing.T) {
+	alone(t)
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -41,6 +42,7 @@ func TestDockerAnswers(t *testing.T) {
 
 // Debian runs either the modular daemon or the monolithic one (ADR-0005).
 func TestLibvirtAcceptsConnections(t *testing.T) {
+	alone(t)
 	var lastErr error
 	for _, path := range []string{"/run/libvirt/virtqemud-sock", "/run/libvirt/libvirt-sock"} {
 		conn, err := dialUnix(t.Context(), path)
@@ -54,6 +56,7 @@ func TestLibvirtAcceptsConnections(t *testing.T) {
 }
 
 func TestKVMIsUsable(t *testing.T) {
+	alone(t)
 	f, err := os.OpenFile("/dev/kvm", os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)

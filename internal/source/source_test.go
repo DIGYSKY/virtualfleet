@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
@@ -67,6 +68,48 @@ func TestListAndFetch(t *testing.T) {
 	cancel()
 	if _, err := List(stopped, r); err == nil {
 		t.Error("the end of the context is ignored")
+	}
+}
+
+// The service has a stricter umask than whoever clones by hand, and an image keeps the
+// rights of the files that it copies.
+func TestFetchedFilesHaveTheirUsualModes(t *testing.T) {
+	f := sourcetest.New(t)
+	f.Repository("lib", map[string]string{"src/lib": "lib"})
+	lib := f.Git(filepath.Join(f.Root, "lib"), "rev-parse", "HEAD")
+	f.Repository("app", map[string]string{"Dockerfile": "FROM a", "bin/run": "#!/bin/sh"})
+	dir := filepath.Join(f.Root, "app")
+	f.Git(dir, "update-index", "--chmod=+x", "bin/run")
+	if err := os.Symlink("bin/run", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	f.Git(dir, "add", "link")
+	f.Git(dir, "commit", "-q", "-m", "modes")
+	f.Submodule("app", "vendor/lib", "../lib", lib)
+
+	to := t.TempDir()
+	if err := os.Chmod(to, 0o700); err != nil { //nolint:gosec // a directory
+		t.Fatal(err)
+	}
+	before := syscall.Umask(0o027)
+	_, err := Fetch(t.Context(), Repository{URL: f.URL + "/app"}, f.Git(dir, "rev-parse", "HEAD"), to)
+	syscall.Umask(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]os.FileMode{
+		"": 0o700, "Dockerfile": 0o644, "bin": 0o755, "bin/run": 0o755, "vendor": 0o755, "vendor/lib/src": 0o755, "vendor/lib/src/lib": 0o644,
+	} {
+		info, err := os.Lstat(filepath.Join(to, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%q has the mode %o, want %o", name, got, want)
+		}
+	}
+	if link, err := os.Readlink(filepath.Join(to, "link")); err != nil || link != "bin/run" {
+		t.Errorf("link = %q %v", link, err)
 	}
 }
 

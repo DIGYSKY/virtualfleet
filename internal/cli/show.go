@@ -23,13 +23,13 @@ func newListCommand() *cobra.Command {
 	var kind, group, ownership string
 	var check bool
 	cmd := &cobra.Command{
-		Use:     "list [entrypoint|network|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]",
+		Use:     "list [entrypoint|network|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]",
 		Aliases: []string{"ls"},
 		Short:   "List the instances of this node, managed or not, or something else",
 		Example: "  vfctl list --type vm --group lab\n  vfctl list -o json\n  vfctl list network\n  vfctl list alert\n  vfctl list entrypoint",
 		Args:    usageArgs(cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)),
 		ValidArgs: []string{
-			entrypointWord, networkWord, volumeWord, poolWord, imageWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, "alert", accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, channelWord,
+			entrypointWord, networkWord, volumeWord, poolWord, imageWord, buildCacheWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, "alert", accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, channelWord,
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := conn.open()
@@ -54,6 +54,8 @@ func newListCommand() *cobra.Command {
 					return listPools(cmd, c, &out)
 				case imageWord:
 					return listImages(cmd, c, &out, check)
+				case buildCacheWord:
+					return listBuildCache(cmd, c, &out)
 				case registryWord:
 					return listRegistries(cmd, c, &out)
 				case scriptWord:
@@ -246,6 +248,9 @@ func nodeStatus(cmd *cobra.Command, c *client.Client, out *output) error {
 			state := "available, version " + e.Version
 			if !e.Available {
 				state = "unavailable: " + e.Error
+			}
+			if !e.Available && !e.Installed {
+				state = "not installed"
 			}
 			rows = append(rows, []string{string(e.Engine), state})
 		}

@@ -17,7 +17,7 @@ import (
 // Two isolated groups on a real Docker: what crosses from one to the other, the
 // order of a start, and what the copies of a group find.
 func TestDockerIsolatedGroups(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 1, range4: true})
 	c, _ := serve(t, t.TempDir())
 	ctx := t.Context()
 	lab, other, copied := unique("lab"), unique("other"), unique("copy")

@@ -12,7 +12,7 @@ Mettre une application en ligne demandait de construire son image ailleurs, de l
 
 **Projets et applications.** Un projet réunit des applications, une par dépôt déployé. Le projet donne son nom au groupe de ses instances. Une application donne le sien à son conteneur, qui reste une instance ordinaire : ses réglages, ses mesures, sa console et ses points d'entrée sont au même endroit que pour les autres. L'application ne garde que ce qui sert à construire.
 
-**Construire sur le nœud**, une version à la fois. L'agent clone le dépôt sans passer par le programme `git`, ni exécuter de script du dépôt, puis confie la construction au BuildKit de Docker. Elle a droit à la moitié de la mémoire et à tous les cœurs sauf un, pendant une heure au plus. Fixer ces limites demande root : sans lui, la construction a lieu quand même, et son journal le signale. L'image s'appelle `localhost/amiral/<application>:<numéro>` : aucun registre ne porte ce nom, rien ne peut donc la télécharger d'ailleurs.
+**Construire sur le nœud**, une version à la fois. L'agent clone le dépôt sans passer par le programme `git`, ni exécuter de script du dépôt, puis confie la construction au BuildKit de Docker. Elle a droit à la moitié de la mémoire et à tous les cœurs sauf un, pendant une heure au plus. Fixer ces limites demande root : sans lui, la construction a lieu quand même, et son journal le signale. Les fichiers du clone ont les droits habituels (`0644`, `0755` pour un dossier ou un programme), quels que soient ceux du service (ajouté le 2026-12-28, ticket 298) : l'image les garde, et le compte de son programme doit pouvoir les lire. Le dossier qui contient le clone reste fermé. L'image s'appelle `localhost/amiral/<application>:<numéro>` : aucun registre ne porte ce nom, rien ne peut donc la télécharger d'ailleurs.
 
 **Une version** est un commit construit, avec un numéro. Elle attend, se construit, se met en ligne, puis devient « précédente ». Une seule attend à la fois : une plus récente prend sa place. L'état est dans la base, et un redémarrage du serveur reprend le travail où il en était.
 
@@ -30,6 +30,8 @@ Mettre une application en ligne demandait de construire son image ailleurs, de l
 
 **Supprimer une application efface ce que ses constructions ont laissé** (ajouté le 2026-12-24, ticket 259). Docker garde le résultat de chaque étape pour aller plus vite la fois suivante : une copie du code, et tout ce que la construction a téléchargé, parfois plusieurs gigaoctets. Ce cache est commun à tout le nœud et ne dit pas à qui il sert. Amiral note donc, à la fin de chaque construction, même échouée ou annulée, les étapes qu'elle a créées ou reprises. Quand l'application disparaît, il efface celles qu'elle était seule à utiliser. Il laisse les étapes d'une autre application, celles qu'Amiral n'a pas créées et celles qu'une construction faite sans lui a reprises depuis. Si Docker ou la VM du projet est arrêté, il réessaie plus tard. Chaque application a aussi ses propres dossiers `RUN --mount=type=cache` et sa propre copie du code, qui étaient partagés entre toutes.
 
+**Le cache se voit et se vide à la main** (ajouté le 2026-12-27, ticket 264), pour le nœud et pour la VM de chaque projet. Par défaut, seules partent les étapes notées par VirtualFleet que personne d'autre n'a reprises depuis. Avec `all`, tout part, y compris ce qui a été construit sans lui ou avant ce suivi. C'est réservé à l'administrateur, annoncé avant, et refusé pendant une construction, qui perdrait les étapes qu'elle vient de faire. La place annoncée ne compte pas ce qu'une image garde aussi : le vider ne la libérerait pas. Il n'y a pas de limite de taille automatique.
+
 **Sécurité.**
 - Construire demande Docker 29.10.2 ou plus récent : les versions d'avant laissent un Dockerfile sortir de sa construction (CVE-2026-147367 et CVE-2026-147368).
 - Le dépôt ne choisit aucun droit : les réglages du conteneur viennent d'Amiral, jamais du code.
@@ -40,8 +42,8 @@ Mettre une application en ligne demandait de construire son image ailleurs, de l
 
 - Qui peut écrire dans la branche déployée choisit ce qui tourne sur le nœud, avec les droits donnés au conteneur.
 - La mémoire doit suffire aux deux versions pendant la bascule.
-- Les images de construction occupent le disque du nœud. Amiral efface les siennes. Tant que l'application existe, Docker gère le cache de ses étapes.
-- Ce qui a été construit avant le suivi du cache n'est pas noté, et reste après la suppression.
+- Les images de construction occupent le disque du nœud. Amiral efface les siennes. Tant que l'application existe, Docker gère le cache de ses étapes, que l'administrateur peut vider.
+- Ce qui a été construit avant le suivi du cache n'est pas noté, et reste après la suppression : seul un vidage complet l'enlève.
 - BuildKit ne donne que des dates : une construction faite sans Amiral et finie à la même seconde peut être prise pour la sienne. Au pire, ses étapes sont à refaire. De même, une étape encore occupée cinq secondes après une annulation peut rester.
 - Les journaux des versions sont des fichiers, dans `<state-dir>/releases`. Ils disparaissent avec leur application.
 - Ce que le dépôt ne demande plus n'est pas retiré, ni signalé : un volume peut encore contenir des données.

@@ -287,6 +287,7 @@ export const en: Messages = {
     engines: "Engines",
     available: "Answers",
     unavailable: "Does not answer",
+    notInstalled: "Not installed",
     version: (v) => `VirtualFleet ${v}`,
     instances: "Instances",
     copes: (node) => `${node} copes well`,
@@ -576,6 +577,8 @@ export const en: Messages = {
     noLimit: "No limit",
     networkName: "Network",
     defaultNetwork: "Default, Internet access through the node",
+    commonNetwork: "Default: containers reach each other by name",
+    dockerNetwork: "The one of Docker, without names",
     user: "User",
     userHint: (account) =>
       account

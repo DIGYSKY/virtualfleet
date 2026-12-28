@@ -89,7 +89,7 @@ func TestResourcesOfAClientThatLeaves(t *testing.T) {
 }
 
 func TestVPNRoutesLeaveRangesFree(t *testing.T) {
-	if got := freeRange(instance.Links{Ranges: []string{"0.0.0.0/1", "128.0.0.0/1", "10.84.0.0/24"}}, nil); got != "10.84.1.0/24" {
+	if got := freeRange(instance.Links{Ranges: []string{"0.0.0.0/1", "128.0.0.0/1", "10.84.0.0/24"}}, nil, usualRangeBits); got != "10.84.1.0/24" {
 		t.Errorf("free range = %q", got)
 	}
 }

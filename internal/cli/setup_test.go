@@ -3,11 +3,16 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"errors"
+	"io"
 	"net"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/doctor"
 	"github.com/DIGYSKY/virtualfleet/internal/setup"
@@ -62,6 +67,44 @@ func TestShowChecks(t *testing.T) {
 	})
 	if want := "✓ Docker: version 29\n✗ Service\n    → sudo systemctl start virtualfleet\n"; out.String() != want {
 		t.Error(out.String())
+	}
+}
+
+func TestRestart(t *testing.T) {
+	const shown = "MainPID=42\nActiveEnterTimestamp=@1800000000\n"
+	for name, tt := range map[string]struct {
+		groups string // of the service
+		fails  string // the command
+		want   string
+		says   string
+	}{
+		"nothing changed":  {groups: "990", want: "enable show"},
+		"Docker is new":    {want: "enable show restart"},
+		"it does not stop": {fails: "restart", want: "enable show restart", says: "Job for virtualfleet.service failed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var ran []string
+			node := doctor.Node{
+				Files: fstest.MapFS{"etc/group": {Data: []byte("docker:x:990:\n")}, "proc/42/status": {Data: []byte("Groups:\t" + tt.groups + "\n")}},
+				Run: func(ctx context.Context, _ string, args ...string) (string, error) {
+					ran = append(ran, args[0])
+					if end, ok := ctx.Deadline(); !ok || time.Until(end) < 3*time.Minute {
+						t.Errorf("%s has too little time: a stop alone may take a minute", args[0])
+					}
+					if args[0] == tt.fails {
+						return "Job for virtualfleet.service failed\n", errors.New("exit status 1")
+					}
+					return shown, nil
+				},
+			}
+			err := restart(t.Context(), io.Discard, node)
+			if got := strings.Join(ran, " "); got != tt.want {
+				t.Errorf("ran %q, want %q", got, tt.want)
+			}
+			if (err != nil) != (tt.says != "") || err != nil && !strings.Contains(err.Error(), tt.says) {
+				t.Errorf("error = %v", err)
+			}
+		})
 	}
 }
 

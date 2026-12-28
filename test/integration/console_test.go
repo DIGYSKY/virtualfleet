@@ -75,7 +75,7 @@ func (w *terminal) expect(ctx context.Context, t *testing.T, pattern string) {
 }
 
 func TestDockerShell(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -148,7 +148,7 @@ func TestDockerShell(t *testing.T) {
 
 // An image that only holds its program has no shell.
 func TestDockerWithoutAShell(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	d := newDocker(t)

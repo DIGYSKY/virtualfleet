@@ -47,8 +47,8 @@ type node struct {
 	face      uint16 // the port of the web interface
 	web       uint16 // the usual port of HTTP: the real one may be taken
 	own       proxy.Interface
-	ovh       *dnstest.OVH // none unless a test sets it before boot
-	shelves   string       // the directory of the destinations, which goes after the node
+	names     *dnstest.Host // none unless a test sets it before boot
+	shelves   string        // the directory of the destinations, which goes after the node
 	stop      context.CancelFunc
 	runner    chan struct{}
 }
@@ -100,8 +100,8 @@ func (n *node) boot() {
 	local.Builds = n.path + ".builds"
 	n.local = local
 	n.Service = New(state, n.past, local, n.authority, "test", log)
-	if n.ovh != nil {
-		n.UseDNS(n.ovh.Provider, n.ovh.Resolver())
+	if n.names != nil {
+		n.UseDNS(n.names.Provider, n.names.Resolver())
 	}
 	n.watcher.pause = 10 * time.Millisecond
 	n.ReleaseLogs, n.StateDir = n.path+".releases", filepath.Dir(n.path)
@@ -413,6 +413,44 @@ func TestOperationsWaitForAnEngineThatIsDown(t *testing.T) {
 	n.ctrs.SetDown(nil)
 	if got := n.wait(op, nil); got.Status != store.Succeeded {
 		t.Errorf("operation = %+v", got)
+	}
+}
+
+// A node made for containers only has no libvirt, which is not a failure until a VM needs it.
+func TestAnEngineThatIsNotInstalled(t *testing.T) {
+	n := newNode(t)
+	n.create("web")
+	n.vms.SetMissing(errors.New("libvirt is not available"))
+	warned := func() map[string]int {
+		t.Helper()
+		instances, err := n.Instances(t.Context(), Filter{})
+		networks, err2 := n.Networks(t.Context())
+		_, volumes, err3 := n.Volumes(t.Context())
+		_, images, err4 := n.StoredImages(t.Context())
+		entrypoints, err5 := n.Entrypoints(t.Context())
+		if err := errors.Join(err, err2, err3, err4, err5); err != nil {
+			t.Fatal(err)
+		}
+		return map[string]int{
+			"instances": len(instances.Warnings), "networks": len(networks.Warnings), "volumes": len(volumes),
+			"images": len(images), "entrypoints": len(entrypoints.Warnings),
+		}
+	}
+	for what, count := range warned() {
+		if count != 0 {
+			t.Errorf("%s: %d warnings about an engine that is not there", what, count)
+		}
+	}
+	engines := n.Node(t.Context()).Engines
+	if i := slices.IndexFunc(engines, func(e instance.EngineStatus) bool { return e.Engine == instance.Libvirt }); i < 0 || engines[i].Installed || engines[i].Available {
+		t.Errorf("engines = %+v", engines)
+	}
+
+	n.ctrs.SetMissing(errors.New("docker is not available"))
+	for what, count := range warned() {
+		if count != 1 {
+			t.Errorf("%s: %d warnings, want the one of the engine that web needs", what, count)
+		}
 	}
 }
 

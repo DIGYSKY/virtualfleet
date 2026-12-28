@@ -17,6 +17,16 @@ The node clones the repository, builds the image with its Dockerfile and keeps i
 
 `vfctl delete app` also deletes its images, its logs and the cache that its builds left in Docker, except what others use. It does not touch the repository.
 
+The cache makes the next builds faster, but takes room, on the node and in the VM of each project that has one. In the web interface, it is on the page "Storage and images", tab "Images":
+
+```sh
+sudo vfctl list build-cache             # the room it takes, and the part of VirtualFleet
+sudo vfctl clear-cache                  # the one of the node; "clear-cache shop" for the VM of a project
+sudo vfctl clear-cache --all            # also what was built without VirtualFleet
+```
+
+The images and the versions online stay. The next builds take longer, and clearing is refused during one of them.
+
 VirtualFleet reads the Dockerfile to prepare the settings: the port (`EXPOSE`), the folders to keep (`VOLUME`), the stages and the arguments without a default value. It also reads the nearest `.env.example`, or a similar file, for the expected variables; if it finds none, it says so. The web interface fills the window with what it finds and says from which file each value comes; `vfctl add app … --dry-run` prints the same list. The example value of a password is never taken. Type the variables line by line or as the text of a `.env` file: nothing is lost from one to the other. On the command line, `env-file=` reads such a file, so its values do not stay in the history of the terminal. If the repository later asks for another port, a volume, an argument or one more variable, an alert offers it and nothing changes without your agreement:
 
 ```sh

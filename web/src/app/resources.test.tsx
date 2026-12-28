@@ -225,6 +225,28 @@ test("deletes the old versions of images at once", async () => {
   expect(server.images.filter((i) => i.update === "old").map((i) => i.id)).toEqual(["debian-13-ghi.qcow2"]);
 });
 
+test("clears the build cache", async () => {
+  visit("/storage?view=images");
+  const card = region("Cache de construction").first();
+  await expect.element(card.getByRole("row", { name: /Le nœud 3.Go 1.Go/ })).toBeVisible();
+  await button("Vider le cache de construction : VM du projet boutique").click();
+  const question = page.getByRole("alertdialog");
+  // All of it comes from VirtualFleet: there is nothing to choose.
+  await expect.element(question.getByText(/jusqu'à 1.Go/)).toBeVisible();
+  await expect.element(question.getByRole("checkbox")).not.toBeInTheDocument();
+  await question.getByRole("button", { name: "Vider" }).click();
+  await expect.element(page.getByText("Le cache de construction est vidé")).toBeVisible();
+  expect(server.buildCache.map((c) => c.size / 1024 ** 3)).toEqual([3, 0]);
+
+  await button("Vider le cache de construction : Le nœud").click();
+  await expect.element(question.getByText(/jusqu'à 1.Go/)).toBeVisible();
+  await question.getByRole("checkbox").click();
+  await expect.element(question.getByText(/jusqu'à 3.Go/)).toBeVisible();
+  await accessible();
+  await question.getByRole("button", { name: "Vider" }).click();
+  await expect.poll(() => server.buildCache.map((c) => c.size)).toEqual([0, 0]);
+});
+
 test("a viewer changes nothing", async () => {
   server.role = "viewer";
   visit("/storage");

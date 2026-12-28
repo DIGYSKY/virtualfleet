@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/porttest"
 	"github.com/DIGYSKY/virtualfleet/internal/source/sourcetest"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -57,6 +58,7 @@ func (n *node) leaks(app string, built int) {
 
 // Whoever pushes a branch reads all that its preview gets.
 func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
+	porttest.HTTPS(t)
 	n, f := newRegistrarNode(t), sourcetest.New(t)
 	ctx := t.Context()
 	n.project("shop")
@@ -170,6 +172,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 }
 
 func TestAPreviewOfAStackNeverGetsASecretOfProduction(t *testing.T) {
+	porttest.HTTPS(t)
 	n, f := newRegistrarNode(t), sourcetest.New(t)
 	n.project("shop")
 	n.secret("shop", "key", production+"key")

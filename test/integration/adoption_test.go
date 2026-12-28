@@ -42,7 +42,7 @@ func followAdoption(t *testing.T, c *client.Client, id string) apiv1.Adoption {
 // Two containers of a Compose project, one behind the network of the other: they
 // come back identical, with their data. When a copy fails, everything is put back.
 func TestAdoptContainers(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx := t.Context()
 	holder, sharer, once := unique("vf-it-vpn"), unique("vf-it-media"), unique("vf-it-once")
 	project := "--label=com.docker.compose.project=" + holder
@@ -147,7 +147,7 @@ func TestAdoptContainers(t *testing.T) {
 
 // A VM is taken over as it is: same UUID, same definition, and no stop.
 func TestAdoptVM(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx := t.Context()
 	name := externalDomain(t)
 	virsh(t, "", "start", name)

@@ -26,7 +26,7 @@ import (
 // TestAcceptance goes through the six criteria of the POC (§14 of the
 // specification) with the real commands, on a host that already runs things.
 func TestAcceptance(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 1, memory: 512})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 

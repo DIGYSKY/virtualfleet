@@ -244,6 +244,57 @@ func TestTheUsualNetworkAndPool(t *testing.T) {
 	}
 }
 
+func TestTheNetworkOfEverybody(t *testing.T) {
+	n := newNode(t)
+	if _, err := n.PlanCreate(t.Context(), CreateRequest{Name: "web", Kind: instance.Container, Spec: instance.Spec{Image: "nginx"}}); err != nil || n.hasNetwork(commonNetwork) {
+		t.Fatalf("a plan made the network, or %v", err)
+	}
+	n.refuses(instance.CodeInvalid, "does not exist yet", n.put("web", "", instance.Spec{IP: "10.84.0.9"}))
+	for name, spec := range map[string]instance.Spec{"web": {}, "db": {}, "old": {Network: "bridge"}, "alone": {Network: "none"}} {
+		if err := n.put(name, "", spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := n.put("sidecar", "", instance.Spec{ShareNetwork: "web"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"web": commonNetwork, "db": commonNetwork, "old": "bridge", "alone": "none", "sidecar": ""} {
+		if got := n.networkOf(name); got != want {
+			t.Errorf("%s is on %q, not on %q", name, got, want)
+		}
+	}
+	made, err := n.Service.network(t.Context(), commonNetwork, instance.Container)
+	if err != nil || made.Ownership != Managed || made.Kind != instance.NAT || !slices.Equal(made.Subnets, []string{"10.84.16.0/20"}) {
+		t.Errorf("network = %+v %v", made, err)
+	}
+
+	// It can go once nothing uses it, and comes back when it is needed.
+	n.act(instance.Delete, "sidecar")
+	n.act(instance.Delete, "web")
+	n.act(instance.Delete, "db")
+	if err := n.DeleteNetwork(t.Context(), commonNetwork, instance.Container); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.put("web", "", instance.Spec{}); err != nil || !n.hasNetwork(commonNetwork) {
+		t.Errorf("no network again: %v", err)
+	}
+}
+
+func TestABackupStaysOnTheNetworkOfDocker(t *testing.T) {
+	for _, c := range []struct{ was, group, want string }{
+		{"", "", ""},
+		{"", "back", "back"},
+		{"group-gone", "", commonNetwork},
+		{"mine", "back", "mine"},
+	} {
+		g := store.Group{Name: "lab", Config: store.GroupConfig{ContainerNetwork: c.group}}
+		spec := instance.Spec{Network: c.was}
+		if err := (groupNetworks{}).bringBack(g, instance.Container, "web", &spec, view{}); err != nil || spec.Network != c.want {
+			t.Errorf("from %q, in a group on %q: %q %v", c.was, c.group, spec.Network, err)
+		}
+	}
+}
+
 func TestIsolatedGroups(t *testing.T) {
 	n := newNode(t)
 	_, err := n.CreateGroup(t.Context(), GroupRequest{Name: "lab", Internet: new(false)})
@@ -260,7 +311,7 @@ func TestIsolatedGroups(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := n.networkOf("web") + " " + n.networkOf("other"); got != "group-lab " {
+	if got := n.networkOf("web") + " " + n.networkOf("other"); got != "group-lab virtualfleet" {
 		t.Errorf("networks = %q", got)
 	}
 
@@ -284,7 +335,7 @@ func TestIsolatedGroups(t *testing.T) {
 	}
 	move("db", "shed")
 	move("other", "lab")
-	if got := n.networkOf("db") + " " + n.networkOf("other"); got != " group-lab" {
+	if got := n.networkOf("db") + " " + n.networkOf("other"); got != "virtualfleet group-lab" {
 		t.Errorf("networks = %q", got)
 	}
 
@@ -302,7 +353,7 @@ func TestIsolatedGroups(t *testing.T) {
 	n.eventually("the first network goes away", func() bool { return !n.hasNetwork("group-lab") })
 
 	n.rule(GroupRequest{Name: "lab", Isolated: new(false)})
-	if got := n.networkOf("web"); got != "" {
+	if got := n.networkOf("web"); got != commonNetwork {
 		t.Errorf("network = %q", got)
 	}
 	n.eventually("the last network goes away", func() bool { return !n.hasNetwork("group-lab-offline") })
@@ -439,7 +490,7 @@ func TestABackupComesBackInItsGroup(t *testing.T) {
 		t.Errorf("plan = %+v %v", plan, err)
 	}
 	n.wait(n.RestoreBackup(t.Context(), RestoreRequest{ID: inside.ID}))
-	if got := n.get("web"); got.Group != instance.DefaultGroup || got.Spec.Network != "" || got.State != instance.Running {
+	if got := n.get("web"); got.Group != instance.DefaultGroup || got.Spec.Network != commonNetwork || got.State != instance.Running {
 		t.Errorf("made again = %+v", got)
 	}
 	_, err = n.PlanRestoreBackup(t.Context(), RestoreRequest{ID: b.ID, As: "web4", Group: "nowhere"})

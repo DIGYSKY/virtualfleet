@@ -116,7 +116,8 @@ test("adds a mail server, and asks for the password again when it changes", asyn
   await expect.element(dialog().getByText("Un compte demande un mot de passe.")).toBeVisible();
   await field("Serveur SMTP").fill("smtp.example.org");
   await inside("Enregistrer").click();
-  await expect.element(dialog()).not.toBeInTheDocument();
+  // Not the dialog itself: the message that follows is one too, and stays for 5 seconds.
+  await expect.element(inside("Enregistrer")).not.toBeInTheDocument();
   expect(server.asked.at(-1)?.body).toMatchObject({
     mail: { host: "smtp.example.org", port: 465, username: "me", to: ["b@example.org", "c@example.org"] },
   });

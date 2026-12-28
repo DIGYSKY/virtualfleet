@@ -37,7 +37,7 @@ sudo vfctl setup
 2. **Installer libvirt et QEMU ?** Ils viennent de votre distribution. Sur Debian 13, cette version de libvirt [ne supprime pas tous les instantanés](backups.md#supprimer-tous-les-instantanés-sur-debian-13).
 3. **Ouvrir l'interface à votre réseau ?** Oui est conseillé, pour l'ouvrir depuis vos autres ordinateurs. Si le nœud a une adresse publique, non est conseillé : tout Internet pourrait la joindre.
 
-Il affiche ensuite l'adresse à ouvrir et un code d'installation. La commande se relance sans risque : elle ne demande que ce qui manque. Sans personne pour répondre, `sudo vfctl setup --yes` prend les réponses conseillées, et `--docker`, `--vms` et `--listen` en imposent d'autres.
+Il affiche ensuite l'adresse à ouvrir et un code d'installation. La commande se relance sans risque : elle ne demande que ce qui manque, et ne redémarre VirtualFleet que si quelque chose a changé pour lui. `sudo vfctl setup --show` affiche seulement l'adresse et le code, sans rien changer. Sans personne pour répondre, `sudo vfctl setup --yes` prend les réponses conseillées, et `--docker`, `--vms` et `--listen` en imposent d'autres.
 
 ## Ouvrir l'interface la première fois
 
@@ -64,6 +64,12 @@ Copiez ces deux fichiers ailleurs que sur le nœud, par exemple dans un gestionn
 
 ```sh
 ssh -L 7443:127.0.0.1:7443 utilisateur@nœud    # puis https://127.0.0.1:7443
+```
+
+**De partout, par un réseau privé.** C'est le plus sûr pour y accéder de loin : installez WireGuard ou Tailscale sur le nœud, puis donnez à VirtualFleet l'adresse que le nœud y a. L'interface ne répond alors que là :
+
+```sh
+sudo vfctl setup --listen=100.64.0.10:7443    # l'adresse du nœud dans ce réseau
 ```
 
 **Avec un domaine et un certificat reconnu.** Dans « Réglages », « Accès à l'interface », ou en ligne de commande :

@@ -95,6 +95,42 @@ func (f *Fake) DeleteCache(_ context.Context, steps []instance.CacheStep) ([]str
 	return nil, nil
 }
 
+// StepSize is what each step of the cache takes.
+const StepSize = 1 << 20
+
+// CacheUse implements driver.Builder.
+func (f *Fake) CacheUse(_ context.Context, steps []instance.CacheStep) (out instance.CacheUse, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range steps {
+		if _, there := f.cache[s.ID]; there {
+			out.Own += StepSize
+		}
+	}
+	out.Size = int64(len(f.cache)) * StepSize
+	return out, f.down
+}
+
+// ClearCache implements driver.Builder.
+func (f *Fake) ClearCache(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down == nil {
+		clear(f.cache)
+	}
+	return f.down
+}
+
+// BuildElsewhere leaves a step in the cache, as a build made without VirtualFleet does.
+func (f *Fake) BuildElsewhere(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.cache == nil {
+		f.cache = map[string]time.Time{}
+	}
+	f.cache[id] = time.Now()
+}
+
 // Await implements driver.Roller.
 func (f *Fake) Await(_ context.Context, _ instance.Managed, rollout instance.Rollout) error {
 	f.mu.Lock()

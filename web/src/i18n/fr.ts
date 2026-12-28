@@ -296,6 +296,7 @@ export const fr = {
     engines: "Moteurs",
     available: "Répond",
     unavailable: "Ne répond pas",
+    notInstalled: "Non installé",
     version: (v: string) => `VirtualFleet ${v}`,
     instances: "Instances",
     copes: (node: string) => `${node} tient la charge`,
@@ -589,6 +590,8 @@ export const fr = {
     noLimit: "Sans limite",
     networkName: "Réseau",
     defaultNetwork: "Par défaut, accès Internet par le nœud",
+    commonNetwork: "Par défaut : les conteneurs s'y joignent par leur nom",
+    dockerNetwork: "Celui de Docker, sans noms",
     user: "Utilisateur",
     userHint: (account?: string) =>
       account ? `Sans nom, le compte de l'image : ${account}.` : "Sans nom, le compte prévu par l'image.",

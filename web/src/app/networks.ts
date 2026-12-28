@@ -1,6 +1,9 @@
 import type { Entrypoint, Instance, Network, NetworkCard, NetworkCreate } from "@/api/client";
 import type { Messages } from "@/i18n/i18n";
 
+/** Where the server puts a new container when nothing else is chosen. */
+export const commonNetwork = "virtualfleet";
+
 /** A range of IPv4 addresses. */
 export type Range = { start: number; end: number; bits: number };
 

@@ -30,6 +30,12 @@ type CacheStep struct {
 	New    bool      `json:"new"`     // this build made it
 }
 
+// CacheUse is the room that the cache of the builds takes on an engine, in bytes.
+type CacheUse struct {
+	Size int64 `json:"size"` // whoever built
+	Own  int64 `json:"own"`  // what the steps that were asked about would free
+}
+
 // File is something to write in a volume.
 type File struct {
 	Path string // from the root of the volume

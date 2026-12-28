@@ -319,6 +319,7 @@ export const accessEn: typeof accessFr = {
       deleteRegistry: "Registry account removed",
       deleteImage: "Image deleted",
       deleteOldImages: "Old images deleted",
+      clearBuildCache: "Build cache cleared",
       checkImages: "Search for updates",
       listImages: "Images searched",
       createGroup: "Group created",

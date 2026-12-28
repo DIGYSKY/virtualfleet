@@ -158,7 +158,7 @@ func (s *Service) StoredImages(ctx context.Context) ([]StoredImage, []string, er
 	slices.SortStableFunc(out, func(a, b StoredImage) int {
 		return cmp.Or(cmp.Compare(b.Kind, a.Kind), cmp.Compare(a.Name+a.Title, b.Name+b.Title), b.CreatedAt.Compare(a.CreatedAt))
 	})
-	return out, warnings(failures), nil
+	return out, warnings(ctx, s.agent, instances, failures), nil
 }
 
 func (d download) state() ImageState {

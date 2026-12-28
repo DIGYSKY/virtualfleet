@@ -22,7 +22,7 @@ import (
 // Two isolated groups of real VMs: what crosses from one to the other, the way in that
 // an entrypoint opens, the order of a start, and the one of the node (EF-127).
 func TestVMGroups(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 2, memory: 1536, range4: true})
 	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)

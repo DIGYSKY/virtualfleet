@@ -85,7 +85,7 @@ func TestLifeOfAPreview(t *testing.T) {
 	porttest.HTTPS(t)
 	n, f := newRegistrarNode(t), sourcetest.New(t)
 	n.shutdown()
-	n.authority = certstest.NewWith(t, 1, n.ovh.DNS)
+	n.authority = certstest.NewWith(t, 1, n.names.DNS)
 	n.boot()
 	ctx := t.Context()
 	n.proposes(f, map[string]string{"Dockerfile": "FROM scratch"}, AppRequest{
@@ -256,6 +256,7 @@ func equalMaps(a, b map[string]string) bool {
 }
 
 func TestWhichPullRequestsHaveAPreview(t *testing.T) {
+	porttest.HTTPS(t)
 	n, f := newRegistrarNode(t), sourcetest.New(t)
 	ctx := t.Context()
 	n.proposes(f, map[string]string{"Dockerfile": "FROM scratch"}, AppRequest{})

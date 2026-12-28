@@ -665,6 +665,10 @@ export function startServer() {
         volumes: 1,
       },
     ] as Pool[],
+    buildCache: [
+      { size: 3 * GiB, own: GiB },
+      { project: "boutique", size: GiB, own: GiB },
+    ] as Schemas["BuildCache"][],
     images: [
       {
         type: "vm",
@@ -719,6 +723,7 @@ export function startServer() {
     operations: [] as Operation[],
     adoptions: [] as Schemas["Adoption"][],
     warnings: [] as string[],
+    libvirt: true, // installed, even if it does not answer
     /** How many times the follow-up of an operation fails before it works. */
     cuts: 0,
     /** How the next operation ends. */
@@ -984,8 +989,8 @@ export function startServer() {
     }
     if (path === "/node") {
       const engines = [
-        { engine: "docker", available: true, version: "29.1" },
-        { engine: "libvirt", available: false, error: "no socket" },
+        { engine: "docker", available: true, installed: true, version: "29.1" },
+        { engine: "libvirt", available: false, installed: server.libvirt, error: "no socket" },
       ];
       return json({ name: "noeud-1", address: "192.168.1.10", version: "v1", engines });
     }
@@ -1261,7 +1266,7 @@ export function startServer() {
       const body = await request.json();
       server.asked.push({ path, body });
       if (body.consumer_key === "refusée") return fail(400, "invalid_request", "OVH refuses these keys");
-      const kept: DnsAccess = { name, type: "ovh", region: body.region, changed_at: at, domains: [] };
+      const kept: DnsAccess = { name, type: body.type, region: body.region, changed_at: at, domains: [] };
       server.dnsAccesses = [...others, kept];
       return json(kept);
     }
@@ -1459,6 +1464,17 @@ export function startServer() {
         update: i.name === "nginx:1.29" ? "available" : "current",
       }));
       return json({ items: server.images, warnings: ["no published version was found for site:dev"] });
+    }
+    if (path === "/build-cache") {
+      if (request.method === "DELETE") {
+        const project = url.searchParams.get("project") ?? undefined;
+        const all = url.searchParams.get("all") === "true";
+        server.buildCache = server.buildCache.map((c) =>
+          c.project === project ? { ...c, size: all ? 0 : c.size - c.own, own: 0 } : c,
+        );
+        return nothing();
+      }
+      return json({ items: server.buildCache });
     }
     if (path === "/stored-images/old") {
       server.images = server.images.filter((i) => i.update !== "old" || i.used_by.length);

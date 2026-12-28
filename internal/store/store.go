@@ -225,6 +225,8 @@ type Store interface {
 	// KeepBuildCache remembers what a build of an app left on an engine, and forgets
 	// what the engine no longer has.
 	KeepBuildCache(ctx context.Context, engine, appID string, c instance.BuildCache) error
+	// BuildCache returns what the builds of the apps left, by engine. It may be gone.
+	BuildCache(ctx context.Context) (map[string][]instance.CacheStep, error)
 	// UselessBuildCache returns what only deleted apps used, by engine.
 	UselessBuildCache(ctx context.Context) (map[string][]instance.CacheStep, error)
 	// ForgetBuildCache forgets what deleted apps left on an engine, except these steps.

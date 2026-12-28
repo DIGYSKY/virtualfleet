@@ -25,12 +25,25 @@ const (
 // newRegistrarNode is a node that manages a domain at a fake OVH.
 func newRegistrarNode(t *testing.T) *node {
 	t.Helper()
+	return nodeWith(t, &dnstest.NewOVH(t, ourDomain, "example.net").Host)
+}
+
+// atEveryProvider runs a test with each of the DNS providers.
+func atEveryProvider(t *testing.T, test func(t *testing.T, n *node)) {
+	t.Helper()
+	for _, kind := range dns.Kinds() {
+		t.Run(string(kind), func(t *testing.T) { test(t, nodeWith(t, dnstest.Fakes[kind](t, ourDomain, "example.net"))) })
+	}
+}
+
+func nodeWith(t *testing.T, names *dnstest.Host) *node {
+	t.Helper()
 	n := newNode(t)
 	n.shutdown()
-	n.ovh = dnstest.New(t, ourDomain, "example.net")
+	n.names = names
 	n.host.moves(ourIPv4, ourIPv6, nil)
 	n.boot()
-	if _, err := n.SetDNSAccess(t.Context(), "perso", n.ovh.Account); err != nil {
+	if _, err := n.SetDNSAccess(t.Context(), "perso", n.names.Account); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := n.SetDomain(t.Context(), DomainRequest{Name: ourDomain, Access: new("perso")}); err != nil {
@@ -57,7 +70,7 @@ func (n *node) sub(host string) Subdomain {
 func (n *node) online(name string, want ...string) {
 	n.t.Helper()
 	slices.Sort(want)
-	n.eventually(name+" is "+strings.Join(want, ", "), func() bool { return slices.Equal(n.ovh.Online(ourDomain, name), want) })
+	n.eventually(name+" is "+strings.Join(want, ", "), func() bool { return slices.Equal(n.names.Online(ourDomain, name), want) })
 }
 
 // ages makes the registrar look at everything again.
@@ -74,7 +87,8 @@ func (n *node) ages() {
 }
 
 func TestDNSAccesses(t *testing.T) {
-	n := newRegistrarNode(t)
+	ovh := dnstest.NewOVH(t, ourDomain, "example.net")
+	n := nodeWith(t, &ovh.Host)
 	ctx := t.Context()
 	list, err := n.DNSAccesses(ctx)
 	if err != nil || len(list) != 1 || list[0].Name != "perso" || !reflect.DeepEqual(list[0].Domains, []string{ourDomain}) {
@@ -86,7 +100,7 @@ func TestDNSAccesses(t *testing.T) {
 	if list, err := n.Domains(ctx); err != nil || len(list) != 1 || !slices.Equal(list[0].Addresses, []string{ourIPv4, ourIPv6}) {
 		t.Errorf("a domain without a subdomain leads to %+v %v", list, err)
 	}
-	bad := n.ovh.Account
+	bad := n.names.Account
 	bad.ApplicationSecret = "x"
 	if _, err := n.SetDNSAccess(ctx, "other", bad); instance.CodeOf(err) != instance.CodeInvalid {
 		t.Errorf("a wrong key: %v", err)
@@ -94,11 +108,11 @@ func TestDNSAccesses(t *testing.T) {
 	if err := n.DeleteDNSAccess(ctx, "perso"); instance.CodeOf(err) != instance.CodeInUse {
 		t.Errorf("delete what is used: %v", err)
 	}
-	n.ovh.SetRights(dnstest.Rights("example.net")...)
-	if _, err := n.SetDNSAccess(ctx, "perso", n.ovh.Account); err == nil || !strings.Contains(err.Error(), ourDomain) {
+	ovh.SetRights(dnstest.Rights("example.net")...)
+	if _, err := n.SetDNSAccess(ctx, "perso", n.names.Account); err == nil || !strings.Contains(err.Error(), ourDomain) {
 		t.Errorf("keys that no longer open the domain: %v", err)
 	}
-	if _, err := n.SetDNSAccess(ctx, "second", n.ovh.Account); err != nil {
+	if _, err := n.SetDNSAccess(ctx, "second", n.names.Account); err != nil {
 		t.Error(err)
 	}
 	if _, err := n.SetDomain(ctx, DomainRequest{Name: "example.net", Access: new("second")}); err != nil {
@@ -115,6 +129,40 @@ func TestDNSAccesses(t *testing.T) {
 	}
 }
 
+// Each domain is written at its own provider.
+func TestTwoProviders(t *testing.T) {
+	n := newRegistrarNode(t)
+	ctx := t.Context()
+	other := dnstest.NewCloudflare(t, ourDomain, "example.net")
+	n.registrar.lock.Lock()
+	at := n.registrar.provider
+	n.registrar.provider = func(a dns.Account) dns.Provider {
+		if a.Kind == dns.Cloudflare {
+			return other.Provider(a)
+		}
+		return at(a)
+	}
+	n.registrar.lock.Unlock()
+	if _, err := n.SetDNSAccess(ctx, "cf", other.Account); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.SetDomain(ctx, DomainRequest{Name: "example.net", Access: new("cf")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{"blog." + ourDomain, "blog.example.net"} {
+		if d, err := n.SetSubdomain(ctx, host, []string{ourIPv4}); err != nil || d.State != SubdomainOnline {
+			t.Errorf("%s = %+v %v", host, d, err)
+		}
+	}
+	n.online("blog", "A "+ourIPv4)
+	if got := other.Online("example.net", "blog"); !slices.Equal(got, []string{"A " + ourIPv4}) {
+		t.Errorf("at the other = %v", got)
+	}
+	if got := other.Online(ourDomain, "blog"); len(got) != 0 {
+		t.Errorf("the other provider got the records of a domain that it does not manage: %v", got)
+	}
+}
+
 func TestADomainServedElsewhere(t *testing.T) {
 	n := newRegistrarNode(t)
 	n.registrar.lock.Lock()
@@ -126,13 +174,14 @@ func TestADomainServedElsewhere(t *testing.T) {
 	}
 }
 
-func TestLifeOfASubdomain(t *testing.T) {
-	n := newRegistrarNode(t)
-	ctx := t.Context()
-	n.ovh.Put(ourDomain, dns.Record{Name: "mail", Type: dns.A, Value: "192.0.2.25"})
-	n.ovh.Changes()
+func TestLifeOfASubdomain(t *testing.T) { atEveryProvider(t, lifeOfASubdomain) }
 
-	if _, err := n.PlanSubdomain(ctx, "blog."+ourDomain, nil); err != nil || len(n.ovh.Changes()) != 0 {
+func lifeOfASubdomain(t *testing.T, n *node) {
+	ctx := t.Context()
+	n.names.Put(ourDomain, dns.Record{Name: "mail", Type: dns.A, Value: "192.0.2.25"})
+	n.names.Changes()
+
+	if _, err := n.PlanSubdomain(ctx, "blog."+ourDomain, nil); err != nil || len(n.names.Changes()) != 0 {
 		t.Errorf("plan = %v", err)
 	}
 	d, err := n.SetSubdomain(ctx, "Blog."+ourDomain, nil)
@@ -174,8 +223,9 @@ func TestLifeOfASubdomain(t *testing.T) {
 	}
 }
 
-func TestTheNodeMoves(t *testing.T) {
-	n := newRegistrarNode(t)
+func TestTheNodeMoves(t *testing.T) { atEveryProvider(t, theNodeMoves) }
+
+func theNodeMoves(t *testing.T, n *node) {
 	if _, err := n.SetSubdomain(t.Context(), "blog."+ourDomain, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -204,25 +254,26 @@ func TestARestartKeepsTheRecords(t *testing.T) {
 	if _, err := n.SetSubdomain(t.Context(), "blog."+ourDomain, nil); err != nil {
 		t.Fatal(err)
 	}
-	n.ovh.Changes()
+	n.names.Changes()
 	n.shutdown()
 	n.host.moves("", "", errors.New("the network is not there yet"))
 	n.boot()
 	n.eventually("it is judged", func() bool { return n.sub("blog."+ourDomain).State == SubdomainOnline })
 	n.online("blog", "A "+ourIPv4, "AAAA "+ourIPv6)
-	if changes := n.ovh.Changes(); len(changes) != 0 {
+	if changes := n.names.Changes(); len(changes) != 0 {
 		t.Errorf("changes = %v", changes)
 	}
 }
 
-func TestChangedAtTheProvider(t *testing.T) {
-	n := newRegistrarNode(t)
+func TestChangedAtTheProvider(t *testing.T) { atEveryProvider(t, changedAtTheProvider) }
+
+func changedAtTheProvider(t *testing.T, n *node) {
 	ctx, host := t.Context(), "blog."+ourDomain
 	d, err := n.SetSubdomain(ctx, host, []string{ourIPv4})
 	if err != nil {
 		t.Fatal(err)
 	}
-	n.ovh.Edit(ourDomain, d.Records[0].ID, "192.0.2.99")
+	n.names.Edit(ourDomain, d.Records[0].ID, "192.0.2.99")
 	n.ages()
 	if d = n.sub(host); d.State != SubdomainChanged || len(d.Records) != 1 || d.Records[0].Value != "192.0.2.99" {
 		t.Errorf("changed = %+v", d)
@@ -237,7 +288,7 @@ func TestChangedAtTheProvider(t *testing.T) {
 	}
 	n.online("blog", "A "+ourIPv4)
 
-	n.ovh.Edit(ourDomain, d.Records[0].ID, "")
+	n.names.Edit(ourDomain, d.Records[0].ID, "")
 	n.ages()
 	if d = n.sub(host); d.State != SubdomainChanged || len(d.Records) != 0 {
 		t.Errorf("deleted there = %+v", d)
@@ -247,28 +298,29 @@ func TestChangedAtTheProvider(t *testing.T) {
 	}
 	n.online("blog", "A "+ourIPv4)
 
-	n.ovh.Edit(ourDomain, d.Records[0].ID, "192.0.2.99")
+	n.names.Edit(ourDomain, d.Records[0].ID, "192.0.2.99")
 	if err := n.DeleteSubdomain(ctx, host); err != nil {
 		t.Fatal(err)
 	}
 	n.online("blog", "A 192.0.2.99") // it is no longer ours
 }
 
-func TestAProviderThatFails(t *testing.T) {
-	n := newRegistrarNode(t)
+func TestAProviderThatFails(t *testing.T) { atEveryProvider(t, aProviderThatFails) }
+
+func aProviderThatFails(t *testing.T, n *node) {
 	ctx, host := t.Context(), "blog."+ourDomain
-	n.ovh.Break(true)
+	n.names.Break(true)
 	d, err := n.SetSubdomain(ctx, host, nil)
 	if err != nil || d.State != SubdomainFailed || !strings.Contains(d.Problem, "500") {
 		t.Fatalf("broken = %+v %v", d, err)
 	}
-	n.ovh.Break(false)
+	n.names.Break(false)
 	if d, err = n.RepairSubdomain(ctx, host); err != nil || d.State != SubdomainOnline {
 		t.Errorf("repaired = %+v %v", d, err)
 	}
 	n.online("blog", "A "+ourIPv4, "AAAA "+ourIPv6)
 
-	n.ovh.Break(true)
+	n.names.Break(true)
 	if err := n.DeleteSubdomain(ctx, host); err != nil {
 		t.Fatal(err)
 	}
@@ -281,14 +333,15 @@ func TestAProviderThatFails(t *testing.T) {
 	if list, err := n.Subdomains(ctx); err != nil || len(list) != 0 {
 		t.Errorf("subdomains = %+v %v", list, err)
 	}
-	n.ovh.Break(false)
+	n.names.Break(false)
 	n.registrar.await(ctx)
 	n.online("blog", "A "+ourIPv4, "AAAA "+ourIPv6) // left there, as asked
 }
 
 // A record is made, and the server stops before it knows it.
-func TestAnAnswerThatWasLost(t *testing.T) {
-	n := newRegistrarNode(t)
+func TestAnAnswerThatWasLost(t *testing.T) { atEveryProvider(t, anAnswerThatWasLost) }
+
+func anAnswerThatWasLost(t *testing.T, n *node) {
 	host := "blog." + ourDomain
 	if _, err := n.SetSubdomain(t.Context(), host, []string{ourIPv4}); err != nil {
 		t.Fatal(err)
@@ -313,7 +366,7 @@ func TestAnEntrypointWithItsSubdomain(t *testing.T) {
 	ctx := t.Context()
 	site, port := n.site(hello), freePort(t)
 	n.create("web")
-	n.ovh.Put(ourDomain, dns.Record{Name: "old", Type: dns.CNAME, Value: "elsewhere.example.net."})
+	n.names.Put(ourDomain, dns.Record{Name: "old", Type: dns.CNAME, Value: "elsewhere.example.net."})
 
 	req := entry("front", "web", port, site)
 	req.Host = new("shop." + ourDomain)
@@ -361,10 +414,11 @@ func TestAnEntrypointWithItsSubdomain(t *testing.T) {
 	n.online("old", "CNAME elsewhere.example.net.")
 }
 
-func TestACertificateByTheDNS(t *testing.T) {
-	n := newRegistrarNode(t)
+func TestACertificateByTheDNS(t *testing.T) { atEveryProvider(t, aCertificateByTheDNS) }
+
+func aCertificateByTheDNS(t *testing.T, n *node) {
 	n.shutdown()
-	n.authority = certstest.NewWith(t, 1, n.ovh.DNS) // nobody can come through the port of HTTPS
+	n.authority = certstest.NewWith(t, 1, n.names.DNS) // nobody can come through the port of HTTPS
 	n.boot()
 	site, port := n.site(hello), freePort(t)
 	n.create("web")
@@ -383,14 +437,14 @@ func TestACertificateByTheDNS(t *testing.T) {
 
 func TestAProofNeverHidesAName(t *testing.T) {
 	n := newRegistrarNode(t)
-	n.ovh.Put(ourDomain, dns.Record{Name: "*", Type: dns.A, Value: ourIPv4})
+	n.names.Put(ourDomain, dns.Record{Name: "*", Type: dns.A, Value: ourIPv4})
 	if _, ok := n.registrar.provable(t.Context(), "shop."+ourDomain); ok {
 		t.Error("a proof would hide shop, that only the star makes exist")
 	}
 	if _, ok := n.registrar.provable(t.Context(), "shop.example.com"); ok {
 		t.Error("a proof for a domain that is not managed")
 	}
-	n.ovh.Put(ourDomain, dns.Record{Name: "shop", Type: dns.A, Value: ourIPv4})
+	n.names.Put(ourDomain, dns.Record{Name: "shop", Type: dns.A, Value: ourIPv4})
 	if domain, ok := n.registrar.provable(t.Context(), "shop."+ourDomain); !ok || domain != ourDomain {
 		t.Errorf("provable = %s %v", domain, ok)
 	}

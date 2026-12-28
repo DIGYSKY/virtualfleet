@@ -110,6 +110,18 @@ test("asks which ports to open where others reach the VM", async () => {
   await expect.poll(() => server.created[0]).toMatchObject({ network: "public", open: ["22"] });
 });
 
+test("puts a new container where others reach it by name", async () => {
+  const first = server.networks[0];
+  if (first) server.networks.push({ ...first, name: "virtualfleet", default: false, ownership: "managed" });
+  visit("/");
+  await button("Créer un conteneur").click();
+  const network = dialog().getByRole("combobox", { name: "Réseau" });
+  await expect.element(network).toHaveTextContent("Par défaut : les conteneurs s'y joignent par leur nom");
+  await network.click();
+  await expect.element(page.getByRole("option", { name: /labo/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /^virtualfleet/ })).not.toBeInTheDocument();
+});
+
 test("puts a new container on several networks", async () => {
   visit("/");
   await button("Créer un conteneur").click();

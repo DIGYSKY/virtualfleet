@@ -32,7 +32,7 @@ import { rowsOf } from "./envText";
 import { GroupField } from "./GroupField";
 import { ImageField } from "./ImageField";
 import { shortName } from "./instances";
-import { exposure } from "./networks";
+import { commonNetwork, exposure } from "./networks";
 import { ScriptChoice } from "./ScriptChoice";
 import { SecretScope, ValueOrSecret } from "./SecretChoice";
 import {
@@ -722,19 +722,20 @@ function NetworkSection({ draft, edit, wrong, advanced }: Part) {
   const group = draft.parent ? undefined : groups?.items.find((g) => g.name === (draft.group || "default"));
   const usual = draft.type === "vm" ? group?.vm_network : group?.container_network;
   const own = new Set(groups?.items.flatMap((g) => g.networks.map((n) => n.name)));
-  const networks = [
-    // What the group decides when nothing is chosen.
-    {
-      value: "",
-      label: group?.isolated
-        ? t.groups.ownNetwork
-        : usual && !draft.changing
-          ? t.groups.networkOfGroup(usual)
-          : t.create.defaultNetwork,
-    },
-    ...(group?.isolated ? [] : all.filter((n) => n.value && !own.has(n.value))),
-  ];
   const vm = draft.type === "vm";
+  const isUsual = !vm && !draft.parent && !usual && !draft.changing;
+  const unnamed = () => {
+    if (group?.isolated) return t.groups.ownNetwork;
+    if (usual && !draft.changing) return t.groups.networkOfGroup(usual);
+    if (vm || draft.parent) return t.create.defaultNetwork;
+    return draft.changing ? t.create.dockerNetwork : t.create.commonNetwork;
+  };
+  const networks = [
+    { value: "", label: unnamed() }, // what the group decides when nothing is chosen
+    ...(group?.isolated
+      ? []
+      : all.filter((n) => n.value && !own.has(n.value) && !(isUsual && n.value === commonNetwork))),
+  ];
   // A container is on a network only once.
   const taken = [draft.network, ...draft.nics.map((n) => n.network)];
   const free = networks.filter((n) => n.value && !alone(n.value) && !taken.includes(n.value));

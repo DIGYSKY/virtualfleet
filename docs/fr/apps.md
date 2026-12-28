@@ -17,6 +17,16 @@ Le nœud clone le dépôt, construit l'image avec son Dockerfile et la garde pou
 
 `vfctl delete app` supprime aussi ses images, ses journaux et le cache que ses constructions ont laissé dans Docker, sauf ce qui sert à d'autres. Le dépôt n'est pas touché.
 
+Le cache accélère les constructions suivantes, mais prend de la place, sur le nœud et dans la VM de chaque projet qui en a une. Dans l'interface web, il est à la page « Stockage et images », onglet « Images » :
+
+```sh
+sudo vfctl list build-cache             # la place prise, et la part de VirtualFleet
+sudo vfctl clear-cache                  # celui du nœud ; « clear-cache boutique » pour la VM d'un projet
+sudo vfctl clear-cache --all            # aussi ce qui a été construit sans VirtualFleet
+```
+
+Les images et les versions en ligne restent. Les constructions suivantes sont plus longues, et le vidage est refusé pendant l'une d'elles.
+
 VirtualFleet lit le Dockerfile pour préparer les réglages : le port (`EXPOSE`), les dossiers à garder (`VOLUME`), les étapes et les arguments sans valeur par défaut. Il lit aussi le `.env.example` le plus proche, ou un fichier du même genre, pour les variables attendues ; s'il n'en trouve pas, il le dit. L'interface web remplit la fenêtre d'ajout avec ce qu'il trouve et dit de quel fichier vient chaque valeur ; `vfctl add app … --dry-run` affiche la même liste. La valeur d'exemple d'un mot de passe n'est jamais reprise. Les variables se saisissent ligne par ligne ou comme le texte d'un fichier `.env`, et passer de l'un à l'autre ne perd rien. En ligne de commande, `env-file=` lit un tel fichier : ses valeurs ne restent pas dans l'historique du terminal. Si le dépôt demande plus tard un autre port, un volume, un argument ou une variable de plus, une alerte le propose et rien ne change sans accord :
 
 ```sh

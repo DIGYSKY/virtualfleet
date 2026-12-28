@@ -28,6 +28,7 @@ type Fake struct {
 	calls     []string
 	fail      map[instance.Action]error
 	down      error
+	missing   bool
 	block     chan struct{}
 	watchers  map[chan instance.Event]struct{}
 	logs      map[string][]instance.LogLine // by name
@@ -143,6 +144,14 @@ func (f *Fake) Fail(action instance.Action, err error) {
 	f.fail[action] = err
 }
 
+// SetMissing says that the engine is not installed: it does not answer either.
+func (f *Fake) SetMissing(err error) {
+	f.SetDown(err)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.missing = true
+}
+
 // SetDown makes the engine stop answering, or answer again if err is nil.
 func (f *Fake) SetDown(err error) {
 	f.mu.Lock()
@@ -242,11 +251,18 @@ func (f *Fake) Kind() instance.Kind { return f.kind }
 // Close implements driver.Driver.
 func (f *Fake) Close() error { return nil }
 
+// Installed implements driver.Driver.
+func (f *Fake) Installed() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.missing
+}
+
 // Status implements driver.Driver.
 func (f *Fake) Status(context.Context) instance.EngineStatus {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return instance.EngineStatus{Engine: f.Engine(), Available: f.down == nil, Version: "fake"}
+	return instance.EngineStatus{Engine: f.Engine(), Available: f.down == nil, Installed: !f.missing, Version: "fake"}
 }
 
 // List implements driver.Driver.

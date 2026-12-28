@@ -1211,6 +1211,42 @@ paths:
         "204": { description: They are gone }
         default: { $ref: "#/components/responses/Error" }
 
+  /build-cache:
+    get:
+      operationId: listBuildCache
+      summary: Tell the room that the cache of the builds takes
+      description: |
+        Docker keeps the result of each step of a build, for the next ones to go
+        faster. The node comes first, then the VM of each project that has one.
+      responses:
+        "200":
+          description: The cache of each engine that builds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuildCacheList" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: clearBuildCache
+      summary: Clear the cache of the builds
+      description: |
+        Only what the builds of VirtualFleet left, unless `all` is true. The next
+        builds take longer. The images and the versions online stay. It is refused
+        while a version is being built.
+      parameters:
+        - name: project
+          in: query
+          description: The one whose VM to clear, or nothing for the node.
+          schema: { type: string }
+        - name: all
+          in: query
+          description: Also what was built without VirtualFleet, or before it kept track of the cache.
+          schema: { type: boolean, default: false }
+        - { $ref: "#/components/parameters/DryRun" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "204": { description: It is gone }
+        default: { $ref: "#/components/responses/Error" }
+
   /registries:
     get:
       operationId: listRegistries
@@ -2179,7 +2215,8 @@ paths:
         VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
         those of the access that has this name, and must then open the domains that
         it already manages. At OVH, GET, POST, PUT and DELETE on
-        `/domain/zone/example.org/*` are enough, for each domain.
+        `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+        token with Zone Read and DNS Edit on each domain is.
       requestBody:
         required: true
         content:
@@ -3246,10 +3283,11 @@ components:
           items: { $ref: "#/components/schemas/EngineStatus" }
     EngineStatus:
       type: object
-      required: [engine, available]
+      required: [engine, available, installed]
       properties:
         engine: { $ref: "#/components/schemas/Engine" }
         available: { type: boolean }
+        installed: { type: boolean, description: "False on a node that has no such engine: nothing is wrong, unless it has instances for it." }
         version: { type: string }
         error: { type: string }
 
@@ -3302,7 +3340,7 @@ components:
         warnings: { $ref: "#/components/schemas/Warnings" }
     Warnings:
       type: array
-      description: Engines that did not answer. The list is then incomplete.
+      description: Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
       items: { type: string }
     ConsoleMode:
       type: string
@@ -3738,7 +3776,7 @@ components:
         vcpu: { type: number, format: double, description: "A limit for a container, 0 for none." }
         memory: { type: integer, format: int64, description: "In bytes. A limit for a container, 0 for none." }
         cpuset: { type: string, description: "The cores it may use, such as 2-3 or 0,2." }
-        network: { type: string, description: "The engine's NAT network when empty." }
+        network: { type: string, description: "Of a VM, the NAT network of its engine when empty. A new container then goes to the one of its group, or else to `virtualfleet`, which is made for the first one: containers reach each other there by name. An existing container without a network is on the default one of Docker, `bridge`, which has no names." }
         ip: { type: string, description: "A fixed address. With its mask for a VM, such as 192.168.150.20/24: it is only read on the first boot." }
         ip6: { type: string, description: "A fixed IPv6 address, written the same way: 2001:db8::20, or 2001:db8::20/64 for a VM. It goes with the IPv4 one, fixed or not." }
         dns: { type: array, items: { type: string } }
@@ -4531,6 +4569,21 @@ components:
           type: array
           items: { $ref: "#/components/schemas/StoredImage" }
         warnings: { $ref: "#/components/schemas/Warnings" }
+    BuildCache:
+      type: object
+      required: [size, own]
+      properties:
+        project: { type: string, description: The one whose VM it is in. Nothing for the node. }
+        size: { type: integer, format: int64, description: In bytes. What an image holds too does not count. }
+        own: { type: integer, format: int64, description: What clearing the builds of VirtualFleet alone would free. }
+    BuildCacheList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BuildCache" }
+        warnings: { $ref: "#/components/schemas/Warnings" }
     Registry:
       type: object
       required: [host, username, changed_at]
@@ -4808,17 +4861,17 @@ components:
 
     DnsProvider:
       type: string
-      enum: [ovh]
-      x-enum-varnames: [DnsOvh]
+      enum: [ovh, cloudflare]
+      x-enum-varnames: [DnsOvh, DnsCloudflare]
     DnsRegion:
       type: string
-      description: The part of OVH that has the account.
+      description: The part of OVH that has the account. The other providers have none.
       enum: [eu, ca]
       x-enum-varnames: [DnsEurope, DnsCanada]
     DnsAccess:
       type: object
       description: What opens domains at a DNS provider.
-      required: [name, type, region, changed_at, domains]
+      required: [name, type, changed_at, domains]
       properties:
         name: { type: string }
         type: { $ref: "#/components/schemas/DnsProvider" }
@@ -4838,7 +4891,8 @@ components:
           items: { $ref: "#/components/schemas/DnsAccess" }
     DnsAccessChange:
       type: object
-      required: [type, application_key, application_secret, consumer_key]
+      description: OVH needs the three keys of an application, and Cloudflare a token.
+      required: [type]
       additionalProperties: false
       properties:
         type: { $ref: "#/components/schemas/DnsProvider" }
@@ -4846,6 +4900,7 @@ components:
         application_key: { type: string, maxLength: 1000, writeOnly: true }
         application_secret: { type: string, maxLength: 1000, writeOnly: true }
         consumer_key: { type: string, maxLength: 1000, writeOnly: true }
+        token: { type: string, maxLength: 1000, writeOnly: true }
     OpenedDomainList:
       type: object
       required: [items]

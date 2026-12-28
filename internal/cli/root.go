@@ -58,7 +58,7 @@ func newRootCommand() *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: "deployments", Title: "Apps, from Git or from the catalog:"})
 	for _, cmd := range []*cobra.Command{
 		newDeployCommand(), newRollbackCommand(), newCancelCommand(), newDeployLogCommand(), newSuggestionsCommand(), newPreviewsCommand(), newRepositoriesCommand(),
-		newCatalogCommand(), newUpdateCommand(), newAccessCommand(),
+		newCatalogCommand(), newUpdateCommand(), newAccessCommand(), newClearCacheCommand(),
 	} {
 		cmd.GroupID = "deployments"
 		root.AddCommand(cmd)

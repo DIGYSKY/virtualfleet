@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -160,7 +162,38 @@ func Fetch(ctx context.Context, r Repository, hash, dir string) (Commit, error) 
 	if err := submodules(ctx, repo, r, 1); err != nil {
 		return Commit{}, err
 	}
+	if err := usualModes(dir); err != nil {
+		return Commit{}, fmt.Errorf("give the files of the commit their usual rights: %w", err)
+	}
 	return describe(found), nil
+}
+
+// usualModes gives the files the rights of an ordinary clone, whatever the umask of this
+// program: an image keeps them, and its account must read what COPY took. The directory
+// itself stays closed.
+func usualModes(dir string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || name == "." {
+			return err
+		}
+		if !d.IsDir() && !d.Type().IsRegular() {
+			return nil // a link has no rights of its own
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if info.Mode()&0o100 != 0 {
+			mode = 0o755
+		}
+		return root.Chmod(name, mode)
+	})
 }
 
 func describe(c *object.Commit) Commit {

@@ -145,6 +145,48 @@ func (d *Driver) DeleteCache(ctx context.Context, steps []instance.CacheStep) (b
 	return busy, translate(builder.Prune(ctx, nil, client.PruneAll, client.WithFilter(filter)))
 }
 
+// CacheUse implements driver.Builder. What an image holds too takes no room of its own.
+func (d *Driver) CacheUse(ctx context.Context, steps []instance.CacheStep) (out instance.CacheUse, err error) {
+	ctx, cancel := context.WithTimeout(ctx, cacheTimeout)
+	defer cancel()
+	builder, err := d.buildkit(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = builder.Close() }()
+	list, err := builder.DiskUsage(ctx)
+	if err != nil {
+		return out, translate(err)
+	}
+	return measure(list, steps), nil
+}
+
+func measure(list []*client.UsageInfo, steps []instance.CacheStep) (out instance.CacheUse) {
+	useless, _ := unused(list, steps)
+	for _, r := range list {
+		if r.Shared {
+			continue
+		}
+		out.Size += r.Size
+		if slices.Contains(useless, r.ID) {
+			out.Own += r.Size
+		}
+	}
+	return out
+}
+
+// ClearCache implements driver.Builder.
+func (d *Driver) ClearCache(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, pruneTimeout)
+	defer cancel()
+	builder, err := d.buildkit(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = builder.Close() }()
+	return translate(builder.Prune(ctx, nil, client.PruneAll))
+}
+
 // unused finds the steps that nobody used since: the others belong to someone else now.
 // What a busy step comes from is busy too. The date of a directory that steps keep says
 // nothing: BuildKit changes it after the build, and no one else can use it.

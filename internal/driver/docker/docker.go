@@ -21,6 +21,7 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
+	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
@@ -35,8 +36,12 @@ const (
 	labelProject = "com.docker.compose.project"
 )
 
+// Programs are the daemon itself, where the packages put it.
+var Programs = []string{"/usr/bin/dockerd", "/usr/sbin/dockerd", "/usr/local/bin/dockerd", "/snap/bin/docker"}
+
 const (
-	defaultHost    = "unix:///var/run/docker.sock"
+	defaultSocket  = "/var/run/docker.sock"
+	defaultHost    = "unix://" + defaultSocket
 	defaultNetwork = "bridge" // Docker's own NAT network (EF-70)
 	defaultRestart = "unless-stopped"
 	inspectWorkers = 16
@@ -49,6 +54,7 @@ type Driver struct {
 	// streams carries what has no end, or no size: consoles, logs and files.
 	streams *client.Client
 	node    bool                                                        // it is the Docker of the node
+	usual   bool                                                        // at its usual address
 	cross   func(ctx context.Context, address string) (net.Conn, error) // nil on the node
 	hub     hub
 
@@ -62,17 +68,17 @@ type Driver struct {
 	envs    map[string][]string // the variables of each image, by its ID
 }
 
-// New prepares a driver. An empty host means the local socket. Nothing is
+// New prepares a driver. An empty address means the local socket. Nothing is
 // opened before the first call.
-func New(host string) (*Driver, error) {
-	if host == "" {
-		host = defaultHost
+func New(address string) (*Driver, error) {
+	if address == "" {
+		address = defaultHost
 	}
-	api, err := client.New(client.WithHost(host))
+	api, err := client.New(client.WithHost(address))
 	if err != nil {
 		return nil, fmt.Errorf("docker client: %w", err)
 	}
-	return &Driver{api: api, streams: api, node: true, hub: newHub()}, nil
+	return &Driver{api: api, streams: api, node: true, usual: address == defaultHost, hub: newHub()}, nil
 }
 
 // Engine implements driver.Driver.
@@ -84,9 +90,14 @@ func (d *Driver) Kind() instance.Kind { return instance.Container }
 // Close implements driver.Driver.
 func (d *Driver) Close() error { return errors.Join(d.api.Close(), d.streams.Close()) }
 
+// Installed implements driver.Driver.
+func (d *Driver) Installed() bool {
+	return !d.usual || host.HasAny(append([]string{defaultSocket}, Programs...)...)
+}
+
 // Status implements driver.Driver.
 func (d *Driver) Status(ctx context.Context) instance.EngineStatus {
-	status := instance.EngineStatus{Engine: instance.Docker}
+	status := instance.EngineStatus{Engine: instance.Docker, Installed: d.Installed()}
 	version, err := d.api.ServerVersion(ctx, client.ServerVersionOptions{})
 	if err != nil {
 		status.Error = translate(err).Error()

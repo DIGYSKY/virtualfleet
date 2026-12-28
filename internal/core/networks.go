@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	minRangeBits = 16
-	maxRangeBits = 28 // a dozen instances
-	maxTaken     = 30 // addresses of the local network, for containers
-	minRouteBits = 8  // a VPN may cut the default route in two halves
+	minRangeBits   = 16
+	maxRangeBits   = 28 // a dozen instances
+	usualRangeBits = 24
+	maxTaken       = 30 // addresses of the local network, for containers
+	minRouteBits   = 8  // a VPN may cut the default route in two halves
 
 	minRoute6Bits = 16 // the same, or every private range at once
 
@@ -31,7 +32,7 @@ const (
 	makeTimeout = 2 * time.Minute
 )
 
-// ownRanges is where VirtualFleet picks a range when nobody names one: /24 by /24.
+// ownRanges is where VirtualFleet picks a range when nobody names one.
 var ownRanges = netip.MustParsePrefix("10.84.0.0/16")
 
 // global6 holds every address of the Internet in IPv6.
@@ -62,12 +63,13 @@ type NetworkRequest struct {
 
 	appID string
 	group string
+	bits  int // the size of the range that VirtualFleet picks, when it is not usualRangeBits
 }
 
 // Networks lists the networks of every engine.
 func (s *Service) Networks(ctx context.Context) (NetworkList, error) {
 	list, failures := s.agent.Networks(ctx)
-	out := NetworkList{Items: make([]Network, 0, len(list)), Warnings: warnings(failures)}
+	out := NetworkList{Items: make([]Network, 0, len(list))}
 	known, err := s.store.Networks(ctx)
 	if err != nil {
 		return out, err
@@ -76,6 +78,7 @@ func (s *Service) Networks(ctx context.Context) (NetworkList, error) {
 	if err != nil {
 		return out, err
 	}
+	out.Warnings = warnings(ctx, s.agent, instances, failures)
 	groups, err := s.groupNetworks(ctx)
 	if err != nil {
 		return out, err
@@ -106,7 +109,7 @@ func (s *Service) Networks(ctx context.Context) (NetworkList, error) {
 		out.Warnings = append(out.Warnings, err.Error())
 		return out, nil
 	}
-	out.Links, out.FreeRange = links.Links, freeRange(links, list)
+	out.Links, out.FreeRange = links.Links, freeRange(links, list, usualRangeBits)
 	out.FreeRange6 = freeRange6(s.agent.Info(ctx).Node, links, list)
 	return out, nil
 }
@@ -152,13 +155,13 @@ func ranges(links instance.Links, networks []instance.Network) []netip.Prefix {
 	return out
 }
 
-// freeRange returns a range that nothing uses, or "".
-func freeRange(links instance.Links, networks []instance.Network) string {
+// freeRange returns a range of this size that nothing uses, or "". bits is between 16 and 24.
+func freeRange(links instance.Links, networks []instance.Network, bits int) string {
 	taken := ranges(links, networks)
 	base := ownRanges.Addr().As4()
-	for i := range 256 {
+	for i := 0; i < 256; i += 1 << (24 - bits) {
 		base[2] = byte(i)
-		p := netip.PrefixFrom(netip.AddrFrom4(base), 24)
+		p := netip.PrefixFrom(netip.AddrFrom4(base), bits)
 		if !slices.ContainsFunc(taken, p.Overlaps) {
 			return p.String()
 		}
@@ -194,7 +197,10 @@ func (s *Service) draftNetwork(ctx context.Context, req NetworkRequest) (Network
 		if req.Spec.Interface != "" {
 			return req, invalid("a network card of the node only counts for a bridge")
 		}
-		fill(&req.Spec.Range, freeRange(links, list))
+		if req.bits != 0 {
+			fill(&req.Spec.Range, freeRange(links, list, req.bits))
+		}
+		fill(&req.Spec.Range, freeRange(links, list, usualRangeBits))
 		if err := checkRange(&req.Spec, links, list); err != nil {
 			return req, err
 		}

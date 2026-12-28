@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"crypto"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -157,7 +159,7 @@ func (c *certifier) round(ctx context.Context) time.Duration {
 			shared[e.Spec.Shared] = append(shared[e.Spec.Shared], e)
 			continue
 		}
-		if pair, ok := pairs[e.ID]; ok && !c.isForced(e.ID) {
+		if pair, ok := pairs[e.ID]; ok && !c.isForced(e.ID) && !isFormer(e, pair) {
 			if info, err := certs.Read(pair); err == nil && time.Now().Before(info.RenewAt()) {
 				wait = min(wait, time.Until(info.RenewAt()))
 				continue
@@ -288,6 +290,17 @@ func (c *certifier) give(ctx context.Context, e store.Entrypoint, pair traffic.K
 		return err
 	}
 	return c.service.store.SetCertificate(ctx, e.ID, &pair)
+}
+
+// isFormer says whether a certificate only serves an entrypoint until the authority
+// gives another one.
+func isFormer(e store.Entrypoint, pair traffic.KeyPair) bool {
+	return e.Spec.Former != "" && e.Spec.Former == fingerprint(pair)
+}
+
+func fingerprint(pair traffic.KeyPair) string {
+	sum := sha256.Sum256(pair.Chain)
+	return hex.EncodeToString(sum[:])
 }
 
 func (c *certifier) isForced(id string) bool {
@@ -455,20 +468,24 @@ func (c *certifier) account(ctx context.Context) (crypto.Signer, error) {
 func (c *certifier) describe(e store.Entrypoint, pair *traffic.KeyPair) *Certificate {
 	out := &Certificate{Auto: e.Spec.AutoCertificate, State: CertificatePending}
 	var renew time.Time
+	former := pair != nil && isFormer(e, *pair)
 	if pair != nil {
 		if info, err := certs.Read(*pair); err == nil {
 			out.State, out.Issuer, out.NotAfter = CertificateValid, info.Issuer, info.NotAfter
 			renew = info.RenewAt()
 			out.due = !time.Now().Before(renew)
-			if time.Now().After(info.NotAfter) {
+			switch {
+			case time.Now().After(info.NotAfter):
 				out.State = CertificateExpired
+			case former:
+				out.State = CertificatePending
 			}
 		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a := c.attempts[attemptOf(e)]
-	if a == nil || a.failure == nil || !out.Auto || !renew.IsZero() && time.Now().Before(renew) {
+	if a == nil || a.failure == nil || !out.Auto || !former && !renew.IsZero() && time.Now().Before(renew) {
 		return out
 	}
 	out.Reason, out.Failure, out.NextTry = a.failure.Reason, a.failure.Error(), a.next.UTC()

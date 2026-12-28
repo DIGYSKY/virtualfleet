@@ -373,6 +373,12 @@ func TestBuildCache(t *testing.T) {
 			t.Errorf("useless = %v %v, want %s", got, err, want)
 		}
 	}
+	known := func(want int) {
+		t.Helper()
+		if all, err := s.BuildCache(ctx); err != nil || len(all[""]) != want {
+			t.Errorf("cache = %v %v, want %d steps", all, err, want)
+		}
+	}
 	later := created.Add(time.Hour)
 	all := []string{"theirs", "base", "a1", "b1", "gone"}
 	step := func(id string, isNew bool) instance.CacheStep { return instance.CacheStep{ID: id, New: isNew} }
@@ -380,10 +386,12 @@ func TestBuildCache(t *testing.T) {
 	build("b", later, all[:4], step("base", false), step("b1", true), step("theirs", false))
 	build("b", later, nil) // an engine that did not say must not erase anything
 	useless("")
+	known(3)
 	if err := s.DeleteApp(ctx, "a"); err != nil {
 		t.Fatal(err)
 	}
 	useless("a1@0s")
+	known(3)
 	if err := s.ForgetBuildCache(ctx, "", nil); err != nil {
 		t.Fatal(err)
 	}

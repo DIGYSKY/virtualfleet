@@ -20,6 +20,7 @@ import {
   newGroup,
   toGroupChange,
 } from "./groups";
+import { commonNetwork } from "./networks";
 import { focusFirstError } from "./passwords";
 import { useRights } from "./rights";
 
@@ -232,6 +233,7 @@ function Rules({
     const engine = type === "vm" ? "libvirt" : "docker";
     const names = (networks?.items ?? [])
       .filter((n) => n.engine === engine && !n.default && !own.has(`${type}/${n.name}`))
+      .filter((n) => type === "vm" || n.name !== commonNetwork) // already the one of everybody
       .map((n) => n.name);
     return choose(names, value, t.groups.everybody);
   };

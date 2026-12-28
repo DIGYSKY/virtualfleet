@@ -19,6 +19,8 @@ sudo vfctl delete image --old                        # the old versions that not
 
 A bridge changes nothing in the network of the node; in return, the node and these instances do not reach each other, except on a Linux bridge that already exists (`iface=br0`, for VMs). For containers, `range=` is mandatory and must stay out of the range of the DHCP. In a network of VMs, the last quarter of the range is for the fixed addresses. VirtualFleet only deletes what it created and what no longer serves ([ADR-0021](../adr/0021-reseaux-et-stockage.md)).
 
+Without `network=`, a new container goes to the network `virtualfleet`, made with the first of them, or to the one of its group. Containers reach each other there by name, as on every network that VirtualFleet created: `api` reaches `db:5432`. Those from before, and those created with `network=bridge`, are on the default network of Docker, which resolves no name. To move one: `vfctl set ctr api network=virtualfleet` ([ADR-0049](../adr/0049-reseau-commun.md)).
+
 A volume created with `vfctl add volume` belongs to no instance: several containers can use it, and it stays after them. With `pool=`, its files are in the folder of the pool, under `virtualfleet-volumes/`. Deleting it leaves these files in place, and creating it again finds them. Without `pool=`, Docker keeps it, and deleting it erases what it holds ([ADR-0038](../adr/0038-volumes-dans-un-pool.md)).
 
 A private image is downloaded with the account of its registry, recognized by the address that begins its name (`docker.io` for Docker Hub). The account is checked, then encrypted with `secret.key`; a token that can only read is enough ([ADR-0024](../adr/0024-comptes-de-registre.md)).
@@ -57,13 +59,17 @@ During an update of VirtualFleet, the visitors wait for a few seconds: none is r
 ```sh
 vfctl dns-keys example.org                         # the page of OVH that creates keys for this domain only
 sudo vfctl add dns mine type=ovh keys-file=keys.txt    # the three keys, one on each line
+vfctl dns-keys example.org --type=cloudflare       # or that of Cloudflare, where you choose the domain
+sudo vfctl add dns cf type=cloudflare keys-file=token.txt   # a single token
 sudo vfctl domains mine                            # the domains that this access opens
 sudo vfctl add domain example.org dns=mine         # its subdomains lead to this node, in IPv4 and in IPv6
 sudo vfctl add subdomain blog.example.org
 sudo vfctl add subdomain nas.example.org to=192.0.2.10
 sudo vfctl add entrypoint web-in listen=:443 host=shop.example.org target=api   # also creates the subdomain
-sudo vfctl repair blog.example.org                 # after a change at OVH, or a failure
+sudo vfctl repair blog.example.org                 # after a change at the provider, or a failure
 sudo vfctl delete domain example.org --forget      # stop managing it, and leave the records
 ```
 
-VirtualFleet only changes and deletes the records that it created. When the Internet address of the node changes, they follow. The certificate of a managed domain is obtained with a proof in the DNS, without a port to open. An entrypoint takes its subdomain away with it; `dns=off` creates none. In the web interface, everything is on the page "Domains" ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)). Before the first try with a real account: [the steps](../essai-ovh.md) (in French).
+The supported providers are OVH and Cloudflare ([ADR-0047](../adr/0047-plusieurs-fournisseurs-dns.md)). At Cloudflare, the records are created without its proxy; if you turn it on for one of them, VirtualFleet keeps this choice.
+
+VirtualFleet only changes and deletes the records that it created. When the Internet address of the node changes, they follow. The certificate of a managed domain is obtained with a proof in the DNS, without a port to open. An entrypoint takes its subdomain away with it; `dns=off` creates none. In the web interface, everything is on the page "Domains" ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)). Before the first try with a real account: the steps for [OVH](../essai-ovh.md) and for [Cloudflare](../essai-cloudflare.md) (in French).

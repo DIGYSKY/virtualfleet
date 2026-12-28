@@ -45,7 +45,7 @@ func uplink(t *testing.T) string {
 }
 
 func TestDockerNetworks(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -114,7 +114,7 @@ func TestDockerNetworks(t *testing.T) {
 }
 
 func TestDockerVolumesAndImages(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -209,7 +209,7 @@ func forwards6(t *testing.T) {
 }
 
 func TestDockerNetworksInIPv6(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	forwards6(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
@@ -258,7 +258,7 @@ func TestDockerNetworksInIPv6(t *testing.T) {
 }
 
 func TestLibvirtNetworks(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	d := newLibvirt(t)
@@ -317,7 +317,7 @@ func TestLibvirtNetworks(t *testing.T) {
 }
 
 func TestLibvirtNetworksInIPv6(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	forwards6(t)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -354,7 +354,7 @@ func TestLibvirtNetworksInIPv6(t *testing.T) {
 }
 
 func TestLibvirtPoolsAndVolumes(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	d := newLibvirt(t)
@@ -431,7 +431,7 @@ func TestLibvirtPoolsAndVolumes(t *testing.T) {
 }
 
 func TestSharedVolumeInAPool(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)

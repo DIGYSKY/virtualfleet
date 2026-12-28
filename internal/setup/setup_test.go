@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/doctor"
 )
@@ -100,6 +101,16 @@ func TestListen(t *testing.T) {
 	}
 	if got := Listen(os.DirFS(i.Root)); got != "192.168.1.10:8443" {
 		t.Error(got)
+	}
+	long := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(file, long, long); err != nil {
+		t.Fatal(err)
+	}
+	if err := i.SetListen("192.168.1.10:8443"); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(file); err != nil || !info.ModTime().Equal(long) {
+		t.Errorf("the same address makes another file: %v %v", info, err)
 	}
 }
 

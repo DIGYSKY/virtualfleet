@@ -208,6 +208,7 @@ func first(port uint16) int {
 }
 
 func TestRedirectToHTTPS(t *testing.T) {
+	porttest.HTTPS(t)
 	n := newNode(t)
 	site, plain := n.site(hello), n.web
 	n.create("web")
@@ -526,6 +527,52 @@ func TestAutomaticCertificate(t *testing.T) {
 	n.eventually("the authority refuses", func() bool { return n.entrypoint("front").Certificate.State == CertificateFailed })
 	c = n.entrypoint("front").Certificate
 	if c.Reason != certs.Domain || c.Failure == "" || time.Until(c.NextTry) < 14*time.Minute || !c.NotAfter.IsZero() {
+		t.Errorf("certificate = %+v", c)
+	}
+}
+
+// A certificate of the user goes on serving until the automatic one is there, even if
+// the authority refuses.
+func TestFromAnOwnCertificateToAnAutomaticOne(t *testing.T) {
+	n := newNode(t)
+	n.shutdown()
+	site, port := n.site(hello), freePort(t)
+	n.authority = certstest.New(t, int(port))
+	n.boot()
+	n.create("web")
+	known, unknown := "shop"+certstest.Domain, "shop.example.net" // the authority does not find the second one
+	for name, host := range map[string]string{"known": known, "unknown": unknown} {
+		req := entry(name, "web", port, site)
+		req.Protocol, req.Host, req.Keys = new(traffic.HTTPS), &host, new(selfSigned(t, host))
+		n.open(req)
+	}
+	for _, name := range []string{"unknown", "known"} {
+		if _, err := n.ChangeEntrypoint(t.Context(), EntrypointRequest{Name: name, AutoCertificate: new(true)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n.serial(port, unknown) != "1" {
+		t.Error("the certificate of the user is gone before another one is there")
+	}
+	n.eventually("the authority refuses", func() bool { return n.entrypoint("unknown").Certificate.State == CertificateFailed })
+	if c := n.entrypoint("unknown").Certificate; !c.Auto || c.Reason != certs.Domain || c.NotAfter.IsZero() || time.Until(c.NextTry) < 14*time.Minute {
+		t.Errorf("certificate = %+v", c)
+	}
+	n.eventually("the automatic certificate is there", func() bool { return n.entrypoint("known").Certificate.State == CertificateValid })
+	if got := n.serial(port, known); got == "1" || got == "" {
+		t.Errorf("serial = %q, the one of the user", got)
+	}
+
+	n.shutdown()
+	n.boot()
+	n.eventually("the site is back", func() bool { return n.serial(port, unknown) == "1" })
+	n.eventually("it asks again after a restart", func() bool { return n.entrypoint("unknown").Certificate.State == CertificateFailed })
+
+	own := selfSigned(t, unknown)
+	if _, err := n.ChangeEntrypoint(t.Context(), EntrypointRequest{Name: "unknown", Keys: &own}); err != nil {
+		t.Fatal(err)
+	}
+	if c := n.entrypoint("unknown").Certificate; c.Auto || c.State != CertificateValid || c.Failure != "" {
 		t.Errorf("certificate = %+v", c)
 	}
 }

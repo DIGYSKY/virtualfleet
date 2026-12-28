@@ -90,6 +90,7 @@ func removeApp(ctx context.Context, t *testing.T, c *client.Client, name string)
 
 // An app of the project reaches the one of the catalog by its name, with what it gives.
 func TestLinkToAnInstalledApp(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	c, project := catalogServer(t)
@@ -122,6 +123,7 @@ func TestLinkToAnInstalledApp(t *testing.T) {
 // Every app of the catalog starts and lets someone in. It downloads some gigabytes: only
 // for those that VF_CATALOG names, or all.
 func TestEveryAppOfTheCatalog(t *testing.T) {
+	alone(t)
 	wanted := os.Getenv("VF_CATALOG")
 	if wanted == "" {
 		t.Skip("set VF_CATALOG to all, or to some names")
@@ -249,6 +251,7 @@ func TestEveryAppOfTheCatalog(t *testing.T) {
 // Some apps of the community start and answer. Nobody promises it for all of them: it only
 // tells whether the conversion still makes sense.
 func TestAppsOfTheCommunity(t *testing.T) {
+	alone(t)
 	wanted := os.Getenv("VF_COMMUNITY")
 	if wanted == "" {
 		t.Skip("set VF_COMMUNITY to some names, such as miniflux,linkwarden")

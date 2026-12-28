@@ -21,7 +21,7 @@ func TestPreviewsFromTheCommandLine(t *testing.T) {
 		}
 		return file
 	}
-	a := h.ovh.Account
+	a := h.names.Account
 	h.ok("add dns perso type=ovh keys-file=" + write("keys", a.ApplicationKey+"\n"+a.ApplicationSecret+"\n"+a.ConsumerKey+"\n"))
 	h.ok("add domain example.org dns=perso to=203.0.113.7")
 	f.Repository("dora/front", map[string]string{"Dockerfile": "FROM scratch"})

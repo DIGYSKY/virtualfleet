@@ -68,6 +68,7 @@ func awaitRelease(ctx context.Context, t *testing.T, c *client.Client, app strin
 
 // Two servers could choose the same range for their networks: not in parallel.
 func TestDeployCompose(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	c, _ := serve(t, t.TempDir())

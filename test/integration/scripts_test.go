@@ -15,6 +15,7 @@ import (
 
 // The second script fails the first time that it runs in the VM.
 func TestScriptsOfANewVM(t *testing.T) {
+	together(t, needs{minutes: 1, memory: 1024})
 	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer cancel()
 	c, vfctl := commands(ctx, t)
@@ -31,7 +32,7 @@ func TestScriptsOfANewVM(t *testing.T) {
 	vfctl("add", "script", "first", "file="+write("first", "# vf-input WHO: Who\n# vf-secret TOKEN: Secret\necho \"$(id -un) greets $WHO in $VF_VM with $TOKEN\"\n"))
 	vfctl("add", "script", "second", "file="+write("second", "#!/bin/sh\nif ! [ -e /root/again ]; then touch /root/again; echo not yet; exit 3; fi\necho at last\n"))
 	vfctl("add", "script", "third", "file="+write("third", "[ -e /root/again ] && echo the end\n"))
-	vfctl("add", "vm", name, "image=debian-13", "mem=1G", "disk=10G", "script=first", "script=second", "script=third",
+	vfctl("add", "vm", name, "image=debian-13", "mem=1G", "disk=4G", "script=first", "script=second", "script=third",
 		"value.WHO=dora", "value-file.TOKEN="+write("token", "hunter2-hunter2"))
 
 	statuses := func() string {

@@ -673,12 +673,15 @@ func (e ConsoleMode) Valid() bool {
 
 // Defines values for DnsProvider.
 const (
-	DnsOvh DnsProvider = "ovh"
+	DnsCloudflare DnsProvider = "cloudflare"
+	DnsOvh        DnsProvider = "ovh"
 )
 
 // Valid indicates whether the value is a known member of the DnsProvider enum.
 func (e DnsProvider) Valid() bool {
 	switch e {
+	case DnsCloudflare:
+		return true
 	case DnsOvh:
 		return true
 	default:
@@ -3945,6 +3948,26 @@ type BackupScheduleList struct {
 // its address in TCP.
 type BalancingAlgorithm string
 
+// BuildCache defines model for BuildCache.
+type BuildCache struct {
+	// Own What clearing the builds of VirtualFleet alone would free.
+	Own int64 `json:"own"`
+
+	// Project The one whose VM it is in. Nothing for the node.
+	Project string `json:"project,omitempty"`
+
+	// Size In bytes. What an image holds too does not count.
+	Size int64 `json:"size"`
+}
+
+// BuildCacheList defines model for BuildCacheList.
+type BuildCacheList struct {
+	Items []BuildCache `json:"items"`
+
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
+	Warnings Warnings `json:"warnings,omitempty"`
+}
+
 // BusyPort defines model for BusyPort.
 type BusyPort struct {
 	// Holder The program or the container that has it, if it is known.
@@ -4181,19 +4204,20 @@ type DnsAccess struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	Name      string     `json:"name"`
 
-	// Region The part of OVH that has the account.
-	Region DnsRegion   `json:"region"`
+	// Region The part of OVH that has the account. The other providers have none.
+	Region DnsRegion   `json:"region,omitempty"`
 	Type   DnsProvider `json:"type"`
 }
 
-// DnsAccessChange defines model for DnsAccessChange.
+// DnsAccessChange OVH needs the three keys of an application, and Cloudflare a token.
 type DnsAccessChange struct {
 	ApplicationKey    string `json:"application_key,omitempty"`
 	ApplicationSecret string `json:"application_secret,omitempty"`
 	ConsumerKey       string `json:"consumer_key,omitempty"`
 
-	// Region The part of OVH that has the account.
+	// Region The part of OVH that has the account. The other providers have none.
 	Region DnsRegion   `json:"region,omitempty"`
+	Token  string      `json:"token,omitempty"`
 	Type   DnsProvider `json:"type"`
 }
 
@@ -4211,7 +4235,7 @@ type DnsRecord struct {
 	Value string `json:"value"`
 }
 
-// DnsRegion The part of OVH that has the account.
+// DnsRegion The part of OVH that has the account. The other providers have none.
 type DnsRegion string
 
 // Domain defines model for Domain.
@@ -4263,6 +4287,9 @@ type EngineStatus struct {
 	Available bool   `json:"available"`
 	Engine    Engine `json:"engine"`
 	Error     string `json:"error,omitempty"`
+
+	// Installed False on a node that has no such engine: nothing is wrong, unless it has instances for it.
+	Installed bool   `json:"installed"`
 	Version   string `json:"version,omitempty"`
 }
 
@@ -4439,7 +4466,7 @@ type EntrypointList struct {
 	BusyPorts []BusyPort   `json:"busy_ports"`
 	Items     []Entrypoint `json:"items"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
@@ -5076,7 +5103,7 @@ type InstanceChange struct {
 	// Nested VM only. It can run VMs itself.
 	Nested bool `json:"nested,omitempty"`
 
-	// Network The engine's NAT network when empty.
+	// Network Of a VM, the NAT network of its engine when empty. A new container then goes to the one of its group, or else to `virtualfleet`, which is made for the first one: containers reach each other there by name. An existing container without a network is on the default one of Docker, `bridge`, which has no names.
 	Network string `json:"network,omitempty"`
 
 	// NicModel VM only.
@@ -5443,7 +5470,7 @@ type InstanceCreate struct {
 	// Nested VM only. It can run VMs itself.
 	Nested bool `json:"nested,omitempty"`
 
-	// Network The engine's NAT network when empty.
+	// Network Of a VM, the NAT network of its engine when empty. A new container then goes to the one of its group, or else to `virtualfleet`, which is made for the first one: containers reach each other there by name. An existing container without a network is on the default one of Docker, `bridge`, which has no names.
 	Network string `json:"network,omitempty"`
 
 	// NicModel VM only.
@@ -5756,7 +5783,7 @@ type InstanceDetailHealth string
 type InstanceList struct {
 	Items []Instance `json:"items"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
@@ -5952,7 +5979,7 @@ type InstanceSettings struct {
 	// Nested VM only. It can run VMs itself.
 	Nested bool `json:"nested,omitempty"`
 
-	// Network The engine's NAT network when empty.
+	// Network Of a VM, the NAT network of its engine when empty. A new container then goes to the one of its group, or else to `virtualfleet`, which is made for the first one: containers reach each other there by name. An existing container without a network is on the default one of Docker, `bridge`, which has no names.
 	Network string `json:"network,omitempty"`
 
 	// NicModel VM only.
@@ -6220,7 +6247,7 @@ type Load struct {
 	Storage []StorageLoad `json:"storage"`
 	Time    time.Time     `json:"time"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
@@ -6361,7 +6388,7 @@ type NetworkList struct {
 	FreeRange6 string    `json:"free_range6,omitempty"`
 	Items      []Network `json:"items"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
@@ -7465,7 +7492,7 @@ type StoredImageUpdate string
 type StoredImageList struct {
 	Items []StoredImage `json:"items"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
@@ -7713,11 +7740,11 @@ type VolumeKind string
 type VolumeList struct {
 	Items []Volume `json:"items"`
 
-	// Warnings Engines that did not answer. The list is then incomplete.
+	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
 }
 
-// Warnings Engines that did not answer. The list is then incomplete.
+// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 type Warnings = []string
 
 // Weekday defines model for Weekday.
@@ -7863,6 +7890,18 @@ type DeleteBackupParams struct {
 
 // RestoreBackupParams defines parameters for RestoreBackup.
 type RestoreBackupParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// ClearBuildCacheParams defines parameters for ClearBuildCache.
+type ClearBuildCacheParams struct {
+	// Project The one whose VM to clear, or nothing for the node.
+	Project string `form:"project,omitempty" json:"project,omitempty"`
+
+	// All Also what was built without VirtualFleet, or before it kept track of the cache.
+	All bool `form:"all,omitempty" json:"all,omitempty"`
+
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
@@ -9239,6 +9278,23 @@ type ClientInterface interface {
 	// Corresponds with POST /backups/{id}/restore (the `RestoreBackup` operationId).
 	RestoreBackup(ctx context.Context, id BackupId, params *RestoreBackupParams, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ClearBuildCache Clear the cache of the builds
+	//
+	// Only what the builds of VirtualFleet left, unless `all` is true. The next
+	// builds take longer. The images and the versions online stay. It is refused
+	// while a version is being built.
+	//
+	// Corresponds with DELETE /build-cache (the `ClearBuildCache` operationId).
+	ClearBuildCache(ctx context.Context, params *ClearBuildCacheParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBuildCache Tell the room that the cache of the builds takes
+	//
+	// Docker keeps the result of each step of a build, for the next ones to go
+	// faster. The node comes first, then the VM of each project that has one.
+	//
+	// Corresponds with GET /build-cache (the `ListBuildCache` operationId).
+	ListBuildCache(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCatalog List the apps that can be installed
 	//
 	// They come with VirtualFleet, and so do their new versions.
@@ -9312,7 +9368,8 @@ type ClientInterface interface {
 	// VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
-	// `/domain/zone/example.org/*` are enough, for each domain.
+	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+	// token with Zone Read and DNS Edit on each domain is.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9324,7 +9381,8 @@ type ClientInterface interface {
 	// VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
-	// `/domain/zone/example.org/*` are enough, for each domain.
+	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+	// token with Zone Read and DNS Edit on each domain is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11745,6 +11803,43 @@ func (c *Client) RestoreBackup(ctx context.Context, id BackupId, params *Restore
 	return c.Client.Do(req)
 }
 
+// ClearBuildCache Clear the cache of the builds
+//
+// Only what the builds of VirtualFleet left, unless `all` is true. The next
+// builds take longer. The images and the versions online stay. It is refused
+// while a version is being built.
+//
+// Corresponds with DELETE /build-cache (the `ClearBuildCache` operationId).
+func (c *Client) ClearBuildCache(ctx context.Context, params *ClearBuildCacheParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearBuildCacheRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBuildCache Tell the room that the cache of the builds takes
+//
+// Docker keeps the result of each step of a build, for the next ones to go
+// faster. The node comes first, then the VM of each project that has one.
+//
+// Corresponds with GET /build-cache (the `ListBuildCache` operationId).
+func (c *Client) ListBuildCache(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBuildCacheRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCatalog List the apps that can be installed
 //
 // They come with VirtualFleet, and so do their new versions.
@@ -11898,7 +11993,8 @@ func (c *Client) DeleteDNSAccess(ctx context.Context, name Name, params *DeleteD
 // VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
-// `/domain/zone/example.org/*` are enough, for each domain.
+// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+// token with Zone Read and DNS Edit on each domain is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11920,7 +12016,8 @@ func (c *Client) SetDNSAccessWithBody(ctx context.Context, name Name, contentTyp
 // VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
-// `/domain/zone/example.org/*` are enough, for each domain.
+// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+// token with Zone Read and DNS Edit on each domain is.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17010,6 +17107,99 @@ func NewRestoreBackupRequestWithBody(server string, id BackupId, params *Restore
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClearBuildCacheRequest constructs an http.Request for the ClearBuildCache method
+func NewClearBuildCacheRequest(server string, params *ClearBuildCacheParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/build-cache"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all", params.All, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBuildCacheRequest constructs an http.Request for the ListBuildCache method
+func NewListBuildCacheRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/build-cache"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -23805,6 +23995,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /backups/{id}/restore (the `RestoreBackup` operationId).
 	RestoreBackupWithResponse(ctx context.Context, id BackupId, params *RestoreBackupParams, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error)
 
+	// ClearBuildCacheWithResponse Clear the cache of the builds
+	//
+	// Only what the builds of VirtualFleet left, unless `all` is true. The next
+	// builds take longer. The images and the versions online stay. It is refused
+	// while a version is being built.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /build-cache (the `ClearBuildCache` operationId).
+	ClearBuildCacheWithResponse(ctx context.Context, params *ClearBuildCacheParams, reqEditors ...RequestEditorFn) (*ClearBuildCacheResponse, error)
+
+	// ListBuildCacheWithResponse Tell the room that the cache of the builds takes
+	//
+	// Docker keeps the result of each step of a build, for the next ones to go
+	// faster. The node comes first, then the VM of each project that has one.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /build-cache (the `ListBuildCache` operationId).
+	ListBuildCacheWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBuildCacheResponse, error)
+
 	// ListCatalogWithResponse List the apps that can be installed
 	//
 	// They come with VirtualFleet, and so do their new versions.
@@ -23890,7 +24101,8 @@ type ClientWithResponsesInterface interface {
 	// VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
-	// `/domain/zone/example.org/*` are enough, for each domain.
+	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+	// token with Zone Read and DNS Edit on each domain is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23902,7 +24114,8 @@ type ClientWithResponsesInterface interface {
 	// VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
-	// `/domain/zone/example.org/*` are enough, for each domain.
+	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+	// token with Zone Read and DNS Edit on each domain is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27703,6 +27916,102 @@ func (r RestoreBackupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RestoreBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearBuildCacheResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClearBuildCacheResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ClearBuildCacheResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearBuildCacheResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearBuildCacheResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearBuildCacheResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearBuildCacheResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBuildCacheResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BuildCacheList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBuildCacheResponse) GetJSON200() *BuildCacheList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBuildCacheResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBuildCacheResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBuildCacheResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBuildCacheResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBuildCacheResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34774,6 +35083,39 @@ func (c *ClientWithResponses) RestoreBackupWithResponse(ctx context.Context, id 
 	return ParseRestoreBackupResponse(rsp)
 }
 
+// ClearBuildCacheWithResponse Clear the cache of the builds
+//
+// Only what the builds of VirtualFleet left, unless `all` is true. The next
+// builds take longer. The images and the versions online stay. It is refused
+// while a version is being built.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /build-cache (the `ClearBuildCache` operationId).
+func (c *ClientWithResponses) ClearBuildCacheWithResponse(ctx context.Context, params *ClearBuildCacheParams, reqEditors ...RequestEditorFn) (*ClearBuildCacheResponse, error) {
+	rsp, err := c.ClearBuildCache(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearBuildCacheResponse(rsp)
+}
+
+// ListBuildCacheWithResponse Tell the room that the cache of the builds takes
+//
+// Docker keeps the result of each step of a build, for the next ones to go
+// faster. The node comes first, then the VM of each project that has one.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /build-cache (the `ListBuildCache` operationId).
+func (c *ClientWithResponses) ListBuildCacheWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBuildCacheResponse, error) {
+	rsp, err := c.ListBuildCache(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBuildCacheResponse(rsp)
+}
+
 // ListCatalogWithResponse List the apps that can be installed
 //
 // They come with VirtualFleet, and so do their new versions.
@@ -34907,7 +35249,8 @@ func (c *ClientWithResponses) DeleteDNSAccessWithResponse(ctx context.Context, n
 // VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
-// `/domain/zone/example.org/*` are enough, for each domain.
+// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+// token with Zone Read and DNS Edit on each domain is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34925,7 +35268,8 @@ func (c *ClientWithResponses) SetDNSAccessWithBodyWithResponse(ctx context.Conte
 // VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
-// `/domain/zone/example.org/*` are enough, for each domain.
+// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+// token with Zone Read and DNS Edit on each domain is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39012,6 +39356,75 @@ func ParseRestoreBackupResponse(rsp *http.Response) (*RestoreBackupResponse, err
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClearBuildCacheResponse parses an HTTP response from a ClearBuildCacheWithResponse call
+func ParseClearBuildCacheResponse(rsp *http.Response) (*ClearBuildCacheResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearBuildCacheResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBuildCacheResponse parses an HTTP response from a ListBuildCacheWithResponse call
+func ParseListBuildCacheResponse(rsp *http.Response) (*ListBuildCacheResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBuildCacheResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BuildCacheList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -43506,6 +43919,12 @@ type ServerInterface interface {
 	// RestoreBackup Give the data of a backup back
 	// (POST /backups/{id}/restore)
 	RestoreBackup(w http.ResponseWriter, r *http.Request, id BackupId, params RestoreBackupParams)
+	// ClearBuildCache Clear the cache of the builds
+	// (DELETE /build-cache)
+	ClearBuildCache(w http.ResponseWriter, r *http.Request, params ClearBuildCacheParams)
+	// ListBuildCache Tell the room that the cache of the builds takes
+	// (GET /build-cache)
+	ListBuildCache(w http.ResponseWriter, r *http.Request)
 	// ListCatalog List the apps that can be installed
 	// (GET /catalog)
 	ListCatalog(w http.ResponseWriter, r *http.Request)
@@ -45356,6 +45775,79 @@ func (siw *ServerInterfaceWrapper) RestoreBackup(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreBackup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearBuildCache operation middleware
+func (siw *ServerInterfaceWrapper) ClearBuildCache(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearBuildCacheParams
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "all" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "all", r.URL.Query(), &params.All, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "all"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "all", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearBuildCache(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBuildCache operation middleware
+func (siw *ServerInterfaceWrapper) ListBuildCache(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBuildCache(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49698,6 +50190,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stored-images", wrapper.ListStoredImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stored-images", wrapper.FetchImage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/stored-images/old", wrapper.DeleteOldImages)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/build-cache", wrapper.ClearBuildCache)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/build-cache", wrapper.ListBuildCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/registries", wrapper.ListRegistries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/registries/{name}", wrapper.DeleteRegistry)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/registries/{name}", wrapper.SetRegistry)

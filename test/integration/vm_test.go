@@ -50,7 +50,7 @@ func login(ctx context.Context, t *testing.T, target, password string) (string, 
 // Downloads several gigabytes: run it by hand when the catalog changes, with
 // VF_TEST_IMAGES="rocky" for some of the images, "all", or the address of an image.
 func TestEveryImageStarts(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	query, ok := os.LookupEnv("VF_TEST_IMAGES")
 	if !ok {
 		t.Skip("VF_TEST_IMAGES is not set")
@@ -191,7 +191,7 @@ func keepAddress(ctx context.Context, t *testing.T, d *libvirt.Driver, m instanc
 
 // From the image of the distribution to an SSH login over the NAT network.
 func TestVMLifecycle(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 2, memory: 512})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute) // the first run downloads the image
 	defer cancel()
 	d := newLibvirt(t)
@@ -353,7 +353,7 @@ func TestVMLifecycle(t *testing.T) {
 
 // ADR-0008: the second guard, against a domain that took over the identifier.
 func TestVMWithoutMarkerIsNeverTouched(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx := t.Context()
 	d := newLibvirt(t)
 	name := externalDomain(t)
@@ -377,7 +377,7 @@ func TestVMWithoutMarkerIsNeverTouched(t *testing.T) {
 }
 
 func TestVMValidation(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	d := newLibvirt(t)
 	for _, spec := range []instance.Spec{{Image: "nope"}, {Image: "debian-13", Network: "nope"}} {
 		if err := d.Validate(t.Context(), spec, nil); instance.CodeOf(err) != instance.CodeInvalid {

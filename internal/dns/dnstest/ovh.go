@@ -1,24 +1,16 @@
-// Package dnstest runs an OVH for the tests: an API that checks the signatures
-// and the rights, and a DNS server that gives what was put online.
 package dnstest
 
 import (
-	"context"
 	"crypto/sha1" //nolint:gosec // the signature of OVH
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
-
-	mdns "github.com/miekg/dns"
 
 	"github.com/DIGYSKY/virtualfleet/internal/dns"
 )
@@ -38,53 +30,27 @@ func Rights(domain string) []Right {
 	return out
 }
 
-// Call is a request that OVH received.
-type Call struct{ Method, Path string }
-
 // OVH is a fake one. Its fields must not change while it is asked.
 type OVH struct {
-	URL     string // of the API
-	DNS     string // address of the DNS server
-	Account dns.Account
+	Host
 	// Behind is what its clock has less than that of the machine.
 	Behind time.Duration
 
-	mu      sync.Mutex
 	rights  []Right
-	broken  bool // it refuses to change anything
 	expires string
-	next    int64
-	domains map[string]map[int64]dns.Record
-	online  map[string][]dns.Record // since the last refresh
-	calls   []Call
 }
 
-// New starts an OVH that has these domains, with a key that opens them.
-func New(t testing.TB, domains ...string) *OVH {
+// NewOVH starts an OVH that has these domains, with a key that opens them.
+func NewOVH(t testing.TB, domains ...string) *OVH {
 	t.Helper()
-	o := &OVH{
-		Account: dns.Account{Kind: dns.OVH, Region: "eu", ApplicationKey: "app-key", ApplicationSecret: "app-secret", ConsumerKey: "consumer-key"},
-		next:    1000, domains: map[string]map[int64]dns.Record{}, online: map[string][]dns.Record{},
-	}
+	o := &OVH{}
 	for _, d := range domains {
-		o.domains[d] = map[int64]dns.Record{}
 		o.rights = append(o.rights, Rights(d)...)
-		o.Put(d, dns.Record{Type: dns.NS, Value: "127.0.0.1."})
 	}
-	srv := httptest.NewServer(o)
-	t.Cleanup(srv.Close)
-	o.URL = srv.URL
-	o.DNS = o.names(t)
+	o.start(t, o, dns.Account{
+		Kind: dns.OVH, Region: "eu", ApplicationKey: "app-key", ApplicationSecret: "app-secret", ConsumerKey: "consumer-key",
+	}, "%d", domains)
 	return o
-}
-
-// Provider is what core.Service needs to ask it instead of the real one.
-func (o *OVH) Provider(a dns.Account) dns.Provider { return dns.NewOVH(a, o.URL) }
-
-// Resolver asks its DNS server.
-func (o *OVH) Resolver() dns.Resolver {
-	host, port, _ := net.SplitHostPort(o.DNS)
-	return dns.Resolver{Port: port, Every: 10 * time.Millisecond, NS: Servers(host)}
 }
 
 // SetRights changes what the key may do.
@@ -99,72 +65,6 @@ func (o *OVH) SetExpiration(at string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.expires = at
-}
-
-// Break makes it refuse every change, or work again.
-func (o *OVH) Break(broken bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.broken = broken
-}
-
-// Put adds a record as its owner would do on the site of OVH.
-func (o *OVH) Put(domain string, r dns.Record) string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.next++
-	r.ID = strconv.FormatInt(o.next, 10)
-	o.domains[domain][o.next] = r
-	o.refresh(domain)
-	return r.ID
-}
-
-// Edit changes the value of a record in the same way, or removes it when the
-// value is empty.
-func (o *OVH) Edit(domain, id, value string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	n, _ := strconv.ParseInt(id, 10, 64)
-	r, ok := o.domains[domain][n]
-	if !ok {
-		return
-	}
-	if r.Value = value; value == "" {
-		delete(o.domains[domain], n)
-	} else {
-		o.domains[domain][n] = r
-	}
-	o.refresh(domain)
-}
-
-// Online lists what the Internet sees of a name: "A 192.0.2.1", sorted.
-func (o *OVH) Online(domain, name string) []string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	var out []string
-	for _, r := range o.online[domain] {
-		if r.Name == name && r.Type != dns.NS {
-			out = append(out, string(r.Type)+" "+r.Value)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-// Changes lists the requests that changed something, and forgets them.
-func (o *OVH) Changes() []Call {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	out := slices.DeleteFunc(o.calls, func(c Call) bool { return c.Method == http.MethodGet })
-	o.calls = nil
-	return out
-}
-
-func (o *OVH) refresh(domain string) {
-	o.online[domain] = nil
-	for _, r := range o.domains[domain] {
-		o.online[domain] = append(o.online[domain], r)
-	}
 }
 
 func (o *OVH) allowed(method, path string) bool {
@@ -239,6 +139,11 @@ type line struct {
 	Zone   string   `json:"zone"`
 }
 
+func toLine(domain string, r dns.Record) line {
+	id, _ := strconv.ParseInt(r.ID, 10, 64)
+	return line{id, r.Type, r.Name, r.Value, r.TTL, domain}
+}
+
 func (o *OVH) zone(w http.ResponseWriter, r *http.Request, parts []string, body []byte) {
 	domain := parts[0]
 	records, ok := o.domains[domain]
@@ -258,30 +163,27 @@ func (o *OVH) zone(w http.ResponseWriter, r *http.Request, parts []string, body 
 	}
 	if parts[1] == "record" && len(parts) == 2 {
 		if r.Method == http.MethodPost {
-			o.next++
-			one := dns.Record{ID: strconv.FormatInt(o.next, 10), Name: sent.Name, Type: sent.Type, Value: sent.Target, TTL: sent.TTL}
+			one := dns.Record{Name: sent.Name, Type: sent.Type, Value: sent.Target, TTL: sent.TTL}
 			if one.Type == dns.TXT {
 				one.Value = `"` + one.Value + `"` // it answers with quotes
 			}
-			records[o.next] = one
-			answer(w, line{o.next, one.Type, one.Name, one.Value, one.TTL, domain})
+			answer(w, toLine(domain, o.add(domain, one)))
 			return
 		}
 		ids := []int64{}
 		q := r.URL.Query()
-		for id, one := range records {
+		for _, one := range o.sorted(domain) {
 			// An empty name is no filter.
 			if (q.Get("fieldType") == "" || q.Get("fieldType") == string(one.Type)) && (q.Get("subDomain") == "" || q.Get("subDomain") == one.Name) {
-				ids = append(ids, id)
+				ids = append(ids, toLine(domain, one).ID)
 			}
 		}
-		slices.Sort(ids)
 		answer(w, ids)
 		return
 	}
-	id := int64(0)
+	id := ""
 	if parts[1] == "record" && len(parts) == 3 {
-		id, _ = strconv.ParseInt(parts[2], 10, 64)
+		id = parts[2]
 	}
 	one, ok := records[id]
 	if !ok {
@@ -297,13 +199,8 @@ func (o *OVH) zone(w http.ResponseWriter, r *http.Request, parts []string, body 
 		delete(records, id)
 		answer(w, nil)
 	default:
-		answer(w, line{id, one.Type, one.Name, one.Value, one.TTL, domain})
+		answer(w, toLine(domain, one))
 	}
-}
-
-func answer(w http.ResponseWriter, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(body)
 }
 
 // refuse answers like the servers of December 2026, without an errorCode.
@@ -311,89 +208,4 @@ func refuse(w http.ResponseWriter, status int, message string) {
 	class := map[int]string{http.StatusBadRequest: "Client::BadRequest", http.StatusForbidden: "Client::Forbidden", http.StatusNotFound: "Client::NotFound"}
 	w.WriteHeader(status)
 	answer(w, map[string]string{"class": class[status], "message": message})
-}
-
-// names starts the DNS server.
-func (o *OVH) names(t testing.TB) string {
-	t.Helper()
-	var lc net.ListenConfig
-	var conn net.PacketConn
-	var listener net.Listener // for Pebble
-	for range 20 {            // the port may be free for UDP only
-		var err error
-		if conn, err = lc.ListenPacket(t.Context(), "udp", "127.0.0.1:0"); err != nil {
-			t.Fatal(err)
-		}
-		if listener, err = lc.Listen(t.Context(), "tcp", conn.LocalAddr().String()); err == nil {
-			break
-		}
-		_ = conn.Close()
-	}
-	if listener == nil {
-		t.Fatal("no free port")
-	}
-	for _, server := range []*mdns.Server{{PacketConn: conn}, {Listener: listener}} {
-		server.Handler = mdns.HandlerFunc(o.resolve)
-		go func() { _ = server.ActivateAndServe() }()
-		t.Cleanup(func() { _ = server.Shutdown() })
-	}
-	return conn.LocalAddr().String()
-}
-
-// resolve follows RFC 4592: a star does not speak for a name that has something
-// under it.
-func (o *OVH) resolve(w mdns.ResponseWriter, question *mdns.Msg) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	reply := new(mdns.Msg).SetReply(question)
-	reply.Authoritative = true
-	reply.Rcode = mdns.RcodeNameError
-	for _, q := range question.Question {
-		host := strings.ToLower(strings.TrimSuffix(q.Name, "."))
-		for domain, records := range o.online {
-			name, ok := dns.Split(host, domain)
-			if !ok {
-				continue
-			}
-			var star []dns.Record
-			exists := false
-			for _, r := range records {
-				switch {
-				case r.Name == name:
-					exists = true
-					reply.Answer = append(reply.Answer, resource(q, r)...)
-				case strings.HasSuffix(r.Name, "."+name):
-					exists = true
-				case r.Name == "*":
-					star = append(star, r)
-				}
-			}
-			for _, r := range star {
-				if !exists {
-					reply.Answer = append(reply.Answer, resource(q, r)...)
-				}
-			}
-			if exists || len(star) > 0 {
-				reply.Rcode = mdns.RcodeSuccess
-			}
-		}
-	}
-	_ = w.WriteMsg(reply)
-}
-
-func resource(q mdns.Question, r dns.Record) []mdns.RR {
-	if mdns.TypeToString[q.Qtype] != string(r.Type) {
-		return nil
-	}
-	value := r.Value
-	rr, err := mdns.NewRR(q.Name + " 60 IN " + string(r.Type) + " " + value)
-	if err != nil || rr == nil {
-		return nil
-	}
-	return []mdns.RR{rr}
-}
-
-// Servers says that a domain has only one server.
-func Servers(host string) func(context.Context, string) ([]*net.NS, error) {
-	return func(context.Context, string) ([]*net.NS, error) { return []*net.NS{{Host: host}}, nil }
 }

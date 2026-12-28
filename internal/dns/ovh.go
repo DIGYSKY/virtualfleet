@@ -1,7 +1,7 @@
 package dns
 
 import (
-	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha1" //nolint:gosec // the signature that the API of OVH wants
 	"encoding/hex"
@@ -19,11 +19,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
-const (
-	timeout    = 30 * time.Second
-	maxAnswer  = 4 << 20   // bytes
-	clockEvery = time.Hour // between two looks at the clock of OVH
-)
+const clockEvery = time.Hour // between two looks at the clock of OVH
 
 // ovhHosts are where the regions of OVH answer.
 var ovhHosts = map[string]string{"eu": "api.eu.ovhcloud.com", "ca": "api.ca.ovhcloud.com"}
@@ -31,8 +27,23 @@ var ovhHosts = map[string]string{"eu": "api.eu.ovhcloud.com", "ca": "api.ca.ovhc
 // ovhNeeds are the methods that VirtualFleet uses on the records of a domain.
 var ovhNeeds = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete}
 
-// TokenURL is the page of OVH that creates keys that only open these domains.
-func TokenURL(region string, domains ...string) string {
+var ovhDriver = driver{
+	name: "OVH",
+	keys: []key{
+		{"application key", func(a *Account) *string { return &a.ApplicationKey }},
+		{"application secret", func(a *Account) *string { return &a.ApplicationSecret }},
+		{"consumer key", func(a *Account) *string { return &a.ConsumerKey }},
+	},
+	regions: []string{"eu", "ca"},
+	page:    ovhPage,
+	scoped:  true,
+	open: func(a Account, server string) Provider {
+		return &ovh{caller: newCaller("OVH", cmp.Or(server, "https://"+ovhHosts[a.Region])+"/1.0", explainOVH), account: a}
+	},
+}
+
+// ovhPage creates keys that only open these domains.
+func ovhPage(region string, domains ...string) string {
 	host := "https://www.ovh.com"
 	if region == "ca" {
 		host = "https://ca.ovh.com"
@@ -47,43 +58,12 @@ func TokenURL(region string, domains ...string) string {
 }
 
 type ovh struct {
+	caller
 	account Account
-	server  string
-	http    *http.Client
 
 	mu     sync.Mutex
 	behind time.Duration // what the clock of OVH has more than ours
 	looked time.Time
-}
-
-// NewOVH talks to another server than the one of OVH, for the tests.
-func NewOVH(a Account, server string) Provider { return newOVH(a, server) }
-
-func newOVH(a Account, server string) *ovh {
-	return &ovh{account: a, server: server, http: &http.Client{
-		Timeout: timeout,
-		// The keys must not follow to another server.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("OVH redirects to another address") },
-	}}
-}
-
-// refusal is an answer of OVH that is not the one expected.
-type refusal struct {
-	status int
-	rights bool // the key works, but not for this request
-	late   bool // the request seems too old
-	err    error
-}
-
-func (r *refusal) Error() string { return r.err.Error() }
-func (r *refusal) Unwrap() error { return r.err }
-
-func statusOf(err error) int {
-	var r *refusal
-	if errors.As(err, &r) {
-		return r.status
-	}
-	return 0
 }
 
 // notGranted says that the key works, but not for this request.
@@ -137,44 +117,7 @@ func (o *ovh) clock(ctx context.Context) (time.Time, error) {
 	return time.Now().Add(o.behind), nil
 }
 
-func (o *ovh) send(ctx context.Context, method, path string, data []byte, into any, sign func(*http.Request)) error {
-	req, err := http.NewRequestWithContext(ctx, method, o.server+"/1.0"+path, bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "virtualfleet")
-	req.Header.Set("Accept", "application/json")
-	if data != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	sign(req)
-	resp, err := o.http.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		var failed *url.Error // it repeats the address
-		if errors.As(err, &failed) {
-			err = failed.Err
-		}
-		return instance.Errorf(instance.CodeUnavailable, "cannot reach OVH: %s", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	answer := io.LimitReader(resp.Body, maxAnswer)
-	if resp.StatusCode/100 != 2 {
-		return explain(resp, answer)
-	}
-	if into == nil {
-		_, _ = io.Copy(io.Discard, answer) // to use the connection again
-		return nil
-	}
-	if err := json.NewDecoder(answer).Decode(into); err != nil {
-		return instance.Errorf(instance.CodeUnavailable, "OVH gives an answer that VirtualFleet does not understand")
-	}
-	return nil
-}
-
-func explain(resp *http.Response, answer io.Reader) error {
+func explainOVH(resp *http.Response, answer io.Reader) error {
 	// The oldest servers also give a code, but the newest ones only a text.
 	var said struct {
 		Message string `json:"message"`
@@ -183,10 +126,7 @@ func explain(resp *http.Response, answer io.Reader) error {
 		} `json:"details"`
 	}
 	_ = json.NewDecoder(answer).Decode(&said) // the status is enough
-	message := strings.Join(strings.Fields(said.Message), " ")
-	if len(message) > 300 {
-		message = message[:300]
-	}
+	message := quoted(said.Message)
 	about := func(text string) bool { return strings.Contains(strings.ToLower(message), text) }
 	out := &refusal{status: resp.StatusCode}
 	denied := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden
@@ -203,14 +143,8 @@ func explain(resp *http.Response, answer io.Reader) error {
 		out.err = instance.Errorf(instance.CodeUnavailable, "OVH finds that the request took too long: try again")
 	case denied:
 		out.err = invalid("OVH refuses this key: it may have expired, or been revoked")
-	case resp.StatusCode == http.StatusTooManyRequests:
-		out.err = instance.Errorf(instance.CodeUnavailable, "OVH received too many requests with this key: it will answer again later")
-	case resp.StatusCode == http.StatusNotFound:
-		out.err = instance.Errorf(instance.CodeNotFound, "OVH does not know that: %s", message)
-	case resp.StatusCode/100 == 4:
-		out.err = invalid("OVH refuses: %s", message)
 	default:
-		out.err = instance.Errorf(instance.CodeUnavailable, "OVH answers %s", resp.Status)
+		out.err = refused("OVH", resp, message)
 	}
 	return out
 }

@@ -48,7 +48,7 @@ type host struct {
 	t      *testing.T
 	ctrs   *drivertest.Fake
 	vms    *drivertest.Fake
-	ovh    *dnstest.OVH
+	names  *dnstest.Host
 	inner  *drivertest.Fake // the Docker inside every VM
 	socket string
 	config string // to reach it over HTTPS
@@ -101,6 +101,12 @@ func (r roomy) Holding(path string) (machine.Filesystem, error) {
 
 func newHost(t *testing.T) *host {
 	t.Helper()
+	return newHostWith(t, &dnstest.NewOVH(t, "example.org").Host)
+}
+
+// newHostWith uses this DNS provider.
+func newHostWith(t *testing.T, names *dnstest.Host) *host {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "virtualfleet") // short enough for a socket on macOS
 	if err != nil {
 		t.Fatal(err)
@@ -129,8 +135,8 @@ func newHost(t *testing.T) *host {
 	}
 	local.Builds = filepath.Join(dir, "builds")
 	service := core.New(state, history, local, certs.Authority{}, "test", log)
-	h.ovh = dnstest.New(t, "example.org")
-	service.UseDNS(h.ovh.Provider, h.ovh.Resolver())
+	h.names = names
+	service.UseDNS(names.Provider, names.Resolver())
 	service.ReleaseLogs, service.StateDir = filepath.Join(dir, "releases"), dir
 	if service.BackupKey, err = credentials.BackupKey(dir, false); err != nil {
 		t.Fatal(err)
@@ -154,7 +160,14 @@ func newHost(t *testing.T) *host {
 	done := make(chan struct{}, 2)
 	go func() { service.Run(ctx); done <- struct{}{} }()
 	go func() { _ = daemon.Run(ctx); done <- struct{}{} }()
-	t.Cleanup(func() { cancel(); <-done; <-done; _ = state.Close(); _ = history.Close() })
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		<-done
+		local.Close(context.Background()) // the next test, or another package, may want the port 443
+		_ = state.Close()
+		_ = history.Close()
+	})
 	select {
 	case a := <-listening:
 		h.config = filepath.Join(dir, "config.toml")
@@ -421,6 +434,7 @@ func TestDryRunAndNoWait(t *testing.T) {
 	if calls := h.ctrs.Calls(); len(calls) != 0 {
 		t.Errorf("a dry run reached the engine: %v", calls)
 	}
+	h.ok("add ctr first image=x") // it makes the network of both
 	release := h.ctrs.Block()
 	if out := h.ok("add ctr web image=x --no-wait"); !strings.Contains(out, "create of web requested, operation ") {
 		t.Errorf("no wait = %s", out)
@@ -592,7 +606,7 @@ func TestRemoteServer(t *testing.T) {
 		says    string
 	}{
 		"bad token":         {strings.Replace(string(good), "secret", "guess", 1), 0o600, ExitForbidden, "token"},
-		"other certificate": {string(good[:len(good)-4]) + "00\"\n", 0o600, ExitError, "fingerprint"},
+		"other certificate": {string(good[:len(good)-66]) + strings.Repeat("0", 64) + "\"\n", 0o600, ExitError, "fingerprint"},
 		"readable by all":   {string(good), 0o644, ExitError, "chmod 600"},
 		"typo":              {string(good) + "tokn = \"x\"\n", 0o600, ExitError, "tokn"},
 		"empty":             {"", 0o600, ExitError, "must set server and token"},

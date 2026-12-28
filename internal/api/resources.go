@@ -248,6 +248,28 @@ func (h *handler) DeleteOldImages(w http.ResponseWriter, r *http.Request, p apiv
 	h.answerGone(w, h.service.DeleteOldImages(r.Context()))
 }
 
+func (h *handler) ListBuildCache(w http.ResponseWriter, r *http.Request) {
+	items, warnings, err := h.service.BuildCaches(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiv1.BuildCacheList{Warnings: warnings, Items: mapSlice(items, func(c core.BuildCache) apiv1.BuildCache {
+		return apiv1.BuildCache{Project: c.Project, Size: c.Size, Own: c.Own}
+	})})
+}
+
+func (h *handler) ClearBuildCache(w http.ResponseWriter, r *http.Request, p apiv1.ClearBuildCacheParams) {
+	note(w).entry.Target = p.Project
+	req := core.CacheRequest{Project: p.Project, All: p.All}
+	if p.DryRun {
+		plan, err := h.service.PlanClearBuildCache(r.Context(), req)
+		h.answerPlan(w, plan, err)
+		return
+	}
+	h.answerGone(w, h.service.ClearBuildCache(r.Context(), req))
+}
+
 func toRegistry(r core.Registry) apiv1.Registry {
 	return apiv1.Registry{Host: r.Host, Username: r.Username, ChangedAt: r.ChangedAt}
 }

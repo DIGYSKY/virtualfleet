@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/DIGYSKY/virtualfleet/internal/dns"
+	"github.com/DIGYSKY/virtualfleet/internal/dns/dnstest"
 )
 
 func TestDomainsFromTheCommandLine(t *testing.T) {
@@ -17,18 +18,25 @@ func TestDomainsFromTheCommandLine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	a := h.ovh.Account
+	a := h.names.Account
 	if _, out, _ := run(t, "", "dns-keys", "example.org"); !strings.Contains(out, "ovh.com") || !strings.Contains(out, "PUT=/domain/zone/example.org/*") {
 		t.Errorf("page = %s", out)
 	}
 	if code, _, stderr := run(t, "", "dns-keys", "example.org", "--region=mars"); code != ExitUsage || !strings.Contains(stderr, "eu or ca") {
 		t.Errorf("region: exit %d %s", code, stderr)
 	}
+	if _, out, stderr := run(t, "", "dns-keys", "example.org", "--type=cloudflare"); !strings.Contains(out, "dash.cloudflare.com") || !strings.Contains(stderr, "example.org") {
+		t.Errorf("page = %s %s", out, stderr)
+	}
+	if code, _, stderr := run(t, "", "dns-keys", "example.org", "--type=other"); code != ExitUsage || !strings.Contains(stderr, "ovh or cloudflare") {
+		t.Errorf("provider: exit %d %s", code, stderr)
+	}
 	write("one two")
 	for line, want := range map[string]string{
 		"add dns perso type=ovh":                         "keys-file=",
-		"add dns perso type=other":                       "use ovh",
-		"add dns perso type=ovh keys-file=" + keys:       "three lines",
+		"add dns perso type=other":                       "use ovh or cloudflare",
+		"add dns perso type=ovh keys-file=" + keys:       "the consumer key, one per line",
+		"add dns cf type=cloudflare keys-file=" + keys:   "must hold the token",
 		"add domain example.org":                         "dns= is required",
 		"add domain example.org dns=perso --dry-run":     "no plan",
 		"add entrypoint x target=y host=a.b dns=perhaps": "on or off",
@@ -69,10 +77,10 @@ func TestDomainsFromTheCommandLine(t *testing.T) {
 		t.Errorf("set what is not there: exit %d %s", code, stderr)
 	}
 	h.ok("set subdomain blog.example.org to=domain")
-	if got := h.ovh.Online("example.org", "blog"); len(got) != 1 || got[0] != "A 203.0.113.7" {
+	if got := h.names.Online("example.org", "blog"); len(got) != 1 || got[0] != "A 203.0.113.7" {
 		t.Errorf("online = %v", got)
 	}
-	h.ovh.Put("example.org", dns.Record{Name: "mail", Type: dns.A, Value: "192.0.2.25"})
+	h.names.Put("example.org", dns.Record{Name: "mail", Type: dns.A, Value: "192.0.2.25"})
 	if code, _, stderr := h.run("", "add subdomain mail.example.org"); code == ExitOK || !strings.Contains(stderr, "192.0.2.25") {
 		t.Errorf("a foreign one: exit %d %s", code, stderr)
 	}
@@ -95,7 +103,29 @@ func TestDomainsFromTheCommandLine(t *testing.T) {
 	h.ok("add subdomain blog.example.org")
 	h.ok("delete domain example.org --forget --yes")
 	h.ok("delete dns perso --yes")
-	if got := h.ovh.Online("example.org", "blog"); len(got) != 1 {
+	if got := h.names.Online("example.org", "blog"); len(got) != 1 {
 		t.Errorf("a forgotten one must stay: %v", got)
+	}
+}
+
+func TestCloudflareFromTheCommandLine(t *testing.T) {
+	names := dnstest.NewCloudflare(t, "example.org")
+	h := newHostWith(t, &names.Host)
+	token := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(token, []byte(names.Account.Token+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.ok("add dns cf type=cloudflare keys-file=" + token)
+	if out := h.ok("list dns"); !strings.Contains(out, "cloudflare") || strings.Contains(out, names.Account.Token) {
+		t.Errorf("list dns = %s", out)
+	}
+	h.ok("add domain example.org dns=cf to=203.0.113.7")
+	h.ok("add subdomain blog.example.org")
+	if got := names.Online("example.org", "blog"); len(got) != 1 || got[0] != "A 203.0.113.7" {
+		t.Errorf("online = %v", got)
+	}
+	h.ok("delete subdomain blog.example.org --yes")
+	if got := names.Online("example.org", "blog"); len(got) != 0 {
+		t.Errorf("online = %v", got)
 	}
 }

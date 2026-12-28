@@ -64,6 +64,8 @@ type Adoption struct {
 type Driver interface {
 	Engine() instance.Engine
 	Kind() instance.Kind
+	// Installed says whether the engine is there, even when it does not answer.
+	Installed() bool
 	Status(ctx context.Context) instance.EngineStatus
 
 	List(ctx context.Context) ([]instance.Observed, error)
@@ -169,6 +171,11 @@ type Builder interface {
 	// DeleteCache deletes what builds left, but not what others used since. It gives
 	// what is in use, to delete later.
 	DeleteCache(ctx context.Context, steps []instance.CacheStep) (busy []string, err error)
+	// CacheUse measures what all the builds left, and what DeleteCache would free.
+	CacheUse(ctx context.Context, steps []instance.CacheStep) (instance.CacheUse, error)
+	// ClearCache deletes what all the builds left, whoever made them, but not what is
+	// in use.
+	ClearCache(ctx context.Context) error
 	// Download gets an image if the node does not have it, or anyway when it is
 	// always.
 	Download(ctx context.Context, image string, always bool) error

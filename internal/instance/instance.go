@@ -258,6 +258,7 @@ type Image struct {
 type EngineStatus struct {
 	Engine    Engine `json:"engine"`
 	Available bool   `json:"available"`
+	Installed bool   `json:"installed"` // or it answers from elsewhere
 	Version   string `json:"version,omitempty"`
 	Error     string `json:"error,omitempty"`
 }

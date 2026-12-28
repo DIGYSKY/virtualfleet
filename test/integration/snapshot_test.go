@@ -13,7 +13,7 @@ import (
 )
 
 func TestSnapshotsOfAVM(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 5, memory: 1024})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)
@@ -124,7 +124,7 @@ func (s *saver) merges(snapshot string) bool {
 // Several snapshots share files. libvirt must not delete those that another one needs,
 // which the start of the VM would show.
 func TestSnapshotsOnBranches(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 4, memory: 512})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)

@@ -36,7 +36,7 @@ func differing(t *testing.T, list []instance.Observed, err error, name string, s
 }
 
 func TestDockerSettingsChangedByHand(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -102,7 +102,7 @@ func TestDockerSettingsChangedByHand(t *testing.T) {
 }
 
 func TestDockerChangesAndCopies(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	d := newDocker(t)
@@ -271,7 +271,7 @@ func (r remote) run(ctx context.Context, name, command string) string {
 }
 
 func TestVMChangesAndCopies(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 4, memory: 1024})
 	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer cancel()
 	d := newLibvirt(t)

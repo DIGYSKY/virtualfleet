@@ -1060,6 +1060,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/build-cache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell the room that the cache of the builds takes
+         * @description Docker keeps the result of each step of a build, for the next ones to go
+         *     faster. The node comes first, then the VM of each project that has one.
+         */
+        get: operations["listBuildCache"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear the cache of the builds
+         * @description Only what the builds of VirtualFleet left, unless `all` is true. The next
+         *     builds take longer. The images and the versions online stay. It is refused
+         *     while a version is being built.
+         */
+        delete: operations["clearBuildCache"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registries": {
         parameters: {
             query?: never;
@@ -2093,7 +2120,8 @@ export interface paths {
          * @description VirtualFleet tries the keys first, and keeps nothing if that fails. They replace
          *     those of the access that has this name, and must then open the domains that
          *     it already manages. At OVH, GET, POST, PUT and DELETE on
-         *     `/domain/zone/example.org/*` are enough, for each domain.
+         *     `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
+         *     token with Zone Read and DNS Edit on each domain is.
          */
         put: operations["setDNSAccess"];
         post?: never;
@@ -3012,6 +3040,8 @@ export interface components {
         EngineStatus: {
             engine: components["schemas"]["Engine"];
             available: boolean;
+            /** @description False on a node that has no such engine: nothing is wrong, unless it has instances for it. */
+            installed: boolean;
             version?: string;
             error?: string;
         };
@@ -3071,7 +3101,7 @@ export interface components {
             items: components["schemas"]["Instance"][];
             warnings?: components["schemas"]["Warnings"];
         };
-        /** @description Engines that did not answer. The list is then incomplete. */
+        /** @description Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it. */
         Warnings: string[];
         /**
          * @description `screen` is what a VM displays, `serial` the text console of a VM and
@@ -3509,7 +3539,7 @@ export interface components {
             memory?: number;
             /** @description The cores it may use, such as 2-3 or 0,2. */
             cpuset?: string;
-            /** @description The engine's NAT network when empty. */
+            /** @description Of a VM, the NAT network of its engine when empty. A new container then goes to the one of its group, or else to `virtualfleet`, which is made for the first one: containers reach each other there by name. An existing container without a network is on the default one of Docker, `bridge`, which has no names. */
             network?: string;
             /** @description A fixed address. With its mask for a VM, such as 192.168.150.20/24: it is only read on the first boot. */
             ip?: string;
@@ -4448,6 +4478,24 @@ export interface components {
             items: components["schemas"]["StoredImage"][];
             warnings?: components["schemas"]["Warnings"];
         };
+        BuildCache: {
+            /** @description The one whose VM it is in. Nothing for the node. */
+            project?: string;
+            /**
+             * Format: int64
+             * @description In bytes. What an image holds too does not count.
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description What clearing the builds of VirtualFleet alone would free.
+             */
+            own: number;
+        };
+        BuildCacheList: {
+            items: components["schemas"]["BuildCache"][];
+            warnings?: components["schemas"]["Warnings"];
+        };
         Registry: {
             host: string;
             username: string;
@@ -4723,9 +4771,9 @@ export interface components {
             items: components["schemas"]["ScriptRun"][];
         };
         /** @enum {string} */
-        DnsProvider: "ovh";
+        DnsProvider: "ovh" | "cloudflare";
         /**
-         * @description The part of OVH that has the account.
+         * @description The part of OVH that has the account. The other providers have none.
          * @enum {string}
          */
         DnsRegion: "eu" | "ca";
@@ -4733,7 +4781,7 @@ export interface components {
         DnsAccess: {
             name: string;
             type: components["schemas"]["DnsProvider"];
-            region: components["schemas"]["DnsRegion"];
+            region?: components["schemas"]["DnsRegion"];
             /**
              * Format: date-time
              * @description Of its keys, when it is known.
@@ -4747,12 +4795,14 @@ export interface components {
         DnsAccessList: {
             items: components["schemas"]["DnsAccess"][];
         };
+        /** @description OVH needs the three keys of an application, and Cloudflare a token. */
         DnsAccessChange: {
             type: components["schemas"]["DnsProvider"];
             region?: components["schemas"]["DnsRegion"];
-            application_key: string;
-            application_secret: string;
-            consumer_key: string;
+            application_key?: string;
+            application_secret?: string;
+            consumer_key?: string;
+            token?: string;
         };
         OpenedDomainList: {
             items: string[];
@@ -7851,6 +7901,54 @@ export interface operations {
         responses: {
             200: components["responses"]["Plan"];
             /** @description They are gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBuildCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cache of each engine that builds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildCacheList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    clearBuildCache: {
+        parameters: {
+            query?: {
+                /** @description The one whose VM to clear, or nothing for the node. */
+                project?: string;
+                /** @description Also what was built without VirtualFleet, or before it kept track of the cache. */
+                all?: boolean;
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Plan"];
+            /** @description It is gone */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -197,7 +197,7 @@ func newAddCommand() *cobra.Command {
 		Use: "add vm|ctr NAME image=IMAGE [KEY=VALUE...] [-- COMMAND...]\n  vfctl add entrypoint NAME target=CONTAINER[:PORT] [KEY=VALUE...]\n" +
 			"  vfctl add network NAME for=vm|ctr [KEY=VALUE...]\n  vfctl add pool NAME path=DIRECTORY\n  vfctl add volume NAME [pool=POOL]\n  vfctl add image NAME for=vm|ctr\n  vfctl add registry ADDRESS user=NAME password-file=FILE\n" +
 			"  vfctl add group NAME [KEY=VALUE...]\n  vfctl add secret GROUP/NAME file=FILE|generate=LENGTH [desc=TEXT]\n  vfctl add project NAME\n  vfctl add forge NAME type=TYPE token-file=FILE\n  vfctl add app NAME project=PROJECT repo=ADDRESS [KEY=VALUE...]\n" +
-			"  vfctl add script NAME file=FILE [about=TEXT]\n  vfctl add dns NAME type=ovh keys-file=FILE\n  vfctl add domain DOMAIN dns=NAME [to=ADDRESSES]\n  vfctl add subdomain SUBDOMAIN [to=ADDRESSES]\n" +
+			"  vfctl add script NAME file=FILE [about=TEXT]\n  vfctl add dns NAME type=PROVIDER keys-file=FILE\n  vfctl add domain DOMAIN dns=NAME [to=ADDRESSES]\n  vfctl add subdomain SUBDOMAIN [to=ADDRESSES]\n" +
 			"  vfctl add account NAME [role=ROLE]\n  vfctl add token NAME [role=ROLE] [expires=90d]\n" +
 			"  vfctl add destination NAME path=DIRECTORY\n  vfctl add schedule NAME for=all|NAMES [KEY=VALUE...]\n  vfctl add channel NAME type=TYPE [KEY=VALUE...]",
 		Short: "Create an instance and start it, an entrypoint, a network, a storage pool, an account...",

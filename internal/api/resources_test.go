@@ -92,6 +92,19 @@ func (f *fakeService) DeleteOldImages(context.Context) error {
 	return err
 }
 
+func (f *fakeService) BuildCaches(context.Context) ([]core.BuildCache, []string, error) {
+	return []core.BuildCache{{CacheUse: instance.CacheUse{Size: 3, Own: 1}}, {Project: "shop"}}, nil, f.err
+}
+
+func (f *fakeService) PlanClearBuildCache(_ context.Context, req core.CacheRequest) (core.Plan, error) {
+	return f.keep("plan clear build cache", req)
+}
+
+func (f *fakeService) ClearBuildCache(_ context.Context, req core.CacheRequest) error {
+	_, err := f.keep("clear build cache", req)
+	return err
+}
+
 func (f *fakeService) FetchImage(_ context.Context, req core.ImageRequest) error {
 	_, err := f.keep("fetch image", req)
 	return err
@@ -173,8 +186,8 @@ func TestResources(t *testing.T) {
 		asked, answer        string
 	}{
 		{"GET", "/networks", "", 200, "", `"members":[]`},
-		{"POST", "/networks", `{"name":"labo","type":"vm","kind":"nat","range":"10.84.1.0/24","range6":"fd00:1::/64"}`, 201, "create network {labo vm {nat 10.84.1.0/24 fd00:1::/64  false  }  }", `"name":"labo"`},
-		{"POST", "/networks?dry_run=true", `{"name":"labo","type":"ctr","kind":"bridge","interface":"eth0"}`, 200, "plan network {labo ctr {bridge   eth0 false  }  }", "actions"},
+		{"POST", "/networks", `{"name":"labo","type":"vm","kind":"nat","range":"10.84.1.0/24","range6":"fd00:1::/64"}`, 201, "create network {labo vm {nat 10.84.1.0/24 fd00:1::/64  false  }   0}", `"name":"labo"`},
+		{"POST", "/networks?dry_run=true", `{"name":"labo","type":"ctr","kind":"bridge","interface":"eth0"}`, 200, "plan network {labo ctr {bridge   eth0 false  }   0}", "actions"},
 		{"POST", "/networks", `{"name":"labo","gateway":"10.0.0.1"}`, 400, "", "gateway"},
 		{"DELETE", "/networks/labo?type=vm", "", 204, "delete network labo vm", ""},
 		{"DELETE", "/networks/labo?type=pod", "", 400, "", "pod"},
@@ -194,6 +207,9 @@ func TestResources(t *testing.T) {
 		{"DELETE", "/stored-images?type=ctr", "", 400, "", "id"},
 		{"DELETE", "/stored-images/old", "", 204, "delete old images", ""},
 		{"DELETE", "/stored-images/old?dry_run=true", "", 200, "plan delete old images", "actions"},
+		{"GET", "/build-cache", "", 200, "", `{"items":[{"own":1,"size":3},{"own":0,"project":"shop","size":0}]}`},
+		{"DELETE", "/build-cache", "", 204, "clear build cache { false}", ""},
+		{"DELETE", "/build-cache?project=shop&all=true&dry_run=true", "", 200, "plan clear build cache {shop true}", "actions"},
 		{"GET", "/registries", "", 200, "", `"username":"camille"`},
 		{"PUT", "/registries/git.lan:5000", `{"username":"camille","password":"hunter2"}`, 200, "set registry {git.lan:5000 camille hunter2}", `"host":"git.lan:5000"`},
 		{"DELETE", "/registries/ghcr.io?dry_run=true", "", 200, "plan delete registry ghcr.io", "actions"},

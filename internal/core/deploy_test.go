@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/access"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/drivertest"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/source/sourcetest"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
@@ -334,6 +335,74 @@ func TestDeletedAppLeavesNoCache(t *testing.T) {
 	n.eventually("the end of its cache", func() bool { return slices.Equal(n.ctrs.Cache(), []string{"base", "localhost/virtualfleet/web:1"}) })
 	n.wait(n.DeleteApp(t.Context(), "web", false))
 	n.eventually("the end of all the cache", func() bool { return len(n.ctrs.Cache()) == 0 })
+}
+
+func TestClearBuildCache(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	n.shop(f, AppRequest{})
+	n.settled("web", 1)
+	n.ctrs.BuildElsewhere("theirs")
+	use := func() instance.CacheUse {
+		t.Helper()
+		list, warnings, err := n.BuildCaches(t.Context())
+		if err != nil || len(warnings) > 0 || len(list) != 1 || list[0].Project != "" {
+			t.Fatalf("cache = %+v %v %v", list, warnings, err)
+		}
+		return list[0].CacheUse
+	}
+	const step = drivertest.StepSize
+	if got := use(); got != (instance.CacheUse{Size: 3 * step, Own: 2 * step}) {
+		t.Errorf("use = %+v", got)
+	}
+	plan := func(req CacheRequest) string {
+		t.Helper()
+		p, err := n.PlanClearBuildCache(t.Context(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(p.Actions, "; ")
+	}
+	if got := plan(CacheRequest{}); !strings.Contains(got, "builds of VirtualFleet left on the node") || !strings.Contains(got, "free 2M") {
+		t.Errorf("plan = %s", got)
+	}
+	if got := plan(CacheRequest{All: true}); !strings.Contains(got, "whole") || !strings.Contains(got, "free 3M") {
+		t.Errorf("plan of all = %s", got)
+	}
+	if len(n.ctrs.Cache()) != 3 {
+		t.Error("a plan changed the cache")
+	}
+	if err := n.ClearBuildCache(t.Context(), CacheRequest{}); err != nil || !slices.Equal(n.ctrs.Cache(), []string{"theirs"}) {
+		t.Errorf("cache = %v %v", n.ctrs.Cache(), err)
+	}
+	if got := plan(CacheRequest{}); !strings.HasPrefix(got, "nothing") {
+		t.Errorf("plan of nothing = %s", got)
+	}
+	if err := n.ClearBuildCache(t.Context(), CacheRequest{All: true}); err != nil || use().Size != 0 {
+		t.Errorf("cache = %v %v", n.ctrs.Cache(), err)
+	}
+	for project, want := range map[string]instance.Code{"shop": instance.CodeInvalid, "none": instance.CodeNotFound} {
+		if err := n.ClearBuildCache(t.Context(), CacheRequest{Project: project}); instance.CodeOf(err) != want {
+			t.Errorf("%s: %v", project, err)
+		}
+	}
+
+	building, end := make(chan struct{}), make(chan struct{})
+	n.ctrs.OnBuild(func(instance.Build, func(string)) error { close(building); <-end; return nil })
+	if _, err := n.Deploy(t.Context(), "web", "", false); err != nil {
+		t.Fatal(err)
+	}
+	<-building
+	err := n.ClearBuildCache(t.Context(), CacheRequest{All: true})
+	close(end)
+	if instance.CodeOf(err) != instance.CodeBusy {
+		t.Errorf("during a build: %v", err)
+	}
+	n.settled("web", 2)
+
+	n.ctrs.SetDown(errors.New("docker is down"))
+	if list, warnings, err := n.BuildCaches(t.Context()); err != nil || len(list) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "the node") {
+		t.Errorf("down: %v %v %v", list, warnings, err)
+	}
 }
 
 func TestRefusedApps(t *testing.T) {

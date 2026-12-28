@@ -62,7 +62,7 @@ func privateRegistry(t *testing.T, username, password string) (host, image strin
 }
 
 func TestDockerPrivateRegistry(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	d := newDocker(t)

@@ -19,6 +19,8 @@ sudo vfctl delete image --old                        # les anciennes versions qu
 
 Un pont ne change rien au réseau du nœud ; en contrepartie, le nœud et ces instances ne se joignent pas, sauf sur un pont Linux déjà en place (`iface=br0`, pour des VM). Pour des conteneurs, `range=` est obligatoire et doit rester hors de la plage du DHCP. Dans un réseau de VM, le dernier quart de la plage est pour les adresses fixes. VirtualFleet ne supprime que ce qu'il a créé et qui ne sert plus ([ADR-0021](../adr/0021-reseaux-et-stockage.md)).
 
+Sans `network=`, un nouveau conteneur va sur le réseau `virtualfleet`, créé avec le premier d'entre eux, ou sur celui de son groupe. Les conteneurs s'y joignent par leur nom, comme sur tout réseau créé par VirtualFleet : `api` joint `db:5432`. Ceux d'avant, et ceux créés avec `network=bridge`, sont sur le réseau par défaut de Docker, qui ne résout aucun nom. Pour en déplacer un : `vfctl set ctr api network=virtualfleet` ([ADR-0049](../adr/0049-reseau-commun.md)).
+
 Un volume créé avec `vfctl add volume` n'appartient à aucune instance : plusieurs conteneurs peuvent l'utiliser, et il reste après eux. Avec `pool=`, ses fichiers sont dans le dossier du pool, sous `virtualfleet-volumes/`. Le supprimer laisse ces fichiers en place, et le créer de nouveau les retrouve. Sans `pool=`, Docker le range chez lui, et le supprimer efface ce qu'il contient ([ADR-0038](../adr/0038-volumes-dans-un-pool.md)).
 
 Une image privée est téléchargée avec le compte de son registre, reconnu à l'adresse qui commence son nom (`docker.io` pour Docker Hub). Le compte est vérifié, puis chiffré avec `secret.key` ; un jeton limité à la lecture suffit ([ADR-0024](../adr/0024-comptes-de-registre.md)).
@@ -57,13 +59,17 @@ Pendant une mise à jour de VirtualFleet, les visiteurs attendent quelques secon
 ```sh
 vfctl dns-keys exemple.fr                          # la page d'OVH qui crée des clés pour ce seul domaine
 sudo vfctl add dns perso type=ovh keys-file=cles.txt   # les trois clés, une par ligne
+vfctl dns-keys exemple.fr --type=cloudflare        # ou celle de Cloudflare, où vous choisissez le domaine
+sudo vfctl add dns cf type=cloudflare keys-file=jeton.txt   # un seul jeton
 sudo vfctl domains perso                           # les domaines que cet accès ouvre
 sudo vfctl add domain exemple.fr dns=perso         # ses sous-domaines mènent à ce nœud, en IPv4 et en IPv6
 sudo vfctl add subdomain blog.exemple.fr
 sudo vfctl add subdomain nas.exemple.fr to=192.0.2.10
 sudo vfctl add entrypoint web-in listen=:443 host=boutique.exemple.fr target=api   # crée aussi le sous-domaine
-sudo vfctl repair blog.exemple.fr                  # après un changement chez OVH, ou un échec
+sudo vfctl repair blog.exemple.fr                  # après un changement chez le fournisseur, ou un échec
 sudo vfctl delete domain exemple.fr --forget       # ne plus gérer, en laissant les enregistrements
 ```
 
-VirtualFleet ne modifie et ne supprime que les enregistrements qu'il a créés. Quand l'adresse Internet du nœud change, ils suivent. Le certificat d'un domaine géré est obtenu par une preuve dans le DNS, sans port à ouvrir. Un point d'entrée emporte son sous-domaine avec lui ; `dns=off` n'en crée pas. Dans l'interface web, tout est à la page « Domaines » ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)). Avant le premier essai avec un vrai compte : [les étapes](../essai-ovh.md).
+Les fournisseurs pris en charge sont OVH et Cloudflare ([ADR-0047](../adr/0047-plusieurs-fournisseurs-dns.md)). Chez Cloudflare, les enregistrements sont créés sans son proxy ; si vous l'activez sur l'un d'eux, VirtualFleet garde ce choix.
+
+VirtualFleet ne modifie et ne supprime que les enregistrements qu'il a créés. Quand l'adresse Internet du nœud change, ils suivent. Le certificat d'un domaine géré est obtenu par une preuve dans le DNS, sans port à ouvrir. Un point d'entrée emporte son sous-domaine avec lui ; `dns=off` n'en crée pas. Dans l'interface web, tout est à la page « Domaines » ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)). Avant le premier essai avec un vrai compte : les étapes pour [OVH](../essai-ovh.md) et pour [Cloudflare](../essai-cloudflare.md).

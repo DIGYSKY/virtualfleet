@@ -127,7 +127,7 @@ func certify(t *testing.T, domains ...string) []string {
 // The third acceptance criterion of the v1: from one to five replicas and back
 // under a load, without a lost request.
 func TestEntrypointFollowsItsReplicas(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	dir := t.TempDir()

@@ -274,7 +274,7 @@ export function SelectField<V extends string>({
         <BaseSelect.Portal>
           <BaseSelect.Positioner sideOffset={4} alignItemWithTrigger={false} className="z-50 outline-none">
             <BaseSelect.Popup className="max-h-(--available-height) min-w-(--anchor-width) max-w-(--available-width) overflow-y-auto rounded-md border border-line bg-surface py-1 text-ink shadow-popup outline-none">
-              <BaseSelect.List>
+              <BaseSelect.List aria-label={common.label}>
                 {options.map((o) => (
                   <BaseSelect.Item
                     key={o.value}

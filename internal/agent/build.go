@@ -314,6 +314,32 @@ func (l *Local) DeleteCache(ctx context.Context, in instance.Managed, steps []in
 	return b.DeleteCache(ctx, steps)
 }
 
+// CacheUse implements Agent.
+func (l *Local) CacheUse(ctx context.Context, in instance.Managed, steps []instance.CacheStep) (instance.CacheUse, error) {
+	b, err := l.builder(in)
+	if err != nil {
+		return instance.CacheUse{}, err
+	}
+	return b.CacheUse(ctx, steps)
+}
+
+// ClearCache implements Agent.
+func (l *Local) ClearCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep, all bool) error {
+	b, err := l.builder(in)
+	if err != nil {
+		return err
+	}
+	if !l.building.TryLock() { // it would lose the steps that it has just made
+		return instance.Errorf(instance.CodeBusy, "a version of an app is being built: try again once it is done")
+	}
+	defer l.building.Unlock()
+	if all {
+		return b.ClearCache(ctx)
+	}
+	_, err = b.DeleteCache(ctx, steps)
+	return err
+}
+
 // share is what a build may use: half of the memory, and all the cores but one.
 // What runs on the node comes first. A VM is a limit of its own.
 func (l *Local) share(in instance.Managed) (memory int64, vcpu float64) {

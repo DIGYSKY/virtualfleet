@@ -14,7 +14,7 @@ func (f *fakeService) DNSAccesses(context.Context) ([]core.DNSAccess, error) {
 }
 
 func (f *fakeService) SetDNSAccess(_ context.Context, name string, a dns.Account) (core.DNSAccess, error) {
-	_, err := f.keep("set dns", name, a.Kind, a.Region, a.ApplicationKey, a.ApplicationSecret, a.ConsumerKey)
+	_, err := f.keep("set dns", name, a.Kind, a.Region, a.ApplicationKey, a.ApplicationSecret, a.ConsumerKey+a.Token)
 	return core.DNSAccess{Name: name}, err
 }
 
@@ -96,6 +96,7 @@ func TestDomainRoutes(t *testing.T) {
 	}{
 		{"GET", "/dns-accesses", "", 200, "", `"region":"eu"`},
 		{"PUT", "/dns-accesses/perso", `{"type":"ovh","region":"ca",` + keys + `}`, 200, "set dns perso ovh ca k s c", `"name":"perso"`},
+		{"PUT", "/dns-accesses/perso", `{"type":"cloudflare","token":"t"}`, 200, "set dns perso cloudflare    t", `"name":"perso"`},
 		{"PUT", "/dns-accesses/perso", `{"type":"ovh","password":"x"}`, 400, "", "password"},
 		{"DELETE", "/dns-accesses/perso?dry_run=true", "", 200, "plan delete dns perso", "actions"},
 		{"DELETE", "/dns-accesses/perso", "", 204, "delete dns perso", ""},

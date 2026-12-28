@@ -37,7 +37,7 @@ sudo vfctl setup
 2. **Install libvirt and QEMU?** They come from your distribution. On Debian 13, this version of libvirt [does not delete every snapshot](backups.md#delete-any-snapshot-on-debian-13).
 3. **Open the interface to your network?** Yes is advised, to open it from your other computers. If the node has a public address, no is advised: the whole Internet could reach it.
 
-Then it shows the address to open and an installation code. You can run the command again without risk: it only asks for what is missing. When nobody can answer, `sudo vfctl setup --yes` takes the advised answers, and `--docker`, `--vms` and `--listen` impose others.
+Then it shows the address to open and an installation code. You can run the command again without risk: it only asks for what is missing, and only restarts VirtualFleet when something changed for it. `sudo vfctl setup --show` only shows the address and the code, and changes nothing. When nobody can answer, `sudo vfctl setup --yes` takes the advised answers, and `--docker`, `--vms` and `--listen` impose others.
 
 ## Open the interface for the first time
 
@@ -64,6 +64,12 @@ Copy these two files away from the node, for example to a password manager:
 
 ```sh
 ssh -L 7443:127.0.0.1:7443 user@node    # then https://127.0.0.1:7443
+```
+
+**From anywhere, through a private network.** This is the safest way to reach it from afar: install WireGuard or Tailscale on the node, then give VirtualFleet the address that the node has there. The interface then only answers there:
+
+```sh
+sudo vfctl setup --listen=100.64.0.10:7443    # the address of the node in this network
 ```
 
 **With a domain and a recognized certificate.** In "Settings", "Access to the interface", or on the command line:

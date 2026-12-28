@@ -283,8 +283,8 @@ globalThis.fetch = async (input, init) => {
       name: "atlas",
       version: "v1.0.0",
       engines: [
-        { engine: "docker", available: true, version: "29.1" },
-        { engine: "libvirt", available: true, version: "11.3" },
+        { engine: "docker", available: true, installed: true, version: "29.1" },
+        { engine: "libvirt", available: true, installed: true, version: "11.3" },
       ],
     });
   if (!pathname.endsWith("/history")) return answer;

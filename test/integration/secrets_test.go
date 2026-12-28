@@ -17,6 +17,7 @@ import (
 // A secret of a group on a real Docker: a container and an app of the project have its
 // value. After a change, they keep the earlier one until they are relaunched.
 func TestSharedSecrets(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	c, vfctl := commands(ctx, t)

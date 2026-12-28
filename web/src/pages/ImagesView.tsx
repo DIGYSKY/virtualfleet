@@ -16,6 +16,7 @@ import { type Column, Table } from "@/components/Table";
 import { useToast } from "@/components/Toast";
 import { type Messages, useI18n } from "@/i18n/i18n";
 import { formatDay, formatSize } from "@/lib/format";
+import { BuildCacheCard } from "./BuildCacheCard";
 import { InstanceNames } from "./InstanceNames";
 import { LoadFailure } from "./LoadFailure";
 import { RegistriesCard } from "./RegistriesCard";
@@ -113,6 +114,7 @@ export function ImagesView() {
           </Card>
         );
       })}
+      <BuildCacheCard />
       {can("admin") && <RegistriesCard />}
       <ConfirmDialog
         {...removal.dialog}

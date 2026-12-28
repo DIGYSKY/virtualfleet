@@ -306,7 +306,8 @@ test("changes where it listens, then its certificate", async () => {
   );
   await userEvent.upload(dialog.getByLabelText("Clé privée"), file("a.key", "-----BEGIN PRIVATE KEY-----"));
   await dialog.getByRole("button", { name: "Appliquer" }).click();
-  await expect.element(dialog).not.toBeInTheDocument();
+  // Not the dialog itself: the message that follows is one too, and stays for 5 seconds.
+  await expect.element(dialog.getByLabelText("Clé privée")).not.toBeInTheDocument();
   expect(server.changes[1]).toMatchObject({
     certificate: { chain: "-----BEGIN CERTIFICATE-----", key: "-----BEGIN PRIVATE KEY-----" },
   });

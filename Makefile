@@ -40,8 +40,7 @@ test: ## Unit tests
 	test/unit
 
 test-integration: ## Tests against a real Docker and libvirt (Linux only)
-	go test -tags integration -count=1 -timeout 20m -skip '^TestFirewallOnARealKernel$$' ./test/integration/...
-	go test -tags integration -count=1 -timeout 5m -v -run '^TestFirewallOnARealKernel$$' ./test/integration
+	test/integration/run
 
 generate: web-deps ## Rebuild the code generated from api/openapi.yaml
 	go generate ./...

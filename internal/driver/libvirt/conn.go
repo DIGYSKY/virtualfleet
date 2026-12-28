@@ -16,6 +16,9 @@ import (
 // DefaultSockets are tried in order: the modular daemon, then the monolithic one.
 var DefaultSockets = []string{"/run/libvirt/virtqemud-sock", "/run/libvirt/libvirt-sock"}
 
+// Programs are the daemons themselves: a node that has none was never meant to run VMs.
+var Programs = []string{"/usr/sbin/libvirtd", "/usr/sbin/virtqemud"}
+
 const dialTimeout = 5 * time.Second
 
 // ErrUnavailable means no libvirt daemon could be reached.
@@ -25,6 +28,7 @@ var ErrUnavailable = errors.New("libvirt is not available")
 // reopens after libvirt has gone away. It is safe for concurrent use.
 type Conn struct {
 	dials []dialer // tried in order
+	paths []string // of the sockets of this node
 	// patience is how long a daemon that nobody vouches for has to open a session:
 	// it may never answer. Without it, the daemon is trusted.
 	patience time.Duration
@@ -43,7 +47,7 @@ func NewConn(sockets ...string) *Conn {
 	if len(sockets) == 0 {
 		sockets = DefaultSockets
 	}
-	c := &Conn{}
+	c := &Conn{paths: sockets}
 	for _, path := range sockets {
 		c.dials = append(c.dials, func(ctx context.Context) (net.Conn, error) {
 			var d net.Dialer

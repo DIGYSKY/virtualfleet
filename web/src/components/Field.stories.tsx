@@ -109,6 +109,7 @@ export const Liste: Story = {
     // The list moves the focus to the chosen option once it is open.
     const chosen = await screen.findByRole("option", { name: /nvme/ });
     await waitFor(() => expect(chosen).toHaveFocus());
+    await expect(screen.getByRole("listbox", { name: "Pool" })).toContainElement(chosen);
     await userEvent.keyboard("{ArrowDown}");
     await waitFor(() => expect(screen.getByRole("option", { name: /donnees/ })).toHaveFocus());
     await userEvent.keyboard("{Enter}");

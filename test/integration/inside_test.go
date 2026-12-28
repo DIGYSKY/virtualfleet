@@ -100,7 +100,7 @@ func answers(t *testing.T, c *client.Client, name string) {
 }
 
 func TestDockerInDocker(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	c, _ := serve(t, t.TempDir())
 	name := unique("dind")
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-fv", name).Run() })
@@ -122,8 +122,9 @@ func TestDockerInDocker(t *testing.T) {
 
 // It needs CAP_NET_BIND_SERVICE, as the service of VirtualFleet has.
 func TestContainerInAVM(t *testing.T) {
+	together(t, needs{minutes: 3, memory: 1024})
 	if _, err := vsock.Dial(t.Context(), 1, 1); errors.Is(err, vsock.ErrForbidden) {
-		t.Skip(err)
+		missing(t, "CAP_NET_BIND_SERVICE", err)
 	}
 	c, _ := serve(t, t.TempDir())
 	name := unique("in")

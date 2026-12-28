@@ -83,7 +83,7 @@ func await(t *testing.T, c *client.Client, op *apiv1.Operation, failure *apiv1.E
 // A container whose program ends at once: its logs go on through the restarts,
 // and its details say why it loops.
 func TestAPITellsWhyAContainerLoops(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	c, _ := serve(t, t.TempDir())
@@ -155,7 +155,7 @@ func TestAPITellsWhyAContainerLoops(t *testing.T) {
 
 // From the API to a real Docker, across a restart of the server.
 func TestAPIManagesAContainerAcrossARestart(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx := t.Context()
 	dir := t.TempDir()
 	c, stop := serve(t, dir)
@@ -229,7 +229,7 @@ func TestAPIManagesAContainerAcrossARestart(t *testing.T) {
 }
 
 func TestAPIMeasuresTheLoad(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	name := unique("vf-it-load")
 	dockerCLI(t, "run", "-d", "--name", name, "--memory", "32m", "--cpus", "0.5", testImage, "sh", "-c", "while :; do :; done")
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() })
@@ -282,7 +282,7 @@ func TestAPIMeasuresTheLoad(t *testing.T) {
 
 // One container dies for lack of memory, another fails its health check.
 func TestAPITellsWhatGoesWrong(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	c, _ := serve(t, t.TempDir())
 	greedy, sick := unique("vf-it-oom"), unique("vf-it-sick")
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", greedy, sick).Run() })
@@ -334,7 +334,7 @@ func TestAPITellsWhatGoesWrong(t *testing.T) {
 }
 
 func TestAPIForcesAStop(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	c, _ := serve(t, t.TempDir())
 	ctx := t.Context()
 	name := unique("vf-it-force")
@@ -364,5 +364,36 @@ func TestAPIForcesAStop(t *testing.T) {
 	}
 	if state := dockerCLI(t, "inspect", "--format", "{{.State.Running}}", name); strings.TrimSpace(state) != "false" {
 		t.Errorf("running = %s", state)
+	}
+}
+
+// Without a choice, two containers find each other by their names.
+func TestAPIContainersReachEachOtherByName(t *testing.T) {
+	t.Parallel()
+	c, _ := serve(t, t.TempDir())
+	db, web := unique("db"), unique("web")
+	for _, name := range []string{db, web} {
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() })
+		created, err := c.CreateInstanceWithResponse(t.Context(), nil, apiv1.InstanceCreate{
+			Name: name, Type: apiv1.TypeContainer, Image: testImage,
+			Command: []string{"sh", "-c", "echo hello > /tmp/index.html; exec httpd -f -p 80 -h /tmp"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if op := await(t, c, created.JSON202, created.JSONDefault); op.Status != apiv1.OperationSucceeded {
+			t.Fatalf("create %s = %+v", name, op)
+		}
+	}
+	var page []byte
+	var err error
+	for range 40 { // its program has just started
+		if page, err = exec.CommandContext(t.Context(), "docker", "exec", web, "wget", "-q", "-T", "3", "-O", "-", "http://"+db).Output(); err == nil {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err != nil || strings.TrimSpace(string(page)) != "hello" {
+		t.Errorf("%s from %s = %q %v", db, web, page, err)
 	}
 }

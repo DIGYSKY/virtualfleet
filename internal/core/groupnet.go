@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"net/netip"
 	"slices"
@@ -11,6 +12,11 @@ import (
 )
 
 const (
+	// commonNetwork is where a new container goes when nothing else is chosen. Docker
+	// resolves no name on its own default network.
+	commonNetwork     = "virtualfleet"
+	commonNetworkBits = 20 // four thousand containers
+
 	groupNetworkPrefix = "group-"
 	offlineSuffix      = "-offline"
 )
@@ -37,6 +43,15 @@ func groupNetworkKind(g store.Group) instance.NetworkKind {
 		return instance.Isolated
 	}
 	return instance.NAT
+}
+
+// usualNetwork is the network of a new instance that names none, in a group that is
+// not isolated. It is empty for the one of the engine.
+func usualNetwork(g store.Group, kind instance.Kind) string {
+	if kind == instance.VM {
+		return g.Config.VMNetwork
+	}
+	return cmp.Or(g.Config.ContainerNetwork, commonNetwork)
 }
 
 // groupNetworks knows which group a network of VirtualFleet is for. Those that are for
@@ -129,9 +144,8 @@ func (l groupNetworks) holds(g store.Group, i store.Instance, v view) bool {
 // for others that it may have.
 func (l groupNetworks) place(g store.Group, kind instance.Kind, spec *instance.Spec, v view) error {
 	if spec.ShareNetwork == "" {
-		usual := g.Config.ContainerNetwork
+		usual := usualNetwork(g, kind)
 		if kind == instance.VM {
-			usual = g.Config.VMNetwork
 			fill(&spec.Pool, g.Config.Pool)
 		}
 		if g.Config.Isolated {
@@ -211,10 +225,7 @@ func (l groupNetworks) settle(g store.Group, target Instance, before instance.Sp
 	case g.Config.Isolated && kept && !l.allows(g, target.Kind, after.Network):
 		after.Network = groupNetworkName(g)
 	case !g.Config.Isolated && kept && found && (owner.app == "" || owner.group != g.Name):
-		after.Network = g.Config.ContainerNetwork
-		if target.Kind == instance.VM {
-			after.Network = g.Config.VMNetwork
-		}
+		after.Network = usualNetwork(g, target.Kind)
 	}
 	if g.Config.Isolated && target.Kind == instance.Container && slices.Equal(before.NICs, after.NICs) {
 		// Those of the apps of the group stay. The others go: what they led to has come
@@ -235,13 +246,17 @@ func (l groupNetworks) settle(g store.Group, target Instance, before instance.Sp
 // its group may have changed since, or be gone.
 func (l groupNetworks) bringBack(g store.Group, kind instance.Kind, name string, spec *instance.Spec, v view) error {
 	before := spec.Clone()
-	if _, found := l.find(kind, spec.Network); !found && strings.HasPrefix(spec.Network, groupNetworkPrefix) {
+	_, found := l.find(kind, spec.Network)
+	gone := !found && strings.HasPrefix(spec.Network, groupNetworkPrefix)
+	if gone {
 		spec.Network, before.Network = "", ""
 	}
 	if err := l.settle(g, Instance{Kind: kind, Name: name}, before, spec, v); err != nil {
 		return err
 	}
-	if !g.Config.Isolated && spec.Network == "" {
+	// What was on the default network of Docker stays there, unless the group has another.
+	stays := kind == instance.Container && !gone && g.Config.ContainerNetwork == ""
+	if !g.Config.Isolated && spec.Network == "" && !stays {
 		return l.place(g, kind, spec, v)
 	}
 	return nil
@@ -291,10 +306,23 @@ func (s *Service) checkUnused(ctx context.Context, group string) error {
 	return nil
 }
 
-// existing is a spec that the engine can check: the network of a group is only made
-// with its first instance.
+// madeNetwork gives the network that VirtualFleet makes with the first instance on it,
+// if this one goes there: the one of an isolated group, or the one of everybody.
+func madeNetwork(g store.Group, kind instance.Kind, spec instance.Spec) (NetworkRequest, bool) {
+	switch {
+	case g.Config.Isolated && spec.Network == groupNetworkName(g):
+		return NetworkRequest{Name: spec.Network, Kind: kind, Spec: instance.NetworkSpec{Kind: groupNetworkKind(g)}, group: g.Name}, true
+	case !g.Config.Isolated && kind == instance.Container && spec.Network == commonNetwork:
+		return NetworkRequest{Name: spec.Network, Kind: kind, Spec: instance.NetworkSpec{Kind: instance.NAT}, bits: commonNetworkBits}, true
+	}
+	return NetworkRequest{}, false
+}
+
+// existing is a spec that the engine can check: some networks are only made with
+// their first instance.
 func (s *Service) existing(ctx context.Context, g store.Group, kind instance.Kind, spec instance.Spec) (instance.Spec, error) {
-	if !g.Config.Isolated || spec.Network != groupNetworkName(g) {
+	made, ours := madeNetwork(g, kind, spec)
+	if !ours {
 		return spec, nil
 	}
 	list, _ := s.agent.Networks(ctx)
@@ -302,30 +330,38 @@ func (s *Service) existing(ctx context.Context, g store.Group, kind instance.Kin
 		return spec, nil
 	}
 	if spec.IP != "" || spec.IP6 != "" || spec.ReservedIP != "" {
-		return spec, invalid("the network of the group %q does not exist yet: create a first instance without choosing its address", g.Name)
+		return spec, invalid("the network %q does not exist yet: create a first instance without choosing its address", made.Name)
 	}
-	if kind == instance.Container && groupNetworkKind(g) == instance.Isolated && len(spec.Ports) > 0 {
+	if kind == instance.Container && made.Spec.Kind == instance.Isolated && len(spec.Ports) > 0 {
 		return spec, invalid("the group %q has no access to the outside: docker publishes no port there. Use an entrypoint instead", g.Name)
 	}
 	spec.Network = ""
 	return spec, nil
 }
 
-// ensureNetwork makes the network of an isolated group, for its first instance.
+// ensureNetwork makes the network of an isolated group, or the one of everybody, for its
+// first instance.
 func (s *Service) ensureNetwork(ctx context.Context, g store.Group, kind instance.Kind, spec instance.Spec) error {
-	name := groupNetworkName(g)
-	if !g.Config.Isolated || spec.Network != name {
+	made, ours := madeNetwork(g, kind, spec)
+	if !ours {
 		return nil
 	}
 	s.groupNetworkLock.Lock() // two first instances may come together
 	defer s.groupNetworkLock.Unlock()
-	n, err := s.network(ctx, name, kind)
+	n, err := s.network(ctx, made.Name, kind)
 	if instance.CodeOf(err) == instance.CodeNotFound {
-		_, err = s.CreateNetwork(ctx, NetworkRequest{Name: name, Kind: kind, Spec: instance.NetworkSpec{Kind: groupNetworkKind(g)}, group: g.Name})
+		if _, err = s.CreateNetwork(ctx, made); err != nil && made.group == "" {
+			if _, again := s.network(ctx, made.Name, kind); again == nil {
+				return nil // someone else has just made it
+			}
+		}
 		return err
 	}
 	if err != nil {
 		return err
+	}
+	if made.group == "" {
+		return nil // whoever made it, the engine has checked the instance against it
 	}
 	known, err := s.store.Networks(ctx)
 	if err != nil {
@@ -334,7 +370,7 @@ func (s *Service) ensureNetwork(ctx context.Context, g store.Group, kind instanc
 	if slices.ContainsFunc(known, func(k store.Network) bool { return k.ID == n.ID && k.Group == g.Name }) {
 		return nil
 	}
-	return instance.Errorf(instance.CodeNameTaken, "%s already has a network named %q, which is not the one of the group: delete it first", n.Engine, name)
+	return instance.Errorf(instance.CodeNameTaken, "%s already has a network named %q, which is not the one of the group: delete it first", n.Engine, made.Name)
 }
 
 // collectGroupNetworks deletes the networks of the groups that are gone, or that

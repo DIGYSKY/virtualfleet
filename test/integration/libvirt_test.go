@@ -58,6 +58,7 @@ func externalDomain(t *testing.T) string {
 }
 
 func TestLibvirtListsDomainsAndSendsEvents(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	conn := libvirt.NewConn()
@@ -174,6 +175,7 @@ func relay(t *testing.T) (path string, cut func()) {
 }
 
 func TestLibvirtReconnectsAfterALoss(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	path, cut := relay(t)

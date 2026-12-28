@@ -89,9 +89,10 @@ test("a key keeps its lines", async () => {
   await dialog().getByLabelText("Valeur", { exact: true }).click();
   const data = new DataTransfer();
   data.setData("text", "-----BEGIN-----\nabc\n-----END-----\n");
-  document.activeElement?.dispatchEvent(
-    new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-  );
+  // Firefox gives an empty clipboard to an event made by a page, unlike to a real paste.
+  const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, "clipboardData", { value: data });
+  document.activeElement?.dispatchEvent(paste);
   await expect
     .element(dialog().getByRole("textbox", { name: "Valeur" }))
     .toHaveValue("-----BEGIN-----\nabc\n-----END-----\n");

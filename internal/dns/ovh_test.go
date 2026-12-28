@@ -1,8 +1,6 @@
 package dns_test
 
 import (
-	"context"
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,61 +11,16 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
-const domain = "example.org"
-
-func TestOVHRecords(t *testing.T) {
-	o := dnstest.New(t, domain)
+func TestOVHClock(t *testing.T) {
+	o := dnstest.NewOVH(t, domain)
 	o.Behind = 5 * time.Minute // the clock of the node is wrong
-	mine := o.Put(domain, dns.Record{Name: "shop", Type: dns.A, Value: "192.0.2.9"})
-	p := o.Provider(o.Account)
-	ctx := t.Context()
-
-	made, err := p.Create(ctx, domain, dns.Record{Name: "shop", Type: dns.AAAA, Value: "2001:db8::1", TTL: 300})
-	if err != nil || made.ID == "" || made.ID == mine {
-		t.Fatalf("made = %+v %v", made, err)
-	}
-	found, err := p.Find(ctx, domain, "shop", dns.A, dns.AAAA, dns.CNAME)
-	if err != nil || len(found) != 2 || found[0].ID != mine || !found[1].Same(made) {
-		t.Errorf("found = %+v %v", found, err)
-	}
-	made.Value = "2001:db8::2"
-	if err := p.Update(ctx, domain, made); err != nil {
+	if _, _, err := o.Provider(o.Account).Domains(t.Context()); err != nil {
 		t.Error(err)
-	}
-	if got := o.Online(domain, "shop"); !reflect.DeepEqual(got, []string{"A 192.0.2.9", "AAAA 2001:db8::2"}) {
-		t.Errorf("online = %v", got)
-	}
-	for range 2 { // the second time, it is already gone
-		if err := p.Delete(ctx, domain, made.ID); err != nil {
-			t.Error(err)
-		}
-	}
-	if got := o.Online(domain, "shop"); !reflect.DeepEqual(got, []string{"A 192.0.2.9"}) {
-		t.Errorf("online = %v", got)
-	}
-	if _, err := p.Get(ctx, domain, made.ID); !errors.Is(err, dns.ErrNoRecord) {
-		t.Errorf("get = %v", err)
-	}
-	if err := p.Update(ctx, domain, made); !errors.Is(err, dns.ErrNoRecord) {
-		t.Errorf("update = %v", err)
-	}
-	if err := p.Delete(ctx, "gone.example", "12"); err == nil {
-		t.Error("a domain that the key does not open was changed")
-	}
-}
-
-func TestOVHFindsTheDomainItself(t *testing.T) {
-	o := dnstest.New(t, domain)
-	o.Put(domain, dns.Record{Type: dns.A, Value: "192.0.2.1"})
-	o.Put(domain, dns.Record{Name: "www", Type: dns.A, Value: "192.0.2.2"})
-	found, err := o.Provider(o.Account).Find(t.Context(), domain, "", dns.A)
-	if err != nil || len(found) != 1 || found[0].Value != "192.0.2.1" {
-		t.Errorf("found = %+v %v", found, err)
 	}
 }
 
 func TestOVHDomains(t *testing.T) {
-	o := dnstest.New(t, "b.example", "a.example", "hidden.example")
+	o := dnstest.NewOVH(t, "b.example", "a.example", "hidden.example")
 	o.SetExpiration("2027-01-31T10:00:00+01:00")
 	p := o.Provider(o.Account)
 
@@ -87,7 +40,7 @@ func TestOVHDomains(t *testing.T) {
 }
 
 func TestOVHCheck(t *testing.T) {
-	o := dnstest.New(t, domain, "other.example")
+	o := dnstest.NewOVH(t, domain, "other.example")
 	all := dnstest.Rights(domain)
 	for _, c := range []struct {
 		name   string
@@ -113,7 +66,7 @@ func TestOVHCheck(t *testing.T) {
 }
 
 func TestOVHRefusals(t *testing.T) {
-	o := dnstest.New(t, domain)
+	o := dnstest.NewOVH(t, domain)
 	for _, c := range []struct {
 		change func(*dns.Account)
 		want   string
@@ -130,61 +83,15 @@ func TestOVHRefusals(t *testing.T) {
 		}
 	}
 	a := o.Account
-	if _, _, err := dns.NewOVH(a, "http://127.0.0.1:1").Domains(t.Context()); instance.CodeOf(err) != instance.CodeUnavailable {
+	if _, _, err := dns.NewAt(a, "http://127.0.0.1:1").Domains(t.Context()); instance.CodeOf(err) != instance.CodeUnavailable {
 		t.Errorf("unreachable = %v", err)
 	}
 }
 
-func TestCheckAccount(t *testing.T) {
-	good := dns.Account{Kind: dns.OVH, ApplicationKey: " k\n", ApplicationSecret: "s", ConsumerKey: "c"}
-	if a, err := dns.CheckAccount(good); err != nil || a.Region != "eu" || a.ApplicationKey != "k" {
-		t.Errorf("account = %+v %v", a, err)
-	}
-	for _, change := range []func(*dns.Account){
-		func(a *dns.Account) { a.Kind = "gandi" },
-		func(a *dns.Account) { a.Region = "us" },
-		func(a *dns.Account) { a.ConsumerKey = " " },
-		func(a *dns.Account) { a.ApplicationSecret = "a b" },
-	} {
-		a := good
-		change(&a)
-		if _, err := dns.CheckAccount(a); instance.CodeOf(err) != instance.CodeInvalid {
-			t.Errorf("%+v is accepted", a)
-		}
-	}
-}
-
-func TestTokenURL(t *testing.T) {
+func TestOVHKeysPage(t *testing.T) {
 	want := "https://www.ovh.com/auth/api/createToken?GET=/auth/currentCredential" +
 		"&GET=/domain/zone/a.example/*&POST=/domain/zone/a.example/*&PUT=/domain/zone/a.example/*&DELETE=/domain/zone/a.example/*"
-	if got := dns.TokenURL("eu", "a.example"); got != want {
-		t.Errorf("url = %s", got)
-	}
-}
-
-func TestSplit(t *testing.T) {
-	for _, c := range []struct {
-		host, name string
-		inside     bool
-	}{{"example.org", "", true}, {"a.b.example.org", "a.b", true}, {"myexample.org", "", false}, {"org", "", false}} {
-		if name, inside := dns.Split(c.host, domain); inside != c.inside || inside && name != c.name {
-			t.Errorf("%s = %q %v", c.host, name, inside)
-		}
-	}
-}
-
-func TestWaitText(t *testing.T) {
-	o := dnstest.New(t, domain)
-	go func() {
-		time.Sleep(30 * time.Millisecond)
-		o.Put(domain, dns.Record{Name: "_acme-challenge.shop", Type: dns.TXT, Value: `"proof"`})
-	}()
-	if err := o.Resolver().WaitText(t.Context(), domain, "_acme-challenge.shop."+domain, "proof"); err != nil {
-		t.Error(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	if err := o.Resolver().WaitText(ctx, domain, "_acme-challenge.shop."+domain, "another"); err == nil || !strings.Contains(err.Error(), "yet") {
-		t.Errorf("wait = %v", err)
+	if got, scoped, err := dns.KeysPage(dns.OVH, "", "a.example"); err != nil || got != want || !scoped {
+		t.Errorf("url = %s %v %v", got, scoped, err)
 	}
 }

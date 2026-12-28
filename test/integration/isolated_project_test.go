@@ -20,6 +20,7 @@ import (
 // their own: they reach each other and the Internet, and are published, but another
 // project does not reach them. A project of before gets there when someone asks.
 func TestIsolatedProjects(t *testing.T) {
+	alone(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer cancel()
 	c, vfctl := commands(ctx, t)
@@ -81,7 +82,7 @@ func TestIsolatedProjects(t *testing.T) {
 	if got := network(front); got != "group-"+shop {
 		t.Errorf("networks of %s: %q", front, got)
 	}
-	if got := network(other); got != "bridge" {
+	if got := network(other); got != "virtualfleet" {
 		t.Errorf("networks of %s: %q", other, got)
 	}
 	apart()
@@ -132,7 +133,7 @@ func TestIsolatedProjects(t *testing.T) {
 	// The project of before moves, with its app, once someone agrees to the stop.
 	path := func(restart bool) *apiv1.ChangeGroupParams { return &apiv1.ChangeGroupParams{Restart: restart} }
 	refused, err := c.ChangeGroupWithResponse(ctx, former, path(false), apiv1.GroupChange{Isolated: new(true)})
-	if err != nil || refused.JSON202 != nil || network(other) != "bridge" {
+	if err != nil || refused.JSON202 != nil || network(other) != "virtualfleet" {
 		t.Fatalf("moved without an agreement: %v %s", err, refused.Body)
 	}
 	vfctl("set", "group", former, "isolated=on", "--restart", "--yes")

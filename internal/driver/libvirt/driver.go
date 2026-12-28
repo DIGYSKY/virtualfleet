@@ -14,6 +14,7 @@ import (
 	"libvirt.org/go/libvirtxml"
 
 	"github.com/DIGYSKY/virtualfleet/internal/driver"
+	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
@@ -54,9 +55,14 @@ func (d *Driver) Kind() instance.Kind { return instance.VM }
 // Close implements driver.Driver.
 func (d *Driver) Close() error { return d.conn.Close() }
 
+// Installed implements driver.Driver.
+func (d *Driver) Installed() bool {
+	return d.inside || host.HasAny(append(slices.Clone(d.conn.paths), Programs...)...)
+}
+
 // Status implements driver.Driver.
 func (d *Driver) Status(ctx context.Context) instance.EngineStatus {
-	status := instance.EngineStatus{Engine: instance.Libvirt}
+	status := instance.EngineStatus{Engine: instance.Libvirt, Installed: d.Installed()}
 	version, err := d.conn.Version(ctx)
 	if err != nil {
 		status.Error = translate(err).Error()

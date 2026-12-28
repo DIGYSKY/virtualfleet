@@ -133,7 +133,7 @@ ln -s sub/file link && ln sub/file hard && head -c 20000000 /dev/urandom > big &
 )
 
 func TestBackupOfAContainer(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)
@@ -253,7 +253,7 @@ func TestBackupOfAContainer(t *testing.T) {
 
 // The server stops in the middle of a copy: the container must not stay paused.
 func TestBackupInterrupted(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)
@@ -303,7 +303,7 @@ func TestBackupInterrupted(t *testing.T) {
 }
 
 func TestBackupOfAVM(t *testing.T) {
-	t.Parallel()
+	together(t, needs{minutes: 5, memory: 1024})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)
@@ -324,8 +324,9 @@ func TestBackupOfAVM(t *testing.T) {
 	}
 
 	first := s.save(name)
-	t.Logf("backup = %+v", s.backups(name)[0])
-	if left := virsh(t, "", "vol-list", ownPool(t)); strings.Contains(left, "virtualfleet_backup-") {
+	saved := s.backups(name)[0]
+	t.Logf("backup = %+v", saved)
+	if left := virsh(t, "", "vol-list", ownPool(t)); strings.Contains(left, "virtualfleet_backup-"+saved.Id) {
 		t.Errorf("a copy is left: %s", left)
 	}
 	s.ok("verify", first)

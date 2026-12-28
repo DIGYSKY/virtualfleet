@@ -809,6 +809,17 @@ test("says what does not work", async () => {
   await expect.element(heading("À traiter")).toBeVisible();
 });
 
+test("does not call an engine that is not installed a failure", async () => {
+  visit("/");
+  await expect.element(page.getByText("Ne répond pas")).toBeVisible();
+  root.unmount();
+  server.libvirt = false;
+  visit("/");
+  await expect.element(page.getByText("Non installé")).toBeVisible();
+  await expect.element(page.getByText("Ne répond pas")).not.toBeInTheDocument();
+  await expect.element(page.getByText("no socket")).not.toBeInTheDocument();
+});
+
 test("opens the tree on a phone", async () => {
   await page.viewport(390, 844);
   visit("/");

@@ -32,6 +32,9 @@ type EntrypointSpec struct {
 	Rules      traffic.Rules `json:"rules"`
 	// AutoCertificate says that VirtualFleet gets the certificate and renews it.
 	AutoCertificate bool `json:"auto_certificate,omitempty"`
+	// Former is the fingerprint of the certificate that was there before the automatic
+	// one: it only serves until the authority gives that one.
+	Former string `json:"former,omitempty"`
 	// Redirect sends to it what comes in HTTP on the usual port.
 	Redirect bool `json:"redirect,omitempty"`
 	// DNS says that VirtualFleet makes the domain lead to the node.

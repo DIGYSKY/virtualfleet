@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="https://virtualfleet.fr">Site</a> ·
   <a href="LICENSE">AGPL v3</a> ·
   <a href="docs/fr/installation.md">Installer</a> ·
   <a href="docs/fr/README.md">Documentation</a> ·
@@ -55,8 +56,6 @@ Sur Debian 13, Ubuntu 24.04 ou Ubuntu 26.04, avec un processeur x86 64 bits :
 curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
 ```
 
-> La première version n'est pas encore sortie : cette commande marchera à partir de ce jour-là. D'ici là, [construisez-le depuis les sources](docs/fr/architecture.md#développer).
-
 La commande propose d'installer Docker et libvirt s'ils manquent, puis donne l'adresse de l'interface et le code qui crée le premier compte. Pour lire avant de lancer, ou tout faire à la main : [l'installation](docs/fr/installation.md). Les mises à jour arrivent par `apt`.
 
 ## Utiliser
@@ -80,7 +79,7 @@ sudo vfctl doctor                   # ce qui manque, et comment l'ajouter
 - **Il est jeune.** Essayez-le sur une machine que vous pouvez vous permettre de casser, et gardez des sauvegardes ailleurs.
 - **Un administrateur contrôle toute la machine**, comme toute personne qui peut utiliser Docker. N'ouvrez pas l'interface à Internet sans [lire ceci](docs/fr/installation.md#ouvrir-linterface-ailleurs).
 - Les points d'entrée transportent HTTP, HTTPS et TCP, pas UDP.
-- **Les sous-domaines se créent chez OVH pour le moment.** D'autres fournisseurs DNS suivront, le plus possible. En attendant, chez un autre, créez vous-même l'enregistrement.
+- **Les sous-domaines se créent chez OVH et chez Cloudflare pour le moment.** D'autres fournisseurs DNS suivront, le plus possible. En attendant, chez un autre, créez vous-même l'enregistrement.
 - Les dossiers du nœud montés dans un conteneur ne sont pas sauvegardés : la sauvegarde les nomme.
 - Il pilote Docker et KVM, mais ni Podman, ni LXC, ni Kubernetes.
 

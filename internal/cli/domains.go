@@ -23,29 +23,35 @@ const (
 	subdomainWord = "subdomain"
 )
 
-var dnsSettings = []keyed[apiv1.DnsAccessChange]{
-	{"type", "ovh, the only provider for now", func(a *apiv1.DnsAccessChange, v string) error {
-		if a.Type = apiv1.DnsProvider(v); a.Type != apiv1.DnsOvh {
-			return errors.New("use ovh")
+// access is an access to a DNS provider as typed.
+type access struct {
+	apiv1.DnsAccessChange
+	keys string // the text of the file
+}
+
+var dnsSettings = []keyed[access]{
+	{"type", dnsKinds(), func(a *access, v string) error {
+		if a.Type = apiv1.DnsProvider(v); !a.Type.Valid() {
+			return errors.New("use " + dnsKinds())
 		}
 		return nil
 	}},
-	{"region", "eu by default, or ca", func(a *apiv1.DnsAccessChange, v string) error { a.Region = apiv1.DnsRegion(v); return nil }},
-	{"keys-file", "a file with the application key, the application secret and the consumer key, one per line, or /dev/stdin", func(a *apiv1.DnsAccessChange, v string) error {
-		text, err := readSecret(v)
-		if err != nil {
-			return err
-		}
-		keys := strings.Fields(text)
-		if len(keys) != 3 {
-			return errors.New("it must hold three lines: the application key, the application secret and the consumer key")
-		}
-		a.ApplicationKey, a.ApplicationSecret, a.ConsumerKey = keys[0], keys[1], keys[2]
-		return nil
+	{"region", "of an account at OVH: eu by default, or ca", func(a *access, v string) error { a.Region = apiv1.DnsRegion(v); return nil }},
+	{"keys-file", "a file with the keys of the provider, one per line, or /dev/stdin. For OVH: the application key, the application secret and the consumer key. For Cloudflare: the token", func(a *access, v string) (err error) {
+		a.keys, err = readSecret(v)
+		return err
 	}},
 }
 
-const dnsHelp = "  \"vfctl dns-keys DOMAIN\" gives the page of OVH that creates keys for this domain only."
+func dnsKinds() string {
+	var out []string
+	for _, kind := range dns.Kinds() {
+		out = append(out, string(kind))
+	}
+	return strings.Join(out, " or ")
+}
+
+const dnsHelp = "  \"vfctl dns-keys DOMAIN --type=PROVIDER\" gives the page of the provider that creates keys."
 
 const toHelp = "192.0.2.1,2001:db8::1, or ipv4 and ipv6 for the addresses of the node, which VirtualFleet follows"
 
@@ -69,13 +75,19 @@ var subdomainSettings = []keyed[apiv1.SubdomainChange]{
 func leadsTo(v string) []string { return strings.Split(v, ",") }
 
 func addDNS(cmd *cobra.Command, c *change, args []string) error {
-	var body apiv1.DnsAccessChange
-	if err := apply(dnsSettings, &body, args[1:]); err != nil {
+	var typed access
+	if err := apply(dnsSettings, &typed, args[1:]); err != nil {
 		return usageError{err}
 	}
-	if body.Type == "" || body.ConsumerKey == "" {
+	body := typed.DnsAccessChange
+	if body.Type == "" || typed.keys == "" {
 		return usageError{errors.New("an access to a DNS provider needs type= and keys-file=")}
 	}
+	keys, err := dns.ReadKeys(dns.Account{Kind: dns.Kind(body.Type)}, typed.keys)
+	if err != nil {
+		return usageError{err}
+	}
+	body.ApplicationKey, body.ApplicationSecret, body.ConsumerKey, body.Token = keys.ApplicationKey, keys.ApplicationSecret, keys.ConsumerKey, keys.Token
 	if c.dryRun {
 		return usageError{errors.New("an access has no plan: --dry-run does not apply")}
 	}
@@ -355,24 +367,32 @@ func deleteSubdomain(ctx context.Context, api *client.Client, host string, dryRu
 }
 
 func newDNSKeysCommand() *cobra.Command {
-	var region string
+	var kind, region string
 	cmd := &cobra.Command{
 		Use:   "dns-keys DOMAIN...",
 		Short: "Tell where to create keys that only open some domains",
-		Long: "Tell where to create keys at OVH that only open some domains: nothing else of the account can be read or changed with them.\n" +
-			"The page shows three keys. Put them in a file, one per line, for \"vfctl add dns\".",
-		Example: "  vfctl dns-keys example.org",
+		Long: "Tell where to create keys at a DNS provider that only open some domains: nothing else of the account can be read or changed with them.\n" +
+			"The page of OVH knows the domains, and shows three keys. On that of Cloudflare, choose the domains under \"Zone Resources\": it shows one token.\n" +
+			"Put the keys in a file, one per line, for \"vfctl add dns\".",
+		Example: "  vfctl dns-keys example.org\n  vfctl dns-keys example.org --type=cloudflare",
 		Args:    usageArgs(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if region != "eu" && region != "ca" {
-				return usageError{fmt.Errorf("unknown region %q: use eu or ca", region)}
+			page, scoped, err := dns.KeysPage(dns.Kind(kind), region, args...)
+			if err != nil {
+				return usageError{err}
 			}
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), dns.TokenURL(region, args...))
+			if _, err := fmt.Fprintln(cmd.OutOrStdout(), page); err != nil {
+				return err
+			}
+			if !scoped {
+				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "This page proposes all the domains of the account: choose only %s there\n", strings.Join(args, ", "))
+			}
 			return err
 		},
 		ValidArgsFunction: cobra.NoFileCompletions,
 	}
-	cmd.Flags().StringVar(&region, "region", "eu", "the part of OVH that has the account: eu or ca")
+	cmd.Flags().StringVar(&kind, "type", string(dns.OVH), "the provider: "+dnsKinds())
+	cmd.Flags().StringVar(&region, "region", "", "the part of OVH that has the account: eu (by default) or ca")
 	return cmd
 }
 

@@ -181,12 +181,19 @@ func (i *Installer) write(name string, data []byte) error {
 // Listen returns where the interface answers.
 func Listen(files fs.FS) string {
 	data, _ := fs.ReadFile(files, Environment)
-	for line := range strings.Lines(string(data)) {
-		if key, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && key == listenKey {
-			return strings.Trim(value, `"'`)
-		}
+	if address, ok := chosenListen(data); ok {
+		return address
 	}
 	return LocalListen
+}
+
+func chosenListen(data []byte) (address string, ok bool) {
+	for line := range strings.Lines(string(data)) {
+		if key, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && key == listenKey {
+			return strings.Trim(value, `"'`), true
+		}
+	}
+	return "", false
 }
 
 // SetListen chooses where the interface answers, from the next start of the service.
@@ -195,6 +202,9 @@ func (i *Installer) SetListen(address string) error {
 	data, err := os.ReadFile(filepath.Join(i.Root, Environment))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	if chosen, ok := chosenListen(data); ok && chosen == address {
+		return nil // the date of the file tells whether the service has read it
 	}
 	var kept strings.Builder
 	for line := range strings.Lines(string(data)) {

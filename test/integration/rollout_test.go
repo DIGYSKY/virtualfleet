@@ -17,7 +17,7 @@ import (
 // A new version takes over without a single refused connection, and one that
 // does not hold leaves the other in place.
 func TestDockerRollout(t *testing.T) {
-	t.Parallel()
+	together(t, needs{})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
 	d := newDocker(t)

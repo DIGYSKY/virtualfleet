@@ -229,6 +229,12 @@ export const storedImagesQuery = queryOptions({
   queryFn: () => ask(api.GET("/stored-images")),
 });
 
+/** What the builds left on the node, and in the VMs of the projects. */
+export const buildCacheQuery = queryOptions({
+  queryKey: ["build-cache"],
+  queryFn: () => ask(api.GET("/build-cache")),
+});
+
 /** The accounts of the registries of images, for the administrators only. */
 export const registriesQuery = queryOptions({
   queryKey: ["registries"],

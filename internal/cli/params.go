@@ -133,7 +133,7 @@ var params = []param{
 	{key: "group", field: "group", hint: "lab", read: text},
 	{key: "vcpu", field: "vcpu", hint: "2, or 0.5 for a container", read: decimal},
 	{key: "mem", field: "memory", hint: "512M, 4G", read: bytesOf},
-	{key: "network", field: "network", hint: "NAT by default. Given again, it adds another network", set: setNetwork},
+	{key: "network", field: "network", hint: "NAT by default, where containers reach each other by name. Given again, it adds another network", set: setNetwork},
 	{key: "disk", field: "disk", hint: "20G. Given again, it adds an empty disk: 50G, 50G:POOL or NAME:50G:POOL", kinds: onlyVM, set: setDisk},
 	{key: "user", field: "user", hint: "account created on first boot, or the one that runs the program of a container", read: text},
 	{key: "ssh-key", field: "ssh_keys", hint: "a public key, or the path of its file", kinds: onlyVM, list: true, read: readSSHKeys, drop: sameKey},

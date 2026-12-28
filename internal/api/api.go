@@ -97,6 +97,9 @@ type Service interface {
 	DeleteImage(ctx context.Context, req core.ImageRequest) error
 	PlanDeleteOldImages(ctx context.Context) (core.Plan, error)
 	DeleteOldImages(ctx context.Context) error
+	BuildCaches(ctx context.Context) ([]core.BuildCache, []string, error)
+	PlanClearBuildCache(ctx context.Context, req core.CacheRequest) (core.Plan, error)
+	ClearBuildCache(ctx context.Context, req core.CacheRequest) error
 	Registries(ctx context.Context) ([]core.Registry, error)
 	SetRegistry(ctx context.Context, account instance.RegistryAccount) (core.Registry, error)
 	PlanDeleteRegistry(ctx context.Context, host string) (core.Plan, error)

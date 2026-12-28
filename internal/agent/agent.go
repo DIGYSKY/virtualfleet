@@ -35,6 +35,9 @@ const ProtocolVersion = 1
 // serialized: in v2 another implementation will cross the network.
 type Agent interface {
 	Info(ctx context.Context) Info
+	// Missing lists the engines that are not installed. The failures name them too:
+	// whether that is one depends on what the node should run.
+	Missing(ctx context.Context) []instance.Engine
 	// Inventory also looks inside the parents.
 	Inventory(ctx context.Context, parents []instance.Parent) Inventory
 	// Describe takes the instance that this one runs in, or the zero value for one
@@ -92,6 +95,10 @@ type Agent interface {
 	// DeleteCache deletes what builds left, but not what others used since. It gives
 	// what is in use, to delete later.
 	DeleteCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep) (busy []string, err error)
+	// CacheUse measures what the builds left, and ClearCache deletes these steps, or
+	// everything. It refuses while something is built.
+	CacheUse(ctx context.Context, in instance.Managed, steps []instance.CacheStep) (instance.CacheUse, error)
+	ClearCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep, all bool) error
 	CheckRegistry(ctx context.Context, account instance.RegistryAccount) error
 	// Validate checks a spec against the engine, without changing anything. before is
 	// what a change starts from.
@@ -425,6 +432,17 @@ func (l *Local) Info(ctx context.Context) Info {
 		return []instance.EngineStatus{d.Status(ctx)}, nil
 	})
 	return Info{Protocol: ProtocolVersion, Node: name, Engines: engines}
+}
+
+// Missing implements Agent.
+func (l *Local) Missing(context.Context) []instance.Engine {
+	var out []instance.Engine
+	for _, d := range l.drivers {
+		if !d.Installed() {
+			out = append(out, d.Engine())
+		}
+	}
+	return out
 }
 
 // Inventory implements Agent.

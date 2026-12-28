@@ -53,3 +53,18 @@ func TestCacheOfABuild(t *testing.T) {
 		t.Errorf("useless = %v, busy = %v", useless, busy)
 	}
 }
+
+func TestRoomOfTheCache(t *testing.T) {
+	at := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	record := func(id string, size int64, used time.Time) *client.UsageInfo {
+		return &client.UsageInfo{ID: id, Size: size, CreatedAt: at, LastUsedAt: &used}
+	}
+	list := []*client.UsageInfo{
+		record("ours", 1, at), record("shared", 10, at), record("taken-back", 100, at.Add(time.Hour)), record("busy", 1000, at), record("theirs", 10000, at),
+	}
+	list[1].Shared, list[3].InUse = true, true
+	steps := []instance.CacheStep{{ID: "ours", UsedAt: at}, {ID: "shared", UsedAt: at}, {ID: "taken-back", UsedAt: at}, {ID: "busy", UsedAt: at}, {ID: "gone", UsedAt: at}}
+	if got, want := measure(list, steps), (instance.CacheUse{Size: 11101, Own: 1}); got != want {
+		t.Errorf("use = %+v, want %+v", got, want)
+	}
+}

@@ -22,12 +22,17 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/client"
 	"github.com/DIGYSKY/virtualfleet/internal/credentials"
 	"github.com/DIGYSKY/virtualfleet/internal/doctor"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/docker"
+	"github.com/DIGYSKY/virtualfleet/internal/driver/libvirt"
 	"github.com/DIGYSKY/virtualfleet/internal/setup"
 )
 
 const (
 	startPatience = 45 * time.Second
 	startPause    = 500 * time.Millisecond
+	// Its unit gives VirtualFleet 60 seconds to stop, which the visitors of its entrypoints
+	// can use, then 120 to start.
+	restartPatience = 200 * time.Second
 )
 
 func newInstallCommand() *cobra.Command {
@@ -37,8 +42,8 @@ func newInstallCommand() *cobra.Command {
 		Short: "Finish the installation: engines, access to the interface, first account",
 		Long: "Offer to install Docker and libvirt when they are missing, and to open the web interface to the local network.\n" +
 			"Then show its address and the code that creates the first account. It can be run again at any time: it only asks about what is missing.\n" +
-			"What already runs on this node does not change.",
-		Example: "  sudo vfctl setup\n  sudo vfctl setup --yes                     # accept what it advises\n  sudo vfctl setup --yes --vms=no --listen=local",
+			"What already runs on this node does not change, and VirtualFleet only restarts when it has to.",
+		Example: "  sudo vfctl setup\n  sudo vfctl setup --yes                     # accept what it advises\n  sudo vfctl setup --yes --vms=no --listen=local\n  sudo vfctl setup --show                    # only read the address and the code again",
 		Args:    usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			for _, f := range []struct{ name, value string }{{"docker", o.docker}, {"vms", o.vms}} {
@@ -52,19 +57,68 @@ func newInstallCommand() *cobra.Command {
 			if !isRoot() {
 				return errors.New("this changes the node: run \"sudo vfctl setup\"")
 			}
+			if o.show {
+				return o.welcome(cmd)
+			}
 			return o.run(cmd)
 		},
 	}
 	cmd.Flags().StringVar(&o.docker, "docker", "ask", "install Docker if it is missing: yes, no or ask")
 	cmd.Flags().StringVar(&o.vms, "vms", "ask", "install libvirt and QEMU if they are missing: yes, no or ask")
 	cmd.Flags().StringVar(&o.listen, "listen", "", "where the interface answers: local, network, or an address such as 192.168.1.10:7443")
+	cmd.Flags().BoolVar(&o.show, "show", false, "only show the address of the interface and the installation code: nothing changes, nothing restarts")
 	cmd.Flags().BoolVarP(&o.yes, "yes", "y", false, "accept what VirtualFleet advises instead of asking")
+	for _, other := range []string{"docker", "vms", "listen", "yes"} {
+		cmd.MarkFlagsMutuallyExclusive("show", other)
+	}
 	return cmd
 }
 
 type setupOptions struct {
 	docker, vms, listen string
-	yes                 bool
+	yes, show           bool
+}
+
+// welcome shows again what the end of the installation says.
+func (o *setupOptions) welcome(cmd *cobra.Command) error {
+	code, err := setupCode(cmd.Context())
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	showWelcome(w, setup.Listen(os.DirFS("/")), code)
+	if code == "" {
+		_, _ = fmt.Fprintln(w, "\nThe first account is there: the installation code no longer exists.")
+	}
+	return nil
+}
+
+// restart gives VirtualFleet its new rights and its new address, when there are some: the
+// visitors of its entrypoints wait meanwhile.
+func restart(ctx context.Context, w io.Writer, node doctor.Node) error {
+	ctx, cancel := context.WithTimeout(ctx, restartPatience)
+	defer cancel()
+	systemctl := func(args ...string) error {
+		out, err := node.Run(ctx, "systemctl", args...)
+		if err == nil {
+			return nil
+		}
+		if out = strings.TrimSpace(out); ctx.Err() != nil {
+			out = fmt.Sprintf("it takes more than %s", restartPatience)
+		} else if out == "" {
+			out = err.Error()
+		}
+		return fmt.Errorf("start VirtualFleet: %s\nSee \"journalctl -u virtualfleet -n 50\"", out)
+	}
+	_, _ = fmt.Fprintln(w, "\nStarting VirtualFleet…")
+	if err := systemctl("enable", "--now", setup.Service, "virtualfleet-firewall.service"); err != nil {
+		return err
+	}
+	if !setup.Stale(ctx, node.Files, node.Run) {
+		return nil
+	}
+	_, _ = fmt.Fprintln(w, "It restarts to use what changed. The connections in progress have 20 seconds to end.")
+	return systemctl("restart", setup.Service)
 }
 
 // listenOf reads --listen. Empty means that nobody chose.
@@ -105,12 +159,8 @@ func (o *setupOptions) run(cmd *cobra.Command) error {
 	if err := o.open(ctx, w, node, installer, ask); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(w, "\nStarting VirtualFleet…")
-	if out, err := node.Run(ctx, "systemctl", "enable", "--now", "virtualfleet.service", "virtualfleet-firewall.service"); err != nil {
-		return fmt.Errorf("start VirtualFleet: %s", strings.TrimSpace(out))
-	}
-	if out, err := node.Run(ctx, "systemctl", "restart", "virtualfleet.service"); err != nil { // with its new rights
-		return fmt.Errorf("start VirtualFleet: %s\nSee \"journalctl -u virtualfleet -n 50\"", strings.TrimSpace(out))
+	if err := restart(ctx, w, node); err != nil {
+		return err
 	}
 	code, err := waitForServer(ctx)
 	if err != nil {
@@ -137,12 +187,12 @@ func (o *setupOptions) engines(ctx context.Context, w io.Writer, node doctor.Nod
 		install           func(context.Context) error
 	}{
 		{
-			o.docker, "Docker", "to run containers", node.Docker(ctx).Available || node.Has("/usr/bin/dockerd", "/usr/sbin/dockerd", "/usr/local/bin/dockerd", "/snap/bin/docker"),
+			o.docker, "Docker", "to run containers", node.Docker(ctx).Available || node.Has(docker.Programs...),
 			setup.DockerPackages(), installer.InstallDocker,
 		},
 		{
 			o.vms, "libvirt and QEMU", "to run virtual machines",
-			node.Has("/usr/sbin/libvirtd", "/usr/sbin/virtqemud") && node.Has(doctor.QEMU(node.Architecture)),
+			node.Has(libvirt.Programs...) && node.Has(doctor.QEMU(node.Architecture)),
 			installer.VMPackages(), installer.InstallVMs,
 		},
 	} {
