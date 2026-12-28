@@ -1,6 +1,7 @@
 // Prints what the binary holds, in the CycloneDX format: packaging/sbom.mjs VERSION
 // Reads dist/modules.txt and dist/web-licences.json, which packaging/third-party writes.
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const version = process.argv[2];
@@ -28,6 +29,8 @@ console.log(
     {
       bomFormat: 'CycloneDX',
       specVersion: '1.6',
+      // GitHub refuses to attest a list without it.
+      serialNumber: `urn:uuid:${randomUUID()}`,
       version: 1,
       metadata: {
         component: {
