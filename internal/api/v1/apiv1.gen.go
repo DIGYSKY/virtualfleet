@@ -4183,7 +4183,7 @@ type Deployment struct {
 	// Accept Accept all that the script asks for its VM, now and later.
 	Accept bool `json:"accept,omitempty"`
 
-	// Commit Its 40 characters. The last one of what the app follows when absent.
+	// Commit Its 40 characters. The last one of what the app follows when absent. Who is not an administrator may only give one of the last 1000 of its branch, or one of the tags that it follows.
 	Commit string `json:"commit,omitempty"`
 }
 

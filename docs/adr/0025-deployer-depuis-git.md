@@ -16,6 +16,8 @@ Mettre une application en ligne demandait de construire son image ailleurs, de l
 
 **Une version** est un commit construit, avec un numéro. Elle attend, se construit, se met en ligne, puis devient « précédente ». Une seule attend à la fois : une plus récente prend sa place. L'état est dans la base, et un redémarrage du serveur reprend le travail où il en était.
 
+**Qui n'est pas administrateur ne choisit pas le code** (depuis la 1.0.1). Une version tourne avec les secrets et les droits de son projet, et les forges donnent n'importe quel commit par son numéro, même s'il n'est que dans une pull request. Un opérateur ou un jeton de ce rôle ne peut donc demander qu'un des 1 000 derniers commits de la branche suivie, ou une étiquette suivie : un retour arrière et une CI en retard restent possibles. Un administrateur n'a pas cette limite.
+
 **Mettre en ligne sans coupure.** La nouvelle version démarre à côté de l'ancienne. Elle est prête quand son contrôle de santé réussit ou, sans contrôle, quand son port répond. Elle prend alors le nom de l'ancienne, qui s'arrête proprement quelques secondes plus tard. Deux versions ne peuvent pas partager un volume où elles écrivent, un port du nœud ou une adresse fixe : dans ce cas, l'ancienne s'arrête d'abord, et revient si la nouvelle ne tient pas.
 
 **En cas d'échec**, l'ancienne version reste en ligne. L'erreur et les dernières lignes du programme sont dans le journal de la version, et une alerte reste ouverte jusqu'à la prochaine version réussie.

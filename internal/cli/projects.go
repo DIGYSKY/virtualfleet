@@ -922,7 +922,9 @@ func newDeployCommand() *cobra.Command {
 		Short: "Build the last commit, tag or release of an app and put it online",
 		Long: "Build the last commit, tag or release that an app follows, or the given commit, and put it online.\n" +
 			"The version online stays until the new one is ready, and comes back if it fails. With a script that has\n" +
-			"a data disk, it stops while the new one is made.",
+			"a data disk, it stops while the new one is made.\n\n" +
+			"Who is not an administrator may only give one of the last 1000 commits of its branch, or one of the\n" +
+			"tags that it follows.",
 		Example: "  vfctl deploy shop\n  vfctl deploy shop --accept\n  vfctl deploy shop --no-wait",
 		Args:    usageArgs(cobra.RangeArgs(1, 2)),
 		RunE: func(cmd *cobra.Command, args []string) error {

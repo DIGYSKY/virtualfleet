@@ -36,6 +36,24 @@ func (l *Local) Repository(ctx context.Context, r source.Repository) (source.Ref
 	return source.List(ctx, r)
 }
 
+// Holds implements Agent.
+func (l *Local) Holds(ctx context.Context, r source.Repository, branch, commit string) (held bool, err error) {
+	if l.Builds == "" {
+		return false, instance.Errorf(instance.CodeUnavailable, "this node cannot read repositories")
+	}
+	l.looking.Lock()
+	defer l.looking.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, lookTimeout)
+	defer cancel()
+	dir := filepath.Join(l.Builds, "history")
+	remove := func() error { return os.RemoveAll(dir) }
+	if err := errors.Join(remove(), os.MkdirAll(dir, 0o700)); err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, remove()) }()
+	return source.Holds(ctx, r, branch, commit, dir)
+}
+
 func (l *Local) builder(in instance.Managed) (driver.Builder, error) {
 	d, err := l.driverOf(in, instance.Container)
 	if err != nil {

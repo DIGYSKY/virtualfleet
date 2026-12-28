@@ -112,6 +112,7 @@ func (p *Proxy) newHandler(r *route) http.Handler {
 			out.Out.URL.Host = "instance" // chosen by balancer
 			out.Out.Host = out.In.Host
 			out.SetXForwarded()
+			hidePasses(out.Out.Header)
 		},
 		Transport:    &balancer{route: r, next: transport},
 		ErrorHandler: r.fail,

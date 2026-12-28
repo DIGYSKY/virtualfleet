@@ -37,12 +37,6 @@ const (
 	usual       = "unless-stopped"
 )
 
-// ownCapabilities are those that Docker gives to every container.
-var ownCapabilities = []string{
-	"AUDIT_WRITE", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "MKNOD", "NET_BIND_SERVICE", "NET_RAW", "SETFCAP", "SETGID", "SETPCAP",
-	"SETUID", "SYS_CHROOT",
-}
-
 var sockets = []string{"/var/run/docker.sock", "/run/docker.sock"}
 
 // reader makes a plan of a file.
@@ -658,7 +652,7 @@ func (r *reader) rights(s types.ServiceConfig, out *Service) error {
 	plain := func(name string) string { return strings.TrimPrefix(strings.ToUpper(name), "CAP_") }
 	for _, name := range s.CapAdd {
 		spec.Capabilities = append(spec.Capabilities, plain(name))
-		if !slices.Contains(ownCapabilities, plain(name)) {
+		if !instance.Usual(name) {
 			r.need(Capabilities, s.Name, plain(name))
 		}
 	}

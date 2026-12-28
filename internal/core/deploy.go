@@ -24,6 +24,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	"github.com/DIGYSKY/virtualfleet/internal/compose"
+	"github.com/DIGYSKY/virtualfleet/internal/forge"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/recipe"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
@@ -135,11 +136,48 @@ func (s *Service) Deploy(ctx context.Context, name, commit string, accept bool) 
 		}
 		return r, s.watcher.edit(ctx, a, func(w *store.Watch) { w.Seen, w.Offer = *offer, nil })
 	}
+	if commit != "" && !administers(ctx) {
+		if err := s.checkFollowed(ctx, a.Config, commit); err != nil {
+			return Release{}, err
+		}
+	}
 	r := Release{Commit: source.Commit{Hash: commit}}
 	if commit != "" || a.Config.OnBranch() {
 		r.Branch = a.Config.Branch
 	}
 	return s.addRelease(ctx, a, r)
+}
+
+// checkFollowed refuses a commit that is not part of what an app follows. A version runs
+// with the secrets and the rights of its project: who may only deploy must not choose its
+// code, and the forges give any commit, even one that a stranger proposes.
+func (s *Service) checkFollowed(ctx context.Context, c store.AppConfig, commit string) error {
+	if c.OnBranch() {
+		from, err := s.open(ctx, c)
+		if err != nil {
+			return err
+		}
+		held, err := s.agent.Holds(ctx, from, c.Branch, commit)
+		if err != nil {
+			return err
+		}
+		if !held {
+			return instance.Errorf(instance.CodeForbidden,
+				"the commit %s is not among the last %d of the branch %q: only an administrator may deploy it", commit, source.History, c.Branch)
+		}
+		return nil
+	}
+	found, err := s.offers(ctx, c, c.Trigger == store.OnRelease)
+	if err != nil {
+		return err
+	}
+	for tag, hash := range found.Tags {
+		released := c.Trigger == store.OnTag || slices.ContainsFunc(found.releases, func(r forge.Release) bool { return r.Tag == tag })
+		if hash == commit && released && matches(c.Pattern, tag) {
+			return nil
+		}
+	}
+	return instance.Errorf(instance.CodeForbidden, "no tag that this app follows leads to the commit %s: only an administrator may deploy it", commit)
 }
 
 func (s *Service) findRelease(ctx context.Context, name string, number int) (store.App, Release, error) {

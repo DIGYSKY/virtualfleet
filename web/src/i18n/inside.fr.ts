@@ -49,7 +49,6 @@ export const insideFr = {
     memoryOf: (parent: string) => `Mémoire de ${parent}`,
     tooMuchMemory: (parent: string, free: string) => `Il ne reste que ${free} de mémoire dans ${parent}`,
     counted: (parent: string) => `Ce qu'elle utilise est pris sur ${parent}, et compté avec.`,
-    privilegedConsole:
-      "Ce conteneur a tous les droits sur le nœud : seul un administrateur peut y ouvrir une console.",
+    privilegedConsole: "Ce conteneur a accès au nœud : seul un administrateur peut y ouvrir une console.",
   },
 };

@@ -472,7 +472,7 @@ func (s *Service) Instance(ctx context.Context, name string, kind instance.Kind)
 		out.Details.Consoles = nil // read-only (ADR-0008)
 		return out, nil
 	}
-	if !mayEnter(ctx, i.record.Spec) {
+	if i.Kind == instance.Container && !administers(ctx) && (out.Details.ReachesNode || i.record.Spec.ReachesNode()) {
 		out.Details.Consoles = nil
 	}
 	if i.record.Spec.User != "" {

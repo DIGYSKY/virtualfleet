@@ -5695,7 +5695,7 @@ export interface components {
             https?: boolean;
         };
         Deployment: {
-            /** @description Its 40 characters. The last one of what the app follows when absent. */
+            /** @description Its 40 characters. The last one of what the app follows when absent. Who is not an administrator may only give one of the last 1000 of its branch, or one of the tags that it follows. */
             commit?: string;
             /** @description Accept all that the script asks for its VM, now and later. */
             accept?: boolean;

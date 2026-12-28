@@ -88,10 +88,11 @@ func (s *Service) Console(ctx context.Context, req ConsoleRequest) (*Console, er
 	if err != nil {
 		return nil, err
 	}
-	if !mayEnter(ctx, i.Spec) {
-		return nil, instance.Errorf(instance.CodeForbidden, "%q has every right on the node: only an administrator may open its console", i.Name)
-	}
 	opts := req.ConsoleOptions
+	opts.Confined = i.Kind == instance.Container && !administers(ctx)
+	if opts.Confined && i.Spec.ReachesNode() {
+		return nil, instance.ErrReachesNode(i.Name)
+	}
 	if opts.Mode == "" {
 		opts.Mode = instance.Shell
 		if i.Kind == instance.VM {
@@ -120,11 +121,12 @@ func (s *Service) Console(ctx context.Context, req ConsoleRequest) (*Console, er
 	return c, nil
 }
 
-// mayEnter says whether who asks may open a terminal in an instance. In a
-// privileged container, this is worth the rights of an administrator.
-func mayEnter(ctx context.Context, spec instance.Spec) bool {
+// administers says whether who asks has the rights of an administrator: a terminal in a
+// container that has access to the node is worth as much, and so is code of one's own in
+// an app.
+func administers(ctx context.Context) bool {
 	actor, known := access.Of(ctx)
-	return !spec.Privileged || !known || actor.Role.Allows(access.Admin)
+	return !known || actor.Role.Allows(access.Admin)
 }
 
 // consoles knows the open consoles.

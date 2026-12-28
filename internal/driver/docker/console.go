@@ -59,6 +59,15 @@ func (d *Driver) Console(ctx context.Context, m instance.Managed, opts instance.
 	}
 	ctx, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
+	if opts.Confined {
+		found, err := d.api.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+		if err != nil {
+			return nil, translate(err)
+		}
+		if d.reachesNode(ctx, found.Container) {
+			return nil, instance.ErrReachesNode(m.Name())
+		}
+	}
 	size := client.ConsoleSize{Width: uint(max(opts.Columns, 0)), Height: uint(max(opts.Rows, 0))}
 	created, err := d.api.ExecCreate(ctx, id, client.ExecCreateOptions{
 		User: opts.User, TTY: true, ConsoleSize: size, AttachStdin: true, AttachStdout: true, AttachStderr: true,

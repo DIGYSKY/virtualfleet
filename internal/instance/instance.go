@@ -136,6 +136,8 @@ type Details struct {
 	// Agent is the one that answers for the system of a VM that runs.
 	Agent    GuestAgent    `json:"agent,omitempty"`
 	Consoles []ConsoleMode `json:"consoles,omitempty"`
+	// ReachesNode says that a terminal in this container opens the node.
+	ReachesNode bool `json:"reaches_node,omitempty"`
 }
 
 // GuestAgent says whether the QEMU guest agent answers in a VM.

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -126,5 +128,76 @@ func TestPlaceOf(t *testing.T) {
 		if got := placeOf(client).String(); got != want {
 			t.Errorf("%s = %s", client, got)
 		}
+	}
+}
+
+// Many guesses at once are no way around the limit of a place.
+func TestGuessesAtOnce(t *testing.T) {
+	p := start(t)
+	route := webRoute(freePort(t), site(t, "a", nil))
+	route.Password = hashed(t, "open sesame")
+	p.Set([]traffic.Route{route})
+	var compared, refused atomic.Int32
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Go(func() {
+			resp, err := http.Post("http://"+address(route)+"/", "application/x-www-form-urlencoded", strings.NewReader(url.Values{gateField: {"guess"}}.Encode()))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = resp.Body.Close()
+			switch resp.StatusCode {
+			case http.StatusUnauthorized:
+				compared.Add(1)
+			case http.StatusTooManyRequests:
+				refused.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if compared.Load() != gateTries || refused.Load() != 100-gateTries {
+		t.Errorf("%d passwords compared and %d refused, of 100", compared.Load(), refused.Load())
+	}
+}
+
+// The right password does not use up the tries of those who share an address.
+func TestRightPasswordsAreNotGuesses(t *testing.T) {
+	p := start(t)
+	route := webRoute(freePort(t), site(t, "a", nil))
+	route.Password = hashed(t, "open sesame")
+	p.Set([]traffic.Route{route})
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for i := range 2 * gateTries {
+		resp, err := client.PostForm("http://"+address(route)+"/", url.Values{gateField: {"open sesame"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _ = resp.Body.Close(); resp.StatusCode != http.StatusSeeOther {
+			t.Fatalf("visitor %d: %d", i, resp.StatusCode)
+		}
+	}
+}
+
+// A browser sends the cookies of a domain to all its ports.
+func TestThePassStaysWithTheProxy(t *testing.T) {
+	p := start(t)
+	got := make(chan string, 1)
+	other := webRoute(freePort(t), site(t, "b", func(_ http.ResponseWriter, r *http.Request) { got <- r.Header.Get("Cookie") }))
+	p.Set([]traffic.Route{other})
+	ready(t, p, 1)
+	pass := gate{"r9", hashed(t, "open sesame")}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address(other)+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Cookie", "a=1; "+pass.cookie()+"="+pass.sign("9999999999")+`; b="2"`)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if cookies := <-got; cookies != `a=1; b="2"` {
+		t.Errorf("the program behind another port receives %q", cookies)
 	}
 }

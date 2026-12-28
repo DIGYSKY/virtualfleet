@@ -172,6 +172,18 @@ func TestPrivateTagsAndReleases(t *testing.T) {
 		t.Errorf("log = %s", log)
 	}
 
+	// Who only deploys chooses among the tags that the app follows.
+	operator := access.With(ctx, access.Actor{Kind: access.Account, Name: "dora", Role: access.Operator})
+	untagged := f.Git(dir, "rev-parse", "HEAD")
+	f.Git(dir, "tag", "-d", "v1.1.0-rc1")
+	if err := n.checkFollowed(operator, n.config("web"), untagged); instance.CodeOf(err) != instance.CodeForbidden {
+		t.Errorf("a commit without a tag: %v", err)
+	}
+	f.Git(dir, "tag", "v1.1.0-rc1")
+	if err := n.checkFollowed(operator, n.config("web"), untagged); err != nil {
+		t.Errorf("a commit with a tag: %v", err)
+	}
+
 	// Following the releases does not deploy those that are already there.
 	f.Publish("v1.0.0")
 	n.change(AppRequest{Trigger: new(store.OnRelease)})
@@ -182,7 +194,13 @@ func TestPrivateTagsAndReleases(t *testing.T) {
 	if a := n.watched(); a.Latest.Number != 2 {
 		t.Errorf("a tag is not a release: %+v", a.Latest)
 	}
+	if err := n.checkFollowed(operator, n.config("web"), untagged); instance.CodeOf(err) != instance.CodeForbidden {
+		t.Errorf("a tag without a release: %v", err)
+	}
 	f.Publish("v1.1.0", "v1.0.0")
+	if err := n.checkFollowed(operator, n.config("web"), untagged); err != nil {
+		t.Errorf("a release: %v", err)
+	}
 	n.watched()
 	if a := n.settled("web", 3); a.Live.Tag != "v1.1.0" {
 		t.Errorf("live = %+v", a.Live)

@@ -3,7 +3,7 @@
 | Role | What it allows |
 | --- | --- |
 | `viewer` | See everything, except the audit, the accounts and the tokens. No console |
-| `operator` | Also: start, stop, open a console, run the scripts of a VM again, take an instance out of an entrypoint for a while, hide an alert |
+| `operator` | Also: start, stop, open a console (except in a container that has access to the node), deploy an app (a commit of the branch or a tag that it follows), run the scripts of a VM again, take an instance out of an entrypoint for a while, hide an alert |
 | `admin` | Everything |
 
 An administrator invites with a link, valid once and for 24 hours (`vfctl add account`). `vfctl invite` makes another one: it is also the answer to a forgotten password or a lost phone. Turn on two-factor authentication in "My account". Five failed connections block the address for 15 minutes.

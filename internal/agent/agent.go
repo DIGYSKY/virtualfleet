@@ -77,6 +77,8 @@ type Agent interface {
 	SetRegistries(ctx context.Context, accounts []instance.RegistryAccount)
 	// Repository lists the branches and the tags of a repository of code.
 	Repository(ctx context.Context, r source.Repository) (source.Refs, error)
+	// Holds says whether a commit is among the last ones of a branch.
+	Holds(ctx context.Context, r source.Repository, branch, commit string) (bool, error)
 	// CheckBuild says why the node, or the Docker inside an instance, cannot build
 	// images.
 	CheckBuild(ctx context.Context, in instance.Managed) error

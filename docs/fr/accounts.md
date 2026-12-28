@@ -3,7 +3,7 @@
 | Rôle | Ce qu'il permet |
 | --- | --- |
 | `viewer` | Tout consulter, sauf l'audit, les comptes et les jetons. Pas de console |
-| `operator` | En plus : démarrer, arrêter, ouvrir une console, relancer les scripts d'une VM, retirer une instance d'un point d'entrée pour un temps, masquer une alerte |
+| `operator` | En plus : démarrer, arrêter, ouvrir une console (sauf dans un conteneur qui a accès au nœud), déployer une application (un commit de la branche ou une étiquette qu'elle suit), relancer les scripts d'une VM, retirer une instance d'un point d'entrée pour un temps, masquer une alerte |
 | `admin` | Tout |
 
 Un administrateur invite avec un lien, valable une fois et 24 heures (`vfctl add account`). `vfctl invite` en refait un : c'est aussi la réponse à un mot de passe oublié ou à un téléphone perdu. La double authentification s'active dans « Mon compte ». Cinq échecs de connexion bloquent l'adresse 15 minutes.

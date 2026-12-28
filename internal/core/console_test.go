@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
@@ -133,4 +134,68 @@ func TestIdleConsole(t *testing.T) {
 			t.Errorf("cause = %v", c.Cause())
 		}
 	})
+}
+
+// A terminal in a container that has access to the node is worth the rights of an
+// administrator, whatever gives this access.
+func TestOnlyAdministratorsEnterWhatReachesTheNode(t *testing.T) {
+	n := newNode(t)
+	as := func(role access.Role) context.Context {
+		return access.With(t.Context(), access.Actor{Kind: access.Account, Name: "dora", Role: role})
+	}
+	enters := func(role access.Role, name string) error {
+		t.Helper()
+		c, err := n.Console(as(role), ConsoleRequest{Name: name})
+		if err == nil {
+			_ = c.Close()
+		}
+		return err
+	}
+	mount := func(source string) instance.Spec {
+		return instance.Spec{Mounts: []instance.Mount{{Source: source, Target: "/x", ReadOnly: true}}}
+	}
+	for name, tt := range map[string]struct {
+		spec    instance.Spec
+		reaches bool
+	}{
+		"plain":      {instance.Spec{}, false},
+		"volume":     {mount("data"), false},
+		"usual":      {instance.Spec{Capabilities: []string{"CHOWN"}}, false},
+		"privileged": {instance.Spec{Privileged: true}, true},
+		"socket":     {mount("/var/run/docker.sock"), true},
+		"folder":     {mount("/etc"), true},
+		"capability": {instance.Spec{Capabilities: []string{"SYS_ADMIN"}}, true},
+		"device":     {instance.Spec{Devices: []string{"/dev/sda"}}, true},
+		"gpu":        {instance.Spec{GPU: "dri"}, true},
+		"network":    {instance.Spec{Network: "host"}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt.spec.Image = "nginx"
+			n.wait(n.Create(t.Context(), CreateRequest{Name: name, Kind: instance.Container, Spec: tt.spec}))
+			if err := enters(access.Operator, name); (instance.CodeOf(err) == instance.CodeForbidden) != tt.reaches || !tt.reaches && err != nil {
+				t.Errorf("an operator: %v", err)
+			}
+			if err := enters(access.Admin, name); err != nil {
+				t.Errorf("an administrator: %v", err)
+			}
+		})
+	}
+
+	// The interface offers no console that would be refused.
+	for name, want := range map[string]bool{"volume": true, "socket": false} {
+		n.ctrs.Offer(name, instance.Shell)
+		d, err := n.Instance(as(access.Operator), name, "")
+		if err != nil || (len(d.Details.Consoles) > 0) != want {
+			t.Errorf("%s offers %v, %v", name, d.Details.Consoles, err)
+		}
+	}
+
+	// An adopted container may have options that its settings do not say.
+	n.ctrs.Reach("plain")
+	if err := enters(access.Operator, "plain"); instance.CodeOf(err) != instance.CodeForbidden {
+		t.Errorf("an operator, in a container that reaches the node by itself: %v", err)
+	}
+	if err := enters(access.Admin, "plain"); err != nil {
+		t.Errorf("an administrator: %v", err)
+	}
 }

@@ -42,6 +42,6 @@ export const insideEn: typeof insideFr = {
     tooMuchMemory: (parent, free) => `Only ${free} of memory is left in ${parent}`,
     counted: (parent) => `What it uses is taken from ${parent}, and counted with it.`,
     privilegedConsole:
-      "This container has every right on the node: only an administrator can open a console in it.",
+      "This container has access to the node: only an administrator can open a console in it.",
   },
 };

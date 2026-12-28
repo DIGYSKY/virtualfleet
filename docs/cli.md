@@ -635,6 +635,9 @@ Build the last commit, tag or release that an app follows, or the given commit, 
 The version online stays until the new one is ready, and comes back if it fails. With a script that has
 a data disk, it stops while the new one is made.
 
+Who is not an administrator may only give one of the last 1000 commits of its branch, or one of the
+tags that it follows.
+
 Examples:
   vfctl deploy shop
   vfctl deploy shop --accept

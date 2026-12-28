@@ -41,8 +41,10 @@ type Fake struct {
 	networks []instance.Network
 	volumes  []instance.Volume
 	images   []instance.StoredImage
-	shallow  bool     // its VMs cannot run others
-	crossed  []string // the addresses reached through its VMs
+	reaching map[string]bool                   // by name
+	consoles map[string][]instance.ConsoleMode // by name
+	shallow  bool                              // its VMs cannot run others
+	crossed  []string                          // the addresses reached through its VMs
 	builds   []instance.Build
 	building func(b instance.Build, log func(string)) error
 	awaiting func(instance.Rollout) error
@@ -284,7 +286,7 @@ func (f *Fake) Describe(_ context.Context, engineID string) (instance.Details, e
 	if o == nil {
 		return instance.Details{}, instance.Errorf(instance.CodeNotFound, "gone")
 	}
-	out := instance.Details{Observed: *o}
+	out := instance.Details{Observed: *o, ReachesNode: f.reaching[o.Name], Consoles: f.consoles[o.Name]}
 	if f.kind == instance.VM && o.State == instance.Running {
 		out.Agent = f.agent
 	}
@@ -296,6 +298,23 @@ func (f *Fake) Describe(_ context.Context, engineID string) (instance.Details, e
 		out.User = "debian"
 	}
 	return out, f.down
+}
+
+// Reach gives a container an access to the node that its settings do not say.
+func (f *Fake) Reach(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reaching = map[string]bool{name: true}
+}
+
+// Offer sets the consoles that an instance has.
+func (f *Fake) Offer(name string, modes ...instance.ConsoleMode) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.consoles == nil {
+		f.consoles = map[string][]instance.ConsoleMode{}
+	}
+	f.consoles[name] = modes
 }
 
 // Plug sets what an instance is connected to.
@@ -585,6 +604,9 @@ func (f *Fake) Console(_ context.Context, m instance.Managed, opts instance.Cons
 	f.calls = append(f.calls, fmt.Sprintf("console %s %s", m.Name(), opts.Mode))
 	if o := f.find(m); o == nil || o.State != instance.Running {
 		return nil, instance.Errorf(instance.CodeInvalid, "%q is not running", m.Name())
+	}
+	if opts.Confined && f.reaching[m.Name()] {
+		return nil, instance.ErrReachesNode(m.Name())
 	}
 	out, in := io.Pipe()
 	return &echo{fake: f, name: m.Name(), out: out, in: in}, f.down

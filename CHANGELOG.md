@@ -4,6 +4,15 @@ What changes for those who use VirtualFleet Core. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
+### Security
+
+- Many passwords tried at once on a preview no longer go past the limit of ten tries a minute.
+- The cookie that opens a preview is hidden from the programs behind the other ports of its domain.
+- Only an administrator can open a console in a container that has access to the node, such as one with the socket of Docker, a folder or a device of the node. Before, only privileged containers were kept from the operators.
+- An operator, or an API token with this role, can only deploy a commit that the app follows: one of the last 1000 of its branch, or one of its tags. Before, any commit of the forge was accepted, even one that is only in a pull request. An administrator can still deploy any commit.
+
 ## [1.0.0] - 2026-12-28
 
 First public version: one node.

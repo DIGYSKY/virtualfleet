@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +21,7 @@ import (
 
 const (
 	gateField    = "virtualfleet-password"
+	gateCookie   = "__Host-virtualfleet-"
 	gateLife     = 7 * 24 * time.Hour
 	gateForm     = 4 << 10 // bytes
 	gateTries    = 10      // wrong passwords in a window, from the same place
@@ -62,20 +65,49 @@ func placeOf(client string) netip.Prefix {
 	return out
 }
 
-// spent says whether a place must wait. It counts one more failure when there is one.
-func (t *tries) spent(place netip.Prefix, failures int) bool {
+// take counts one more try, or says that a place must wait.
+func (t *tries) take(place netip.Prefix) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if now := time.Now(); now.Sub(t.since) > gateWindow || len(t.failed) > gateRemember {
 		t.since, t.failed = now, map[netip.Prefix]int{}
 	}
-	if failures > 0 {
-		t.failed[place] += failures
+	if t.failed[place] >= gateTries {
+		return false
 	}
-	return t.failed[place] >= gateTries
+	t.failed[place]++
+	return true
 }
 
-func (g gate) cookie() string { return "__Host-virtualfleet-" + tokenOf("gate "+g.id) }
+// giveBack forgets a try that was right.
+func (t *tries) giveBack(place netip.Prefix) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.failed[place] > 0 { // else the window has ended meanwhile
+		t.failed[place]--
+	}
+}
+
+// compare checks a password, unless its place must wait. A try counts from the start:
+// many at once would else all pass before the first failure.
+func (t *tries) compare(ctx context.Context, place netip.Prefix, hash, password string) (right, checked bool) {
+	if !t.take(place) {
+		return false, false
+	}
+	select {
+	case t.slots <- struct{}{}:
+	case <-ctx.Done():
+		return false, true // nobody will read the answer
+	}
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	<-t.slots
+	if err == nil {
+		t.giveBack(place)
+	}
+	return err == nil, true
+}
+
+func (g gate) cookie() string { return gateCookie + tokenOf("gate "+g.id) }
 
 func (g gate) sign(until string) string {
 	mac := hmac.New(sha256.New, []byte(g.hash))
@@ -83,27 +115,33 @@ func (g gate) sign(until string) string {
 	return until + "." + hex.EncodeToString(mac.Sum(nil))
 }
 
-// opened says whether a request has the cookie, which the program behind never sees.
+// opened says whether a request has the cookie.
 func (g gate) opened(r *http.Request) bool {
-	found := false
+	return slices.ContainsFunc(r.CookiesNamed(g.cookie()), func(c *http.Cookie) bool {
+		until, _, _ := strings.Cut(c.Value, ".")
+		at, err := strconv.ParseInt(until, 10, 64)
+		return err == nil && time.Now().Unix() < at && hmac.Equal([]byte(c.Value), []byte(g.sign(until)))
+	})
+}
+
+// hidePasses takes the cookies of the gates out of a request. A browser sends them to
+// every port of a domain: a program behind another entrypoint could use them.
+func hidePasses(h http.Header) {
+	lines := h.Values("Cookie")
+	if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, gateCookie) }) {
+		return
+	}
 	var kept []string
-	for _, line := range r.Header.Values("Cookie") {
+	for _, line := range lines {
 		for one := range strings.SplitSeq(line, ";") {
-			one = strings.TrimSpace(one)
-			value, ours := strings.CutPrefix(one, g.cookie()+"=")
-			if !ours {
+			if one = strings.TrimSpace(one); !strings.HasPrefix(one, gateCookie) {
 				kept = append(kept, one)
-				continue
 			}
-			until, _, _ := strings.Cut(value, ".")
-			at, err := strconv.ParseInt(until, 10, 64)
-			found = found || err == nil && time.Now().Unix() < at && hmac.Equal([]byte(value), []byte(g.sign(until)))
 		}
 	}
-	if r.Header.Del("Cookie"); len(kept) > 0 {
-		r.Header.Set("Cookie", strings.Join(kept, "; "))
+	if h.Del("Cookie"); len(kept) > 0 {
+		h.Set("Cookie", strings.Join(kept, "; "))
 	}
-	return found
 }
 
 // pass lets a request in, or answers it with the page that asks for the password.
@@ -123,24 +161,17 @@ func (g gate) pass(w http.ResponseWriter, r *http.Request, t *tries) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, gateForm)
 	password := r.PostFormValue(gateField)
 	place := placeOf(r.RemoteAddr)
-	if t.spent(place, 0) {
+	if password == "" { // a form of the program itself, once the cookie has ended
+		ask(w, r, http.StatusUnauthorized, "")
+		return false
+	}
+	right, checked := t.compare(r.Context(), place, g.hash, password)
+	switch {
+	case !checked:
 		w.Header().Set("Retry-After", strconv.Itoa(int(gateWindow.Seconds())))
 		ask(w, r, http.StatusTooManyRequests, "wait")
 		return false
-	}
-	select {
-	case t.slots <- struct{}{}:
-	case <-r.Context().Done():
-		return false
-	}
-	err := bcrypt.CompareHashAndPassword([]byte(g.hash), []byte(password))
-	<-t.slots
-	if err != nil {
-		if password == "" { // a form of the program itself, once the cookie has ended
-			ask(w, r, http.StatusUnauthorized, "")
-			return false
-		}
-		t.spent(place, 1)
+	case !right:
 		ask(w, r, http.StatusUnauthorized, "wrong")
 		return false
 	}

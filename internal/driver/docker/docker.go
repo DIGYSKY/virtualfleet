@@ -298,6 +298,7 @@ func (d *Driver) Describe(ctx context.Context, engineID string) (instance.Detail
 	full := result.Container
 	out := instance.Details{Observed: observe(list.Items[i]), Consoles: []instance.ConsoleMode{instance.Shell}}
 	complete(&out.Observed, full)
+	out.ReachesNode = d.reachesNode(ctx, full)
 	if full.Config != nil {
 		out.User = full.Config.User
 	}

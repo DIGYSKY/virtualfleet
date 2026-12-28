@@ -26,7 +26,7 @@ Une VM n'est pas digne de confiance : son administrateur, ou un intrus, peut y r
 ### Docker dans Docker
 
 - Un conteneur avec `inside=ctr` utilise par défaut l'image officielle `docker:29-dind`, avec ses données dans un volume. Amiral parle à son Docker par `docker system dial-stdio`, lancé dans le conteneur : pas de port non plus.
-- Il est forcément privilégié : il a tous les droits sur le nœud. Seul un administrateur en crée un, l'interface avertit et propose une VM à la place. Pour la même raison, la console d'un conteneur privilégié est réservée aux administrateurs.
+- Il est forcément privilégié : il a tous les droits sur le nœud. Seul un administrateur en crée un, l'interface avertit et propose une VM à la place. Pour la même raison, la console d'un conteneur privilégié est réservée aux administrateurs. Depuis la 1.0.1, c'est le cas de tout conteneur qui a accès au nœud : dossier ou socket du nœud, périphérique, réseau, capacité que Docker ne donne pas d'office.
 - Retirer `inside=` lui retire aussi ces droits, sauf demande contraire.
 
 ### Les règles

@@ -1,7 +1,9 @@
 package core
 
 import (
+	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -154,6 +156,51 @@ func TestDeployThenGoBack(t *testing.T) {
 	})
 	if r := n.release(n.Restore(t.Context(), "web", 2)); r.Status != store.ReleaseLive || r.Commit.Hash != second || r.Image != "localhost/virtualfleet/web:6" {
 		t.Errorf("a version without its image must be built again: %+v", r)
+	}
+}
+
+func (n *node) config(name string) store.AppConfig {
+	n.t.Helper()
+	a, err := n.findApp(n.t.Context(), name)
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	return a.Config
+}
+
+// A version runs with the secrets and the rights of its project: who may only deploy
+// does not choose its code. The forges give any commit, even one that no branch has.
+func TestOperatorsDeployWhatTheAppFollows(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	n.shop(f, AppRequest{})
+	dir := filepath.Join(f.Root, "web")
+	first := f.Git(dir, "rev-parse", "HEAD")
+	second := f.Commit("web", "second", map[string]string{"index": "2"})
+	f.Git(dir, "checkout", "-q", "-b", "mine")
+	mine := f.Commit("web", "mine", map[string]string{"Dockerfile": "FROM mine"})
+	f.Git(dir, "checkout", "-q", "main")
+	f.Git(dir, "update-ref", "refs/pull/1/head", mine)
+	f.Git(dir, "branch", "-q", "-D", "mine")
+	f.Git(dir, "config", "uploadpack.allowAnySHA1InWant", "true") // as the forges do
+
+	as := func(role access.Role) context.Context {
+		return access.With(t.Context(), access.Actor{Kind: access.Account, Name: "dora", Role: role})
+	}
+	builds := len(n.ctrs.Builds())
+	_, err := n.Deploy(as(access.Operator), "web", mine, false)
+	n.refuses(instance.CodeForbidden, "administrator", err)
+	_, err = n.Deploy(as(access.Operator), "web", strings.ToUpper(mine), false)
+	n.refuses(instance.CodeForbidden, "administrator", err)
+	if list, err := n.Releases(t.Context(), "web"); err != nil || len(list) != 1 || len(n.ctrs.Builds()) != builds {
+		t.Errorf("a refused commit left %+v %v", list, err)
+	}
+	for _, commit := range []string{second, first, ""} { // one that is late, too
+		if r := n.release(n.Deploy(as(access.Operator), "web", commit, false)); r.Status != store.ReleaseLive || commit != "" && r.Commit.Hash != commit {
+			t.Errorf("%q: %+v", commit, r)
+		}
+	}
+	if r := n.release(n.Deploy(as(access.Admin), "web", mine, false)); r.Status != store.ReleaseLive || r.Commit.Hash != mine {
+		t.Errorf("an administrator: %+v", r)
 	}
 }
 
