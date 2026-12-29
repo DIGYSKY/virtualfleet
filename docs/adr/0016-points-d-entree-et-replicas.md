@@ -1,6 +1,6 @@
 # ADR-0016 — Points d'entrée, réplicas et capacité automatique
 
-- **Statut** : Accepté, complété par [0044](0044-installation-et-mises-a-jour.md)
+- **Statut** : Accepté, complété par [0044](0044-installation-et-mises-a-jour.md) et [0053](0053-points-d-entree-udp.md)
 - **Date** : 2026-12-23
 - **Décideur** : Claude, par délégation de Lilyan
 

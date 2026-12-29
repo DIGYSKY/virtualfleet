@@ -3,6 +3,7 @@ package proxy
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"sync/atomic"
 	"testing"
 )
@@ -32,6 +33,23 @@ func TestTheDoorOfTheInterface(t *testing.T) {
 		}
 		if _, body := visit(true); body != "open" {
 			t.Errorf("open, from %q: %q", from, body)
+		}
+	}
+}
+
+func TestAnInstanceIsNotTheLocalNetwork(t *testing.T) {
+	defer func(before func(netip.Addr) bool) { fromGuest = before }(fromGuest)
+	fromGuest = func(a netip.Addr) bool {
+		return a.Zone() == "docker0" || netip.MustParsePrefix("172.17.0.0/16").Contains(a)
+	}
+	chosen := []netip.Prefix{netip.MustParsePrefix("192.168.1.0/24"), netip.MustParsePrefix("172.17.0.4/32")}
+	for from, want := range map[string][2]bool{ // recognized, then chosen
+		"192.168.1.20:5000": {true, true}, "192.168.2.20:5000": {true, false}, "127.0.0.1:5000": {true, true},
+		"172.17.0.3:5000": {false, false}, "172.17.0.4:5000": {false, true}, "[::ffff:172.17.0.3]:5000": {false, false},
+		"[fe80::3%docker0]:5000": {false, false}, "[fe80::3%eth0]:5000": {true, false},
+	} {
+		if got := [2]bool{(&Interface{}).nearby(from), (&Interface{Networks: chosen}).nearby(from)}; got != want {
+			t.Errorf("from %s: %v, want %v", from, got, want)
 		}
 	}
 }

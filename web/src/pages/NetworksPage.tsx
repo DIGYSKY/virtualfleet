@@ -18,6 +18,7 @@ import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { type Column, Table } from "@/components/Table";
 import { type Messages, useI18n } from "@/i18n/i18n";
 import { Link } from "@/lib/link";
+import { BridgeCard } from "./BridgeCard";
 import { LoadFailure } from "./LoadFailure";
 import { NodeTabs, PageHeader } from "./PageHeader";
 
@@ -88,6 +89,7 @@ export function NetworksPage() {
           {list.data.warnings.join(" ")}
         </Notice>
       )}
+      <BridgeCard first />
       <SearchField label={t.networks.search} value={q} onValueChange={search} className="max-w-120" />
       {list.isPending ? (
         <Card>
@@ -111,6 +113,7 @@ export function NetworksPage() {
           </Card>
         )
       )}
+      <BridgeCard />
       <WithoutNetwork />
       <OpenPorts />
     </>

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { InstanceDetail } from "@/api/client";
 import { networksQuery, nodeQuery } from "@/api/queries";
+import { addressesOf } from "@/app/instances";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
 import { TextField } from "@/components/Field";
@@ -24,26 +25,31 @@ export function ConnectCommands({ i }: { i: InstanceDetail }) {
       </div>
     );
   }
-  const address = i.addresses?.find((a) => a.includes(".")) ?? i.addresses?.[0];
-  const target = i.user ? `${i.user}@${address}` : address;
+  const addresses = addressesOf(i);
+  const address = addresses.find((a) => a.includes(".")) ?? addresses[0];
+  // The VM itself may have given it: it must not change the command.
+  const target = quote(i.user ? `${i.user}@${address}` : `${address}`);
   const network = i.networks?.[0]?.name;
   // A bridge puts the VM on the local network, where every computer reaches it.
-  const direct =
+  const bridge =
     !i.parent &&
-    networks?.items.some((n) => n.engine === "libvirt" && n.name === network && n.kind === "bridge");
+    networks?.items.find((n) => n.engine === "libvirt" && n.name === network && n.kind === "bridge");
+  // Directly on a network card, the node itself does not reach it.
+  const apart = bridge && !networks?.cards.find((c) => c.name === bridge.interface)?.bridge;
   return (
     <div className="flex flex-col gap-3">
       {address ? (
         <>
           <CodeBlock
             label={
-              i.parent ? t.inside.openedFrom(i.parent) : direct ? t.connect.fromNetwork : t.connect.fromNode
+              i.parent ? t.inside.openedFrom(i.parent) : bridge ? t.connect.fromNetwork : t.connect.fromNode
             }
             code={`ssh ${target}`}
           />
           {!i.user && <p className="m-0 text-muted text-sm">{t.connect.noAccount(address)}</p>}
           {/* Two jumps, one of them to a VM whose account is not known here: from its parent, one is enough. */}
-          {!i.parent && <FromAfar target={target ?? ""} />}
+          {apart && <p className="m-0 text-muted text-sm">{t.connect.apart}</p>}
+          {!i.parent && !apart && <FromAfar target={target} />}
         </>
       ) : (
         <p className="m-0 text-muted">{t.connect.noAddress}</p>

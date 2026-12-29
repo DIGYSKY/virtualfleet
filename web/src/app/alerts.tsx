@@ -14,6 +14,7 @@ import { entrypointHref } from "./entrypoints";
 import { instanceHref, instanceKey } from "./instances";
 import { appHref } from "./projects";
 import { useRights } from "./rights";
+import { routineHref } from "./routines";
 import { driftText } from "./settingText";
 
 /** The alerts, apart from those the person already knows about. */
@@ -163,6 +164,14 @@ export function useAlertText() {
           href: instance,
           action: t.alerts.see,
         };
+      case "routine":
+        return {
+          ...look,
+          title: t.routines.alert(a.routine ?? ""),
+          text: a.error ?? t.routines.alertSince(since),
+          href: routineHref(a.routine ?? ""),
+          action: t.routines.see,
+        };
       case "version":
         return {
           ...look,
@@ -204,6 +213,14 @@ export function useAlertText() {
           text: a.error ?? "",
           href: "/settings/notifications",
           action: t.channels.see,
+        };
+      case "connections":
+        return {
+          ...look,
+          title: t.databases.alert(a.app ?? "", a.used ?? 0, a.limit ?? 0),
+          text: a.pooled ? t.databases.pooled : t.databases.pool,
+          href: appHref(a.app ?? ""),
+          action: t.alerts.seeApp,
         };
       case "memory":
         return {

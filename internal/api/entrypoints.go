@@ -181,7 +181,7 @@ func toEntrypoint(e core.Entrypoint) apiv1.Entrypoint {
 	s, r := e.Spec, e.Spec.Rules
 	out := apiv1.Entrypoint{
 		Name: e.Name, Target: e.Target, TargetPort: int(s.TargetPort), Protocol: apiv1.EntrypointProtocol(s.Protocol),
-		Address: s.Address, Port: int(s.Port), Host: s.Host, From: s.From, Password: s.Password != "", Redirect: s.Redirect, RedirectProblem: e.RedirectProblem,
+		Address: s.Address, Port: int(s.Port), Host: s.Host, From: s.From, Allow: s.Allow, Password: s.Password != "", Preview: e.Preview, Redirect: s.Redirect, RedirectProblem: e.RedirectProblem,
 		Check: apiv1.HealthCheck{
 			Kind: apiv1.HealthCheckKind(r.Check.Kind), Path: r.Check.Path, Every: int(r.Check.Every / time.Second),
 		},
@@ -243,6 +243,9 @@ func toScaling(s core.Scaling) apiv1.Scaling {
 	out := apiv1.Scaling{
 		Instance: s.Origin, Instances: s.Instances, Measures: []apiv1.Threshold{},
 		LocalState: mapSlice(s.LocalState, func(v string) string { return v }), Problem: s.Problem,
+		Databases: mapSlice(s.Databases, func(d core.DatabaseUse) apiv1.ScalingDatabase {
+			return apiv1.ScalingDatabase{App: d.App, Used: d.Used, Limit: d.Limit, Own: d.Own, Pooled: d.Pooled}
+		}),
 	}
 	for _, m := range measures {
 		if v, ok := s.Measures[m]; ok {
@@ -294,7 +297,7 @@ func seconds(n int) time.Duration {
 func fromEntrypoint(name string, c apiv1.EntrypointChange) (core.EntrypointRequest, error) {
 	out := core.EntrypointRequest{
 		Name: name, Target: c.Target, Address: c.Address, Host: c.Host, OriginWeight: c.OriginWeight, ReplicaWeight: c.ReplicaWeight,
-		MaxActive: c.MaxActive, Queue: c.Queue, Redirect: c.Redirect, DNS: c.Dns, From: c.From, Protocol: convert[traffic.Protocol](c.Protocol),
+		MaxActive: c.MaxActive, Queue: c.Queue, Redirect: c.Redirect, DNS: c.Dns, From: c.From, Allow: c.Allow, Password: c.Password, Protocol: convert[traffic.Protocol](c.Protocol),
 		Algorithm: convert[traffic.Algorithm](c.Algorithm), Over: convert[traffic.Over](c.Over),
 	}
 	var err error

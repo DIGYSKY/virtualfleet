@@ -16,6 +16,18 @@ L'API écrit l'état voulu et une opération. Un réconciliateur traite une file
 
 Amiral peut planter ou redémarrer sans effet sur les instances. Le traitement des dérives de la v1 (accepter ou rétablir) se construit sur cette base.
 
+## Les conteneurs qui partagent un réseau
+
+Précision du 2026-12-28 (ticket 292). Quand un conteneur qui prête son réseau redémarre sans VirtualFleet, Docker laisse aux conteneurs liés un réseau qui ne mène plus nulle part, alors qu'ils tournent toujours. Ce n'est pas une dérive : rien ne diffère de ce qui était demandé, et personne n'a choisi cet état. VirtualFleet les relance donc de lui-même, par une opération ordinaire, visible dans l'historique :
+
+- un conteneur lié en marche, démarré avant le dernier démarrage de celui qui prête son réseau, est redémarré ;
+- un conteneur lié qui doit tourner, mais que Docker n'a pas pu démarrer faute de ce réseau, est démarré ;
+- un conteneur arrêté exprès reste arrêté, et rien n'est relancé pendant une opération ou une adoption qui concerne l'un des deux ;
+- si celui qui prête son réseau a un contrôle de santé, VirtualFleet attend sa première réponse, bonne ou mauvaise ;
+- chaque redémarrage ne donne lieu qu'à une relance : un échec n'est pas réessayé en boucle.
+
+Seuls les conteneurs gérés par VirtualFleet sont relancés. Celui qui prête son réseau peut être géré ou non. S'il est recréé hors de VirtualFleet, une relance ne suffit pas : les conteneurs liés visent encore l'ancien.
+
 ## Ce qui est comparé
 
 Précision du 2026-12-23. En plus du nom, de l'état, du processeur et de la mémoire :

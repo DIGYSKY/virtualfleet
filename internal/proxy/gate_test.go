@@ -3,6 +3,7 @@ package proxy
 import (
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -62,10 +63,10 @@ func TestAPasswordBeforeTheSite(t *testing.T) {
 	form := func(password string) string { return url.Values{gateField: {password}}.Encode() }
 
 	resp, page := send(http.MethodGet, "/", "", "Accept-Language", "fr-FR,en;q=0.5")
-	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(page, "Cet aperçu est protégé") || resp.Header.Get("Cache-Control") != "no-store" {
+	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(page, "Ce site est protégé") || resp.Header.Get("Cache-Control") != "no-store" {
 		t.Errorf("without a password: %d %s", resp.StatusCode, page)
 	}
-	if _, page := send(http.MethodGet, "/", "", "Accept-Language", "en,fr"); !strings.Contains(page, "This preview is protected") {
+	if _, page := send(http.MethodGet, "/", "", "Accept-Language", "en,fr"); !strings.Contains(page, "This site is protected") {
 		t.Errorf("in English: %s", page)
 	}
 	if resp, page := send(http.MethodPost, "/", form("nope")); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(page, "This is not the password.") || len(resp.Cookies) > 0 {
@@ -199,5 +200,41 @@ func TestThePassStaysWithTheProxy(t *testing.T) {
 	_ = resp.Body.Close()
 	if cookies := <-got; cookies != `a=1; b="2"` {
 		t.Errorf("the program behind another port receives %q", cookies)
+	}
+}
+
+func TestACrowdDoesNotFreeWhoMustWait(t *testing.T) {
+	tried := newTries()
+	place := func(i int) netip.Prefix {
+		return netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), 32)
+	}
+	for range gateTries {
+		tried.take(place(0))
+	}
+	for i := 1; i < 2*gateRemember; i++ {
+		if !tried.take(place(i)) {
+			t.Fatalf("the place %d cannot try", i)
+		}
+	}
+	if tried.take(place(0)) {
+		t.Error("a crowd freed a place that must wait")
+	}
+	if len(tried.failed) > gateRemember {
+		t.Errorf("%d places are kept", len(tried.failed))
+	}
+	for i := range gateRemember { // now everyone waits
+		tried.failed[place(i)] = gateTries
+	}
+	for p, n := range tried.failed {
+		if n < gateTries {
+			delete(tried.failed, p)
+		}
+	}
+	if tried.take(place(-1)) {
+		t.Error("a new place frees another one")
+	}
+	tried.since = time.Now().Add(-2 * gateWindow)
+	if !tried.take(place(0)) {
+		t.Error("nobody can try in the next window")
 	}
 }

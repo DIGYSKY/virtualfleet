@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "virtualfleet"
+version = "0.0.0"
+description = "Client of the API of VirtualFleet"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/virtualfleet"]

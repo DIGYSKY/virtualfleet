@@ -64,7 +64,7 @@ func newRootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	root.AddGroup(&cobra.Group{ID: "traffic", Title: "Traffic:"})
-	for _, cmd := range []*cobra.Command{newSetCommand(), newScaleCommand(), newRenewCommand()} {
+	for _, cmd := range []*cobra.Command{newSetCommand(), newScaleCommand(), newRenewCommand(), newKeepBridgeCommand(), newUndoBridgeCommand()} {
 		cmd.GroupID = "traffic"
 		root.AddCommand(cmd)
 	}
@@ -81,12 +81,17 @@ func newRootCommand() *cobra.Command {
 		cmd.GroupID = "backups"
 		root.AddCommand(cmd)
 	}
+	root.AddGroup(&cobra.Group{ID: "routines", Title: "Routines:"})
+	for _, cmd := range []*cobra.Command{newRunRoutineCommand(), newRoutineLogCommand(), newCancelRoutineCommand()} {
+		cmd.GroupID = "routines"
+		root.AddCommand(cmd)
+	}
 	root.AddGroup(&cobra.Group{ID: "access", Title: "Accounts and audit:"})
 	for _, cmd := range []*cobra.Command{newInviteCommand(), newPasswordCommand(), newTotpCommand(), newAuditCommand(), newWhoamiCommand()} {
 		cmd.GroupID = "access"
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newVersionCommand())
+	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newVersionCommand())
 	return root
 }
 

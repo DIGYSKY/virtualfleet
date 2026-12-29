@@ -78,7 +78,13 @@ sudo vfctl setup --listen=100.64.0.10:7443    # l'adresse du nœud dans ce rése
 sudo vfctl settings domain=virtualfleet.exemple.fr tls=auto
 ```
 
-L'interface partage alors le port 443 avec vos points d'entrée, et ne répond qu'au réseau local. L'adresse d'avant marche toujours ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). Si le domaine ne s'ouvre pas chez vous, votre box refuse peut-être qu'un nom public mène à une adresse privée : ajoutez-y une exception pour ce domaine.
+L'interface partage alors le port 443 avec vos points d'entrée, et ne répond qu'au réseau local, pas aux conteneurs ni aux VM du nœud. L'adresse d'avant marche toujours ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). Si le domaine ne s'ouvre pas chez vous, votre box refuse peut-être qu'un nom public mène à une adresse privée : ajoutez-y une exception pour ce domaine.
+
+Pour choisir les réseaux qui peuvent entrer, par exemple si un relais du réseau local transmet des visites d'Internet, ajoutez-les à `/etc/virtualfleet/environment`, puis lancez `sudo systemctl restart virtualfleet`. Le nœud lui-même entre toujours :
+
+```sh
+VF_INTERFACE_NETWORKS=192.168.1.0/24,10.8.0.0/24
+```
 
 **Depuis Internet.** « Ouvrir à Internet » au même endroit, ou en ligne de commande :
 
@@ -105,9 +111,19 @@ Pour piloter le nœud depuis un autre ordinateur, voir [la ligne de commande à 
 
 ## Mettre à jour
 
+L'onglet « Mise à jour » des réglages dit quelle version est installée et si une plus récente est publiée. Il donne alors la commande à lancer sur le nœud ; VirtualFleet ne se met jamais à jour tout seul. La même chose en ligne de commande : `vfctl version --check`.
+
 ```sh
 sudo apt update && sudo apt upgrade
 ```
+
+**De la 1.0 à la 1.1, relancez d'abord la commande d'installation**, une seule fois : la clé qui signe les paquets change, et `apt` refuse la nouvelle version tant qu'il ne la connaît pas (« Missing key » ou « NO_PUBKEY »). Vos réglages et vos instances ne changent pas. Les clés suivantes arriveront avec les mises à jour.
+
+```sh
+curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
+```
+
+Le nœud cherche une nouvelle version une fois par jour : il lit la liste publique d'`apt.virtualfleet.fr`, hébergé par GitHub, sans rien envoyer sur votre installation. GitHub voit seulement l'adresse IP du nœud. Pour ne plus chercher : `vfctl settings update-check=off` ([ADR-0058](../adr/0058-savoir-qu-une-mise-a-jour-existe.md)).
 
 Vos instances continuent de tourner. Les visiteurs de vos points d'entrée attendent quelques secondes, le temps du redémarrage de VirtualFleet. Une connexion qui dure, comme une console ou un gros téléchargement, a 20 secondes pour finir avant d'être coupée.
 
@@ -146,7 +162,7 @@ La commande regarde le système, le service, Docker, libvirt, la virtualisation,
 | ! | Une partie ne marchera pas |
 | ✗ | VirtualFleet ne peut pas travailler |
 
-Le journal du service se lit avec `sudo journalctl -u virtualfleet -n 100`. Le code d'installation y est écrit à chaque démarrage, tant qu'il n'y a pas de compte.
+Le journal du service se lit avec `sudo journalctl -u virtualfleet -n 100`. Le code d'installation n'y est pas : `sudo vfctl setup --show` le donne, tant qu'il n'y a pas de compte.
 
 ## Désinstaller
 
@@ -168,7 +184,9 @@ Les VM et les conteneurs restent et tournent toujours. Deux choses s'arrêtent :
 | `/usr/bin/vfctl` | Le programme : le serveur, l'interface web et la ligne de commande |
 | `virtualfleet.service` | Le serveur. Il tourne avec le compte `virtualfleet`, pas avec `root` |
 | `virtualfleet-firewall.service` | Remet le pare-feu des VM au démarrage, avant elles |
-| `/etc/virtualfleet/environment` | L'adresse de l'interface, écrite par `vfctl setup` |
+| `virtualfleet-network.service` | Crée ou supprime [un pont du nœud](network.md#un-pont-entre-le-nœud-et-ses-vm), à la demande seulement. Il tourne avec `root`, le temps du changement |
+| `virtualfleet-network-recover.service` | Au démarrage, remet le réseau du nœud comme avant si le courant a manqué pendant qu'un pont était gardé |
+| `/etc/virtualfleet/environment` | L'adresse de l'interface, écrite par `vfctl setup`, et les réseaux qui peuvent l'ouvrir |
 | `/var/lib/virtualfleet` | L'état : base, clés, certificat, historique |
 | `/run/virtualfleet/virtualfleet.sock` | La porte de la ligne de commande |
 

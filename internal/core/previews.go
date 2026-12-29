@@ -511,6 +511,10 @@ func shapePreview(to *instance.Spec, from instance.Spec) {
 	to.Env, to.Mounts = from.Env, from.Mounts
 }
 
+// previewVariable is one that has a value for the previews. The files that are secrets of
+// the app need one too, under their paths.
+const previewVariable = "variable of the previews"
+
 // variablesOf names what an app gives to its containers and to its builds.
 func (s *Service) variablesOf(ctx context.Context, a store.App) ([]string, error) {
 	c := a.Config
@@ -520,7 +524,7 @@ func (s *Service) variablesOf(ctx context.Context, a store.App) ([]string, error
 		if err != nil {
 			return nil, err
 		}
-		for _, list := range []map[string]string{spec.Env, spec.EnvSecrets, c.Next.Env, c.Next.EnvSecrets} {
+		for _, list := range []map[string]string{spec.Env, spec.EnvSecrets, spec.FileSecrets, c.Next.Env, c.Next.EnvSecrets} {
 			names = slices.AppendSeq(names, maps.Keys(list))
 		}
 	}
@@ -582,6 +586,14 @@ func (d *deployer) mirror(ctx context.Context, child store.App, out *journal) (s
 		if rest == nil {
 			rest = map[string]string{}
 		}
+		files := map[string]string{}
+		for name, value := range rest { // those that are files of the container
+			if path.IsAbs(name) {
+				if delete(rest, name); c.Compose == "" && spec.FileSecrets[name] != "" {
+					files[name] = value
+				}
+			}
+		}
 		if _, given := rest[addressVariable]; !given {
 			rest[addressVariable] = address
 		}
@@ -606,6 +618,9 @@ func (d *deployer) mirror(ctx context.Context, child store.App, out *journal) (s
 		}
 		c.Spec = instance.Spec{Restart: spec.Restart}
 		shapePreview(&c.Spec, spec)
+		if len(files) > 0 {
+			c.Spec.FileValues = files
+		}
 		c.Spec.Env, c.Spec.Mounts = rest, previewMounts(child.Name, spec.Mounts, out)
 		boundPreview(&c.Spec, g.Config.Limits)
 	})
@@ -662,11 +677,6 @@ func (s *Service) passwordOf(ctx context.Context, projectID string) (string, err
 	return password, s.store.SetSecret(ctx, previewsPassword(projectID), password)
 }
 
-func hashVisitors(password string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	return string(hash), err
-}
-
 // publishPreview opens the address of a preview, behind the password of the project,
 // or makes it lead to what its last version is.
 func (s *Service) publishPreview(ctx context.Context, a store.App, target store.Instance) error {
@@ -682,14 +692,14 @@ func (s *Service) publishPreview(ctx context.Context, a store.App, target store.
 	if err == nil {
 		req := EntrypointRequest{Name: a.Name}
 		switch {
-		case e.Spec.Password == "":
+		case !opensPreview(a, e):
 			return entrypointTaken(a.Name)
 		case bcrypt.CompareHashAndPassword([]byte(e.Spec.Password), []byte(password)) != nil:
 			hash, err := hashVisitors(password)
 			if err != nil {
 				return err
 			}
-			req.password = &hash
+			req.hash = &hash
 		case e.TargetID == target.ID && e.Spec.TargetPort == c.Port:
 			return nil
 		}
@@ -708,7 +718,7 @@ func (s *Service) publishPreview(ctx context.Context, a store.App, target store.
 	_, err = s.CreateEntrypoint(ctx, EntrypointRequest{
 		Name: a.Name, Target: &target.Name, TargetPort: &c.Port, Protocol: new(traffic.HTTPS), Host: &c.Domain, AutoCertificate: new(true),
 		DNS:    new(false), // the star of the domain leads here
-		shared: &shared, password: &hash,
+		shared: &shared, hash: &hash,
 	})
 	return err
 }
@@ -749,10 +759,10 @@ func (s *Service) SetPreviewsPassword(ctx context.Context, name, password string
 		if child.ProjectID != a.ProjectID || child.Config.Preview == nil {
 			continue
 		}
-		if e, _, found := s.findEntrypoint(ctx, child.Name); found != nil || e.Spec.Password == "" {
+		if e, _, found := s.findEntrypoint(ctx, child.Name); found != nil || !opensPreview(child, e) {
 			continue // not yet
 		}
-		if _, changed := s.ChangeEntrypoint(ctx, EntrypointRequest{Name: child.Name, password: &hash}); changed != nil {
+		if _, changed := s.ChangeEntrypoint(ctx, EntrypointRequest{Name: child.Name, hash: &hash}); changed != nil {
 			err = errors.Join(err, of(child.Name, changed))
 		}
 	}
@@ -832,7 +842,7 @@ func (s *Service) ChangePreviews(ctx context.Context, name string, req PreviewsR
 	if rules.Days < 1 || rules.Days > maxPreviewDays {
 		return Previews{}, invalid("a preview can stay between 1 and %d days without a commit", maxPreviewDays)
 	}
-	if rules.Values, err = editVariables("variable of the previews", rules.Values, req.Values); err != nil {
+	if rules.Values, err = editVariables(previewVariable, rules.Values, req.Values); err != nil {
 		return Previews{}, err
 	}
 	if rules.On {

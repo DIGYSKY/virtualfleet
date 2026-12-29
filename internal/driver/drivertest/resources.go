@@ -48,6 +48,21 @@ func (f *Fake) Networks(context.Context) ([]instance.Network, error) {
 	return slices.Clone(f.networks), f.down
 }
 
+// MoveNetwork implements driver.Driver.
+func (f *Fake) MoveNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error {
+	if err := f.begin(ctx, "move network", m); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.networks {
+		if f.networks[i].ID == m.ID() {
+			f.networks[i].Interface, f.networks[i].OnBridge = spec.Interface, spec.OnBridge
+		}
+	}
+	return nil
+}
+
 // AddNetwork implements driver.Driver.
 func (f *Fake) AddNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error {
 	if err := f.begin(ctx, "add network", m); err != nil {

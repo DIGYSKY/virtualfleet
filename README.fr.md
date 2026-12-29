@@ -30,9 +30,10 @@ VirtualFleet Core s'ajoute à une machine Linux que vous utilisez déjà. Il mon
 ## Ce qu'il fait
 
 - **Tout voir.** Ce que VirtualFleet Core a créé et ce qui était là avant, sur la même page. Adoptez le reste quand vous voulez.
-- **Mettre en ligne.** Points d'entrée avec certificats HTTPS, répartition de charge, réplicas, capacité automatique, domaines et sous-domaines.
+- **Mettre en ligne.** Points d'entrée en HTTP, HTTPS, TCP et UDP, avec certificats, répartition de charge, réplicas, capacité automatique, domaines et sous-domaines.
 - **Déployer.** Depuis un dépôt Git, un fichier Docker Compose ou un catalogue d'applications, avec un retour arrière, et un aperçu par pull request.
 - **Protéger.** Sauvegardes chiffrées, instantanés, pare-feu des machines virtuelles, secrets partagés, comptes avec rôles, double authentification et audit.
+- **Automatiser.** Des scripts qui se lancent à heure fixe, quand quelque chose arrive ou à la demande, et des SDK de l'API en cinq langages.
 - **Comprendre.** Charge sur un an, journaux, consoles, et alertes par e-mail, Discord ou webhook.
 
 <table>
@@ -78,8 +79,8 @@ sudo vfctl doctor                   # ce qui manque, et comment l'ajouter
 - **Un seul nœud.** VirtualFleet Core gère la machine sur laquelle il est installé. Il ne réunit pas plusieurs machines, et ne déplace pas une instance de l'une à l'autre.
 - **Il est jeune.** Essayez-le sur une machine que vous pouvez vous permettre de casser, et gardez des sauvegardes ailleurs.
 - **Un administrateur contrôle toute la machine**, comme toute personne qui peut utiliser Docker. N'ouvrez pas l'interface à Internet sans [lire ceci](docs/fr/installation.md#ouvrir-linterface-ailleurs).
-- Les points d'entrée transportent HTTP, HTTPS et TCP, pas UDP.
-- **Les sous-domaines se créent chez OVH et chez Cloudflare pour le moment.** D'autres fournisseurs DNS suivront, le plus possible. En attendant, chez un autre, créez vous-même l'enregistrement.
+- **Les sous-domaines se créent chez treize fournisseurs DNS** : OVH, Cloudflare, GoDaddy, Hostinger, IONOS, Hetzner, Gandi, Infomaniak, Scaleway, AWS Route 53, Google Cloud DNS, Azure DNS et DigitalOcean. Seul OVH a été essayé avec un vrai compte à ce jour. Chez un autre fournisseur, créez vous-même l'enregistrement.
+- **Deux nouveautés de la 1.1 n'ont pas encore servi en vrai** : les points d'entrée en UDP avec des visiteurs venus d'Internet, et le pont Linux sur une vraie carte réseau.
 - Les dossiers du nœud montés dans un conteneur ne sont pas sauvegardés : la sauvegarde les nomme.
 - Il pilote Docker et KVM, mais ni Podman, ni LXC, ni Kubernetes.
 
@@ -99,4 +100,4 @@ Enterprise sera faite de programmes séparés, qui parlent à Core par son API p
 
 ## Licence
 
-[AGPL v3](LICENSE) : utilisez-le, étudiez-le, modifiez-le et partagez-le. Qui propose une version modifiée comme service en publie aussi les sources. Ce que VirtualFleet Core embarque garde sa propre licence : la liste vient avec le paquet, dans `/usr/share/doc/virtualfleet/third-party.txt.gz`.
+[AGPL v3](LICENSE), sauf les SDK, sous [MIT](sdk/LICENSE) : utilisez-le, étudiez-le, modifiez-le et partagez-le. Qui propose une version modifiée comme service en publie aussi les sources. Ce que VirtualFleet Core embarque garde sa propre licence : la liste vient avec le paquet, dans `/usr/share/doc/virtualfleet/third-party.txt.gz`.

@@ -21,7 +21,7 @@ Amiral montrait les réseaux et les volumes sans pouvoir agir dessus. La v1 dema
 
 - Un réseau est à un moteur : « pour des conteneurs » ou « pour des VM ». Relier les deux demanderait un pont partagé entre Docker et libvirt, avec deux serveurs d'adresses.
 - **NAT** et **isolé** : Amiral propose une plage libre de `10.84.0.0/16`, par `/24`, et refuse celle qui recouvre un réseau, une carte ou une route du nœud. Pour des VM, le DHCP donne les trois premiers quarts de la plage ; le dernier est pour les adresses fixes.
-- **Pont** : macvlan pour des conteneurs, macvtap ou pont existant pour des VM. **La configuration réseau du nœud ne change jamais** : la modifier à distance peut couper l'accès au nœud. Le nœud et ces instances ne se joignent donc pas, sauf sur un pont existant, et l'interface le dit avant la création.
+- **Pont** : macvlan pour des conteneurs, macvtap ou pont existant pour des VM. **La configuration réseau du nœud ne change jamais** : la modifier à distance peut couper l'accès au nœud. Le nœud et ces instances ne se joignent donc pas, sauf sur un pont existant, et l'interface le dit avant la création. (Modifié le 2026-12-28 : VirtualFleet peut créer ce pont, à la demande et avec un retour arrière automatique, voir l'[ADR-0059](0059-pont-du-noeud.md).)
 - Docker choisit les adresses d'un macvlan sans parler au DHCP du réseau local. Il faut donc donner une plage hors de celle du DHCP.
 - Une carte Wi-Fi est refusée : elle n'accepte qu'une adresse MAC.
 - L'IPv6 et le pare-feu des VM sont venus ensuite ([ADR-0034](0034-ipv6-et-pare-feu.md)).

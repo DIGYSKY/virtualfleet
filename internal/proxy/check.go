@@ -64,6 +64,9 @@ func (p *Proxy) watch(r *route, b *backend) {
 func (p *Proxy) Probe(ctx context.Context, check traffic.Check, in instance.Managed, address, host string) error {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
+	if check.Kind == traffic.CheckUDP {
+		return p.ask(ctx, in, address)
+	}
 	if check.Kind != traffic.CheckHTTP {
 		conn, err := p.dial(ctx, in, address)
 		if err != nil {

@@ -9,8 +9,8 @@ import (
 )
 
 func TestStale(t *testing.T) {
-	started := time.Unix(1_800_000_000, 0)
-	const shown = "MainPID=42\nActiveEnterTimestamp=@1800000000\n"
+	started := time.Date(2026, 12, 28, 11, 0, 0, 400_000_000, time.UTC)
+	const shown = "MainPID=42\nExecMainStartTimestamp=Mon 2026-12-28 11:00:00.400000 UTC\n"
 	for name, tt := range map[string]struct {
 		shown  string
 		failed error
@@ -20,11 +20,13 @@ func TestStale(t *testing.T) {
 	}{
 		"nothing changed":            {shown: shown, chosen: started.Add(-time.Hour), groups: "root:x:0:\ndocker:x:990:virtualfleet\n"},
 		"no address was chosen":      {shown: shown, groups: "docker:x:990:virtualfleet\n"},
+		"chosen just before":         {shown: shown, chosen: started.Add(-300 * time.Millisecond), groups: "docker:x:990:\n"},
+		"chosen just after":          {shown: shown, chosen: started.Add(300 * time.Millisecond), groups: "docker:x:990:\n", want: true},
 		"the address changed":        {shown: shown, chosen: started.Add(time.Hour), groups: "docker:x:990:\n", want: true},
 		"libvirt came since":         {shown: shown, chosen: started.Add(-time.Hour), groups: "docker:x:990:\nlibvirt:x:991:\n", want: true},
-		"it does not run":            {shown: "MainPID=0\nActiveEnterTimestamp=\n", groups: "docker:x:990:\n", want: true},
+		"it does not run":            {shown: "MainPID=0\nExecMainStartTimestamp=\n", groups: "docker:x:990:\n", want: true},
 		"systemd does not answer":    {shown: shown, failed: errors.New("no bus"), groups: "docker:x:990:\n", want: true},
-		"an older systemd says else": {shown: "MainPID=42\nActiveEnterTimestamp=Mon 2026-12-28 12:00:00 CET\n", groups: "docker:x:990:\n", want: true},
+		"an older systemd says else": {shown: "MainPID=42\nExecMainStartTimestamp=Mon 2026-12-28 12:00:00 CET\n", groups: "docker:x:990:\n", want: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			files := fstest.MapFS{

@@ -117,6 +117,11 @@ func observeNetwork(n network.Network) instance.Network {
 	return out
 }
 
+// MoveNetwork implements driver.Driver. Docker cannot change a network.
+func (d *Driver) MoveNetwork(context.Context, instance.Managed, instance.NetworkSpec) error {
+	return instance.Errorf(instance.CodeInvalid, "docker cannot move a network: delete it, then create it again")
+}
+
 // AddNetwork implements driver.Driver. The containers of a network find each
 // other by name.
 func (d *Driver) AddNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error {
@@ -274,6 +279,9 @@ func (d *Driver) Volumes(ctx context.Context) ([]instance.Volume, error) {
 	sizes := d.volumeSizes(ctx)
 	out := make([]instance.Volume, 0, len(list.Items))
 	for _, v := range list.Items {
+		if v.Labels[labelSecrets] != "" { // it comes and goes with its container
+			continue
+		}
 		item := instance.Volume{
 			Engine: instance.Docker, Name: v.Name, Kind: instance.VolumeData, Project: v.Labels[labelProject],
 			UsedBy: users(all, func(c container.Summary) bool {

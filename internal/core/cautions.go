@@ -44,16 +44,20 @@ func (s *Service) checkContainerPorts(ctx context.Context, v view, id, parent st
 				warnings = append(warnings, fmt.Sprintf("%s also publishes the port %d: it will not start while this one runs", i.Name, p.Host))
 			}
 		}
-		if parent != "" || p.Protocol != "tcp" {
-			continue // the rest is about the TCP ports of the node
+		if parent != "" {
+			continue // the rest is about the ports of the node
 		}
-		spec := store.EntrypointSpec{Protocol: traffic.TCP, Address: p.HostIP, Port: p.Host}
+		protocol := traffic.TCP
+		if p.Protocol == "udp" {
+			protocol = traffic.UDP
+		}
+		spec := store.EntrypointSpec{Protocol: protocol, Address: p.HostIP, Port: p.Host}
 		if err := conflict(store.Entrypoint{Spec: spec}, entrypoints); err != nil {
 			return nil, err
 		}
 		if i := slices.IndexFunc(entrypoints, func(e store.Entrypoint) bool {
-			return e.Spec.Redirect && p.Host == s.router.webPort && overlap(p.HostIP, e.Spec.Address)
-		}); i >= 0 && s.agent.PortUse(ctx, entrypoints[i].Spec.Address, p.Host, false).Free { // else it does not have it
+			return e.Spec.Redirect && protocol == traffic.TCP && p.Host == s.router.webPort && overlap(p.HostIP, e.Spec.Address)
+		}); i >= 0 && s.agent.PortUse(ctx, "tcp", entrypoints[i].Spec.Address, p.Host, false).Free { // else it does not have it
 			name := entrypoints[i].Name
 			err := instance.Errorf(instance.CodePortInUse, "port %d redirects to the entrypoint %q: use another port, or \"vfctl set %s redirect=off\"", p.Host, name, name)
 			err.Details = map[string]string{"holder": name, "port": strconv.Itoa(int(p.Host))}
@@ -66,7 +70,7 @@ func (s *Service) checkContainerPorts(ctx context.Context, v view, id, parent st
 			continue // it has it itself
 		}
 		// Without a name, it may be the address that is wrong: Docker tells it better.
-		if use := s.agent.PortUse(ctx, p.HostIP, p.Host, true); !use.Free && !use.Denied && use.Holder != "" {
+		if use := s.agent.PortUse(ctx, protocol.Network(), p.HostIP, p.Host, true); !use.Free && !use.Denied && use.Holder != "" {
 			return nil, portTaken(p.Host, use.Holder)
 		}
 	}

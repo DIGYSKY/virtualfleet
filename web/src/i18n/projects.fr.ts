@@ -329,6 +329,15 @@ export const projectsFr = {
     noAddress: "Aucune",
     later: (domain: string) => `${domain}, dès la première version en ligne`,
 
+    entrypoints: {
+      none: "Aucun point d'entrée ne mène à cette application",
+      noneHint: "Créez-en un pour l'ouvrir sous un domaine, ou sur un port du nœud.",
+      noVersion: "Une version doit d'abord être en ligne.",
+      preview: "VirtualFleet s'occupe de l'adresse d'un aperçu : elle disparaît avec lui.",
+      more: "Ses mesures, ses réplicas et la répartition en direct sont sur",
+      page: "la page du point d'entrée",
+    },
+
     remove: "Supprimer",
     removeTitle: (name: string) => `Supprimer l'application ${name} ?`,
     removeBody:

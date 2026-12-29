@@ -1,6 +1,7 @@
 package credentials
 
 import (
+	"crypto/x509"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,6 +52,19 @@ func TestCertificateIsCreatedOnce(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	leaf, err := x509.ParseCertificate(first.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leaf.IsCA || leaf.KeyUsage&x509.KeyUsageCertSign != 0 {
+		t.Error("the certificate of a node can sign others")
+	}
+	trusted := x509.NewCertPool()
+	trusted.AddCert(leaf)
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: trusted, DNSName: "localhost"}); err != nil {
+		t.Errorf("a client that trusts it refuses it: %v", err)
+	}
+
 	second, err := Certificate(dir)
 	if err != nil || !second.Leaf.Equal(first.Leaf) {
 		t.Errorf("the certificate changed on the second start (%v)", err)

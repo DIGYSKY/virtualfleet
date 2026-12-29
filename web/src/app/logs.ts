@@ -39,6 +39,12 @@ export const useScriptLog = (name: string, number: number) =>
     ask(api.GET("/instances/{name}/scripts/{number}/log", { params: { path: { name, number } } })),
   );
 
+/** Follows what a routine prints, until it ends. */
+export const useExecutionLog = (name: string, number: number) =>
+  useStream(`/api/v1/routines/${encodeURIComponent(name)}/executions/${number}/log?follow=true`, () =>
+    ask(api.GET("/routines/{name}/executions/{number}/log", { params: { path: { name, number } } })),
+  );
+
 /** `check` asks for the same lines without following them: it tells why the stream is refused. */
 function useStream(url: string, check: () => Promise<unknown>) {
   const [lines, setLines] = useState<readonly ShownLine[]>([]);

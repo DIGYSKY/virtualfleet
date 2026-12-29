@@ -74,6 +74,9 @@ func (s *Service) checkVMPorts(ctx context.Context, v view, id string, ports []i
 // checkOtherVMs compares a port with those that VMs publish. The proxy has them,
 // so that it would call them free.
 func (v view) checkOtherVMs(id string, spec store.EntrypointSpec) error {
+	if spec.Protocol.Network() != "tcp" {
+		return nil // VMs publish nothing else
+	}
 	for _, i := range v.instances {
 		if i.Kind != instance.VM || i.record == nil || i.ID == id || i.Parent != "" {
 			continue

@@ -12,17 +12,32 @@ import (
 var drivers = []struct {
 	kind Kind
 	driver
-}{{OVH, ovhDriver}, {Cloudflare, cloudflareDriver}}
+}{
+	{OVH, ovhDriver},
+	{Cloudflare, cloudflareDriver},
+	{GoDaddy, godaddyDriver},
+	{Hostinger, hostingerDriver},
+	{IONOS, ionosDriver},
+	{Hetzner, hetznerDriver},
+	{Gandi, gandiDriver},
+	{Infomaniak, infomaniakDriver},
+	{Scaleway, scalewayDriver},
+	{Route53, route53Driver},
+	{Google, googleDriver},
+	{Azure, azureDriver},
+	{DigitalOcean, digitaloceanDriver},
+}
 
 // driver is what differs from one provider to another.
 type driver struct {
 	name    string
 	keys    []key    // in the order of their page, all of them required
 	regions []string // the first one is the default, none when it has no regions
-	// page is where a person creates keys. scoped says that the page only opens the
-	// domains that it is given: else, the person chooses them there.
-	page   func(region string, domains ...string) string
-	scoped bool
+	// page is where a person creates keys.
+	page func(region string, domains ...string) string
+	// advice says what to do there for the keys to open these domains only, or that
+	// they cannot. There is none when the page already knows it.
+	advice func(domains []string) string
 	// open talks to the real server unless another one is given.
 	open func(a Account, server string) Provider
 }
@@ -30,7 +45,14 @@ type driver struct {
 type key struct {
 	name string
 	of   func(*Account) *string
+	// read is for a key that is a whole file: it says what is wrong with it, or
+	// returns what to keep.
+	read func(text string) (string, error)
 }
+
+const maxFile = 20_000 // bytes, of a key that is a whole file
+
+var tokenKey = key{name: "token", of: func(a *Account) *string { return &a.Token }}
 
 func driverOf(kind Kind) (driver, error) {
 	for _, d := range drivers {
@@ -41,12 +63,50 @@ func driverOf(kind Kind) (driver, error) {
 	return driver{}, invalid("unknown DNS provider %q: use %s", kind, choice(Kinds()))
 }
 
-func choice[T ~string](list []T) string {
-	out := make([]string, 0, len(list))
-	for _, one := range list {
+func choice[T ~string](from []T) string {
+	out := make([]string, 0, len(from))
+	for _, one := range from {
 		out = append(out, string(one))
 	}
-	return strings.Join(out, " or ")
+	return list(out, "or")
+}
+
+// list writes "a, b and c".
+func list(words []string, last string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	end := len(words) - 1
+	return strings.Join(words[:end], ", ") + " " + last + " " + words[end]
+}
+
+// KindList names the providers in a sentence.
+func KindList() string { return choice(Kinds()) }
+
+// KeyList says which keys each provider needs, in the order of ReadKeys.
+func KeyList() string {
+	var needs []string
+	names := map[string][]string{}
+	for _, d := range drivers {
+		keys := list(d.keyNames(), "and")
+		if names[keys] == nil {
+			needs = append(needs, keys)
+		}
+		names[keys] = append(names[keys], d.name)
+	}
+	var out []string
+	for _, keys := range needs {
+		out = append(out, "For "+list(names[keys], "and")+": "+keys)
+	}
+	return strings.Join(out, ". ")
+}
+
+func (d driver) keyNames() []string {
+	var out []string
+	for _, k := range d.keys {
+		out = append(out, "the "+k.name)
+	}
+	return out
 }
 
 // Kinds lists the providers.
@@ -81,23 +141,26 @@ func (n nobody) Check(context.Context, string) error                    { return
 func (n nobody) Servers(context.Context, string) ([]string, error)      { return nil, n.err }
 func (n nobody) Get(context.Context, string, string) (Record, error)    { return Record{}, n.err }
 func (n nobody) Create(context.Context, string, Record) (Record, error) { return Record{}, n.err }
-func (n nobody) Update(context.Context, string, Record) error           { return n.err }
+func (n nobody) Update(context.Context, string, Record) (Record, error) { return Record{}, n.err }
 func (n nobody) Delete(context.Context, string, string) error           { return n.err }
 func (n nobody) Find(context.Context, string, string, ...Type) ([]Record, error) {
 	return nil, n.err
 }
 
-// KeysPage is the page where a person creates keys. When it is not scoped, the
-// person must choose the domains there.
-func KeysPage(kind Kind, region string, domains ...string) (page string, scoped bool, err error) {
+// KeysPage is the page where a person creates keys, and what to do there when it
+// does not already know the domains.
+func KeysPage(kind Kind, region string, domains ...string) (page, advice string, err error) {
 	d, err := driverOf(kind)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	if region, err = d.region(region); err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	return d.page(region, domains...), d.scoped, nil
+	if d.advice != nil {
+		advice = d.advice(domains)
+	}
+	return d.page(region, domains...), advice, nil
 }
 
 func (d driver) region(asked string) (string, error) {
@@ -120,13 +183,13 @@ func ReadKeys(a Account, text string) (Account, error) {
 	if err != nil {
 		return a, err
 	}
+	if d.keys[0].read != nil {
+		*d.keys[0].of(&a) = text
+		return a, nil
+	}
 	words := strings.Fields(text)
 	if len(words) != len(d.keys) {
-		var names []string
-		for _, k := range d.keys {
-			names = append(names, "the "+k.name)
-		}
-		return a, invalid("the file of the keys of %s must hold %s, one per line and nothing else", d.name, strings.Join(names, ", "))
+		return a, invalid("the file of the keys of %s must hold %s, one per line and nothing else", d.name, list(d.keyNames(), "and"))
 	}
 	for i, k := range d.keys {
 		*k.of(&a) = words[i]
@@ -149,6 +212,13 @@ func CheckAccount(a Account) (Account, error) {
 		value := strings.TrimSpace(*k.of(&a))
 		if value == "" {
 			return a, invalid("the %s is missing", k.name)
+		}
+		if k.read != nil && len(value) <= maxFile {
+			if value, err = k.read(value); err != nil {
+				return a, err
+			}
+			*k.of(&out) = value
+			continue
 		}
 		if len(value) > 200 || strings.ContainsFunc(value, func(r rune) bool { return r <= ' ' || r > '~' }) {
 			return a, invalid("the %s cannot be right: copy it again", k.name)

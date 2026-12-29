@@ -46,6 +46,7 @@ export function useLive() {
       source.addEventListener("project", refresh);
       source.addEventListener("domain", refresh);
       source.addEventListener("backup", () => client.invalidateQueries({ queryKey: ["backups"] }));
+      source.addEventListener("routine", () => client.invalidateQueries({ queryKey: ["routines"] }));
       source.addEventListener("alert", () => client.invalidateQueries({ queryKey: alertsQuery.queryKey }));
       source.addEventListener("settings", () =>
         client.invalidateQueries({ queryKey: settingsQuery.queryKey }),

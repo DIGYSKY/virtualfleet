@@ -100,6 +100,10 @@ type Store interface {
 	DeleteNetwork(ctx context.Context, id string) error
 	// ManagedNetwork and ManagedPool give the right to write to one.
 	ManagedNetwork(ctx context.Context, id string) (instance.Managed, error)
+
+	// Record adds an entry to the audit log, and Audit reads it.
+	Record(ctx context.Context, e AuditEntry) error
+	Audit(ctx context.Context, f AuditFilter) (AuditPage, error)
 	ManagedPool(ctx context.Context, id string) (instance.Managed, error)
 	Pools(ctx context.Context) ([]Pool, error)
 	// PutPool replaces the pool with the same name, if any.
@@ -128,6 +132,22 @@ type Store interface {
 	Runs(ctx context.Context, instanceID string) ([]Run, error)
 	// UpdateRuns replaces runs, all or none. Their instance and their number say which.
 	UpdateRuns(ctx context.Context, runs ...Run) error
+
+	// Routines returns the scripts that run by themselves, by name.
+	Routines(ctx context.Context) ([]Routine, error)
+	// PutRoutine returns ErrNameTaken when another one has the name, which never
+	// changes.
+	PutRoutine(ctx context.Context, r Routine) error
+	// DeleteRoutine also forgets its executions.
+	DeleteRoutine(ctx context.Context, id string) error
+	// AddExecution gives its number to an execution. due, unless it is zero, is the time
+	// that it deals with. It returns ErrNotFound when the routine is gone.
+	AddExecution(ctx context.Context, e Execution, due time.Time) (Execution, error)
+	// Executions returns those of a routine, or of all when it is empty, newest first.
+	Executions(ctx context.Context, routineID string) ([]Execution, error)
+	UpdateExecution(ctx context.Context, e Execution) error
+	// TrimExecutions forgets those that ended, beyond the latest ones of each routine.
+	TrimExecutions(ctx context.Context, keep int) error
 
 	// Destinations returns where the backups go, by name.
 	Destinations(ctx context.Context) ([]Destination, error)

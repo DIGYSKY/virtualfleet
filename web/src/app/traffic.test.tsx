@@ -170,6 +170,7 @@ test("creates an entrypoint, with its certificate and its replicas", async () =>
       entrypoint: {
         protocol: "https",
         port: 443,
+        address: "",
         host: "vitrine.exemple.fr",
         target: "vitrine",
         target_port: 3000,
@@ -199,6 +200,27 @@ test("creates an entrypoint, with its certificate and its replicas", async () =>
   ]);
 });
 
+test("warns before replicas fill a database", async () => {
+  server.scalings.tableur = {
+    instance: "tableur",
+    instances: ["tableur"],
+    measures: [],
+    local_state: [],
+    databases: [{ app: "base", used: 26, limit: 100, own: 20, pooled: false }],
+  };
+  visit("/traffic");
+  await button("Créer un point d'entrée").click();
+  const dialog = page.getByRole("dialog");
+  await choose("Instance", "tableur");
+  await expect
+    .element(dialog.getByText("La base base aurait environ 106 connexions, et elle en accepte 100"))
+    .toBeVisible();
+  await expect.element(dialog.getByText(/activez « Partager les connexions \(PgBouncer\) »/)).toBeVisible();
+  await accessible();
+  await dialog.getByLabelText("Au plus").fill("2");
+  await expect.element(dialog.getByText(/La base base aurait/)).not.toBeInTheDocument();
+});
+
 test("asks before replicas share a volume", async () => {
   server.scalings.tableur = {
     instance: "tableur",
@@ -226,6 +248,62 @@ test("asks before replicas share a volume", async () => {
     .element(dialog.getByText("Les réplicas écriraient dans les mêmes volumes. too bad"))
     .toBeVisible();
   expect(server.changes).toMatchObject([{ scaling: { force: true } }]);
+});
+
+test("creates a UDP entrypoint", async () => {
+  visit("/traffic");
+  await button("Créer un point d'entrée").click();
+  const dialog = page.getByRole("dialog");
+  await choose("Instance", "tableur");
+  await button("UDP").click();
+  await expect.element(dialog.getByLabelText("Domaine")).not.toBeInTheDocument();
+  await expect.element(button("Port UDP non refusé")).toBeVisible();
+  await expect.element(dialog.getByLabelText("Sessions au plus")).toHaveValue("");
+  await dialog.getByLabelText("Port du nœud").fill("53");
+  await dialog.getByLabelText("Adresse du nœud").fill("192.0.2.4");
+  await expect.element(button("Adresse 192.0.2.4")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "N'admettre que certaines adresses IP" }).click();
+  await expect.element(dialog.getByText(/En UDP, une adresse d'Internet peut être imitée/)).toBeVisible();
+  await dialog.getByLabelText("Adresses ou réseaux admis").fill("203.0.113.7");
+  await button("Port TCP ouvert").click();
+  await accessible();
+  await dialog.getByRole("button", { name: "Créer le point d'entrée" }).click();
+  await expect
+    .poll(() => server.changes)
+    .toMatchObject([
+      {
+        entrypoint: {
+          protocol: "udp",
+          port: 53,
+          address: "192.0.2.4",
+          allow: ["203.0.113.7"],
+          host: "",
+          algorithm: "sticky",
+          max_active: 0,
+          check: { kind: "tcp", every: 10 },
+        },
+      },
+    ]);
+});
+
+test("speaks of sessions in UDP", async () => {
+  server.entrypoints.push(
+    entrypoint({
+      name: "dns-in",
+      protocol: "udp",
+      port: 53,
+      host: "",
+      certificate: undefined,
+      check: { kind: "udp", every: 10 },
+      traffic: { requests: 1, errors: 0, active: 7, waiting: 0, in: 0, out: 0 },
+    }),
+  );
+  visit("/traffic");
+  await expect.element(text("7 sessions")).toBeVisible();
+  await page.getByRole("region", { name: "Points d'entrée" }).getByRole("link", { name: "dns-in" }).click();
+  await expect.element(heading("dns-in")).toBeVisible();
+  await expect.element(text("Sessions").first()).toBeVisible();
+  await accessible();
 });
 
 test("shows an entrypoint, and takes an instance out", async () => {
@@ -290,7 +368,7 @@ test("changes where it listens, then its certificate", async () => {
   await expect.element(text("autre.exemple.fr:443").first()).toBeVisible();
   // The certificate follows the domain without being asked for.
   expect(server.changes).toEqual([
-    { port: 443, host: "autre.exemple.fr", target: "web", target_port: 80, redirect: true },
+    { port: 443, address: "", host: "autre.exemple.fr", target: "web", target_port: 80, redirect: true },
   ]);
 
   await button("Changer").click();

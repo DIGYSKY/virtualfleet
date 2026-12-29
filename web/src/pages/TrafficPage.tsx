@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { Entrypoint } from "@/api/client";
-import { entrypointsQuery, instancesQuery } from "@/api/queries";
-import { useAct } from "@/app/actions";
+import { entrypointsQuery } from "@/api/queries";
 import { CreateEntrypoint } from "@/app/CreateEntrypoint";
+import { EntrypointFix } from "@/app/EntrypointFix";
 import {
   available,
   entrypointHref,
   errorShare,
+  flowOf,
   type Health,
   healthOf,
   isWeb,
@@ -15,8 +16,6 @@ import {
   needsAttention,
 } from "@/app/entrypoints";
 import { reachOf } from "@/app/Reach";
-import { useRenew } from "@/app/renew";
-import { useRights } from "@/app/rights";
 import { useTitle } from "@/app/title";
 import { Button, buttonClass } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -32,7 +31,7 @@ import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
 import { NodeTabs, PageHeader } from "./PageHeader";
 
-const shows = ["all", "attention", "web", "tcp"] as const;
+const shows = ["all", "attention", "web", "tcp", "udp"] as const;
 type Show = (typeof shows)[number];
 
 export type TrafficSearch = { show?: Show; q?: string };
@@ -73,7 +72,8 @@ function EntrypointsView() {
     all: () => true,
     attention: (r) => needsAttention(r.health),
     web: (r) => isWeb(r.e),
-    tcp: (r) => !isWeb(r.e),
+    tcp: (r) => r.e.protocol === "tcp",
+    udp: (r) => r.e.protocol === "udp",
   };
   const words = q.trim().toLowerCase();
   const visible = rows
@@ -182,41 +182,8 @@ function Totals({ items }: { items: Entrypoint[] }) {
 
 function EntrypointTable({ rows }: { rows: Row[] }) {
   const { t, locale } = useI18n();
-  const act = useAct();
-  const { renew, renewing } = useRenew();
-  const { denied } = useRights();
-  const { data: instances } = useQuery(instancesQuery);
-
-  const button = ({ e, health }: Row) => {
-    const target = instances?.items.find((i) => i.name === e.target && i.ownership === "managed");
-    if (health.fix === "renew") {
-      return (
-        <Button
-          size="sm"
-          className="min-w-24"
-          busy={renewing === e.name}
-          denied={denied("admin")}
-          aria-label={`${t.traffic.renew} ${e.name}`}
-          onClick={() => renew(e.name)}
-        >
-          {t.traffic.renew}
-        </Button>
-      );
-    }
-    if (health.fix === "start" && target) {
-      return (
-        <Button
-          size="sm"
-          className="min-w-24"
-          denied={denied("operator")}
-          aria-label={`${t.actions.start} ${e.target}`}
-          onClick={() => act(target, "start")}
-        >
-          {t.actions.start}
-        </Button>
-      );
-    }
-    return (
+  const button = ({ e, health }: Row) => (
+    <EntrypointFix e={e} health={health}>
       <Link
         href={entrypointHref(e.name)}
         aria-label={`${t.traffic.see} ${e.name}`}
@@ -224,8 +191,8 @@ function EntrypointTable({ rows }: { rows: Row[] }) {
       >
         {t.traffic.see}
       </Link>
-    );
-  };
+    </EntrypointFix>
+  );
   const note = "text-muted text-sm";
   const columns: Column<Row>[] = [
     {
@@ -286,7 +253,7 @@ function EntrypointTable({ rows }: { rows: Row[] }) {
       cell: ({ e }) =>
         isWeb(e)
           ? t.traffic.perSecond(formatRate(e.traffic.requests, locale))
-          : t.traffic.openConnections(e.traffic.active),
+          : flowOf(e.protocol, t).count(e.traffic.active),
     },
     { id: "action", header: t.traffic.action, width: "8rem", align: "end", cell: button },
   ];

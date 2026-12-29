@@ -50,7 +50,7 @@ var entrySettings = []keyed[entry]{
 		}
 		return setNumber(&e.TargetPort, port)
 	}},
-	{"proto", "https, http or tcp", setText(func(e *entry) **apiv1.EntrypointProtocol { return &e.Protocol })},
+	{"proto", "https, http, tcp or udp", setText(func(e *entry) **apiv1.EntrypointProtocol { return &e.Protocol })},
 	{"listen", ":443, or 127.0.0.1:8080 for one address of the node", func(e *entry, v string) error {
 		address, port, err := net.SplitHostPort(v)
 		if err != nil {
@@ -73,6 +73,22 @@ var entrySettings = []keyed[entry]{
 			*e.From = strings.Split(v, ",")
 		}
 		return nil
+	}},
+	{"allow", "203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody", func(e *entry, v string) error {
+		e.Allow = &[]string{}
+		if v != noneWord {
+			*e.Allow = strings.Split(v, ",")
+		}
+		return nil
+	}},
+	{"password-file", "a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none", func(e *entry, v string) error {
+		if v == noneWord {
+			e.Password = new("")
+			return nil
+		}
+		password, err := readSecret(v)
+		e.Password = &password
+		return err
 	}},
 	{"tls", "auto for a certificate from Let's Encrypt, or off", func(e *entry, v string) error {
 		switch v {
@@ -103,9 +119,9 @@ var entrySettings = []keyed[entry]{
 		return errors.Join(setNumber(&e.OriginWeight, origin), setNumber(&e.ReplicaWeight, replica))
 	}},
 	{"rule", "\"maxconn=50 over=queue queue=100\", what one instance takes at once", setRule},
-	{"health", "tcp, or a page such as /health", func(e *entry, v string) error {
+	{"health", "tcp, or a page such as /health. In UDP: udp, a port that does not refuse, or tcp", func(e *entry, v string) error {
 		check := e.check()
-		if check.Kind, check.Path = apiv1.HealthCheckKindTcp, ""; v != "tcp" {
+		if check.Kind, check.Path = apiv1.HealthCheckKind(v), ""; v != "tcp" && v != "udp" {
 			check.Kind, check.Path = apiv1.HealthCheckKindHttp, v
 		}
 		return nil
@@ -263,8 +279,11 @@ func (e *entry) finish(existing *apiv1.Entrypoint) error {
 	}
 	if c := e.Check; c != nil && c.Kind == "" { // only the delay was given
 		c.Kind = apiv1.HealthCheckKindTcp
-		if existing != nil {
+		udp := e.Protocol != nil && *e.Protocol == apiv1.EntrypointProtocolUdp
+		if existing != nil && (e.Protocol == nil || udp == (existing.Protocol == apiv1.EntrypointProtocolUdp)) {
 			c.Kind, c.Path = existing.Check.Kind, existing.Check.Path
+		} else if udp {
+			c.Kind = apiv1.HealthCheckKindUdp
 		}
 	} else if c != nil && c.Every == 0 && existing != nil {
 		c.Every = existing.Check.Every
@@ -418,6 +437,12 @@ func entrypointStatus(w io.Writer, e apiv1.Entrypoint) {
 	if len(e.From) > 0 {
 		rows = append(rows, []string{"only for", "the group " + strings.Join(e.From, ", ")})
 	}
+	if len(e.Allow) > 0 {
+		rows = append(rows, []string{"only from", strings.Join(e.Allow, ", ")})
+	}
+	if e.Password {
+		rows = append(rows, []string{"password", "visitors must give one"})
+	}
 	if e.Reach != nil {
 		rows = append(rows, []string{"from the Internet", reachable(e.Host, e.Reach)})
 	}
@@ -501,7 +526,7 @@ func newSetCommand() *cobra.Command {
 	var c setter
 	settings := slices.Concat(entrySettings, liveSettings)
 	cmd := &cobra.Command{
-		Use:   "set [vm|ctr|entrypoint] NAME KEY=VALUE...\n  vfctl set account NAME role=ROLE\n  vfctl set app NAME KEY=VALUE...\n  vfctl set project NAME KEY=VALUE...\n  vfctl set group NAME KEY=VALUE...\n  vfctl set secret GROUP/NAME KEY=VALUE...\n  vfctl set domain DOMAIN [dns=NAME] [to=ADDRESSES]\n  vfctl set subdomain SUBDOMAIN to=ADDRESSES",
+		Use:   "set [vm|ctr|entrypoint] NAME KEY=VALUE...\n  vfctl set account NAME role=ROLE\n  vfctl set app NAME KEY=VALUE...\n  vfctl set project NAME KEY=VALUE...\n  vfctl set group NAME KEY=VALUE...\n  vfctl set secret GROUP/NAME KEY=VALUE...\n  vfctl set routine NAME KEY=VALUE...\n  vfctl set domain DOMAIN [dns=NAME] [to=ADDRESSES]\n  vfctl set subdomain SUBDOMAIN to=ADDRESSES",
 		Short: "Change an instance, an entrypoint without interrupting its traffic, or the role of an account",
 		Long: "Change an instance, an entrypoint without interrupting its traffic, or the role of an account.\n" +
 			"The parameters of an instance are those of \"vfctl add\". A container is recreated with its volumes when it must be, and a VM\n" +
@@ -511,7 +536,8 @@ func newSetCommand() *cobra.Command {
 			"\n\nParameters of a project:\n" + settingHelp(projectChanges) +
 			"\n\nParameters of a domain:\n" + settingHelp(domainSettings) + "\n\nParameters of a subdomain:\n" + settingHelp(subdomainSettings) +
 			"\n\nParameters of a group:\n" + settingHelp(groupSettings) +
-			"\n\nParameters of a secret:\n" + settingHelp(secretSettings),
+			"\n\nParameters of a secret:\n" + settingHelp(secretSettings) +
+			"\n\nParameters of a routine. What is not given does not change:\n" + settingHelp(routineSettings),
 		Example: "  vfctl set web mem=2G vcpu=2\n  vfctl set api image=nginx:1.29 port+=8443:443 env.TZ=Europe/Paris\n  vfctl set site-in host=www.example.org\n  vfctl set site-in algo=sticky rule=\"maxconn=50 over=reject\"\n" +
 			"  vfctl set site-in pause=site-replica-0\n  vfctl set account dora role=viewer\n  vfctl set app front branch=stable",
 		Args: usageArgs(cobra.MinimumNArgs(2)),
@@ -522,7 +548,7 @@ func newSetCommand() *cobra.Command {
 			if args[0] == groupWord && len(args) > 1 && !strings.Contains(args[1], "=") {
 				return c.changeGroup(cmd, args[1:])
 			}
-			if other := map[string]func(*cobra.Command, *change, []string) error{appWord: changeApp, projectWord: changeProject, secretWord: changeSecret, domainWord: changeDomain, subdomainWord: changeSubdomain}[args[0]]; other != nil && len(args) > 1 && !strings.Contains(args[1], "=") {
+			if other := map[string]func(*cobra.Command, *change, []string) error{appWord: changeApp, projectWord: changeProject, secretWord: changeSecret, routineWord: changeRoutine, domainWord: changeDomain, subdomainWord: changeSubdomain}[args[0]]; other != nil && len(args) > 1 && !strings.Contains(args[1], "=") {
 				return other(cmd, &c.change, args[1:])
 			}
 			word := ""
@@ -580,11 +606,11 @@ func completeSet(cmd *cobra.Command, conn *connection, args []string, typed stri
 	if len(args) == 0 {
 		out, _ := completeEntrypoints(cmd, conn)
 		more, _ := instances(cmd, args, typed)
-		return append(append(out, more...), cobra.CompletionWithDesc(accountWord, "then the name of an account"), cobra.CompletionWithDesc(appWord, "then the name of an app"), cobra.CompletionWithDesc(groupWord, "then the name of a group"), cobra.CompletionWithDesc(secretWord, "then its group and its name"), cobra.CompletionWithDesc(projectWord, "then the name of a project"), cobra.CompletionWithDesc(domainWord, "then a domain"), cobra.CompletionWithDesc(subdomainWord, "then a subdomain")), names
+		return append(append(out, more...), cobra.CompletionWithDesc(accountWord, "then the name of an account"), cobra.CompletionWithDesc(appWord, "then the name of an app"), cobra.CompletionWithDesc(groupWord, "then the name of a group"), cobra.CompletionWithDesc(secretWord, "then its group and its name"), cobra.CompletionWithDesc(projectWord, "then the name of a project"), cobra.CompletionWithDesc(routineWord, "then the name of a routine"), cobra.CompletionWithDesc(domainWord, "then a domain"), cobra.CompletionWithDesc(subdomainWord, "then a subdomain")), names
 	}
 	word := args[0]
 	kind, err := parseKind(word)
-	isWord := err == nil || word == appWord || word == projectWord || word == groupWord || word == secretWord || word == accountWord || word == entrypointWord || word == domainWord || word == subdomainWord
+	isWord := err == nil || word == appWord || word == projectWord || word == groupWord || word == secretWord || word == routineWord || word == accountWord || word == entrypointWord || word == domainWord || word == subdomainWord
 	switch {
 	case isWord && len(args) == 1 && word == accountWord:
 		return completeAccounts(cmd, conn)
@@ -600,6 +626,8 @@ func completeSet(cmd *cobra.Command, conn *connection, args []string, typed stri
 		return completeGroups(cmd, conn)
 	case isWord && len(args) == 1 && word == secretWord:
 		return completeSecrets(cmd, conn)
+	case isWord && len(args) == 1 && word == routineWord:
+		return completeRoutines(cmd, conn)
 	case isWord && len(args) == 1 && word == entrypointWord:
 		return completeEntrypoints(cmd, conn)
 	case isWord && len(args) == 1:
@@ -614,6 +642,8 @@ func completeSet(cmd *cobra.Command, conn *connection, args []string, typed stri
 		return completeSettings(groupSettings), keys
 	case word == secretWord:
 		return completeSettings(secretSettings), keys
+	case word == routineWord:
+		return completeSettings(routineSettings), keys
 	case word == accountWord:
 		return completeSettings(accountSettings), keys
 	case word == domainWord:

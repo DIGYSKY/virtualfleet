@@ -283,7 +283,7 @@ function KeysDialog({
         {needed.map((key) => (
           <PasswordField
             key={key}
-            label={t.dns.keys[key]}
+            label={provider === "scaleway" && key === "token" ? t.dns.secretKey : t.dns.keys[key]}
             error={tried && !typedKey(key) ? (key === "token" ? t.dns.noToken : t.dns.noKey) : undefined}
             value={keys[key] ?? ""}
             onValueChange={(value) => setKeys((now) => ({ ...now, [key]: value }))}

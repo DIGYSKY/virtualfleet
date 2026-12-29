@@ -11,6 +11,18 @@ sudo vfctl settings storage-alert=80 history=2y
 
 The load is read every 15 seconds. The history of a year is in `/var/lib/virtualfleet/metrics.db`, which can be erased without losing anything else ([ADR-0014](../adr/0014-mesures-de-charge.md)).
 
+## The connections of a database
+
+PostgreSQL refuses connections beyond a limit, 100 by default. VirtualFleet counts those of each PostgreSQL of the catalog every minute, and opens an alert from 80%:
+
+```sh
+sudo vfctl settings connections-alert=70            # another threshold, as a percentage
+sudo vfctl set app base var.POOL=true               # share the connections with PgBouncer
+sudo vfctl deploy base && sudo vfctl deploy front   # the database, then each app that uses it
+```
+
+The alert ends ten points under the threshold. Before you add replicas, VirtualFleet also warns if they may fill the database, from the connections that each instance has now: in the window of the entrypoint, and with `vfctl scale … --dry-run`. Nothing is refused ([ADR-0052](../adr/0052-connexions-postgresql.md)).
+
 ## Be told
 
 A **channel** repeats the alerts elsewhere: Discord, e-mail or webhook ([ADR-0037](../adr/0037-notifications.md)). A deployment or a backup that fails opens an alert, so it tells you as well.

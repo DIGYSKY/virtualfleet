@@ -52,8 +52,7 @@ export const secretsFr = {
 
     relaunch: "Relancer",
     relaunchTitle: (name: string) => `Donner la nouvelle valeur de ${name}`,
-    relaunchHint:
-      "Un programme ne lit ses variables qu'à son démarrage : ceux-ci ont encore l'ancienne valeur.",
+    relaunchHint: "Un programme reçoit ses secrets à son démarrage : ceux-ci ont encore l'ancienne valeur.",
     relaunchInstance: "Le conteneur est recréé avec ses volumes : il s'arrête un moment s'il est en marche.",
     relaunchApp: "La même version est déployée de nouveau.",
     relaunchSubmit: (n: number) => `Relancer (${n})`,
@@ -67,7 +66,7 @@ export const secretsFr = {
     removeBody: "Sa valeur est perdue. Aucune instance ni application ne l'utilise.",
     removed: (name: string) => `Le secret ${name} est supprimé`,
     removeFailed: (name: string) => `Le secret ${name} n'a pas été supprimé`,
-    used: "Des variables l'utilisent encore : donnez-leur une autre valeur d'abord.",
+    used: "Des variables ou des fichiers l'utilisent encore : donnez-leur une autre valeur d'abord.",
 
     of: (n: number) => `Il garde ${plural(n, "secret", "secrets")} : supprimez-les d'abord.`,
     stayWithGroup: (n: number, group: string) =>
@@ -82,5 +81,14 @@ export const secretsFr = {
     none: (group: string) => `Le groupe ${group} n'a encore aucun secret.`,
     missing: (name: string, group: string) => `Le groupe ${group} n'a pas de secret ${name}.`,
     shared: "Secrets partagés",
+
+    inFile: "Remettre dans un fichier",
+    inFileHint: "Plus sûr qu'une variable, si le programme sait lire un fichier.",
+    inFileUse: (path: string) =>
+      `Lecture seule dans le conteneur. Beaucoup d'images prennent ce chemin dans une variable en _FILE, par exemple POSTGRES_PASSWORD_FILE=${path || "/run/secrets/…"}.`,
+    path: "Chemin du fichier",
+    badPath: "Un chemin complet, par exemple /run/secrets/db-password.",
+    samePath: "Ce chemin est déjà pris.",
+    fileFrom: (name: string) => `Fichier, secret partagé ${name}`,
   },
 };

@@ -41,6 +41,7 @@ test("writes every setting of a container", () => {
     env: [
       { id: 1, name: "TITLE", value: "it's me" },
       { id: 2, name: "DB_PASSWORD", value: "", shared: "db-password" },
+      { id: 3, name: "KEY", value: "", shared: "api-key", file: "/run/secrets/api-key" },
     ],
     settings: { command: `sh -c "sleep 60; ls" 'a b'` },
   });
@@ -48,10 +49,23 @@ test("writes every setting of a container", () => {
   const request = toRequest(d);
   expect(request.ports).toHaveLength(3);
   expect(request.command).toEqual(["sh", "-c", "sleep 60; ls", "a b"]);
-  expect(request).toMatchObject({ env: { TITLE: "it's me" }, env_secrets: { DB_PASSWORD: "db-password" } });
+  expect(request).toMatchObject({
+    env: { TITLE: "it's me" },
+    env_secrets: { DB_PASSWORD: "db-password" },
+    file_secrets: { "/run/secrets/api-key": "api-key" },
+  });
+  const twice = { id: 4, name: "", value: "", shared: "api-key" };
+  for (const [file, why] of [
+    ["/run/secrets/api-key", fr.secrets.samePath],
+    ["/data", fr.secrets.samePath],
+    ["run/key", fr.secrets.badPath],
+    ["/run//key", fr.secrets.badPath],
+    ["/run/../key", fr.secrets.badPath],
+  ] as const)
+    expect(wrong({ ...d, env: [...d.env, { ...twice, file }] })).toEqual({ "env.4.name": why });
   expect(toCommand(request)).toBe(
     "vfctl add ctr blog image=ghost:6 vcpu=0.5 mem=512M network=site-net port=8080:80 " +
-      `'port=[::1]:53:53/udp' port=443 volume=data:/data:ro env-file=ENV_FILE env-secret.DB_PASSWORD=db-password restart=no ` +
+      `'port=[::1]:53:53/udp' port=443 volume=data:/data:ro env-file=ENV_FILE env-secret.DB_PASSWORD=db-password file-secret./run/secrets/api-key=api-key restart=no ` +
       "-- sh -c 'sleep 60; ls' 'a b'",
   );
 });

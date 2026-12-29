@@ -195,7 +195,7 @@ func (s *Service) planChange(ctx context.Context, req ChangeRequest) (changePlan
 		out.warnings = append(out.warnings, s.exposure(ctx, target.Name, after)...)
 	}
 	hidePassword(out.changes)
-	hideSecrets(out.changes, before, after)
+	out.changes = hideSecrets(out.changes, before, after)
 	if len(out.changes) == 0 && req.Group == "" {
 		out.actions = []string{"nothing: this is already so"}
 		return out, nil
@@ -867,7 +867,7 @@ func (s *Service) planDrift(ctx context.Context, req DriftRequest) (changePlan, 
 func undone(i store.Instance, o instance.Observed) []instance.Changed {
 	now := reconcile.Actual(i, o)
 	out := instance.Compare(i.Kind, now, i.Spec)
-	hideSecrets(out, now, i.Spec)
+	out = hideSecrets(out, now, i.Spec)
 	if o.Name != i.Name {
 		out = append(out, instance.Changed{Setting: "name", Before: quoted(o.Name), After: quoted(i.Name)})
 	}
@@ -918,7 +918,7 @@ func (s *Service) accepted(p *changePlan, i store.Instance, target Instance) sto
 		}
 	}
 	p.changes = append(p.changes, instance.Compare(i.Kind, i.Spec, now)...)
-	hideSecrets(p.changes, i.Spec, now)
+	p.changes = hideSecrets(p.changes, i.Spec, now)
 	for n := range p.changes {
 		p.changes[n].Effect = instance.Live // it is so already
 	}

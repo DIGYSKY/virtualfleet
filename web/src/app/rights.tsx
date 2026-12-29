@@ -2,7 +2,7 @@ import { Fieldset } from "@base-ui/react/fieldset";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Actor, Role } from "@/api/client";
-import { sessionQuery } from "@/api/queries";
+import { sessionQuery, updatesQuery } from "@/api/queries";
 import { Notice } from "@/components/Notice";
 import { type Messages, useI18n } from "@/i18n/i18n";
 import type { Action } from "./instances";
@@ -27,12 +27,21 @@ export function useRights() {
   };
 }
 
+/** Whether a new version waits for this person, who can install it. */
+export function useUpdateWaiting() {
+  const { can } = useRights();
+  const { data } = useQuery({ ...updatesQuery, enabled: can("admin") });
+  return can("admin") && !!data?.available;
+}
+
 export function actorName(a: Actor, t: Messages) {
   switch (a.kind) {
     case "account":
       return a.name ?? "";
     case "token":
       return t.actors.token(a.name ?? "");
+    case "routine":
+      return t.actors.routine(a.name ?? "");
     case "local":
       return t.actors.local(a.name ?? "");
     default:

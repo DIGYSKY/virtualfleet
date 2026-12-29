@@ -27,3 +27,4 @@ sudo curl --unix-socket /run/virtualfleet/virtualfleet.sock http://virtualfleet/
 - An error has a stable `code`, made for programs, and a `message` in English.
 - A token manages neither accounts nor tokens ([ADR-0019](../adr/0019-un-jeton-n-admet-personne.md)).
 - For a script, `vfctl … --output json` gives the same data as the API.
+- For JavaScript, Python, Rust, Java and PHP, an [SDK](sdk.md) saves you from writing the requests.

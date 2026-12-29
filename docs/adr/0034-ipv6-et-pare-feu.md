@@ -35,6 +35,7 @@ Amiral ne montrait que l'IPv4 d'une instance, et une IPv6 fixe prenait la place 
 
 - Il faut le paquet `nftables` et un noyau 5.3 ou plus, avec le suivi de connexions des ponts (`nf_conntrack_bridge`, présent dans Debian).
 - Un pont posé directement sur une carte réseau (macvtap) échappe au nœud : le pare-feu y est refusé, et Amiral prévient que la VM est exposée.
+- Sur un tel pont, la carte ne laisse entrer que l'adresse IPv6 tirée de l'adresse MAC : une adresse fixe ou tirée au hasard ne répond pas. Un réseau créé par VirtualFleet y active donc `trustGuestRxFilters` (ajouté le 2026-12-28, ticket 310) : la VM dit elle-même ce que sa carte écoute. En contrepartie, son administrateur peut en changer l'adresse MAC, comme sur un pont Linux. Un réseau créé avant est à recréer.
 - **Au démarrage du nœud, une VM que libvirt lance avant Amiral n'est pas protégée jusqu'à ce qu'Amiral démarre.** L'installation doit faire démarrer Amiral avant les VM.
 - La VM est reconnue à l'adresse MAC de ses cartes. Un administrateur de la VM peut la changer et sortir du pare-feu : il protège la VM des autres, pas les autres de la VM.
 - Un ping venu d'ailleurs que du nœud reste sans réponse. Les trames envoyées à tous ne sont pas filtrées.
@@ -44,6 +45,7 @@ Amiral ne montrait que l'IPv4 d'une instance, et une IPv6 fixe prenait la place 
 
 - Le pare-feu sur un noyau Debian 13 émulé : ouvert, fermé, trafic direct et routé, dans les deux familles, sans toucher aux règles des autres.
 - Les réseaux privés, publics et isolés avec un vrai Docker et un vrai libvirt.
+- Une adresse IPv6 fixe derrière macvtap, avec un vrai libvirt et une VM émulée : aucune réponse sans `trustGuestRxFilters`, toutes avec.
 - Pas encore : une VM entière avec une vraie plage publique, et un nœud qui apprend sa route IPv6 de son routeur.
 
 ## Alternatives écartées

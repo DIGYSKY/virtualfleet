@@ -3,6 +3,7 @@ import { adoptionFr } from "./adoption.fr";
 import { backupsFr } from "./backups.fr";
 import { catalogFr } from "./catalog.fr";
 import { composeFr } from "./compose.fr";
+import { databasesFr } from "./databases.fr";
 import { domainsFr } from "./domains.fr";
 import { envFr } from "./env.fr";
 import { groupsFr } from "./groups.fr";
@@ -14,9 +15,11 @@ import { previewsFr } from "./previews.fr";
 import { projectsFr } from "./projects.fr";
 import { reachFr } from "./reach.fr";
 import { resourcesFr } from "./resources.fr";
+import { routinesFr } from "./routines.fr";
 import { scriptFr } from "./script.fr";
 import { secretsFr } from "./secrets.fr";
 import { settingsFr } from "./settings.fr";
+import { updatesFr } from "./updates.fr";
 
 /** French wording: neutral or « vous », never « tu » (EF-87). */
 export const fr = {
@@ -35,10 +38,13 @@ export const fr = {
   ...imageFr,
   ...scriptFr,
   ...libraryFr,
+  ...databasesFr,
+  ...routinesFr,
   ...domainsFr,
   ...reachFr,
   ...backupsFr,
   ...notificationsFr,
+  ...updatesFr,
   close: "Fermer",
   cancel: "Annuler",
   copy: "Copier",
@@ -138,6 +144,7 @@ export const fr = {
       networks: "Réseaux",
       volumes: "Volumes",
       pools: "Pools de stockage",
+      routines: "Routines",
       actions: "Actions",
       pages: "Pages",
     },
@@ -518,6 +525,10 @@ export const fr = {
     none: "Cette instance n'a pas de console",
     noScreen: "Cette VM a été créée sans écran. Les nouvelles VM en ont un.",
     noPassword: "Aucun mot de passe n'a été choisi pour cette VM : elle ne laisse entrer que par SSH.",
+    setPassword: "Définir un mot de passe",
+    passwordOf: (name: string) => `Mot de passe de ${name}`,
+    setPasswordHint:
+      "Il sert tout de suite dans la console. VirtualFleet n'en garde qu'une empreinte : notez-le, il ne pourra pas être relu.",
     enter: "Si rien ne s'affiche, appuyez sur Entrée.",
     quiet: "Rien à afficher pour l'instant. Appuyez sur Entrée pour faire apparaître l'invite de connexion.",
     blackScreen:
@@ -537,6 +548,8 @@ export const fr = {
     noAccount: (address: string) =>
       `Le compte de cette VM n'est pas connu : ajoutez-le devant son adresse, par exemple admin@${address}.`,
     fromNetwork: "Depuis le réseau local",
+    apart:
+      "Cette VM est directement sur le réseau local : le nœud lui-même ne peut pas la joindre. Lancez cette commande depuis une autre machine du réseau, ou passez par la console.",
     node: "Le nœud, vu de votre poste",
     nodeHint:
       "Ce que vous tapez après ssh pour y aller, avec votre compte sur le nœud. S'il faut passer par une autre machine, mettez-la devant, avec une virgule. Ce navigateur s'en souvient.",
@@ -602,6 +615,8 @@ export const fr = {
     keys: "Clés SSH publiques",
     keysHint: "Une par ligne, par exemple le contenu de ~/.ssh/id_ed25519.pub.",
     noKey: "Sans clé ni mot de passe, personne ne pourra se connecter à cette VM",
+    noConsole: "Sans mot de passe, la console de cette VM ne laissera entrer personne",
+    noConsoleHint: "Il restera SSH, avec votre clé. Un mot de passe peut aussi se définir plus tard.",
     restart: "Redémarrage",
     ports: "Ports publiés",
     port: (n: number) => `Port ${n}`,
@@ -655,13 +670,12 @@ export const fr = {
     see: "Voir",
     seeAll: "Tous les points d'entrée",
     requests: "Requêtes",
-    connections: "Connexions",
     perSecond: (n: string) => `${n} /s`,
     mostly: (name: string, n: string) => `${name} en reçoit ${n}`,
     errors: "Erreurs",
     ofWeb: "sur les requêtes HTTP",
     active: "En cours",
-    activeHint: "requêtes HTTP et connexions TCP",
+    activeHint: "requêtes HTTP, connexions TCP et sessions UDP",
     latency: "Latence",
     latencyHint: "95 % des requêtes",
     peak: (value: string, period: string) =>
@@ -685,16 +699,37 @@ export const fr = {
     attention: "À traiter",
     web: "HTTP",
     tcp: "TCP",
+    udp: "UDP",
     name: "Nom",
     listen: "Écoute",
     target: "Cible",
     state: "État",
     load: "Trafic",
     action: "Action",
-    protocols: { https: "HTTP, chiffré en TLS", http: "HTTP, sans chiffrement", tcp: "TCP" },
+    protocols: { https: "HTTP, chiffré en TLS", http: "HTTP, sans chiffrement", tcp: "TCP", udp: "UDP" },
     healthy: (n: number, total: number) =>
       n === 0 ? `aucune instance sur ${total} disponible` : `${n} sur ${total} en bonne santé`,
-    openConnections: (n: number) => (n > 1 ? `${n} connexions` : `${n} connexion`),
+    /** What takes the place of requests. */
+    flows: {
+      tcp: {
+        many: "Connexions",
+        count: (n: number) => (n > 1 ? `${n} connexions` : `${n} connexion`),
+        atMost: (n: string) => `Au plus ${n} connexions par instance`,
+        refused: "Les connexions sont refusées.",
+        open: "Connexions ouvertes",
+        unit: "connexions",
+        most: "Connexions au plus",
+      },
+      udp: {
+        many: "Sessions",
+        count: (n: number) => (n > 1 ? `${n} sessions` : `${n} session`),
+        atMost: (n: string) => `Au plus ${n} sessions par instance`,
+        refused: "Les visiteurs ne reçoivent aucune réponse.",
+        open: "Sessions en cours",
+        unit: "sessions",
+        most: "Sessions au plus",
+      },
+    },
     noMatch: "Aucun point d'entrée ne correspond",
     noMatchHint: "Essayez un autre nom, ou affichez tous les points d'entrée.",
     clear: "Tout afficher",
@@ -717,11 +752,9 @@ export const fr = {
     starting: "Démarrage en cours",
     unavailable: "Aucune instance disponible",
     error503: "Les visiteurs voient une erreur 503.",
-    refused: "Les connexions sont refusées.",
     validUntil: (day: string) => `Certificat valable jusqu'au ${day}`,
     expires: (day: string) => `Il expire le ${day}.`,
-    atMost: (n: string, web: boolean) =>
-      web ? `Au plus ${n} requêtes en cours par instance` : `Au plus ${n} connexions par instance`,
+    atMost: (n: string) => `Au plus ${n} requêtes en cours par instance`,
     replaceIt: "Remplacez-le par un nouveau.",
     reasons: {
       provider:
@@ -736,7 +769,12 @@ export const fr = {
     renew: "Réessayer",
     renewed: (name: string) => `Un certificat est demandé pour ${name}`,
     renewFailed: (name: string) => `Le certificat de ${name} n'a pas pu être demandé`,
-    lead: { https: "Point d'entrée HTTPS", http: "Point d'entrée HTTP", tcp: "Point d'entrée TCP" },
+    lead: {
+      https: "Point d'entrée HTTPS",
+      http: "Point d'entrée HTTP",
+      tcp: "Point d'entrée TCP",
+      udp: "Point d'entrée UDP",
+    },
     to: "vers",
     delete: "Supprimer",
     deleteTitle: (name: string) => `Supprimer ${name} ?`,
@@ -786,7 +824,6 @@ export const fr = {
       in: "Débit descendant",
       lat: "Latence",
     },
-    open: "Connexions ouvertes",
     units: {
       conn: "requêtes",
       cpu: "% de sa limite",
@@ -795,7 +832,6 @@ export const fr = {
       in: "Mbit/s",
       lat: "ms",
     },
-    openUnit: "connexions",
     threshold: (name: string) => `Seuil : ${name}`,
     now: (value: string) => `Actuellement ${value}`,
     over: (value: string) => `Dépassé : ${value}`,
@@ -820,7 +856,6 @@ export const fr = {
     originWeight: "Part de l'origine",
     replicaWeight: "Part d'un réplica",
     maxActive: "Requêtes en cours au plus",
-    maxOpen: "Connexions au plus",
     maxActiveHint: "Par instance. Vide, sans limite.",
     beyond: "Au-delà",
     queue: "Attendre",
@@ -830,6 +865,11 @@ export const fr = {
     checkKind: "Type de contrôle",
     checkPage: "Page HTTP",
     checkPort: "Port ouvert",
+    checkPackets: "Port UDP non refusé",
+    checkBoth: "Port TCP ouvert",
+    checkPacketsHint:
+      "En UDP, un programme peut se taire tout en allant bien. L'instance est écartée quand rien n'écoute sur son port.",
+    checkBothHint: "Pour un programme qui écoute aussi en TCP sur le même port, comme un serveur DNS.",
     path: "Page à appeler",
     pathHint: "Elle doit répondre sans erreur, par exemple /health.",
     frequency: "Toutes les, en secondes",
@@ -840,7 +880,57 @@ export const fr = {
     ownState: (day: string) => `Valable jusqu'au ${day}, à remplacer avant`,
     change: "Changer",
     changeTitle: (name: string) => `Écoute et certificat de ${name}`,
+    access: {
+      title: "Accès",
+      private: "Privé (ce serveur seulement)",
+      public: "Public (Internet)",
+      other: (address: string) => `Adresse ${address}`,
+      privateHint: "Seuls les programmes de ce serveur s'y connectent. D'ailleurs, il faut un tunnel SSH.",
+      publicHint: "Toute personne qui connaît l'adresse peut l'ouvrir.",
+      leaves: (host: string) =>
+        `${host} ne mènera plus ici : seuls les programmes de ce serveur pourront s'y connecter.`,
+      warning: "Ce point d'entrée va s'ouvrir à Internet",
+      warningWeb:
+        "Toute personne qui connaît l'adresse pourra l'ouvrir. Seule la connexion de l'application, si elle en a une, la protégera.",
+      warningTcp:
+        "Tout Internet pourra se connecter à ce port, sans chiffrement ajouté par VirtualFleet. Seul le programme, avec ses propres mots de passe, le protégera.",
+      open: "Ouvrir à Internet",
+    },
+    protection: {
+      title: "Protection",
+      password: "Demander un mot de passe aux visiteurs",
+      passwordHint: "VirtualFleet le demande avant que l'application ne reçoive quoi que ce soit.",
+      httpsOnly: "Seulement en HTTPS : ailleurs, le mot de passe circulerait en clair.",
+      choose: "Mot de passe des visiteurs",
+      newPassword: "Nouveau mot de passe des visiteurs",
+      chooseHint: "Au moins 8 caractères. Notez-le : VirtualFleet ne pourra pas le réafficher.",
+      keepPassword: "Vide, l'actuel ne change pas. Un nouveau ferme les accès déjà ouverts.",
+      badPassword: "Entre 8 et 72 caractères. Une lettre accentuée compte pour deux.",
+      preview: "C'est l'adresse d'un aperçu : son mot de passe se change dans les aperçus de l'application.",
+      addresses: "N'admettre que certaines adresses IP",
+      addressesHint: "Les autres visiteurs voient une page introuvable.",
+      addressesHintPort: "Les autres ne reçoivent aucune réponse du programme.",
+      allowed: "Adresses ou réseaux admis",
+      allowedHint:
+        "Un par ligne. Un visiteur peut arriver en IPv4 ou en IPv6 : indiquez les deux. En IPv6, préférez son réseau, en /64.",
+      allowedHintUdp:
+        "En UDP, une adresse d'Internet peut être imitée : le programme doit garder ses propres protections.",
+      badAddresses: (list: readonly string[]) =>
+        `${list.join(", ")} : ce n'est pas une adresse, comme 203.0.113.7, ni un réseau, comme 203.0.113.0/24.`,
+      noAddress: "Indiquez au moins une adresse.",
+      leaves: "Le mot de passe et la liste d'adresses seront retirés.",
+      who: (password: boolean, addresses: boolean): string =>
+        password && addresses
+          ? "Seules les adresses IP indiquées pourront l'ouvrir, avec le mot de passe."
+          : password
+            ? "Les visiteurs devront donner le mot de passe."
+            : "Seules les adresses IP indiquées pourront s'y connecter.",
+      asked: "Mot de passe demandé",
+      only: (list: readonly string[]) =>
+        list.length > 3 ? `Réservé à ${list.length} adresses IP ou réseaux` : `Réservé à ${list.join(", ")}`,
+    },
     changeListen: "Modifier l'écoute",
+    changeAll: (name: string) => `Modifier ${name}`,
     commands: "La même chose en ligne de commande",
     apply: "Appliquer",
     reset: "Annuler les modifications",
@@ -863,6 +953,8 @@ export const fr = {
     host: "Domaine",
     hostHint: "Vide, tous les domaines qui n'ont pas leur point d'entrée.",
     port: "Port du nœud",
+    address: "Adresse du nœud",
+    addressHint: "Vide, toutes. À préciser si un autre programme a déjà ce port sur une autre adresse.",
     source: "Origine du certificat",
     sourceAuto: "Automatique",
     sourceOwn: "Fourni",
@@ -878,6 +970,7 @@ export const fr = {
       https: "Le visiteur arrive en HTTPS",
       http: "Le visiteur arrive en HTTP, sans chiffrement",
       tcp: "Le client se connecte en TCP",
+      udp: "Le client envoie en UDP",
       entry: "Répartit et contrôle la santé",
       running: "Déjà en marche",
       stopped: "À démarrer",
@@ -911,6 +1004,7 @@ export const fr = {
       domain_unknown: () => "Le domaine n'existe pas encore dans le DNS",
       domain_taken: (d) => `Le domaine mène déjà à ${d("holder")}`,
       target_answers: (d) => `${d("target")} répond sur le port ${d("port")}`,
+      target_listens: (d) => `${d("target")} ne refuse pas le port ${d("port")}, en UDP`,
       target_silent: (d) => `${d("target")} ne répond pas sur le port ${d("port")}`,
       target_unhealthy: (d) => `${d("target")} répond mal à la page ${d("path")} : ${d("failure")}`,
       target_stopped: (d) => `${d("target")} n'est pas en marche`,

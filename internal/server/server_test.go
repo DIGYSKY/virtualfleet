@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/credentials"
@@ -277,3 +279,73 @@ func TestFamily(t *testing.T) {
 		}
 	}
 }
+
+func TestABodyHasALimitedTimeButNotAnAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		read := make(chan error, 1)
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, err := io.ReadAll(r.Body)
+			read <- err
+			if err != nil {
+				return
+			}
+			select { // an answer that lasts
+			case <-r.Context().Done():
+				t.Error("the client seems to have left")
+			case <-time.After(3 * readBodyTimeout):
+			}
+			_, _ = w.Write([]byte("done"))
+		})
+		s := New(Config{Remote: handler, Logger: slog.New(slog.DiscardHandler)})
+		if s.remote.IdleTimeout == 0 || s.local.IdleTimeout == 0 {
+			t.Error("a connection that does nothing stays open")
+		}
+		send := func(body string) net.Conn {
+			theirs, ours := net.Pipe()
+			go func() { _ = s.remote.Serve(&oneConn{conn: ours, closed: make(chan struct{})}) }()
+			if _, err := theirs.Write([]byte("POST / HTTP/1.1\r\nHost: a\r\nUpgrade: x\r\nContent-Length: 4\r\n\r\n" + body)); err != nil {
+				t.Fatal(err)
+			}
+			return theirs
+		}
+		slow := send("ab")
+		start := time.Now()
+		if err := <-read; err == nil || time.Since(start) > 2*readBodyTimeout {
+			t.Errorf("half a body: %v after %s", err, time.Since(start))
+		}
+		_ = slow.Close()
+		whole := send("abcd")
+		if err := <-read; err != nil {
+			t.Fatal(err)
+		}
+		answer := make([]byte, 15)
+		if _, err := io.ReadFull(whole, answer); err != nil || string(answer) != "HTTP/1.1 200 OK" {
+			t.Errorf("a long answer: %q %v", answer, err)
+		}
+		_ = whole.Close()
+		_ = s.remote.Close()
+	})
+}
+
+// oneConn is a listener that receives one connection.
+type oneConn struct {
+	conn   net.Conn
+	once   sync.Once
+	closed chan struct{}
+}
+
+func (l *oneConn) Accept() (net.Conn, error) {
+	if c := l.conn; c != nil {
+		l.conn = nil
+		return c, nil
+	}
+	<-l.closed
+	return nil, net.ErrClosed
+}
+
+func (l *oneConn) Close() error {
+	l.once.Do(func() { close(l.closed) })
+	return nil
+}
+
+func (l *oneConn) Addr() net.Addr { return &net.UnixAddr{} }

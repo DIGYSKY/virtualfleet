@@ -49,7 +49,7 @@ import { byGroup, byName, childrenOf, instanceHref, instanceKey, shortName } fro
 import { useLive } from "./live";
 import { useLocale } from "./locale";
 import { appHref, besideApps, projectHref } from "./projects";
-import { actorName, useRights } from "./rights";
+import { actorName, useRights, useUpdateWaiting } from "./rights";
 import { RouterLink } from "./routerLink";
 import { toTask } from "./tasks";
 
@@ -181,6 +181,7 @@ function BottomNav() {
   const router = useRouter();
   const pathname = useLocation({ select: (l) => l.pathname });
   const alerts = useAlerts().fresh.length;
+  const waiting = useUpdateWaiting();
   const more = [
     "/groups",
     "/projects",
@@ -190,6 +191,7 @@ function BottomNav() {
     "/domains",
     "/storage",
     "/backups",
+    "/routines",
     "/networks",
     "/activity",
     "/settings",
@@ -228,9 +230,10 @@ function BottomNav() {
           go(t.domains.title, "/domains"),
           go(t.nav.storage, "/storage"),
           go(t.backups.title, "/backups"),
+          go(t.routines.title, "/routines"),
           go(t.nav.networks, "/networks"),
           go(t.activity.tab, "/activity"),
-          go(t.settings.title, "/settings"),
+          waiting ? go(t.updates.menu, "/settings/updates") : go(t.settings.title, "/settings"),
         ]}
       />
     </nav>

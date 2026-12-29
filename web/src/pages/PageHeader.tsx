@@ -1,11 +1,13 @@
 import { useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { useUpdateWaiting } from "@/app/rights";
 import { NavTabs } from "@/components/Navigation";
 import { useI18n } from "@/i18n/i18n";
 
 /** The sections of the node, above each of its pages. */
 export function NodeTabs() {
   const { t } = useI18n();
+  const waiting = useUpdateWaiting() ? t.updates.waiting : undefined;
   const pathname = useLocation({ select: (l) => l.pathname });
   const tabs = [
     { label: t.nav.summary, href: "/" },
@@ -17,9 +19,10 @@ export function NodeTabs() {
     { label: t.domains.title, href: "/domains" },
     { label: t.nav.storage, href: "/storage" },
     { label: t.backups.title, href: "/backups" },
+    { label: t.routines.title, href: "/routines" },
     { label: t.nav.networks, href: "/networks" },
     { label: t.activity.tab, href: "/activity" },
-    { label: t.settings.title, href: "/settings" },
+    { label: t.settings.title, href: "/settings", waiting },
   ];
   const current = (href: string) => href === pathname || (href === "/settings" && pathname.startsWith(href));
   return (
@@ -33,6 +36,7 @@ export function NodeTabs() {
 /** The pages of the settings. Accounts, tokens, secrets and scripts are for administrators. */
 export function SettingsHeader() {
   const { t } = useI18n();
+  const waiting = useUpdateWaiting() ? t.updates.waiting : undefined;
   const pathname = useLocation({ select: (l) => l.pathname });
   const tabs = [
     { label: t.accounts.general, href: "/settings" },
@@ -41,6 +45,7 @@ export function SettingsHeader() {
     { label: t.tokens.title, href: "/settings/tokens" },
     { label: t.secrets.title, href: "/settings/secrets" },
     { label: t.library.title, href: "/settings/scripts" },
+    { label: t.updates.title, href: "/settings/updates", waiting },
   ];
   return (
     <>

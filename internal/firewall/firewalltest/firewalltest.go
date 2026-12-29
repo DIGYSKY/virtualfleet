@@ -17,13 +17,15 @@ type Fake struct {
 	table string
 	loads int
 	fail  error
+	// others are the rules of other programs.
+	others string
 }
 
 // Firewall returns one that uses it.
 func (f *Fake) Firewall() *firewall.Firewall {
 	return &firewall.Firewall{Run: f.run, Addresses: func() []netip.Addr {
 		return []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")}
-	}}
+	}, Filters: func(string) bool { return false }}
 }
 
 func (f *Fake) run(_ context.Context, script string, args ...string) (string, error) {
@@ -32,6 +34,8 @@ func (f *Fake) run(_ context.Context, script string, args ...string) (string, er
 	switch {
 	case f.fail != nil:
 		return "", f.fail
+	case args[len(args)-1] == "ruleset":
+		return f.others + f.table, nil
 	case args[0] == "--check":
 		return "", nil
 	case args[0] == "--file":
@@ -49,6 +53,13 @@ func (f *Fake) Table() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.table
+}
+
+// Others replaces the rules of other programs.
+func (f *Fake) Others(rules string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.others = rules
 }
 
 // Loads counts the changes.

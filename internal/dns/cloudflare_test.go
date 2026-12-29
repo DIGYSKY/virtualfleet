@@ -67,7 +67,7 @@ func TestCloudflareKeepsWhatItsOwnerSet(t *testing.T) {
 	}
 	c.Dress(made.ID, "mine")
 	made.Value = "192.0.2.2"
-	if err := p.Update(t.Context(), domain, made); err != nil {
+	if _, err := p.Update(t.Context(), domain, made); err != nil {
 		t.Fatal(err)
 	}
 	if proxied, comment := c.Look(made.ID); !proxied || comment != "mine" {
@@ -99,7 +99,7 @@ func TestCloudflareKeysPage(t *testing.T) {
 	want := "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=" +
 		"%5B%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%5D" +
 		"&accountId=*&zoneId=all&name=VirtualFleet"
-	if got, scoped, err := dns.KeysPage(dns.Cloudflare, "", domain); err != nil || got != want || scoped {
-		t.Errorf("url = %s %v %v", got, scoped, err)
+	if got, advice, err := dns.KeysPage(dns.Cloudflare, "", domain); err != nil || got != want || !strings.Contains(advice, "choose only "+domain) {
+		t.Errorf("url = %s %q %v", got, advice, err)
 	}
 }

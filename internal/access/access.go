@@ -46,6 +46,7 @@ const (
 	Token        Kind = "token"
 	AdminToken   Kind = "admin_token"  // the file of the node
 	Local        Kind = "local"        // the socket of the node
+	Routine      Kind = "routine"      // a script, with the name of its routine
 	VirtualFleet Kind = "virtualfleet" // the server itself
 	Anonymous    Kind = "anonymous"
 )

@@ -939,6 +939,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the bridges that VirtualFleet made on the node */
+        get: operations["listBridges"];
+        put?: never;
+        /**
+         * Put a network card of the node in a bridge
+         * @description The bridge takes the addresses of the card, so that the node and the VMs of the
+         *     local network reach each other. The network of the node stops for a few
+         *     seconds. The change is then a trial: it is undone after two minutes unless
+         *     someone keeps it, and if the node starts again.
+         */
+        post: operations["createBridge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bridges/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Give the addresses of a bridge back to its card
+         * @description It is a trial too, as for `createBridge`.
+         */
+        delete: operations["deleteBridge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bridges/{name}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a change of the network
+         * @description The request proves that the node still answers. It must come from the network that has to reach it.
+         */
+        post: operations["keepBridge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bridges/{name}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a change of the network without waiting */
+        post: operations["undoBridge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/volumes": {
         parameters: {
             query?: never;
@@ -1300,7 +1387,7 @@ export interface paths {
         put?: never;
         /**
          * Give a secret to a group
-         * @description Its containers use it with `env_secrets`, and the apps of its project with
+         * @description Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
          *     `shared_secrets`: they name the secret, instead of a value. The project `shop`
          *     has the secrets of the group `shop`.
          */
@@ -1474,6 +1561,145 @@ export interface paths {
          *     of a version.
          */
         get: operations["getScriptLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the scripts that run by themselves
+         * @description Only an administrator sees their text and their values.
+         */
+        get: operations["listRoutines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Show a routine
+         * @description Only an administrator sees its text and its values.
+         */
+        get: operations["getRoutine"];
+        /**
+         * Add a routine, or replace the one of this name
+         * @description A routine is a script that runs at fixed times, when something happens or when
+         *     someone asks. It never runs on the node itself: it has a container of its own, which
+         *     goes away with it, or it runs in an instance. Its text asks for values as the
+         *     scripts of the VMs do. A secret that is absent keeps its value.
+         *
+         *     Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+         *     with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+         *     `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+         *     `VF_ERROR`.
+         */
+        put: operations["setRoutine"];
+        post?: never;
+        /** Delete a routine, with the logs of its executions */
+        delete: operations["deleteRoutine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{name}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a routine now, even a paused one */
+        post: operations["runRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{name}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        /** List the last 100 executions of a routine */
+        get: operations["listExecutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{name}/executions/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The number of a version, or of a script. */
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an execution, or take it out of the queue */
+        post: operations["cancelExecution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routines/{name}/executions/{number}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The number of a version, or of a script. */
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what a routine printed
+         * @description The secrets that it was given are hidden. `follow` works as it does for the log
+         *     of a version.
+         */
+        get: operations["getExecutionLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2121,7 +2347,9 @@ export interface paths {
          *     those of the access that has this name, and must then open the domains that
          *     it already manages. At OVH, GET, POST, PUT and DELETE on
          *     `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-         *     token with Zone Read and DNS Edit on each domain is.
+         *     token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+         *     Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+         *     account.
          */
         put: operations["setDNSAccess"];
         post?: never;
@@ -2783,6 +3011,48 @@ export interface paths {
         patch: operations["changeSettings"];
         trace?: never;
     };
+    "/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell which version runs, and whether a newer one was published
+         * @description It says what the last look found, and asks nobody.
+         */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for a new version now
+         * @description The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+         *     sends nothing about itself. It works even without the daily look. When the list
+         *     cannot be read, `error` says why. Nothing is installed.
+         */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -2813,11 +3083,12 @@ export interface components {
         /**
          * @description `account`: a person. `token`: an API token. `admin_token`: the
          *     administration token of the node. `local`: the socket of the node, with
-         *     the name of the system account. `virtualfleet`: VirtualFleet itself. `anonymous`:
-         *     someone who has not logged in.
+         *     the name of the system account. `routine`: a script, with the name of its
+         *     routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
+         *     logged in.
          * @enum {string}
          */
-        ActorKind: "account" | "token" | "admin_token" | "local" | "virtualfleet" | "anonymous";
+        ActorKind: "account" | "token" | "admin_token" | "local" | "routine" | "virtualfleet" | "anonymous";
         Actor: {
             kind: components["schemas"]["ActorKind"];
             /** @description Of the account, the token or the system account. */
@@ -3129,7 +3400,10 @@ export interface components {
             user?: string;
             /** @description The engines that it runs, for VirtualFleet to manage the instances inside it. */
             engines?: components["schemas"]["InnerEngine"][];
-            /** @description A VM whose account has a password: without one, its consoles let nobody in. */
+            /**
+             * @description Whether the account of a VM has a password: without one, its consoles let nobody in. Absent when VirtualFleet
+             *     did not make this account, as in a VM that was adopted or that started from an ISO.
+             */
             password_login?: boolean;
             /**
              * @description Whether the QEMU guest agent answers in a VM that runs. `none`: the
@@ -3229,15 +3503,18 @@ export interface components {
          *     `entrypoint`: no instance answers behind it, or it cannot listen,
          *     `deployment`: the last version of an app did not go online,
          *     `repository`: the one of an app cannot be read, `version`: a new one waits
-         *     for someone, `script`: one failed in a new VM, `subdomain`: its
+         *     for someone, `script`: one failed in a new VM, `routine`: its last execution
+         *     failed, `subdomain`: its
          *     records cannot be changed, or were changed at the provider,
          *     `firewall`: it does not protect the VMs that ask for it, `backup`: the
          *     last one failed, one is damaged, or a schedule cannot run, `channel`:
          *     the notifications no longer go through it, `suggestion`: the
-         *     Dockerfile of an app asks for settings that it does not have.
+         *     Dockerfile of an app asks for settings that it does not have,
+         *     `connections`: a PostgreSQL of the catalog has almost all those that it
+         *     accepts.
          * @enum {string}
          */
-        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion";
+        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections";
         /** @description Something that deserves a look. Only what suits its kind is present. */
         Alert: {
             id: string;
@@ -3279,14 +3556,23 @@ export interface components {
             threshold?: number;
             app?: string;
             script?: string;
+            routine?: string;
+            /** @description The number of the one that failed. */
+            execution?: number;
             /** @description Of the backups. Alone, it is the schedule that cannot run. */
             schedule?: string;
             /** @description The version that failed. */
             release?: number;
             /** @description Of a subdomain. */
             host?: string;
-            /** @description The storage is about to be full, or there is no valid certificate. */
+            /** @description The storage is about to be full, there is no valid certificate, or a database is about to refuse connections. */
             critical?: boolean;
+            /** @description Connections of the database. */
+            used?: number;
+            /** @description Connections that the database accepts. */
+            limit?: number;
+            /** @description PgBouncer already shares the connections of the database. */
+            pooled?: boolean;
         };
         AlertList: {
             items: components["schemas"]["Alert"][];
@@ -3298,6 +3584,8 @@ export interface components {
                 memory_percent: number;
                 /** @description How long the memory must stay above. */
                 memory_minutes: number;
+                /** @description Of those that a PostgreSQL of the catalog accepts. */
+                connections_percent: number;
                 /** @description Tell when an instance stops unexpectedly. */
                 stopped: boolean;
                 /** @description Tell when a health check fails. */
@@ -3317,7 +3605,31 @@ export interface components {
             history_days: number;
             /** @description How long a console stays open when nobody uses it. */
             console_idle_minutes: number;
+            /** @description Look for a new version of VirtualFleet every day. */
+            check_updates: boolean;
             interface: components["schemas"]["InterfaceAccess"];
+        };
+        Updates: {
+            /** @description The one that runs, such as v1.0.1. */
+            version: string;
+            commit: string;
+            /** @description False for a version built by hand. It has the name of its commit, and cannot be compared with those that are published. */
+            published: boolean;
+            /** @description The last one that was published, such as 1.0.1. Absent until a look succeeds. */
+            latest?: string;
+            /** @description Whether the last one that was published is newer than the one that runs. */
+            available: boolean;
+            /** @description Whether apt follows the repository of VirtualFleet on this node. */
+            repository: boolean;
+            /** @description Whether the node looks for a new version every day. */
+            automatic: boolean;
+            /**
+             * Format: date-time
+             * @description When the last version was read.
+             */
+            checked_at?: string;
+            /** @description Why the last look failed. */
+            error?: string;
         };
         /**
          * @description The domain of the web interface and of this API, on port 443, next to the
@@ -3352,6 +3664,7 @@ export interface components {
                 storage_percent?: number;
                 memory_percent?: number;
                 memory_minutes?: number;
+                connections_percent?: number;
                 stopped?: boolean;
                 health?: boolean;
                 drift?: boolean;
@@ -3362,6 +3675,7 @@ export interface components {
             };
             history_days?: number;
             console_idle_minutes?: number;
+            check_updates?: boolean;
             /** @description An automatic certificate means accepting the terms of the authority. */
             interface?: {
                 /** @description Empty to have no domain. */
@@ -3570,6 +3884,15 @@ export interface components {
              *     `env`: the last choice counts.
              */
             env_secrets?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Container only. The secrets of its group that it reads in files, which the
+             *     variables of the container do not show. It gives the name of the secret of
+             *     each path, such as `/run/secrets/db-password`. The files are read-only, and
+             *     any account of the container can read them.
+             */
+            file_secrets?: {
                 [key: string]: string;
             };
             /** @description Container only. */
@@ -3980,9 +4303,22 @@ export interface components {
             measures: components["schemas"]["Threshold"][];
             /** @description Volumes that the replicas would write to together. */
             local_state: string[];
+            /** @description Each PostgreSQL of the catalog that these instances are connected to, without its PgBouncer. */
+            databases?: components["schemas"]["ScalingDatabase"][];
             /** @description Why the automatic scaling does not work. */
             problem?: string;
             last_change?: components["schemas"]["ScalingEvent"];
+        };
+        ScalingDatabase: {
+            app: string;
+            /** @description Its connections, counted every minute. */
+            used: number;
+            /** @description Those that it accepts. */
+            limit: number;
+            /** @description Those of these instances, together. */
+            own: number;
+            /** @description Its PgBouncer is on. */
+            pooled: boolean;
         };
         ScalingEvent: {
             /** Format: date-time */
@@ -4014,10 +4350,10 @@ export interface components {
             operations: components["schemas"]["Operation"][];
         };
         /** @enum {string} */
-        EntrypointProtocol: "https" | "http" | "tcp";
+        EntrypointProtocol: "https" | "http" | "tcp" | "udp";
         /**
          * @description `sticky` keeps a client on the same instance, thanks to a cookie, or to
-         *     its address in TCP.
+         *     its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
          * @enum {string}
          */
         BalancingAlgorithm: "least-conn" | "round-robin" | "weighted" | "sticky";
@@ -4028,10 +4364,10 @@ export interface components {
         Overflow: "queue" | "reject";
         HealthCheck: {
             /**
-             * @description `tcp` opens the port, `http` also expects an answer under 400.
+             * @description `tcp` opens the port, `http` also expects an answer under 400. `udp`, for an entrypoint in UDP and its default, only makes sure that the port does not refuse: in UDP, silence is no failure.
              * @enum {string}
              */
-            kind: "tcp" | "http";
+            kind: "tcp" | "http" | "udp";
             /** @default / */
             path?: string;
             /**
@@ -4069,6 +4405,18 @@ export interface components {
             certificate?: components["schemas"]["CertificateSource"];
             /** @description The isolated groups whose instances may use it, and nobody else. Everybody may when it is empty. */
             from?: string[];
+            /**
+             * @description The IP addresses that may use it, such as `203.0.113.7`, or whole networks,
+             *     such as `2001:db8:1::/48`, and nobody else. Others get the answer of a domain
+             *     that does not exist. Everybody may when it is empty. With `from`, both the
+             *     addresses and the groups may.
+             */
+            allow?: string[];
+            /**
+             * @description Visitors must give it before anything else, over HTTPS only. Nothing gives it
+             *     back later. To change it closes what it had opened. Empty to ask for none.
+             */
+            password?: string;
             /** @description Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443. */
             redirect?: boolean;
             check?: components["schemas"]["HealthCheck"];
@@ -4108,8 +4456,12 @@ export interface components {
             certificate?: components["schemas"]["EntrypointCertificate"];
             /** @description The only groups whose instances may use it. Absent for everybody. */
             from?: string[];
-            /** @description Visitors must give a password, the one of the previews of the project. */
+            /** @description The only addresses and networks that may use it. Absent for everybody. */
+            allow?: string[];
+            /** @description Visitors must give a password. */
             password?: boolean;
+            /** @description It leads to a preview: its password is the one of all the previews of the project. */
+            preview?: boolean;
             /** @description Port 80, in HTTP, leads to it. */
             redirect?: boolean;
             /** @description Why the redirect does not work. */
@@ -4203,7 +4555,11 @@ export interface components {
             paused: boolean;
             traffic: components["schemas"]["Traffic"];
         };
-        /** @description An average over the last seconds. In TCP, a request is a connection. */
+        /**
+         * @description An average over the last seconds. In TCP, a request is a connection. In UDP,
+         *     it is a session: what an address and a port of a client exchange with an
+         *     instance, until a silence.
+         */
         Traffic: {
             /**
              * Format: double
@@ -4387,6 +4743,56 @@ export interface components {
             range6?: string;
             /** @description The network card of the node, for a bridge. The only one by default. */
             interface?: string;
+        };
+        BridgeCreate: {
+            /** @description The network card of the node. The only one by default. */
+            card?: string;
+            /**
+             * @description Go on although rules of the firewall of the node name the card, or cannot be
+             *     read. With a bridge, they no longer see what comes in. The dry run gives them
+             *     in `warnings`.
+             */
+            accept_firewall?: boolean;
+        };
+        BridgeList: {
+            items: components["schemas"]["Bridge"][];
+            trial?: components["schemas"]["BridgeTrial"];
+        };
+        Bridge: {
+            name: string;
+            /** @description The network card that it holds. */
+            card: string;
+            /** @description What sets the network of the node, such as `systemd-networkd`. */
+            manager: string;
+            /** @description What VirtualFleet wrote for it. */
+            files: string[];
+            /** @description The networks that use it. */
+            networks: string[];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description The last change of the network, unless it was kept. */
+        BridgeTrial: {
+            bridge: string;
+            card: string;
+            /** @enum {string} */
+            action: "create" | "remove";
+            /**
+             * @description `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+             *     `undone`, or `broken` when the node only has its address back until it
+             *     starts again.
+             * @enum {string}
+             */
+            phase: "applying" | "waiting" | "undoing" | "undone" | "broken";
+            /** @description Seconds left to keep it, while it waits. */
+            remaining?: number;
+            /**
+             * @description Why it was undone: nobody kept it in time, someone canceled it, or the network did not answer.
+             * @enum {string}
+             */
+            cause?: "expired" | "canceled" | "failed";
+            /** @description The same in words. */
+            reason?: string;
         };
         /** @enum {string} */
         VolumeKind: "volume" | "disk" | "iso" | "image";
@@ -4770,8 +5176,105 @@ export interface components {
         ScriptRunList: {
             items: components["schemas"]["ScriptRun"][];
         };
+        /** @description Fixed times, in the time of the node. */
+        RoutineSchedule: {
+            /** @description Such as 02:00. With `every`, the first time of the day. */
+            time: string;
+            /** @description In minutes, at least 5, to run several times a day. */
+            every?: number;
+            /** @description Every day when empty. */
+            days?: components["schemas"]["Weekday"][];
+        };
+        /**
+         * @description What the script may do with `vfctl`, which it finds in its own container. `viewer`:
+         *     read. `operator`: also start, stop, save and deploy, but neither create, nor
+         *     delete, nor read a secret. Nothing at all when absent.
+         * @enum {string}
+         */
+        RoutineRole: "viewer" | "operator";
         /** @enum {string} */
-        DnsProvider: "ovh" | "cloudflare";
+        RoutineEvent: "alert_opened" | "alert_ended" | "deployment_succeeded" | "deployment_failed" | "backup_succeeded" | "backup_failed";
+        RoutineChange: {
+            description?: string;
+            /** @description Without a first line that begins with `#!`, sh runs it. */
+            text: string;
+            /** @description What the script asks for. */
+            values?: {
+                [key: string]: string;
+            };
+            /** @description The one that runs the script, a VM as root. Without it, the script has a container of its own. */
+            instance?: string;
+            /** @description Of its own container, debian:stable-slim by default. */
+            image?: string;
+            role?: components["schemas"]["RoutineRole"];
+            schedule?: components["schemas"]["RoutineSchedule"];
+            /** @description What starts it. After 12 times in an hour, the next ones are skipped: it may start itself. */
+            events?: components["schemas"]["RoutineEvent"][];
+            /** @description Only the events of these instances, apps or entrypoints. */
+            about?: string[];
+            /** @description Only the alerts of these kinds. */
+            alerts?: components["schemas"]["AlertKind"][];
+            /** @description In minutes, 60 by default. The script is then stopped. */
+            timeout?: number;
+            /** @description Neither the time nor an event starts it. */
+            paused?: boolean;
+        };
+        Routine: {
+            name: string;
+            description?: string;
+            /** @description Only for an administrator. */
+            text?: string;
+            /** @description Only for an administrator, and without the secrets. */
+            values?: {
+                [key: string]: string;
+            };
+            inputs: components["schemas"]["ScriptInput"][];
+            instance?: string;
+            /** @description The instance that ran it no longer exists. */
+            gone?: boolean;
+            image?: string;
+            role?: components["schemas"]["RoutineRole"];
+            schedule?: components["schemas"]["RoutineSchedule"];
+            events: components["schemas"]["RoutineEvent"][];
+            about: string[];
+            alerts: components["schemas"]["AlertKind"][];
+            timeout: number;
+            paused: boolean;
+            /** Format: date-time */
+            next_run_at?: string;
+            last?: components["schemas"]["Execution"];
+        };
+        RoutineList: {
+            items: components["schemas"]["Routine"][];
+        };
+        Execution: {
+            /** @description From 1 for each routine. */
+            number: number;
+            /** @enum {string} */
+            cause: "demand" | "schedule" | "event";
+            /** @description Who asked for it. */
+            by?: string;
+            event?: components["schemas"]["RoutineEvent"];
+            /** @description The instance, the app or the entrypoint of the event. */
+            about?: string;
+            /**
+             * @description `missed`: the server was off at that time. `skipped`: another one was running, or events started too many.
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "succeeded" | "failed" | "canceled" | "missed" | "skipped";
+            error?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        ExecutionList: {
+            items: components["schemas"]["Execution"][];
+        };
+        /** @enum {string} */
+        DnsProvider: "ovh" | "cloudflare" | "godaddy" | "hostinger" | "ionos" | "hetzner" | "gandi" | "infomaniak" | "scaleway" | "route53" | "google" | "azure" | "digitalocean";
         /**
          * @description The part of OVH that has the account. The other providers have none.
          * @enum {string}
@@ -4795,7 +5298,13 @@ export interface components {
         DnsAccessList: {
             items: components["schemas"]["DnsAccess"][];
         };
-        /** @description OVH needs the three keys of an application, and Cloudflare a token. */
+        /**
+         * @description OVH needs the three keys of an application, IONOS `key_prefix` and
+         *     `key_secret`, Route 53 `access_key_id` and `secret_access_key`, Google Cloud
+         *     `service_account`, which is the JSON file of a key, and Azure `tenant_id`,
+         *     `client_id` and `client_secret`. The others need `token`, which is the secret
+         *     key at Scaleway.
+         */
         DnsAccessChange: {
             type: components["schemas"]["DnsProvider"];
             region?: components["schemas"]["DnsRegion"];
@@ -4803,6 +5312,14 @@ export interface components {
             application_secret?: string;
             consumer_key?: string;
             token?: string;
+            key_prefix?: string;
+            key_secret?: string;
+            access_key_id?: string;
+            secret_access_key?: string;
+            service_account?: string;
+            tenant_id?: string;
+            client_id?: string;
+            client_secret?: string;
         };
         OpenedDomainList: {
             items: string[];
@@ -5110,11 +5627,13 @@ export interface components {
             changed_at: string;
             uses: components["schemas"]["SharedSecretUse"][];
         };
-        /** @description A container, or an app, some of whose variables are the secret. */
+        /** @description A container, or an app, some of whose variables or files are the secret. */
         SharedSecretUse: {
             instance?: string;
             app?: string;
             variables: string[];
+            /** @description Their paths in the container. */
+            files?: string[];
             /** @description It still has an earlier value: relaunch it. */
             stale: boolean;
         };
@@ -5965,7 +6484,7 @@ export interface components {
             /** Format: date-time */
             time: string;
             /** @enum {string} */
-            kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup";
+            kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup" | "routine";
             /** @description What happened: start, die, succeeded... */
             action: string;
             instance?: string;
@@ -5973,6 +6492,7 @@ export interface components {
             entrypoint?: string;
             app?: string;
             group?: string;
+            routine?: string;
         };
         Error: {
             /** @enum {string} */
@@ -5984,6 +6504,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description The bridges of the node, and the change that goes on */
+        Bridges: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["BridgeList"];
+            };
+        };
         /** @description The session is open */
         SessionOpened: {
             headers: {
@@ -6018,6 +6547,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Settings"];
+            };
+        };
+        /** @description The version that runs, and the last one that was published */
+        Updates: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Updates"];
             };
         };
         /** @description The measures, at regular times */
@@ -7665,6 +8203,89 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listBridges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Bridges"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createBridge: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BridgeCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Plan"];
+            202: components["responses"]["Bridges"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBridge: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Plan"];
+            202: components["responses"]["Bridges"];
+            default: components["responses"]["Error"];
+        };
+    };
+    keepBridge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Bridges"];
+            default: components["responses"]["Error"];
+        };
+    };
+    undoBridge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Bridges"];
+            default: components["responses"]["Error"];
+        };
+    };
     listVolumes: {
         parameters: {
             query?: never;
@@ -8502,6 +9123,199 @@ export interface operations {
         };
     };
     getScriptLog: {
+        parameters: {
+            query?: {
+                follow?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The number of a version, or of a script. */
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogList"];
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoutines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The routines, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The routine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routine"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineChange"];
+            };
+        };
+        responses: {
+            /** @description The routine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routine"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRoutine: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Plan"];
+            /** @description The routine is gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The execution, which goes on in the background */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execution"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExecutions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The executions, most recent first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The number of a version, or of a script. */
+                number: components["parameters"]["Number"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its script is being stopped */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getExecutionLog: {
         parameters: {
             query?: {
                 follow?: boolean;
@@ -10230,6 +11044,32 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Settings"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Updates"];
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Updates"];
             default: components["responses"]["Error"];
         };
     };

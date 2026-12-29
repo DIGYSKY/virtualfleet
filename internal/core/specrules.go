@@ -58,7 +58,7 @@ var (
 // The names are those of the API.
 var onlyIn = map[instance.Kind][]string{
 	instance.Container: {
-		"env", "env_secrets", "mounts", "command", "restart", "pull", "share_network", "entrypoint", "directory", "init", "read_only", "swap", "pids",
+		"env", "env_secrets", "file_secrets", "file_values", "mounts", "command", "restart", "pull", "share_network", "entrypoint", "directory", "init", "read_only", "swap", "pids",
 		"shared_memory", "log_size", "log_files", "health_check", "capabilities", "devices", "gpu", "no_new_privileges", "privileged",
 		"aliases", "hosts", "tmpfs", "drop_capabilities", "ulimits", "sysctls", "stop_signal",
 	},
@@ -308,6 +308,14 @@ func oneOf(name, value string, allowed ...string) error {
 	return nil
 }
 
+// checkSecretFile accepts one way to write a path, as two would be the same file.
+func checkSecretFile(name string) error {
+	if !path.IsAbs(name) || path.Clean(name) != name || name == "/" || strings.ContainsFunc(name, unicode.IsControl) {
+		return invalid("invalid path %q for a secret: use an absolute path in the container, such as /run/secrets/db-password", name)
+	}
+	return nil
+}
+
 func checkContainer(s *instance.Spec) error {
 	if s.Memory != 0 && s.Memory < minCtrMemory {
 		return invalid("a container needs at least 6M of memory")
@@ -338,6 +346,19 @@ func checkContainer(s *instance.Spec) error {
 			return invalid("two volumes are mounted on %s", m.Target)
 		}
 		targets[path.Clean(m.Target)] = true
+	}
+	for _, list := range []map[string]string{s.FileSecrets, s.FileValues} {
+		for name := range list {
+			if err := checkSecretFile(name); err != nil {
+				return err
+			}
+			if targets[name] {
+				return invalid("a volume is mounted on %s, where a secret goes", name)
+			}
+		}
+	}
+	for name := range s.FileValues {
+		targets[name] = true
 	}
 	if s.ShareNetwork != "" {
 		if !volumePattern.MatchString(s.ShareNetwork) {

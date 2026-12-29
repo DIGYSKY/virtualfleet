@@ -265,7 +265,7 @@ export function openPorts(instances: readonly Instance[], entrypoints: readonly 
   };
   for (const e of entrypoints) {
     if (e.state === "closed") continue;
-    const open = at(e.port, "tcp", anywhere(e.address), "");
+    const open = at(e.port, e.protocol === "udp" ? "udp" : "tcp", anywhere(e.address), "");
     open.entrypoints.push(e.name);
     const target = `${e.target}:${e.target_port}`;
     if (!open.targets.includes(target)) open.targets.push(target);

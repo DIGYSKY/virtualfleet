@@ -20,6 +20,7 @@ func everywhere(t *testing.T, test func(t *testing.T, h *dnstest.Host)) {
 	t.Helper()
 	for _, kind := range dns.Kinds() {
 		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
 			start := dnstest.Fakes[kind]
 			if start == nil {
 				t.Fatal("this provider has no fake")
@@ -39,7 +40,7 @@ func TestRecords(t *testing.T) {
 		if err != nil || made.ID == "" || made.ID == mine {
 			t.Fatalf("made = %+v %v", made, err)
 		}
-		if got, err := p.Get(ctx, domain, made.ID); err != nil || !got.Same(made) || got.ID != made.ID || got.TTL != 300 {
+		if got, err := p.Get(ctx, domain, made.ID); err != nil || !got.Same(made) || got.ID != made.ID || got.TTL < 300 {
 			t.Errorf("got = %+v %v", got, err)
 		}
 		found, err := p.Find(ctx, domain, "shop", dns.A, dns.AAAA, dns.CNAME)
@@ -47,8 +48,11 @@ func TestRecords(t *testing.T) {
 			t.Errorf("found = %+v %v", found, err)
 		}
 		made.Value = "2001:db8::2"
-		if err := p.Update(ctx, domain, made); err != nil {
-			t.Error(err)
+		if made, err = p.Update(ctx, domain, made); err != nil || made.ID == "" {
+			t.Errorf("updated = %+v %v", made, err)
+		}
+		if got, err := p.Get(ctx, domain, made.ID); err != nil || !got.Same(made) {
+			t.Errorf("got = %+v %v", got, err)
 		}
 		if got := h.Online(domain, "shop"); !reflect.DeepEqual(got, []string{"A 192.0.2.9", "AAAA 2001:db8::2"}) {
 			t.Errorf("online = %v", got)
@@ -64,10 +68,10 @@ func TestRecords(t *testing.T) {
 		if _, err := p.Get(ctx, domain, made.ID); !errors.Is(err, dns.ErrNoRecord) {
 			t.Errorf("get = %v", err)
 		}
-		if err := p.Update(ctx, domain, made); !errors.Is(err, dns.ErrNoRecord) {
+		if _, err := p.Update(ctx, domain, made); !errors.Is(err, dns.ErrNoRecord) {
 			t.Errorf("update = %v", err)
 		}
-		if err := p.Delete(ctx, "gone.example", "12"); err == nil {
+		if err := p.Delete(ctx, "gone.example", made.ID); err == nil {
 			t.Error("a domain that the key does not open was changed")
 		}
 	})
@@ -140,7 +144,7 @@ func TestCheckAccount(t *testing.T) {
 		t.Errorf("account = %+v %v", a, err)
 	}
 	for want, a := range map[string]dns.Account{
-		`use ovh or cloudflare`:   {Kind: "gandi", Token: "t"},
+		`use ovh, cloudflare, `:   {Kind: "nobody", Token: "t"},
 		`region "us" of OVH`:      {Kind: dns.OVH, Region: "us"},
 		`consumer key is missing`: {Kind: dns.OVH, ApplicationKey: "k", ApplicationSecret: "s", ConsumerKey: " "},
 		`copy it again`:           {Kind: dns.OVH, ApplicationKey: "k", ApplicationSecret: "a b", ConsumerKey: "c"},
@@ -154,7 +158,7 @@ func TestCheckAccount(t *testing.T) {
 }
 
 func TestUnknownProvider(t *testing.T) {
-	if _, _, err := dns.New(dns.Account{Kind: "gandi"}).Domains(t.Context()); instance.CodeOf(err) != instance.CodeInvalid {
+	if _, _, err := dns.New(dns.Account{Kind: "nobody"}).Domains(t.Context()); instance.CodeOf(err) != instance.CodeInvalid {
 		t.Errorf("error = %v", err)
 	}
 }

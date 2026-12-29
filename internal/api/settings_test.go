@@ -25,7 +25,7 @@ func jsonNames(t reflect.Type) []string {
 // A setting that only one side knows would be lost, or refused, in silence.
 func TestSettingsHaveTheSameNamesEverywhere(t *testing.T) {
 	ours := jsonNames(reflect.TypeFor[instance.Spec]())
-	ours = slices.DeleteFunc(ours, func(n string) bool { return n == hiddenHash || n == coreVolumes })
+	ours = slices.DeleteFunc(ours, func(n string) bool { return n == hiddenHash || n == "file_values" || n == coreVolumes })
 	ours = append(ours, apiVolumes)
 	slices.Sort(ours)
 	if theirs := jsonNames(reflect.TypeFor[apiv1.InstanceSettings]()); !slices.Equal(ours, theirs) {

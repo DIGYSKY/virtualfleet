@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"iter"
@@ -47,6 +48,7 @@ type fakeService struct {
 	drift   *core.DriftRequest
 	spec    *instance.Spec
 	app     *core.AppRequest
+	routine *core.RoutineRequest
 
 	consoles bool
 }
@@ -197,6 +199,12 @@ func (f *fakeService) MarkAlert(_ context.Context, id string, seen bool) (core.A
 func (f *fakeService) Settings(context.Context) (core.Settings, error) {
 	return core.Settings{HistoryDays: 365, Alerts: core.AlertSettings{StoragePercent: 85, Drift: true}}, f.err
 }
+
+func (f *fakeService) Updates(context.Context) (core.Updates, error) {
+	return core.Updates{Version: "v1.0.0", Published: true, Latest: "1.0.1", Available: true}, f.err
+}
+
+func (f *fakeService) CheckUpdates(ctx context.Context) (core.Updates, error) { return f.Updates(ctx) }
 
 func (f *fakeService) Interface(context.Context) (core.InterfaceAccess, error) {
 	return core.InterfaceAccess{InterfaceSettings: core.InterfaceSettings{Host: "virtualfleet.example.org", Source: core.SourceAuto}, Certificate: &core.Certificate{Auto: true, State: core.CertificatePending}}, nil
@@ -565,3 +573,24 @@ func TestCodesMatchTheContract(t *testing.T) {
 }
 
 func (f *fakeService) SetupScript(context.Context, string) (string, error) { return "#!/bin/sh\n", nil }
+
+// The web interface offers to set a password when this is false: it must not be left out.
+func TestPasswordLogin(t *testing.T) {
+	for want, d := range map[string]core.InstanceDetails{
+		`"password_login":false`: {Instance: core.Instance{Observed: instance.Observed{Kind: instance.VM}}, Spec: &instance.Spec{}},
+		`"password_login":true`:  {Instance: core.Instance{Observed: instance.Observed{Kind: instance.VM}}, Spec: &instance.Spec{}, PasswordLogin: true},
+	} {
+		if got, err := json.Marshal(toDetail(d)); err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s is missing: %s %v", want, got, err)
+		}
+	}
+	for name, d := range map[string]core.InstanceDetails{
+		"container": {Instance: core.Instance{Observed: instance.Observed{Kind: instance.Container}}, Spec: &instance.Spec{}},
+		"adopted":   {Instance: core.Instance{Observed: instance.Observed{Kind: instance.VM}}, Spec: &instance.Spec{Source: instance.SourceDisk}},
+		"external":  {Instance: core.Instance{Observed: instance.Observed{Kind: instance.VM}}},
+	} {
+		if got, err := json.Marshal(toDetail(d)); err != nil || strings.Contains(string(got), "password_login") {
+			t.Errorf("%s: %s %v", name, got, err)
+		}
+	}
+}

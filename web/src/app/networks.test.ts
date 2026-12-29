@@ -138,10 +138,12 @@ test("gathers the open ports", () => {
       entrypoint({ name: "web-in", port: 443, target: "web", target_port: 80 }),
       entrypoint({ name: "photos-in", port: 443, target: "photos", target_port: 80 }),
       entrypoint({ name: "shut", port: 81, state: "closed" }),
+      entrypoint({ name: "quic-in", port: 443, protocol: "udp", target: "web", target_port: 443 }),
     ],
   );
   expect(found.map((p) => [p.port, p.targets, p.entrypoints])).toEqual([
     [443, ["web:80", "photos:80"], ["web-in", "photos-in"]],
+    [443, ["web:443"], ["quic-in"]],
     [8080, ["web:80"], []],
   ]);
 });

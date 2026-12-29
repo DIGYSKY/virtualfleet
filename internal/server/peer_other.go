@@ -4,5 +4,5 @@ package server
 
 import "net"
 
-// peerID is only known on Linux, where the server runs.
-func peerID(*net.UnixConn) (uint32, bool) { return 0, false }
+// PeerID is only known on Linux, where the server runs.
+func PeerID(*net.UnixConn) (uint32, bool) { return 0, false }

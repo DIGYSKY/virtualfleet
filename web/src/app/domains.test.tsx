@@ -237,6 +237,31 @@ test("asks Cloudflare for one token", async () => {
   await expect.element(page.getByRole("cell", { name: "Cloudflare", exact: true })).toBeVisible();
 });
 
+test("says when the keys open the whole account", async () => {
+  visit("/domains");
+  await button("Ajouter un accès").click();
+  for (const name of ["GoDaddy", "Hostinger", "IONOS", "Infomaniak", "DigitalOcean"]) {
+    await choose("Fournisseur", name);
+    await expect.element(dialog().getByText(/Attention : .* ouvre tou/)).toBeVisible();
+  }
+});
+
+test("takes the whole file of a key of Google Cloud", async () => {
+  visit("/domains");
+  await button("Ajouter un accès").click();
+  await choose("Fournisseur", "Google Cloud DNS");
+  await dialog()
+    .getByLabelText("Contenu du fichier JSON", { exact: true })
+    .fill('{ "type": "service_account" }');
+  await accessible();
+  await inside("Vérifier et garder").click();
+  await expect.element(text("L'accès google fonctionne")).toBeVisible();
+  expect(server.asked.at(-1)).toEqual({
+    path: "/dns-accesses/google",
+    body: { type: "google", service_account: '{ "type": "service_account" }' },
+  });
+});
+
 test("adds a subdomain, but never over a record of someone else", async () => {
   withDomain();
   server.foreign["www.exemple.fr"] = "203.0.113.7";
@@ -379,6 +404,24 @@ test("says on an entrypoint that its subdomain has a problem", async () => {
   await expect
     .element(page.getByText(/enregistrement DNS de blog.exemple.fr est supprimé aussi/))
     .toBeVisible();
+});
+
+test("tells the alerts of the databases", async () => {
+  server.alerts = [
+    {
+      id: "c1",
+      kind: "connections",
+      since: "2026-12-22T12:00:00Z",
+      app: "base",
+      used: 84,
+      limit: 100,
+      percent: 84,
+      threshold: 80,
+    },
+  ];
+  visit("/");
+  await expect.element(text("La base base a 84 connexions sur 100")).toBeVisible();
+  await expect.element(text(/activez « Partager les connexions/)).toBeVisible();
 });
 
 test("tells the alerts of the subdomains", async () => {

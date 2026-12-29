@@ -231,7 +231,7 @@ export function Changes({ plan, group, from, known }: ChangesProps) {
           <span className="font-medium">{settingLabel(c.setting, t)}</span>
           {!known && <Tag tone={tones[c.effect]}>{t.change.effect[c.effect]}</Tag>}
           <span className="w-full break-words text-sm">
-            {c.setting === "env" || c.setting === "env_secrets" ? (
+            {["env", "env_secrets", "file_secrets"].includes(c.setting) ? (
               changedNames(c.before, c.after).join(", ")
             ) : c.setting === "password" ? null : ( // never shown
               <>

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fails when a subkey that signs the packages expires soon: packaging/apt/check-key [DAYS]
+# To give it more time: docs/publier.md.
+set -eu
+days=${1:-90}
+key=$(dirname "$0")/virtualfleet.asc
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+GNUPGHOME=$home gpg --batch --quiet --show-keys --with-colons "$key" |
+	awk -F: -v now="$(date +%s)" -v days="$days" '
+		$1 == "pub" { found = 1 }
+		# One that was replaced must be revoked.
+		$1 == "sub" && $12 ~ /s/ && $2 != "r" && $7 != "" {
+			left = int(($7 - now) / 86400)
+			print "the subkey " $5 " signs for " left " more days"
+			if (left < days) late = 1
+		}
+		END {
+			if (!found) print "no key"
+			if (late) print "give it more time now: docs/publier.md"
+			exit late || !found
+		}'

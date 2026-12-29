@@ -26,6 +26,7 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `cmd/vfctl` | Point d'entrée, signaux |
 | `internal/cli` | Commandes et codes de sortie |
 | `api/openapi.yaml` | Contrat de l'API publique, écrit à la main |
+| `sdk` | SDK de l'API en cinq langages, écrits par `internal/sdkgen` |
 | `internal/api` | API HTTP, `v1` est généré depuis le contrat |
 | `internal/client` | Client de l'API, par la socket ou en HTTPS |
 | `internal/core` | Règles métier |
@@ -40,8 +41,9 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `internal/vsock` | Connexions du nœud à ses VM, sans réseau |
 | `internal/host` | Charge de la machine elle-même, lue dans `/proc` |
 | `internal/traffic` | Vocabulaire du trafic : protocoles, algorithmes, mesures |
-| `internal/proxy` | Répartiteur HTTP et TCP, vérifications de santé |
+| `internal/proxy` | Répartiteur HTTP, TCP et UDP, vérifications de santé |
 | `internal/firewall` | Pare-feu des VM, dans une table nftables à part |
+| `internal/nodebridge` | Pont Linux du nœud : le petit service root qui change le réseau, et ce que le serveur lui demande |
 | `internal/certs` | Certificats obtenus par ACME, ou fournis |
 | `internal/units` | Tailles lisibles, `512M` ou `2G` |
 | `internal/server` | Cycle de vie du serveur, socket Unix et HTTPS |

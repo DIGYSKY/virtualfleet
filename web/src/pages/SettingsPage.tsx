@@ -21,6 +21,7 @@ type Form = {
   storage: string;
   memory: string;
   minutes: string;
+  connections: string;
   stopped: boolean;
   health: boolean;
   drift: boolean;
@@ -36,6 +37,7 @@ const toForm = ({ alerts, history_days, console_idle_minutes }: Settings): Form 
   storage: String(alerts.storage_percent),
   memory: String(alerts.memory_percent),
   minutes: String(alerts.memory_minutes),
+  connections: String(alerts.connections_percent),
   stopped: alerts.stopped,
   health: alerts.health,
   drift: alerts.drift,
@@ -63,6 +65,10 @@ const changes: Record<
   minutes: {
     word: (f) => `memory-alert-after=${+f.minutes}m`,
     body: (f) => ({ memory_minutes: +f.minutes }),
+  },
+  connections: {
+    word: (f) => `connections-alert=${+f.connections}%`,
+    body: (f) => ({ connections_percent: +f.connections }),
   },
   stopped: { word: (f) => `stop-alert=${onOff(f.stopped)}`, body: (f) => ({ stopped: f.stopped }) },
   health: { word: (f) => `health-alert=${onOff(f.health)}`, body: (f) => ({ health: f.health }) },
@@ -125,6 +131,7 @@ function SettingsForm({ saved }: { saved: Settings }) {
   const errors = {
     storage: whole(form.storage, 99) ? undefined : t.settings.badPercent,
     memory: whole(form.memory, 99) ? undefined : t.settings.badPercent,
+    connections: whole(form.connections, 99) ? undefined : t.settings.badPercent,
     minutes: whole(form.minutes, 1440) ? undefined : t.settings.badMinutes,
     console: whole(form.console, 1440) ? undefined : t.settings.badMinutes,
   };
@@ -197,6 +204,15 @@ function SettingsForm({ saved }: { saved: Settings }) {
                 value={form.minutes}
                 error={errors.minutes}
                 onValueChange={(minutes) => change({ minutes })}
+              />
+              <TextField
+                {...number}
+                label={t.databases.setting}
+                hint={t.databases.settingHint}
+                unit="%"
+                value={form.connections}
+                error={errors.connections}
+                onValueChange={(connections) => change({ connections })}
               />
             </div>
             <CheckboxField

@@ -88,6 +88,7 @@ func (r *router) sync(ctx context.Context) {
 	v, err := r.service.look(ctx)
 	var routes []traffic.Route
 	if err == nil {
+		r.service.followBridges(ctx, v)
 		r.protect(ctx, v)
 		routes, err = r.routes(ctx, v)
 	}
@@ -134,11 +135,9 @@ func (r *router) routes(ctx context.Context, v view) ([]traffic.Route, error) {
 	for _, e := range entrypoints {
 		route := traffic.Route{
 			ID: e.ID, Name: e.Name, Protocol: e.Spec.Protocol, Address: e.Spec.Address, Port: e.Spec.Port, Host: e.Spec.Host,
-			Rules: e.Spec.Rules, Challenge: r.service.certifier.challenge(e.ID), Restricted: len(e.Spec.From) > 0, Password: e.Spec.Password,
+			Rules: e.Spec.Rules, Challenge: r.service.certifier.challenge(e.ID), Password: e.Spec.Password,
 		}
-		for _, name := range e.Spec.From {
-			route.From = append(route.From, clients[name]...)
-		}
+		route.Restricted, route.From = visitors(e.Spec, clients)
 		if pair, ok := pairs[e.ID]; ok {
 			route.Certificate = &pair
 		}
@@ -314,17 +313,17 @@ func (r *router) takenWebPorts(ctx context.Context, v view, all []store.Entrypoi
 	if time.Since(r.webLooked) > webPortsEvery {
 		r.webLooked, r.webPorts = time.Now(), nil
 		for _, port := range []uint16{443, 80} {
-			if use := r.service.agent.PortUse(ctx, "", port, false); !use.Free {
+			if use := r.service.agent.PortUse(ctx, "tcp", "", port, false); !use.Free {
 				r.webPorts = append(r.webPorts, PortHolder{Port: port, Holder: use.Holder})
 			}
 		}
 	}
 	var out []PortHolder
 	for _, p := range r.webPorts {
-		if slices.ContainsFunc(all, func(e store.Entrypoint) bool { return e.Spec.Port == p.Port }) {
+		if slices.ContainsFunc(all, func(e store.Entrypoint) bool { return e.Spec.Port == p.Port && e.Spec.Protocol.Network() == "tcp" }) {
 			continue
 		}
-		if publisher := v.publisher(p.Port); publisher != "" {
+		if publisher := v.publisher("tcp", p.Port); publisher != "" {
 			p.Holder = publisher
 		}
 		out = append(out, p)

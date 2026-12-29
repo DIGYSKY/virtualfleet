@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/certs"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
@@ -23,7 +25,7 @@ func (f *fakeService) Entrypoints(ctx context.Context) (core.EntrypointList, err
 func (f *fakeService) Entrypoint(_ context.Context, name string) (core.Entrypoint, error) {
 	return core.Entrypoint{
 		Entrypoint: store.Entrypoint{Name: name, CreatedAt: someTime, Spec: store.EntrypointSpec{
-			Protocol: traffic.HTTPS, Port: 443, TargetPort: 80,
+			Protocol: traffic.HTTPS, Port: 443, TargetPort: 80, Allow: []string{"203.0.113.7"}, Password: "$2a$10$hash",
 			Rules: traffic.Rules{Check: traffic.Check{Kind: traffic.CheckHTTP, Path: "/ok", Every: 10 * time.Second}},
 		}},
 		Target: "web", State: core.Serving, Traffic: core.Traffic{Requests: 1.23456, Latency: new(1500 * time.Microsecond)},
@@ -109,7 +111,7 @@ func TestEntrypointReads(t *testing.T) {
 		"/entrypoints": {`"authority":"Let's Encrypt","busy_ports":[{"holder":"caddy","port":443}]`, `"name":"front"`},
 		"/entrypoints/front": {
 			`"certificate":{"auto":true,"failure":"no answer","next_try":"2026-12-22T12:00:00Z","reason":"domain","state":"failed"}`,
-			`"check":{"every":10,"kind":"http","path":"/ok"}`, `"latency":0.0015`, `"requests":1.235`, `"state":"receiving"`,
+			`"allow":["203.0.113.7"]`, `"password":true`, `"check":{"every":10,"kind":"http","path":"/ok"}`, `"latency":0.0015`, `"requests":1.235`, `"state":"receiving"`,
 		},
 		"/entrypoints/front/history": {`"mean":[0.012346]`},
 		"/instances/web/scaling": {
@@ -164,5 +166,46 @@ func TestEntrypointWrites(t *testing.T) {
 	f.err = instance.Errorf(instance.CodeLocalState, "shared")
 	if rec := do(t, newAPI(t, f), "PUT", "/instances/web/scaling", `{"replicas":1}`); rec.Code != http.StatusConflict {
 		t.Errorf("shared files: %d", rec.Code)
+	}
+}
+
+// Nothing gives back the password of an entrypoint, nor its hash: neither the API, nor
+// the audit log.
+func TestThePasswordOfVisitorsStaysHidden(t *testing.T) {
+	f := &fakeService{}
+	h, keeper := newRemote(t, f)
+	admin := as(t, h, keeper, "camille", access.Admin)
+	change := `{"password":"hunter2 again","allow":["203.0.113.7"]}`
+	for _, c := range []struct{ method, target, body string }{
+		{"POST", "/entrypoints", `{"name":"front","entrypoint":` + change + `}`},
+		{"POST", "/entrypoints?dry_run=true", `{"name":"front","entrypoint":` + change + `}`},
+		{"PATCH", "/entrypoints/front", change},
+		{"POST", "/entrypoints/check?entrypoint=front", change},
+		{"GET", "/entrypoints", ""},
+		{"GET", "/entrypoints/front", ""},
+	} {
+		rec := call(t, h, c.method, c.target, c.body, admin)
+		if text := rec.Body.String(); rec.Code >= http.StatusBadRequest || strings.Contains(text, "hunter2") || strings.Contains(text, "$2a$") {
+			t.Errorf("%s %s = %d %s", c.method, c.target, rec.Code, text)
+		}
+	}
+	if f.entry == nil || *f.entry.Password != "hunter2 again" || (*f.entry.Allow)[0] != "203.0.113.7" {
+		t.Errorf("asked for %+v", f.entry)
+	}
+	call(t, h, "PATCH", "/entrypoints/front", change, admin)
+	if e := latest(t, keeper); e.Details["password"] != "changed" || e.Details["allow"] != `["203.0.113.7"]` {
+		t.Errorf("entry = %+v", e)
+	}
+	call(t, h, "PATCH", "/entrypoints/front", `{"password":""}`, admin)
+	if e := latest(t, keeper); e.Details["password"] != "removed" {
+		t.Errorf("entry = %+v", e)
+	}
+	if all, _ := json.Marshal(audit(t, keeper)); strings.Contains(string(all), "hunter2") {
+		t.Errorf("the log holds the password: %s", all)
+	}
+	for _, role := range []access.Role{access.Viewer, access.Operator} {
+		if rec := call(t, h, "PATCH", "/entrypoints/front", `{"password":""}`, as(t, h, keeper, string(role), role)); rec.Code != http.StatusForbidden {
+			t.Errorf("%s: %d", role, rec.Code)
+		}
 	}
 }

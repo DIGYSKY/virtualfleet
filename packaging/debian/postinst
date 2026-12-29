@@ -3,7 +3,15 @@ set -e
 
 if [ "$1" = configure ]; then
 	systemd-sysusers virtualfleet.conf
-	for unit in virtualfleet.service virtualfleet-firewall.service; do
+	systemd-tmpfiles --create virtualfleet.conf
+	# The subkeys that sign the packages change: whoever follows the repository of
+	# VirtualFleet gets the next ones before they are used.
+	key=/etc/apt/keyrings/virtualfleet.asc
+	if [ -f "$key" ] && ! cmp -s /usr/share/virtualfleet/apt-key.asc "$key"; then
+		install -m 644 /usr/share/virtualfleet/apt-key.asc "$key.new"
+		mv "$key.new" "$key"
+	fi
+	for unit in virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket; do
 		# Whoever disabled a unit keeps it so through the updates.
 		deb-systemd-helper unmask "$unit" >/dev/null || true
 		if deb-systemd-helper --quiet was-enabled "$unit"; then
@@ -14,6 +22,13 @@ if [ "$1" = configure ]; then
 	done
 	if [ -d /run/systemd/system ]; then
 		systemctl --system daemon-reload
+		# After a return to a version without this unit, systemd says that it listens, and it
+		# does not. While a change of the network waits, a restart would undo it.
+		if systemctl is-active --quiet virtualfleet-network.service; then
+			deb-systemd-invoke start virtualfleet-network.socket || true
+		else
+			deb-systemd-invoke restart virtualfleet-network.socket || true
+		fi
 		# The package is in place even if the service does not start: it can be repaired.
 		if ! deb-systemd-invoke restart virtualfleet.service; then
 			echo "VirtualFleet did not start. See: sudo journalctl -u virtualfleet -n 50" >&2

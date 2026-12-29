@@ -150,6 +150,8 @@ const (
 	DomainEvent EventKind = "domain"
 	// BackupEvent is about the backups, their destinations and their schedules.
 	BackupEvent EventKind = "backup"
+	// RoutineEvent is about the routine that it names.
+	RoutineEvent EventKind = "routine"
 )
 
 // Event is something that just happened.
@@ -163,6 +165,7 @@ type Event struct {
 	Entrypoint string
 	App        string
 	Group      string
+	Routine    string
 }
 
 // Node describes the machine.

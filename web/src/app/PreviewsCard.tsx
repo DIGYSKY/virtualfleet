@@ -444,7 +444,7 @@ function Settings({
                         onValueChange={(name) => setVariable(i, { name: name.trim() })}
                       />
                     )}
-                    {soundsSecret(v.name) ? (
+                    {v.name.startsWith("/") || soundsSecret(v.name) ? (
                       <PasswordField {...value} />
                     ) : (
                       <TextField {...value} mono autoComplete="off" spellCheck={false} />

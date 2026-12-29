@@ -195,6 +195,213 @@ test("says on an app that the Internet may not get to it", async () => {
   await accessible();
 });
 
+test("creates an entrypoint from the page of an app, for the service that is chosen", async () => {
+  Object.assign(withServices(), { port: 3000 });
+  server.instances.push(
+    instance({ name: "panier-web", group: "boutique" }),
+    instance({ name: "panier-db", group: "boutique" }),
+  );
+  server.entrypoints = [entrypoint({ name: "panier-web-in", target: "web", host: "autre.exemple.fr" })];
+  const router = visit("/apps/panier");
+  const card = region("Points d'entrée");
+  await expect.element(card.getByText("Aucun point d'entrée ne mène à cette application")).toBeVisible();
+  await accessible();
+  await button("Créer un point d'entrée").click();
+  const target = dialog().getByRole("combobox", { name: "Instance" });
+  await expect.element(target).toHaveTextContent("web (panier-web)");
+  await expect.element(dialog().getByLabelText("Port de l'instance")).toHaveValue("3000");
+  // The first name is taken by another entrypoint of the node.
+  await expect.element(dialog().getByLabelText("Nom du point d'entrée")).toHaveValue("panier-web-in-2");
+  await target.click();
+  // Only what the app runs.
+  expect(
+    page
+      .getByRole("option")
+      .elements()
+      .map((o) => o.textContent),
+  ).toEqual(["Choisir une instance", "web (panier-web)", "db (panier-db)"]);
+  await page.getByRole("option", { name: "db (panier-db)" }).click();
+  await dialog().getByLabelText("Port de l'instance").fill("5432");
+  await dialog().getByRole("button", { name: "TCP" }).click();
+  await dialog().getByLabelText("Port du nœud").fill("15432");
+  await accessible();
+  await inside("Créer le point d'entrée").click();
+  await expect.element(card.getByRole("link", { name: "panier-db-in" })).toBeVisible();
+  await expect.element(card.getByText("panier-db:5432")).toBeVisible();
+  expect(router.state.location.pathname).toBe("/apps/panier");
+  expect(server.changes.at(-1)).toMatchObject({
+    name: "panier-db-in",
+    entrypoint: { protocol: "tcp", port: 15432, target: "panier-db", target_port: 5432 },
+  });
+});
+
+test("changes then deletes an entrypoint without leaving the page of the app", async () => {
+  withApp();
+  server.entrypoints.push(entrypoint({ name: "autre-in", target: "web", host: "autre.exemple.fr" }));
+  const router = visit("/apps/panier");
+  const card = region("Points d'entrée");
+  await expect
+    .element(card.getByRole("link", { name: "panier.exemple.fr" }))
+    .toHaveAttribute("href", "https://panier.exemple.fr");
+  await expect.element(card.getByText("Prêt")).toBeVisible();
+  await expect.element(card.getByText("autre-in")).not.toBeInTheDocument();
+  await accessible();
+
+  await button("Modifier panier-in").click();
+  await expect.element(inside("Appliquer")).toBeDisabled();
+  await dialog().getByLabelText("Requêtes en cours au plus").fill("0");
+  await inside("Appliquer").click();
+  await expect.element(dialog().getByText("Un nombre entre 1 et 100 000.")).toBeVisible();
+  await dialog().getByLabelText("Requêtes en cours au plus").fill("80");
+  await accessible();
+  await inside("Appliquer").click();
+  await expect.element(page.getByText("panier-in est à jour")).toBeVisible();
+  // What did not move is not asked again: neither the domain nor its certificate.
+  expect(server.changes.at(-1)).toMatchObject({ max_active: 80 });
+  expect(server.changes.at(-1)).not.toHaveProperty("host");
+  expect(server.changes.at(-1)).not.toHaveProperty("certificate");
+
+  await button("Modifier panier-in").click();
+  await dialog().getByLabelText("Domaine").fill("achats.exemple.fr");
+  await inside("Appliquer").click();
+  await expect.element(card.getByRole("link", { name: "achats.exemple.fr" })).toBeVisible();
+  expect(server.changes.at(-1)).toMatchObject({ host: "achats.exemple.fr", target: "panier" });
+  expect(server.changes.at(-1)).not.toHaveProperty("max_active");
+
+  await button("Supprimer panier-in").click();
+  await expect.element(alertDialog().getByText(/panier reste en marche/)).toBeVisible();
+  await alertDialog().getByRole("button", { name: "Supprimer" }).click();
+  await expect.element(card.getByText("Aucun point d'entrée ne mène à cette application")).toBeVisible();
+  expect(server.requests).toContain("DELETE /entrypoints/panier-in");
+  expect(router.state.location.pathname).toBe("/apps/panier");
+});
+
+test("opens a private entrypoint to the Internet after a warning, and closes it again", async () => {
+  withApp();
+  server.entrypoints = [
+    entrypoint({
+      name: "panier-in",
+      target: "panier",
+      protocol: "http",
+      address: "127.0.0.1",
+      port: 8080,
+      host: "",
+      certificate: undefined,
+    }),
+  ];
+  visit("/apps/panier");
+  const card = region("Points d'entrée");
+  await expect.element(card.getByText("Privé (ce serveur seulement)")).toBeVisible();
+  await button("Modifier panier-in").click();
+  await expect.element(inside("Privé (ce serveur seulement)")).toHaveAttribute("aria-pressed", "true");
+  await inside("Public (Internet)").click();
+  await expect.element(dialog().getByText("Ce point d'entrée va s'ouvrir à Internet")).toBeVisible();
+  await accessible();
+  // Not without the domain that its certificate is for.
+  await inside("Ouvrir à Internet").click();
+  await expect.element(dialog().getByText(/Indiquez un domaine complet/)).toBeVisible();
+  await dialog().getByLabelText("Domaine").fill("panier.exemple.fr");
+  await inside("Ouvrir à Internet").click();
+  await expect.element(card.getByRole("link", { name: "panier.exemple.fr" })).toBeVisible();
+  expect(server.changes.at(-1)).toMatchObject({
+    address: "",
+    protocol: "https",
+    port: 443,
+    host: "panier.exemple.fr",
+    certificate: { auto: true },
+    redirect: true,
+  });
+
+  await button("Modifier panier-in").click();
+  await inside("Privé (ce serveur seulement)").click();
+  await expect.element(dialog().getByText(/panier.exemple.fr ne mènera plus ici/)).toBeVisible();
+  // Back to what is in place: nothing to apply.
+  await inside("Public (Internet)").click();
+  await expect.element(inside("Appliquer")).toBeDisabled();
+  await inside("Privé (ce serveur seulement)").click();
+  await inside("Appliquer").click();
+  await expect.element(card.getByText("127.0.0.1:8080")).toBeVisible();
+  expect(server.changes.at(-1)).toMatchObject({
+    address: "127.0.0.1",
+    protocol: "http",
+    port: 8080,
+    host: "",
+  });
+  expect(server.changes.at(-1)).not.toHaveProperty("certificate");
+});
+
+test("protects an entrypoint with a password and a list of addresses, then removes them", async () => {
+  withApp();
+  visit("/apps/panier");
+  const card = region("Points d'entrée");
+  await button("Modifier panier-in").click();
+  await dialog().getByRole("checkbox", { name: "Demander un mot de passe aux visiteurs" }).click();
+  await dialog().getByRole("checkbox", { name: "N'admettre que certaines adresses IP" }).click();
+  await inside("Appliquer").click();
+  await expect.element(dialog().getByText(/Entre 8 et 72 caractères/)).toBeVisible();
+  await expect.element(dialog().getByText("Indiquez au moins une adresse.")).toBeVisible();
+  await accessible();
+  await dialog().getByLabelText("Mot de passe des visiteurs", { exact: true }).fill("sésame ouvre-toi");
+  await dialog().getByLabelText("Adresses ou réseaux admis").fill("203.0.113.7\nchez-moi");
+  await expect.element(dialog().getByText(/^chez-moi : ce n'est pas une adresse/)).toBeVisible();
+  await dialog().getByLabelText("Adresses ou réseaux admis").fill("203.0.113.7\n2001:db8:1::/64");
+  await expect
+    .element(dialog().getByText("Seules les adresses IP indiquées pourront l'ouvrir, avec le mot de passe."))
+    .toBeVisible();
+  await inside("Appliquer").click();
+  await expect
+    .element(card.getByText("Mot de passe demandé. Réservé à 203.0.113.7, 2001:db8:1::/64"))
+    .toBeVisible();
+  expect(server.changes.at(-1)).toMatchObject({
+    password: "sésame ouvre-toi",
+    allow: ["203.0.113.7", "2001:db8:1::/64"],
+  });
+
+  // Another change asks for neither again.
+  await button("Modifier panier-in").click();
+  await expect.element(dialog().getByText(/l'actuel ne change pas/)).toBeVisible();
+  await dialog().getByLabelText("Domaine").fill("achats.exemple.fr");
+  await inside("Appliquer").click();
+  await expect.element(card.getByRole("link", { name: "achats.exemple.fr" })).toBeVisible();
+  expect(server.changes.at(-1)).not.toHaveProperty("password");
+  expect(server.changes.at(-1)).not.toHaveProperty("allow");
+
+  // Neither has a use in private, and HTTP would show the password.
+  await button("Modifier panier-in").click();
+  await inside("Privé (ce serveur seulement)").click();
+  await expect
+    .element(dialog().getByText(/Le mot de passe et la liste d'adresses seront retirés/))
+    .toBeVisible();
+  await inside("Appliquer").click();
+  await expect.element(card.getByText("Privé (ce serveur seulement)")).toBeVisible();
+  await expect.element(card.getByText(/Mot de passe demandé/)).not.toBeInTheDocument();
+  expect(server.changes.at(-1)).toMatchObject({ address: "127.0.0.1", password: "", allow: [] });
+});
+
+test("leaves the password of a preview to the previews", async () => {
+  server.entrypoints = [entrypoint({ name: "panier-pr-12", password: true, preview: true })];
+  visit("/traffic/panier-pr-12");
+  await expect.element(page.getByText("Mot de passe des aperçus demandé")).toBeVisible();
+  await button("Modifier l'écoute").click();
+  await expect.element(dialog().getByText(/C'est l'adresse d'un aperçu/)).toBeVisible();
+  await expect.element(dialog().getByLabelText(/mot de passe des visiteurs/)).not.toBeInTheDocument();
+});
+
+test("keeps the entrypoints of an app for the administrators, and waits for a version", async () => {
+  const shop = withApp();
+  server.role = "operator";
+  visit("/apps/panier");
+  for (const name of ["Créer un point d'entrée", "Modifier panier-in", "Supprimer panier-in"]) {
+    await expect.element(page.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+  }
+  root.unmount();
+  document.body.innerHTML = "";
+  Object.assign(shop, { instance: undefined, state: undefined, live: undefined, latest: undefined });
+  visit("/apps/panier");
+  await expect.element(page.getByText("Une version doit d'abord être en ligne.")).toBeVisible();
+  await expect.element(button("Créer un point d'entrée")).not.toBeInTheDocument();
+});
+
 test("the rarer choices show with the advanced mode, and when one is wrong", async () => {
   withApp();
   visit("/projects/boutique");
@@ -218,7 +425,7 @@ test("the rarer choices show with the advanced mode, and when one is wrong", asy
 test("follows a version, then its log says that it is complete", async () => {
   withApp();
   visit("/apps/panier");
-  await expect.element(page.getByRole("link", { name: "panier.exemple.fr" })).toBeVisible();
+  await expect.element(region("Réglages").getByRole("link", { name: "panier.exemple.fr" })).toBeVisible();
   await expect.element(region("Journal de la version 2").first()).toBeVisible();
   await accessible();
   await button("Déployer").click();

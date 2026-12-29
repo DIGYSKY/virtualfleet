@@ -13,9 +13,9 @@ User=virtualfleet
 Group=virtualfleet
 # With the rights of root: docker and libvirt may come after VirtualFleet.
 ExecStartPre=+/usr/lib/virtualfleet/join-groups
-Environment=VF_LISTEN=127.0.0.1:7443
+Environment=VF_LISTEN=127.0.0.1:7443 VF_INTERFACE_NETWORKS=
 EnvironmentFile=-/etc/virtualfleet/environment
-ExecStart=/usr/bin/vfctl serve --listen=${VF_LISTEN}
+ExecStart=/usr/bin/vfctl serve --listen=${VF_LISTEN} --interface-networks=${VF_INTERFACE_NETWORKS}
 
 # systemd holds the open ports during a restart: the visitors wait, nobody is refused.
 FileDescriptorStoreMax=128
@@ -40,6 +40,8 @@ AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
 NoNewPrivileges=yes
 ProtectSystem=full
+# The service of the network, which runs as root, trusts what it wrote there.
+ReadOnlyPaths=/run/virtualfleet-network /var/lib/virtualfleet-network
 PrivateTmp=yes
 ProtectClock=yes
 ProtectKernelModules=yes

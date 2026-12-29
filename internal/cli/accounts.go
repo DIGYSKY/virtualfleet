@@ -342,6 +342,8 @@ func describeActor(a apiv1.Actor) string {
 	switch a.Kind {
 	case apiv1.ActorToken:
 		return "token " + a.Name
+	case apiv1.ActorRoutine:
+		return "routine " + a.Name
 	case apiv1.ActorAdminToken:
 		return "administration token"
 	case apiv1.ActorLocal:

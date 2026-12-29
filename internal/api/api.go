@@ -79,6 +79,12 @@ type Service interface {
 	CreateNetwork(ctx context.Context, req core.NetworkRequest) (core.Network, error)
 	PlanDeleteNetwork(ctx context.Context, name string, kind instance.Kind) (core.Plan, error)
 	DeleteNetwork(ctx context.Context, name string, kind instance.Kind) error
+	Bridges(ctx context.Context) (core.BridgeList, error)
+	PlanBridge(ctx context.Context, card string) (core.Plan, error)
+	CreateBridge(ctx context.Context, card string, accepted bool) (core.BridgeList, error)
+	PlanRemoveBridge(ctx context.Context, name string) (core.Plan, error)
+	RemoveBridge(ctx context.Context, name string) (core.BridgeList, error)
+	SettleBridge(ctx context.Context, name string, keep bool) (core.BridgeList, error)
 	Volumes(ctx context.Context) ([]core.Volume, []string, error)
 	PlanDeleteVolume(ctx context.Context, req core.VolumeRequest) (core.Plan, error)
 	DeleteVolume(ctx context.Context, req core.VolumeRequest) error
@@ -167,6 +173,15 @@ type Service interface {
 	DeleteScript(ctx context.Context, name string) error
 	RetryScripts(ctx context.Context, name string) ([]store.Run, error)
 	ScriptLog(ctx context.Context, name string, number int, after time.Time, follow bool) (iter.Seq2[instance.LogLine, error], error)
+	Routines(ctx context.Context) ([]core.Routine, error)
+	Routine(ctx context.Context, name string) (core.Routine, error)
+	PutRoutine(ctx context.Context, req core.RoutineRequest) (core.Routine, error)
+	PlanDeleteRoutine(ctx context.Context, name string) (core.Plan, error)
+	DeleteRoutine(ctx context.Context, name string) error
+	RunRoutine(ctx context.Context, name string) (store.Execution, error)
+	Executions(ctx context.Context, name string) ([]store.Execution, error)
+	CancelExecution(ctx context.Context, name string, number int) error
+	ExecutionLog(ctx context.Context, name string, number int, after time.Time, follow bool) (iter.Seq2[instance.LogLine, error], error)
 	// Snapshots returns those of an instance, or of all without a name.
 	Snapshots(ctx context.Context, name string) ([]core.Snapshot, error)
 	AddSnapshot(ctx context.Context, req core.SnapshotRequest) (core.Operation, error)
@@ -225,6 +240,8 @@ type Service interface {
 	MarkAlert(ctx context.Context, id string, seen bool) (core.Alert, error)
 	Settings(ctx context.Context) (core.Settings, error)
 	ChangeSettings(ctx context.Context, change core.SettingsChange) (core.Settings, error)
+	Updates(ctx context.Context) (core.Updates, error)
+	CheckUpdates(ctx context.Context) (core.Updates, error)
 	Interface(ctx context.Context) (core.InterfaceAccess, error)
 	Entrypoints(ctx context.Context) (core.EntrypointList, error)
 	Entrypoint(ctx context.Context, name string) (core.Entrypoint, error)
@@ -552,6 +569,27 @@ func (h *handler) answerSettings(w http.ResponseWriter, r *http.Request, setting
 		return
 	}
 	writeJSON(w, http.StatusOK, toSettings(settings, access))
+}
+
+func (h *handler) GetUpdates(w http.ResponseWriter, r *http.Request) {
+	updates, err := h.service.Updates(r.Context())
+	h.answerUpdates(w, updates, err)
+}
+
+func (h *handler) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+	updates, err := h.service.CheckUpdates(r.Context())
+	h.answerUpdates(w, updates, err)
+}
+
+func (h *handler) answerUpdates(w http.ResponseWriter, u core.Updates, err error) {
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiv1.Updates{
+		Version: u.Version, Commit: u.Commit, Published: u.Published, Latest: u.Latest, Available: u.Available,
+		Repository: u.Repository, Automatic: u.Automatic, CheckedAt: optionalTime(u.CheckedAt), Error: u.Error,
+	})
 }
 
 func (h *handler) StreamEvents(w http.ResponseWriter, r *http.Request) {

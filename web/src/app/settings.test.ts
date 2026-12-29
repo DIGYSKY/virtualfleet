@@ -4,7 +4,16 @@ import { en } from "@/i18n/en";
 import { fr } from "@/i18n/fr";
 import { quote, splitWords } from "@/lib/commandLine";
 import { parseSize, writeSize } from "@/lib/format";
-import { draftOf, newDraft, nextStop, toChange, toRequest, toSetCommand } from "./draft";
+import {
+  draftOf,
+  newDraft,
+  nextStop,
+  pickSecret,
+  putInFile,
+  toChange,
+  toRequest,
+  toSetCommand,
+} from "./draft";
 import { mistakeIn, optionsOf, settingKeys, settingValue } from "./settings";
 import { driftText, settingText } from "./settingText";
 
@@ -168,4 +177,30 @@ test("a variable goes from a value to a secret of the group, and back", () => {
     "vfctl set web env-file=ENV_FILE",
   ]);
   expect(set(tz, key)).toEqual([{ env_secrets: null }, "vfctl set web env-secret.DB-="]);
+});
+
+test("a secret goes from a variable to a file, and back", () => {
+  const web = { name: "web", type: "ctr", group: "default" } as InstanceDetail;
+  const inVariable = draftOf({ ...web, settings: { image: "nginx", env_secrets: { DB: "db" } } });
+  const [row] = inVariable.env;
+  if (!row) throw new Error("no row");
+  const moved = { ...row, ...putInFile(row, true) };
+  expect(moved.file).toBe("/run/secrets/db");
+  expect({ ...moved, ...putInFile(moved, false) }).toEqual({ ...row, file: undefined });
+  expect(pickSecret(moved, "other")).toEqual({ shared: "other", file: "/run/secrets/other" });
+  expect(pickSecret({ ...moved, file: "/etc/key" }, "other")).toEqual({ shared: "other" });
+  expect(pickSecret(moved)).toEqual({ shared: undefined, file: undefined });
+
+  const inFile = draftOf({ ...web, settings: { image: "nginx", file_secrets: { "/run/secrets/db": "db" } } });
+  const change = toChange(inVariable, { ...inVariable, env: [moved] });
+  expect(change).toEqual({ env_secrets: null, file_secrets: { "/run/secrets/db": "db" } });
+  expect(toSetCommand(inVariable, change)).toBe(
+    "vfctl set web env-secret.DB-= file-secret./run/secrets/db=db",
+  );
+  expect(toChange(inVariable, inFile)).toEqual(change);
+  const back = inFile.env.map((e) => ({ ...e, ...putInFile(e, false) }));
+  expect(back[0]?.name).toBe("DB");
+  expect(toSetCommand(inFile, toChange(inFile, { ...inFile, env: back }))).toBe(
+    "vfctl set web env-secret.DB=db file-secret./run/secrets/db-=",
+  );
 });

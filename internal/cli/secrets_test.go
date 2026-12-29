@@ -31,6 +31,15 @@ func TestSecretsFromTheCommandLine(t *testing.T) {
 	if out := h.ok("status web -o json"); strings.Contains(out, "hunter2") || strings.Contains(out, "change-me") || !strings.Contains(out, `"PASSWORD": "db"`) || !strings.Contains(out, `"B": "2"`) {
 		t.Errorf("status = %s", out)
 	}
+	h.ok("set web file-secret.db=db file-secret./etc/key=db --yes")
+	if out := h.ok("status web -o json"); !strings.Contains(out, `"/run/secrets/db": "db"`) || !strings.Contains(out, `"/etc/key": "db"`) || strings.Contains(out, "hunter2") {
+		t.Errorf("status = %s", out)
+	}
+	h.ok("set web file-secret./etc/key-= --yes")
+	if out := h.ok("status secret lab/db"); !strings.Contains(out, "web: PASSWORD, /run/secrets/db\n") {
+		t.Errorf("status = %s", out)
+	}
+	h.ok("set web file-secret.db-= --yes")
 	if out := h.ok("relaunch lab/db --yes"); !strings.Contains(out, "has its value already") {
 		t.Errorf("relaunch = %s", out)
 	}
@@ -73,6 +82,9 @@ func TestSecretsFromTheCommandLine(t *testing.T) {
 		"set web env-secret.P=":                             "name of a secret",
 		"set web env-secret.P=db env.P=1":                   "choose one",
 		"add vm v image=debian-13 env-secret.P=db":          "env-secret.P",
+		"add vm v image=debian-13 file-secret.p=db":         "file-secret.p",
+		"add ctr b image=x group=lab file-secret.p=":        "one secret",
+		"set web file-secret.p=":                            "name of a secret",
 	} {
 		if code, _, stderr := h.run("", line); code == 0 || !strings.Contains(stderr, want) {
 			t.Errorf("%s: exit %d %s", line, code, stderr)

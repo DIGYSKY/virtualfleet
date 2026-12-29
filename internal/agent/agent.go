@@ -22,6 +22,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/firewall"
 	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
 	"github.com/DIGYSKY/virtualfleet/internal/recipe"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
@@ -61,6 +62,13 @@ type Agent interface {
 	Boot(ctx context.Context) string
 	AddNetwork(ctx context.Context, target instance.Managed, spec instance.NetworkSpec) error
 	DeleteNetwork(ctx context.Context, target instance.Managed) error
+	// MoveNetwork puts a network on another interface of the node, once its instances
+	// are stopped.
+	MoveNetwork(ctx context.Context, target instance.Managed, spec instance.NetworkSpec) error
+	// NodeBridges tells the bridges that VirtualFleet made on the node, and the change
+	// that nobody confirmed yet. ChangeBridge gives an order about them.
+	NodeBridges(ctx context.Context) (nodebridge.State, error)
+	ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error)
 	// AddVolume makes a container volume that no instance owns.
 	AddVolume(ctx context.Context, target instance.Managed, place instance.VolumePlace) error
 	// DeleteVolume deletes a volume that was made for target, which may be gone.
@@ -88,6 +96,14 @@ type Agent interface {
 	// Run runs a script of a commit in a VM, once: asking again follows it. The script
 	// that fails gives a job.Failed.
 	Run(ctx context.Context, target instance.Managed, order RunOrder, log func(line string)) error
+	// Execute runs the script of a routine, once: asking again follows it when it has a
+	// container for itself, or when it is in a VM. The script that fails gives a
+	// job.Failed. The end of ctx does not stop it: Abandon does, and also removes what
+	// Execute left.
+	Execute(ctx context.Context, order ExecuteOrder, log func(line string)) error
+	Abandon(ctx context.Context, order ExecuteOrder) error
+	// Executing gives the IDs of the scripts that have a container for themselves.
+	Executing(ctx context.Context) ([]string, error)
 	// Look reads what a commit offers to deploy, and changes nothing.
 	Look(ctx context.Context, order LookOrder) (Outline, error)
 	// FileVolumes names the volumes made of the files of the repositories, and
@@ -111,6 +127,9 @@ type Agent interface {
 	Owned(ctx context.Context, target instance.Managed) ([]string, error)
 	// Console opens a console on a running instance. ctx only limits the opening.
 	Console(ctx context.Context, target instance.Managed, opts instance.ConsoleOptions) (instance.Console, error)
+	// Connections counts those of a PostgreSQL that runs in a container of its official
+	// image. The user must be one of its administrators.
+	Connections(ctx context.Context, target instance.Managed, user, database string) (Connections, error)
 	// Apply carries out an order. Applying it twice is harmless.
 	Apply(ctx context.Context, order Order) error
 	// PrepareVault makes a directory of the node ready for backups, under this ID or the
@@ -146,13 +165,18 @@ type Agent interface {
 	Serve(ctx context.Context, routes []traffic.Route)
 	// Protect makes the firewall of the node protect these VMs and no other.
 	Protect(ctx context.Context, guards []firewall.Guard) error
+	// Pass makes the firewalls of others let through what stays inside these bridges.
+	Pass(ctx context.Context, bridges []string) error
+	// Naming gives rules of the firewalls of the node that name an interface, and how
+	// many others there are.
+	Naming(ctx context.Context, link string) (rules []string, more int, err error)
 	// CheckFirewall says why the node cannot protect a VM.
 	CheckFirewall(ctx context.Context) error
 	// Traffic reads what the entrypoints measured since they started.
 	Traffic(ctx context.Context) []traffic.Reading
 	// PortUse says whether an entrypoint could listen there. Without try, it only
 	// looks at who listens, and never disturbs a program that is about to.
-	PortUse(ctx context.Context, address string, port uint16, try bool) traffic.PortUse
+	PortUse(ctx context.Context, network, address string, port uint16, try bool) traffic.PortUse
 	// Probe says why an address does not pass a health check, or "". It may be the one
 	// of a program inside an instance.
 	Probe(ctx context.Context, check traffic.Check, in instance.Managed, address, host string) string
@@ -199,6 +223,24 @@ type RunOrder struct {
 	Env        map[string]string `json:"env,omitempty"`
 	Secrets    map[string]string `json:"secrets,omitempty"` // variables too, that the log must not show
 	Data       string            `json:"data,omitempty"`    // the name of the disk to mount in DataDir
+	Timeout    time.Duration     `json:"timeout,omitempty"` // the usual one when zero
+}
+
+// ExecuteOrder is the script of a routine.
+type ExecuteOrder struct {
+	ID      string            `json:"id"`
+	Script  string            `json:"script"`
+	Env     map[string]string `json:"env,omitempty"`
+	Secrets map[string]string `json:"secrets,omitempty"` // variables too, that the log must not show
+	Timeout time.Duration     `json:"timeout"`
+	// In is the instance that runs it. Without one, it gets a container for itself, made
+	// of Image.
+	In    instance.Managed `json:"in,omitzero"`
+	Image string           `json:"image,omitempty"`
+	// Door is the directory of the socket that it may use to reach the server.
+	Door string `json:"door,omitempty"`
+	// Again says that the server has stopped since the first time.
+	Again bool `json:"again,omitempty"`
 }
 
 // Where a script finds things in its VM.
@@ -345,9 +387,12 @@ type Machine interface {
 	Holding(path string) (host.Filesystem, error)
 	// Listener finds the program that listens on a port. Its name is empty when it
 	// is not known.
-	Listener(port uint16) (name string, found bool)
+	Listener(network string, port uint16) (name string, found bool)
 	// Links says how it is connected.
 	Links() (instance.Links, error)
+	// Bridges tells its bridges, and ChangeBridge asks its helper to change them.
+	Bridges() (nodebridge.State, error)
+	ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error)
 	// Boot changes each time the machine starts. It is empty when it is not known.
 	Boot() string
 }
@@ -368,6 +413,7 @@ type Local struct {
 
 	building sync.Mutex
 	looking  sync.Mutex
+	turns    turns
 	guests   guests
 	// crossings has a place for each connection to a program inside an instance.
 	crossings chan struct{}

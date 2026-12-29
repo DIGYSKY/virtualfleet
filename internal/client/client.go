@@ -278,6 +278,13 @@ func (c *Client) ScriptLog(ctx context.Context, vm string, number int, last stri
 	})
 }
 
+// ExecutionLog follows the log of an execution of a routine, the same way.
+func (c *Client) ExecutionLog(ctx context.Context, routine string, number int, last string, handle func(id string, line apiv1.LogLine)) error {
+	return c.followLog(last, handle, func(raw *apiv1.ClientWithResponses, after apiv1.RequestEditorFn) (*http.Response, error) {
+		return raw.GetExecutionLog(ctx, routine, number, &apiv1.GetExecutionLogParams{Follow: true}, after)
+	})
+}
+
 func (c *Client) followLog(last string, handle func(id string, line apiv1.LogLine), ask func(*apiv1.ClientWithResponses, apiv1.RequestEditorFn) (*http.Response, error)) error {
 	raw, ok := c.ClientWithResponsesInterface.(*apiv1.ClientWithResponses)
 	if !ok {

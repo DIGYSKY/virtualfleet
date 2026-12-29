@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import clsx from "clsx";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ApiError, api, ask, type Entrypoint, type EntrypointInstance, type Scaling } from "@/api/client";
 import {
   entrypointHistoryQuery,
@@ -11,18 +11,10 @@ import {
   nodeQuery,
 } from "@/api/queries";
 import { useAct, useErrorText, useFollow } from "@/app/actions";
-import { CreateEntrypoint, Fields, Verifications } from "@/app/CreateEntrypoint";
+import { CreateEntrypoint, Fields } from "@/app/CreateEntrypoint";
 import { lookOf, needsRepair } from "@/app/domains";
-import {
-  BalancingFields,
-  CapacityFields,
-  CertificateFields,
-  HealthFields,
-  ListenFields,
-  TargetFields,
-  useScaling,
-  VisitorFields,
-} from "@/app/EntrypointFields";
+import { ChangeEntrypoint, DeleteEntrypoint } from "@/app/EntrypointDialogs";
+import { BalancingFields, CapacityFields, HealthFields, useScaling } from "@/app/EntrypointFields";
 import {
   available,
   type Balancing,
@@ -31,26 +23,22 @@ import {
   capacityOf,
   checkBalancing,
   checkCapacity,
-  checkListen,
   errorShare,
+  flowOf,
   healthOf,
   isWeb,
-  type Listen,
-  listenCommand,
   listening,
-  listenOf,
   needsAttention,
   roleLooks,
   sameBalancing,
   sameCapacity,
-  sameGroups,
   scaleCommand,
   setCommand,
   toBalancingChange,
-  toListenChange,
   toScalingChange,
 } from "@/app/entrypoints";
 import { lineOf } from "@/app/load";
+import { Protection } from "@/app/Protection";
 import { ReachNotice } from "@/app/Reach";
 import { useRenew } from "@/app/renew";
 import { useRepair } from "@/app/repair";
@@ -60,7 +48,6 @@ import { Button, buttonClass } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Chart } from "@/components/Chart";
 import { CodeBlock } from "@/components/CodeBlock";
-import { ConfirmDialog, Dialog } from "@/components/Dialog";
 import { Figure, FigureRow } from "@/components/Figure";
 import { Breadcrumbs } from "@/components/Navigation";
 import { Notice, Skeleton } from "@/components/Notice";
@@ -100,7 +87,9 @@ export function EntrypointPage() {
 function Details({ e }: { e: Entrypoint }) {
   const { t, locale } = useI18n();
   const { vm, scaling } = useScaling(e.target);
+  const navigate = useNavigate();
   const [listen, setListen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { denied } = useRights();
   const mono = "break-all font-mono text-sm";
   return (
@@ -117,7 +106,7 @@ function Details({ e }: { e: Entrypoint }) {
               {e.target}:{e.target_port}
             </Link>
             {!!e.from?.length && `, ${t.traffic.onlyFor(e.from)}`}
-            {e.password && <span className="block">{t.previews.protected}</span>}
+            <Protection e={e} />
           </div>
           {e.reach?.state === "confirmed" && (
             <div className="mt-1 text-muted text-sm">
@@ -132,7 +121,9 @@ function Details({ e }: { e: Entrypoint }) {
           <Button denied={denied("admin")} onClick={() => setListen(true)}>
             {t.traffic.changeListen}
           </Button>
-          <Deletion e={e} />
+          <Button className="text-danger!" denied={denied("admin")} onClick={() => setDeleting(true)}>
+            {t.traffic.delete}
+          </Button>
           <CreateEntrypoint />
         </div>
       </header>
@@ -142,7 +133,13 @@ function Details({ e }: { e: Entrypoint }) {
       <ReadOnly need="admin">
         <Choices e={e} vm={vm} scaling={scaling} onCertificate={() => setListen(true)} />
       </ReadOnly>
-      <ListenDialog e={e} open={listen} onOpenChange={setListen} />
+      <ChangeEntrypoint e={e} open={listen} onOpenChange={setListen} />
+      <DeleteEntrypoint
+        e={e}
+        open={deleting}
+        onOpenChange={setDeleting}
+        onDone={() => navigate({ to: "/traffic" })}
+      />
     </>
   );
 }
@@ -236,7 +233,7 @@ function Figures({ e }: { e: Entrypoint }) {
   const web = isWeb(e);
   const rate = (n: number) => formatRate(n, locale);
   const over = t.measures.periods[period];
-  const what = web ? t.traffic.requests : t.traffic.connections;
+  const what = web ? t.traffic.requests : flowOf(e.protocol, t).many;
 
   const past = history.data;
   const requests = lineOf(past, "requests", what);
@@ -368,7 +365,7 @@ function Live({ e }: { e: Entrypoint }) {
     },
     {
       id: "requests",
-      header: isWeb(e) ? t.traffic.requests : t.traffic.connections,
+      header: isWeb(e) ? t.traffic.requests : flowOf(e.protocol, t).many,
       width: "9.5rem",
       cell: (i) => {
         const value = t.traffic.perSecond(formatRate(i.traffic.requests, locale));
@@ -477,7 +474,6 @@ function Choices({
   const [capacity, setCapacity] = useState<Capacity>();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const web = isWeb(e);
   const c = e.certificate;
 
   const saved = { balancing: balancingOf(e), capacity: scaling && capacityOf(scaling) };
@@ -552,7 +548,7 @@ function Choices({
             {asked.capacity ? (
               <CapacityFields
                 live
-                web={web}
+                protocol={e.protocol}
                 target={e.target}
                 scaling={scaling}
                 value={asked.capacity}
@@ -568,7 +564,7 @@ function Choices({
       <Card title={t.traffic.balancing}>
         <Fields>
           <BalancingFields
-            web={web}
+            protocol={e.protocol}
             value={asked.balancing}
             edit={(next) => setBalancing({ ...asked.balancing, ...next })}
             wrong={wrong.balancing}
@@ -576,7 +572,7 @@ function Choices({
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 border-line border-t p-0 pt-3">
             <legend className="float-left p-0 font-medium">{t.traffic.check}</legend>
             <HealthFields
-              web={web}
+              protocol={e.protocol}
               value={asked.balancing}
               edit={(next) => setBalancing({ ...asked.balancing, ...next })}
               wrong={wrong.balancing}
@@ -637,166 +633,5 @@ function Choices({
         </div>
       </Card>
     </form>
-  );
-}
-
-function ListenDialog({
-  e,
-  open,
-  onOpenChange,
-}: {
-  e: Entrypoint;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const toast = useToast();
-  const errorText = useErrorText();
-  const formId = useId();
-  const form = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<Listen>();
-  const [tried, setTried] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<unknown>();
-
-  const saved = listenOf(e);
-  const listen = draft ?? saved;
-  const own = e.certificate?.auto === false;
-  const all = checkListen(listen, t, own);
-  const wrong = tried ? all : {};
-  const count = Object.keys(all).length;
-  const edit = (next: Partial<Listen>) => {
-    setRefusal(undefined);
-    setDraft({ ...listen, ...next });
-  };
-  const close = (next: boolean) => {
-    setDraft(undefined);
-    setTried(0);
-    setRefusal(undefined);
-    onOpenChange(next);
-  };
-  useEffect(() => {
-    if (tried) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [tried]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (count) {
-      setTried((n) => n + 1);
-      return;
-    }
-    setBusy(true);
-    try {
-      const change = toListenChange(listen);
-      // To ask for HTTPS again would replace a certificate of the person by an automatic one.
-      if (listen.protocol === saved.protocol) {
-        delete change.protocol;
-        if (listen.certificate === "auto" && !own) delete change.certificate;
-      }
-      if (sameGroups(listen, saved)) delete change.from;
-      else change.from = [...listen.from];
-      await ask(api.PATCH("/entrypoints/{name}", { params: { path: { name: e.name } }, body: change }));
-      await client.invalidateQueries({ queryKey: entrypointsQuery.queryKey });
-      client.invalidateQueries({ queryKey: ["scaling"] });
-      close(false);
-      toast.success(t.traffic.applied(e.name));
-    } catch (error) {
-      setRefusal(error);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={close}
-      title={t.traffic.changeTitle(e.name)}
-      footer={
-        <>
-          <Button onClick={() => close(false)}>{t.cancel}</Button>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            busy={busy}
-            disabled={!draft}
-            focusableWhenDisabled
-          >
-            {t.traffic.apply}
-          </Button>
-        </>
-      }
-    >
-      <form id={formId} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
-        {refusal !== undefined && (
-          <Notice tone="danger" announce title={t.traffic.applyFailed(e.name)}>
-            {errorText(refusal)}
-          </Notice>
-        )}
-        <ListenFields value={listen} edit={edit} wrong={wrong} saved={e} />
-        <TargetFields value={listen} edit={edit} wrong={wrong} />
-        <VisitorFields value={listen} edit={edit} />
-        {listen.protocol === "https" && (
-          <CertificateFields value={listen} edit={edit} wrong={wrong} own={own} />
-        )}
-        {draft && (
-          <Verifications
-            entrypoint={e.name}
-            listen={listen}
-            balancing={balancingOf(e)}
-            ready={open && !all.host && !all.port && !all.target && !all.targetPort}
-          />
-        )}
-        <CodeBlock label={t.create.command} code={listenCommand(e.name, listen, saved)} />
-      </form>
-    </Dialog>
-  );
-}
-
-function Deletion({ e }: { e: Entrypoint }) {
-  const { t } = useI18n();
-  const router = useRouter();
-  const client = useQueryClient();
-  const toast = useToast();
-  const errorText = useErrorText();
-  const { denied } = useRights();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const confirm = async () => {
-    setBusy(true);
-    try {
-      await ask(api.DELETE("/entrypoints/{name}", { params: { path: { name: e.name } } }));
-      setOpen(false);
-      router.history.push("/traffic");
-      client.invalidateQueries({ queryKey: entrypointsQuery.queryKey, exact: true });
-      toast.success(t.traffic.deleted(e.name));
-    } catch (error) {
-      toast.failure(t.traffic.deleteFailed(e.name), errorText(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      <Button className="text-danger!" denied={denied("admin")} onClick={() => setOpen(true)}>
-        {t.traffic.delete}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t.traffic.deleteTitle(e.name)}
-        action={t.traffic.delete}
-        danger
-        busy={busy}
-        onConfirm={confirm}
-      >
-        {t.traffic.deleteBody(listening(e), e.target)}{" "}
-        {e.subdomain &&
-          !e.subdomain.asked &&
-          e.subdomain.state !== "foreign" &&
-          t.subdomains.goesToo(e.subdomain.host)}
-      </ConfirmDialog>
-    </>
   );
 }

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/driver"
@@ -48,23 +50,15 @@ func (l *Local) Run(ctx context.Context, target instance.Managed, order RunOrder
 	if !ok || l.Builds == "" {
 		return instance.Errorf(instance.CodeUnavailable, "this node cannot run scripts in a VM")
 	}
-	env := maps.Clone(order.Secrets)
-	if env == nil {
-		env = map[string]string{}
+	leave, err := l.turns.take(ctx, target.ID(), log)
+	if err != nil {
+		return err
 	}
-	maps.Copy(env, order.Env)
-	var hide []string
-	for _, value := range order.Secrets {
-		for line := range strings.Lines(value) { // the log goes line by line
-			if line = strings.TrimSpace(line); len(line) >= minSecret {
-				hide = append(hide, line, "•••")
-			}
-		}
-	}
-	masked := strings.NewReplacer(hide...)
+	defer leave()
+	env, masked := environment(order.Env, order.Secrets)
 	runner := job.Runner{Open: func(ctx context.Context) (io.ReadWriteCloser, error) { return g.Port(ctx, target, job.Port) }}
 	log("=> wait for the VM")
-	work := job.Job{ID: order.ID, Script: order.Script, Env: env, Timeout: runTimeout}
+	work := job.Job{ID: order.ID, Script: order.Script, Env: env, Timeout: cmp.Or(order.Timeout, runTimeout)}
 	if order.Script == "" {
 		work.File, work.Directory, work.Disk, work.Mount = order.File, CodeDir, order.Data, DataDir
 		work.Files = func(ctx context.Context, w io.Writer) error {
@@ -73,6 +67,58 @@ func (l *Local) Run(ctx context.Context, target instance.Managed, order RunOrder
 		}
 	}
 	return runner.Run(ctx, work, func(line string) { log(masked.Replace(line)) })
+}
+
+// environment gives the variables of a script, and what hides its secrets in a log.
+func environment(plain, secrets map[string]string) (map[string]string, *strings.Replacer) {
+	env := map[string]string{}
+	var hide []string
+	for name, value := range secrets {
+		env[name] = value
+		for line := range strings.Lines(value) { // the log goes line by line
+			if line = strings.TrimSpace(line); len(line) >= minSecret {
+				hide = append(hide, line, "•••")
+			}
+		}
+	}
+	maps.Copy(env, plain)
+	return env, strings.NewReplacer(hide...)
+}
+
+// turns lets the scripts of a VM go one after the other: they share its port.
+type turns struct {
+	mu    sync.Mutex
+	taken map[string]chan struct{} // by ID of the VM, closed at the end of the turn
+}
+
+func (t *turns) take(ctx context.Context, id string, log func(line string)) (leave func(), err error) {
+	for told := false; ; told = true {
+		t.mu.Lock()
+		busy := t.taken[id]
+		if busy == nil {
+			if t.taken == nil {
+				t.taken = map[string]chan struct{}{}
+			}
+			over := make(chan struct{})
+			t.taken[id] = over
+			t.mu.Unlock()
+			return func() {
+				t.mu.Lock()
+				defer t.mu.Unlock()
+				delete(t.taken, id)
+				close(over)
+			}, nil
+		}
+		t.mu.Unlock()
+		if !told {
+			log("=> wait for the end of another script in this VM")
+		}
+		select {
+		case <-busy:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 // pack writes the code of a commit, without its history.

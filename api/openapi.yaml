@@ -1062,6 +1062,68 @@ paths:
         "204": { description: The network is gone }
         default: { $ref: "#/components/responses/Error" }
 
+  /bridges:
+    get:
+      operationId: listBridges
+      summary: List the bridges that VirtualFleet made on the node
+      responses:
+        "200": { $ref: "#/components/responses/Bridges" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createBridge
+      summary: Put a network card of the node in a bridge
+      description: |
+        The bridge takes the addresses of the card, so that the node and the VMs of the
+        local network reach each other. The network of the node stops for a few
+        seconds. The change is then a trial: it is undone after two minutes unless
+        someone keeps it, and if the node starts again.
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BridgeCreate" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "202": { $ref: "#/components/responses/Bridges" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bridges/{name}:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    delete:
+      operationId: deleteBridge
+      summary: Give the addresses of a bridge back to its card
+      description: It is a trial too, as for `createBridge`.
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "202": { $ref: "#/components/responses/Bridges" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bridges/{name}/keep:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    post:
+      operationId: keepBridge
+      summary: Keep a change of the network
+      description: The request proves that the node still answers. It must come from the network that has to reach it.
+      responses:
+        "200": { $ref: "#/components/responses/Bridges" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bridges/{name}/undo:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    post:
+      operationId: undoBridge
+      summary: Undo a change of the network without waiting
+      responses:
+        "200": { $ref: "#/components/responses/Bridges" }
+        default: { $ref: "#/components/responses/Error" }
+
   /volumes:
     get:
       operationId: listVolumes
@@ -1458,7 +1520,7 @@ paths:
       operationId: createSecret
       summary: Give a secret to a group
       description: |
-        Its containers use it with `env_secrets`, and the apps of its project with
+        Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
         `shared_secrets`: they name the secret, instead of a value. The project `shop`
         has the secrets of the group `shop`.
       requestBody:
@@ -1620,6 +1682,131 @@ paths:
     get:
       operationId: getScriptLog
       summary: Read what a script printed in a new VM
+      description: |
+        The secrets that it was given are hidden. `follow` works as it does for the log
+        of a version.
+      parameters:
+        - name: follow
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The lines, oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogList" }
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines:
+    get:
+      operationId: listRoutines
+      summary: List the scripts that run by themselves
+      description: Only an administrator sees their text and their values.
+      responses:
+        "200":
+          description: The routines, by name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoutineList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines/{name}:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    get:
+      operationId: getRoutine
+      summary: Show a routine
+      description: Only an administrator sees its text and its values.
+      responses:
+        "200":
+          description: The routine
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Routine" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setRoutine
+      summary: Add a routine, or replace the one of this name
+      description: |
+        A routine is a script that runs at fixed times, when something happens or when
+        someone asks. It never runs on the node itself: it has a container of its own, which
+        goes away with it, or it runs in an instance. Its text asks for values as the
+        scripts of the VMs do. A secret that is absent keeps its value.
+
+        Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+        with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+        `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+        `VF_ERROR`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoutineChange" }
+      responses:
+        "200":
+          description: The routine
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Routine" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteRoutine
+      summary: Delete a routine, with the logs of its executions
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "204": { description: The routine is gone }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines/{name}/run:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    post:
+      operationId: runRoutine
+      summary: Run a routine now, even a paused one
+      responses:
+        "202":
+          description: The execution, which goes on in the background
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Execution" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines/{name}/executions:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    get:
+      operationId: listExecutions
+      summary: List the last 100 executions of a routine
+      responses:
+        "200":
+          description: The executions, most recent first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExecutionList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines/{name}/executions/{number}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - { $ref: "#/components/parameters/Number" }
+    post:
+      operationId: cancelExecution
+      summary: Stop an execution, or take it out of the queue
+      responses:
+        "202": { description: Its script is being stopped }
+        default: { $ref: "#/components/responses/Error" }
+
+  /routines/{name}/executions/{number}/log:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - { $ref: "#/components/parameters/Number" }
+    get:
+      operationId: getExecutionLog
+      summary: Read what a routine printed
       description: |
         The secrets that it was given are hidden. `follow` works as it does for the log
         of a version.
@@ -2216,7 +2403,9 @@ paths:
         those of the access that has this name, and must then open the domains that
         it already manages. At OVH, GET, POST, PUT and DELETE on
         `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-        token with Zone Read and DNS Edit on each domain is.
+        token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+        Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+        account.
       requestBody:
         required: true
         content:
@@ -2806,6 +2995,27 @@ paths:
         "200": { $ref: "#/components/responses/Settings" }
         default: { $ref: "#/components/responses/Error" }
 
+  /updates:
+    get:
+      operationId: getUpdates
+      summary: Tell which version runs, and whether a newer one was published
+      description: It says what the last look found, and asks nobody.
+      responses:
+        "200": { $ref: "#/components/responses/Updates" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /updates/check:
+    post:
+      operationId: checkUpdates
+      summary: Look for a new version now
+      description: |
+        The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+        sends nothing about itself. It works even without the daily look. When the list
+        cannot be read, `error` says why. Nothing is installed.
+      responses:
+        "200": { $ref: "#/components/responses/Updates" }
+        default: { $ref: "#/components/responses/Error" }
+
   /events:
     get:
       operationId: streamEvents
@@ -2914,6 +3124,11 @@ components:
       schema: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
 
   responses:
+    Bridges:
+      description: The bridges of the node, and the change that goes on
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/BridgeList" }
     SessionOpened:
       description: The session is open
       content:
@@ -2934,6 +3149,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Settings" }
+    Updates:
+      description: The version that runs, and the last one that was published
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Updates" }
     History:
       description: The measures, at regular times
       content:
@@ -3015,10 +3235,11 @@ components:
       description: |
         `account`: a person. `token`: an API token. `admin_token`: the
         administration token of the node. `local`: the socket of the node, with
-        the name of the system account. `virtualfleet`: VirtualFleet itself. `anonymous`:
-        someone who has not logged in.
-      enum: [account, token, admin_token, local, virtualfleet, anonymous]
-      x-enum-varnames: [ActorAccount, ActorToken, ActorAdminToken, ActorLocal, ActorVirtualFleet, ActorAnonymous]
+        the name of the system account. `routine`: a script, with the name of its
+        routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
+        logged in.
+      enum: [account, token, admin_token, local, routine, virtualfleet, anonymous]
+      x-enum-varnames: [ActorAccount, ActorToken, ActorAdminToken, ActorLocal, ActorRoutine, ActorVirtualFleet, ActorAnonymous]
     Actor:
       type: object
       required: [kind]
@@ -3382,7 +3603,12 @@ components:
               type: array
               description: The engines that it runs, for VirtualFleet to manage the instances inside it.
               items: { $ref: "#/components/schemas/InnerEngine" }
-            password_login: { type: boolean, description: "A VM whose account has a password: without one, its consoles let nobody in." }
+            password_login:
+              type: boolean
+              x-go-type-skip-optional-pointer: false
+              description: |
+                Whether the account of a VM has a password: without one, its consoles let nobody in. Absent when VirtualFleet
+                did not make this account, as in a VM that was adopted or that started from an ISO.
             guest_agent:
               type: string
               enum: [ready, silent, none]
@@ -3487,14 +3713,17 @@ components:
         `entrypoint`: no instance answers behind it, or it cannot listen,
         `deployment`: the last version of an app did not go online,
         `repository`: the one of an app cannot be read, `version`: a new one waits
-        for someone, `script`: one failed in a new VM, `subdomain`: its
+        for someone, `script`: one failed in a new VM, `routine`: its last execution
+        failed, `subdomain`: its
         records cannot be changed, or were changed at the provider,
         `firewall`: it does not protect the VMs that ask for it, `backup`: the
         last one failed, one is damaged, or a schedule cannot run, `channel`:
         the notifications no longer go through it, `suggestion`: the
-        Dockerfile of an app asks for settings that it does not have.
-      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, subdomain, firewall, backup, channel, suggestion]
-      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion]
+        Dockerfile of an app asks for settings that it does not have,
+        `connections`: a PostgreSQL of the catalog has almost all those that it
+        accepts.
+      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections]
+      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertRoutine, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion, AlertConnections]
     Alert:
       type: object
       description: Something that deserves a look. Only what suits its kind is present.
@@ -3525,10 +3754,15 @@ components:
         threshold: { type: integer }
         app: { type: string }
         script: { type: string }
+        routine: { type: string }
+        execution: { type: integer, description: The number of the one that failed. }
         schedule: { type: string, description: "Of the backups. Alone, it is the schedule that cannot run." }
         release: { type: integer, description: The version that failed. }
         host: { type: string, description: Of a subdomain. }
-        critical: { type: boolean, description: "The storage is about to be full, or there is no valid certificate." }
+        critical: { type: boolean, description: "The storage is about to be full, there is no valid certificate, or a database is about to refuse connections." }
+        used: { type: integer, description: Connections of the database. }
+        limit: { type: integer, description: Connections that the database accepts. }
+        pooled: { type: boolean, description: PgBouncer already shares the connections of the database. }
     AlertList:
       type: object
       required: [items]
@@ -3539,16 +3773,17 @@ components:
 
     Settings:
       type: object
-      required: [alerts, history_days, console_idle_minutes, interface]
+      required: [alerts, history_days, console_idle_minutes, check_updates, interface]
       properties:
         alerts:
           type: object
-          required: [storage_percent, memory_percent, memory_minutes, stopped, health, drift, operation, certificate, entrypoint, backup]
+          required: [storage_percent, memory_percent, memory_minutes, connections_percent, stopped, health, drift, operation, certificate, entrypoint, backup]
           x-go-type-name: AlertSettings
           properties:
             storage_percent: { type: integer }
             memory_percent: { type: integer, description: Of the node. }
             memory_minutes: { type: integer, description: How long the memory must stay above. }
+            connections_percent: { type: integer, description: Of those that a PostgreSQL of the catalog accepts. }
             stopped: { type: boolean, description: Tell when an instance stops unexpectedly. }
             health: { type: boolean, description: Tell when a health check fails. }
             drift: { type: boolean, description: Tell when an instance is no longer as asked. }
@@ -3558,7 +3793,23 @@ components:
             backup: { type: boolean, description: Tell when a backup fails or is damaged. }
         history_days: { type: integer, description: How long the load is remembered. }
         console_idle_minutes: { type: integer, description: How long a console stays open when nobody uses it. }
+        check_updates: { type: boolean, description: "Look for a new version of VirtualFleet every day." }
         interface: { $ref: "#/components/schemas/InterfaceAccess" }
+    Updates:
+      type: object
+      required: [version, commit, published, available, repository, automatic]
+      properties:
+        version: { type: string, description: "The one that runs, such as v1.0.1." }
+        commit: { type: string }
+        published:
+          type: boolean
+          description: False for a version built by hand. It has the name of its commit, and cannot be compared with those that are published.
+        latest: { type: string, description: "The last one that was published, such as 1.0.1. Absent until a look succeeds." }
+        available: { type: boolean, description: Whether the last one that was published is newer than the one that runs. }
+        repository: { type: boolean, description: Whether apt follows the repository of VirtualFleet on this node. }
+        automatic: { type: boolean, description: Whether the node looks for a new version every day. }
+        checked_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: When the last version was read. }
+        error: { type: string, description: Why the last look failed. }
     InterfaceAccess:
       type: object
       description: |
@@ -3596,6 +3847,7 @@ components:
             storage_percent: { type: integer, minimum: 1, maximum: 99, x-go-type-skip-optional-pointer: false }
             memory_percent: { type: integer, minimum: 1, maximum: 99, x-go-type-skip-optional-pointer: false }
             memory_minutes: { type: integer, minimum: 1, maximum: 1440, x-go-type-skip-optional-pointer: false }
+            connections_percent: { type: integer, minimum: 1, maximum: 99, x-go-type-skip-optional-pointer: false }
             stopped: { type: boolean, x-go-type-skip-optional-pointer: false }
             health: { type: boolean, x-go-type-skip-optional-pointer: false }
             drift: { type: boolean, x-go-type-skip-optional-pointer: false }
@@ -3605,6 +3857,7 @@ components:
             backup: { type: boolean, x-go-type-skip-optional-pointer: false }
         history_days: { type: integer, minimum: 1, maximum: 3650, x-go-type-skip-optional-pointer: false }
         console_idle_minutes: { type: integer, minimum: 1, maximum: 1440, x-go-type-skip-optional-pointer: false }
+        check_updates: { type: boolean, x-go-type-skip-optional-pointer: false }
         interface:
           type: object
           description: An automatic certificate means accepting the terms of the authority.
@@ -3801,6 +4054,14 @@ components:
             Container only. More variables, whose values are those of secrets of its
             group: it gives the name of the secret of each one. A variable is here or in
             `env`: the last choice counts.
+          additionalProperties: { type: string }
+        file_secrets:
+          type: object
+          description: |
+            Container only. The secrets of its group that it reads in files, which the
+            variables of the container do not show. It gives the name of the secret of
+            each path, such as `/run/secrets/db-password`. The files are read-only, and
+            any account of the container can read them.
           additionalProperties: { type: string }
         volumes:
           type: array
@@ -4040,8 +4301,21 @@ components:
           type: array
           description: Volumes that the replicas would write to together.
           items: { type: string }
+        databases:
+          type: array
+          description: Each PostgreSQL of the catalog that these instances are connected to, without its PgBouncer.
+          items: { $ref: "#/components/schemas/ScalingDatabase" }
         problem: { type: string, description: Why the automatic scaling does not work. }
         last_change: { $ref: "#/components/schemas/ScalingEvent", x-go-type-skip-optional-pointer: false }
+    ScalingDatabase:
+      type: object
+      required: [app, used, limit, own, pooled]
+      properties:
+        app: { type: string }
+        used: { type: integer, description: "Its connections, counted every minute." }
+        limit: { type: integer, description: Those that it accepts. }
+        own: { type: integer, description: "Those of these instances, together." }
+        pooled: { type: boolean, description: Its PgBouncer is on. }
     ScalingEvent:
       type: object
       required: [time, instances, added, cause]
@@ -4072,12 +4346,12 @@ components:
 
     EntrypointProtocol:
       type: string
-      enum: [https, http, tcp]
+      enum: [https, http, tcp, udp]
     BalancingAlgorithm:
       type: string
       description: |
         `sticky` keeps a client on the same instance, thanks to a cookie, or to
-        its address in TCP.
+        its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
       enum: [least-conn, round-robin, weighted, sticky]
     Overflow:
       type: string
@@ -4088,7 +4362,7 @@ components:
       required: [kind]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [tcp, http], description: "`tcp` opens the port, `http` also expects an answer under 400." }
+        kind: { type: string, enum: [tcp, http, udp], description: "`tcp` opens the port, `http` also expects an answer under 400. `udp`, for an entrypoint in UDP and its default, only makes sure that the port does not refuse: in UDP, silence is no failure." }
         path: { type: string, default: / }
         every: { type: integer, minimum: 1, maximum: 3600, default: 10, description: Seconds between two checks. }
     CertificateSource:
@@ -4116,6 +4390,22 @@ components:
           type: array
           description: The isolated groups whose instances may use it, and nobody else. Everybody may when it is empty.
           items: { type: string }
+          x-go-type-skip-optional-pointer: false
+        allow:
+          type: array
+          description: |
+            The IP addresses that may use it, such as `203.0.113.7`, or whole networks,
+            such as `2001:db8:1::/48`, and nobody else. Others get the answer of a domain
+            that does not exist. Everybody may when it is empty. With `from`, both the
+            addresses and the groups may.
+          maxItems: 200
+          items: { type: string }
+          x-go-type-skip-optional-pointer: false
+        password:
+          type: string
+          description: |
+            Visitors must give it before anything else, over HTTPS only. Nothing gives it
+            back later. To change it closes what it had opened. Empty to ask for none.
           x-go-type-skip-optional-pointer: false
         redirect: { type: boolean, description: "Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443.", x-go-type-skip-optional-pointer: false }
         check: { $ref: "#/components/schemas/HealthCheck", x-go-type-skip-optional-pointer: false }
@@ -4148,7 +4438,9 @@ components:
         subdomain: { $ref: "#/components/schemas/Subdomain", x-go-type-skip-optional-pointer: false }
         certificate: { $ref: "#/components/schemas/EntrypointCertificate", x-go-type-skip-optional-pointer: false }
         from: { type: array, items: { type: string }, description: "The only groups whose instances may use it. Absent for everybody." }
-        password: { type: boolean, description: "Visitors must give a password, the one of the previews of the project." }
+        allow: { type: array, items: { type: string }, description: "The only addresses and networks that may use it. Absent for everybody." }
+        password: { type: boolean, description: Visitors must give a password. }
+        preview: { type: boolean, description: "It leads to a preview: its password is the one of all the previews of the project." }
         redirect: { type: boolean, description: "Port 80, in HTTP, leads to it." }
         redirect_problem: { type: string, description: Why the redirect does not work. }
         reach: { $ref: "#/components/schemas/EntrypointReach", x-go-type-skip-optional-pointer: false }
@@ -4234,7 +4526,10 @@ components:
         traffic: { $ref: "#/components/schemas/Traffic" }
     Traffic:
       type: object
-      description: An average over the last seconds. In TCP, a request is a connection.
+      description: |
+        An average over the last seconds. In TCP, a request is a connection. In UDP,
+        it is a session: what an address and a port of a client exchange with an
+        instance, until a silence.
       required: [requests, errors, active, waiting, in, out]
       properties:
         requests: { type: number, format: double, description: Per second. }
@@ -4469,6 +4764,60 @@ components:
             to the node, and its instances are then reached directly, on the ports
             that a VM opens or that a container publishes.
         interface: { type: string, description: "The network card of the node, for a bridge. The only one by default." }
+
+    BridgeCreate:
+      type: object
+      properties:
+        card: { type: string, description: "The network card of the node. The only one by default." }
+        accept_firewall:
+          type: boolean
+          description: |
+            Go on although rules of the firewall of the node name the card, or cannot be
+            read. With a bridge, they no longer see what comes in. The dry run gives them
+            in `warnings`.
+    BridgeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Bridge" }
+        trial:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/BridgeTrial" }]
+    Bridge:
+      type: object
+      required: [name, card, manager, files, networks, created_at]
+      properties:
+        name: { type: string }
+        card: { type: string, description: The network card that it holds. }
+        manager: { type: string, description: "What sets the network of the node, such as `systemd-networkd`." }
+        files: { type: array, description: What VirtualFleet wrote for it., items: { type: string } }
+        networks: { type: array, description: The networks that use it., items: { type: string } }
+        created_at: { type: string, format: date-time }
+    BridgeTrial:
+      type: object
+      description: The last change of the network, unless it was kept.
+      required: [bridge, card, action, phase]
+      properties:
+        bridge: { type: string }
+        card: { type: string }
+        action: { type: string, enum: [create, remove], x-enum-varnames: [BridgeCreation, BridgeRemoval] }
+        phase:
+          type: string
+          description: |
+            `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+            `undone`, or `broken` when the node only has its address back until it
+            starts again.
+          enum: [applying, waiting, undoing, undone, broken]
+          x-enum-varnames: [BridgeApplying, BridgeWaiting, BridgeUndoing, BridgeUndone, BridgeBroken]
+        remaining: { type: integer, description: "Seconds left to keep it, while it waits." }
+        cause:
+          type: string
+          description: "Why it was undone: nobody kept it in time, someone canceled it, or the network did not answer."
+          enum: [expired, canceled, failed]
+          x-enum-varnames: [BridgeExpired, BridgeCanceled, BridgeFailed]
+        reason: { type: string, description: The same in words. }
 
     VolumeKind:
       type: string
@@ -4859,10 +5208,111 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ScriptRun" }
 
+    RoutineSchedule:
+      type: object
+      description: Fixed times, in the time of the node.
+      required: [time]
+      additionalProperties: false
+      properties:
+        time: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: "Such as 02:00. With `every`, the first time of the day." }
+        every: { type: integer, minimum: 0, maximum: 1439, description: "In minutes, at least 5, to run several times a day." }
+        days: { type: array, items: { $ref: "#/components/schemas/Weekday" }, description: Every day when empty. }
+    RoutineRole:
+      type: string
+      description: |
+        What the script may do with `vfctl`, which it finds in its own container. `viewer`:
+        read. `operator`: also start, stop, save and deploy, but neither create, nor
+        delete, nor read a secret. Nothing at all when absent.
+      enum: [viewer, operator]
+      x-enum-varnames: [RoutineViewer, RoutineOperator]
+    RoutineEvent:
+      type: string
+      enum: [alert_opened, alert_ended, deployment_succeeded, deployment_failed, backup_succeeded, backup_failed]
+      x-enum-varnames: [RoutineAlertOpened, RoutineAlertEnded, RoutineDeploymentSucceeded, RoutineDeploymentFailed, RoutineBackupSucceeded, RoutineBackupFailed]
+    RoutineChange:
+      type: object
+      required: [text]
+      additionalProperties: false
+      properties:
+        description: { type: string, maxLength: 500 }
+        text: { type: string, maxLength: 102400, description: "Without a first line that begins with `#!`, sh runs it." }
+        values: { type: object, additionalProperties: { type: string }, description: What the script asks for. }
+        instance: { type: string, description: "The one that runs the script, a VM as root. Without it, the script has a container of its own." }
+        image: { type: string, maxLength: 500, description: "Of its own container, debian:stable-slim by default." }
+        role: { $ref: "#/components/schemas/RoutineRole" }
+        schedule:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/RoutineSchedule" }]
+        events: { type: array, items: { $ref: "#/components/schemas/RoutineEvent" }, description: "What starts it. After 12 times in an hour, the next ones are skipped: it may start itself." }
+        about: { type: array, items: { type: string }, description: "Only the events of these instances, apps or entrypoints." }
+        alerts: { type: array, items: { $ref: "#/components/schemas/AlertKind" }, description: Only the alerts of these kinds. }
+        timeout: { type: integer, minimum: 0, maximum: 1440, description: "In minutes, 60 by default. The script is then stopped." }
+        paused: { type: boolean, description: "Neither the time nor an event starts it." }
+    Routine:
+      type: object
+      required: [name, inputs, timeout, paused, events, about, alerts]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        text: { type: string, description: Only for an administrator. }
+        values: { type: object, additionalProperties: { type: string }, description: "Only for an administrator, and without the secrets." }
+        inputs: { type: array, items: { $ref: "#/components/schemas/ScriptInput" } }
+        instance: { type: string }
+        gone: { type: boolean, description: The instance that ran it no longer exists. }
+        image: { type: string }
+        role: { $ref: "#/components/schemas/RoutineRole" }
+        schedule:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/RoutineSchedule" }]
+        events: { type: array, items: { $ref: "#/components/schemas/RoutineEvent" } }
+        about: { type: array, items: { type: string } }
+        alerts: { type: array, items: { $ref: "#/components/schemas/AlertKind" } }
+        timeout: { type: integer }
+        paused: { type: boolean }
+        next_run_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        last:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/Execution" }]
+    RoutineList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Routine" }
+    Execution:
+      type: object
+      required: [number, cause, status, created_at]
+      properties:
+        number: { type: integer, description: From 1 for each routine. }
+        cause:
+          type: string
+          enum: [demand, schedule, event]
+          x-enum-varnames: [ExecutionOnDemand, ExecutionOnSchedule, ExecutionOnEvent]
+        by: { type: string, description: Who asked for it. }
+        event: { $ref: "#/components/schemas/RoutineEvent" }
+        about: { type: string, description: "The instance, the app or the entrypoint of the event." }
+        status:
+          type: string
+          description: "`missed`: the server was off at that time. `skipped`: another one was running, or events started too many."
+          enum: [waiting, running, succeeded, failed, canceled, missed, skipped]
+          x-enum-varnames: [ExecutionWaiting, ExecutionRunning, ExecutionSucceeded, ExecutionFailed, ExecutionCanceled, ExecutionMissed, ExecutionSkipped]
+        error: { type: string }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        finished_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+    ExecutionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Execution" }
+
     DnsProvider:
       type: string
-      enum: [ovh, cloudflare]
-      x-enum-varnames: [DnsOvh, DnsCloudflare]
+      enum: [ovh, cloudflare, godaddy, hostinger, ionos, hetzner, gandi, infomaniak, scaleway, route53, google, azure, digitalocean]
+      x-enum-varnames: [DnsOvh, DnsCloudflare, DnsGoDaddy, DnsHostinger, DnsIonos, DnsHetzner, DnsGandi, DnsInfomaniak, DnsScaleway, DnsRoute53, DnsGoogle, DnsAzure, DnsDigitalOcean]
     DnsRegion:
       type: string
       description: The part of OVH that has the account. The other providers have none.
@@ -4891,7 +5341,12 @@ components:
           items: { $ref: "#/components/schemas/DnsAccess" }
     DnsAccessChange:
       type: object
-      description: OVH needs the three keys of an application, and Cloudflare a token.
+      description: |
+        OVH needs the three keys of an application, IONOS `key_prefix` and
+        `key_secret`, Route 53 `access_key_id` and `secret_access_key`, Google Cloud
+        `service_account`, which is the JSON file of a key, and Azure `tenant_id`,
+        `client_id` and `client_secret`. The others need `token`, which is the secret
+        key at Scaleway.
       required: [type]
       additionalProperties: false
       properties:
@@ -4901,6 +5356,14 @@ components:
         application_secret: { type: string, maxLength: 1000, writeOnly: true }
         consumer_key: { type: string, maxLength: 1000, writeOnly: true }
         token: { type: string, maxLength: 1000, writeOnly: true }
+        key_prefix: { type: string, maxLength: 1000, writeOnly: true }
+        key_secret: { type: string, maxLength: 1000, writeOnly: true }
+        access_key_id: { type: string, maxLength: 1000, writeOnly: true }
+        secret_access_key: { type: string, maxLength: 1000, writeOnly: true }
+        service_account: { type: string, maxLength: 20000, writeOnly: true }
+        tenant_id: { type: string, maxLength: 1000, writeOnly: true }
+        client_id: { type: string, maxLength: 1000, writeOnly: true }
+        client_secret: { type: string, maxLength: 1000, writeOnly: true }
     OpenedDomainList:
       type: object
       required: [items]
@@ -5249,12 +5712,13 @@ components:
           items: { $ref: "#/components/schemas/SharedSecretUse" }
     SharedSecretUse:
       type: object
-      description: A container, or an app, some of whose variables are the secret.
+      description: A container, or an app, some of whose variables or files are the secret.
       required: [variables, stale]
       properties:
         instance: { type: string }
         app: { type: string }
         variables: { type: array, items: { type: string } }
+        files: { type: array, items: { type: string }, description: Their paths in the container. }
         stale: { type: boolean, description: "It still has an earlier value: relaunch it." }
     SharedSecretList:
       type: object
@@ -6181,13 +6645,14 @@ components:
       required: [time, kind, action]
       properties:
         time: { type: string, format: date-time }
-        kind: { type: string, enum: [instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup], x-enum-varnames: [EventInstance, EventOperation, EventAlert, EventSettings, EventEntrypoint, EventNetwork, EventStorage, EventAdoption, EventProject, EventGroup, EventDomain, EventBackup] }
+        kind: { type: string, enum: [instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine], x-enum-varnames: [EventInstance, EventOperation, EventAlert, EventSettings, EventEntrypoint, EventNetwork, EventStorage, EventAdoption, EventProject, EventGroup, EventDomain, EventBackup, EventRoutine] }
         action: { type: string, description: "What happened: start, die, succeeded..." }
         instance: { type: string }
         type: { $ref: "#/components/schemas/InstanceType" }
         entrypoint: { type: string }
         app: { type: string }
         group: { type: string }
+        routine: { type: string }
 
     Error:
       type: object

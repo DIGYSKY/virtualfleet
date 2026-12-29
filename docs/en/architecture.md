@@ -26,6 +26,7 @@ Each important choice has its [decision](../adr/README.md), with its reasons and
 | `cmd/vfctl` | Entry point, signals |
 | `internal/cli` | Commands and exit codes |
 | `api/openapi.yaml` | Contract of the public API, written by hand |
+| `sdk` | SDKs for the API in five languages, written by `internal/sdkgen` |
 | `internal/api` | HTTP API, `v1` is generated from the contract |
 | `internal/client` | Client of the API, through the socket or over HTTPS |
 | `internal/core` | Business rules |
@@ -40,8 +41,9 @@ Each important choice has its [decision](../adr/README.md), with its reasons and
 | `internal/vsock` | Connections from the node to its VMs, without a network |
 | `internal/host` | Load of the machine itself, read in `/proc` |
 | `internal/traffic` | Vocabulary of the traffic: protocols, algorithms, measures |
-| `internal/proxy` | HTTP and TCP load balancer, health checks |
+| `internal/proxy` | HTTP, TCP and UDP load balancer, health checks |
 | `internal/firewall` | Firewall of the VMs, in an nftables table of its own |
+| `internal/nodebridge` | Linux bridge of the node: the small root service that changes the network, and what the server asks from it |
 | `internal/certs` | Certificates obtained with ACME, or given |
 | `internal/units` | Readable sizes, `512M` or `2G` |
 | `internal/server` | Life cycle of the server, Unix socket and HTTPS |

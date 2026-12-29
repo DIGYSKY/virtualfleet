@@ -95,7 +95,7 @@ func (d *Driver) Change(ctx context.Context, m instance.Managed, c driver.Change
 	if err := r.tidy(ctx); err != nil {
 		return err
 	}
-	return r.run(ctx, func(from container.InspectResponse) (*blueprint, error) {
+	err = r.run(ctx, func(from container.InspectResponse) (*blueprint, error) {
 		if err := d.pull(ctx, c.After.Image, c.After.Pull); err != nil {
 			return nil, err
 		}
@@ -124,8 +124,15 @@ func (d *Driver) Change(ctx context.Context, m instance.Managed, c driver.Change
 		}
 		b.mark(m)
 		b.config.Labels[labelRevision] = r.revision
-		return b, nil
+		if is("file_values") {
+			err = d.giveSecrets(ctx, m, b, c.After)
+		}
+		return b, err
 	})
+	if len(c.Before.FileValues)+len(c.After.FileValues) > 0 {
+		_ = d.sweepSecrets(ctx, m) // else, the next change or the deletion does it
+	}
+	return err
 }
 
 // revisionOf tells for which settings a container was made.
@@ -441,7 +448,12 @@ func (d *Driver) Clone(ctx context.Context, m, source instance.Managed, c driver
 	if err := d.copyVolumes(ctx, m, from, copies); err != nil {
 		return err
 	}
-	_, err = d.create(ctx, m.Name(), b)
+	if err := d.giveSecrets(ctx, m, b, c.After); err != nil {
+		return err
+	}
+	if _, err = d.create(ctx, m.Name(), b); err != nil {
+		_ = d.sweepSecrets(ctx, m)
+	}
 	return err
 }
 
@@ -449,7 +461,7 @@ func (d *Driver) Clone(ctx context.Context, m, source instance.Managed, c driver
 // them: the target of each one in the source, and the name of the new volume.
 func (d *Driver) ownVolumes(ctx context.Context, m instance.Managed, from container.InspectResponse, b *blueprint) (map[string]string, error) {
 	copies := map[string]string{}
-	for _, v := range from.Mounts {
+	for _, v := range withoutSecrets(from) {
 		if v.Type != mount.TypeVolume {
 			continue
 		}

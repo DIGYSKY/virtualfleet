@@ -62,7 +62,7 @@ func (s *SQLite) DNSAccesses(ctx context.Context) ([]DNSAccess, error) {
 
 // PutDNSAccess implements Store.
 func (s *SQLite) PutDNSAccess(ctx context.Context, a DNSAccess) error {
-	config, err := json.Marshal(a.Account)
+	config, err := json.Marshal(a.Account) //nolint:gosec // the vault encrypts it below
 	if err != nil {
 		return err
 	}

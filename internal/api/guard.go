@@ -104,6 +104,15 @@ var rules = map[string]rule{
 	"PUT /scripts/{name}":    manage("setScript"),
 	"DELETE /scripts/{name}": manage("deleteScript"),
 
+	"GET /routines":                                    read("listRoutines"),
+	"GET /routines/{name}":                             read("getRoutine"),
+	"PUT /routines/{name}":                             manage("setRoutine"),
+	"DELETE /routines/{name}":                          manage("deleteRoutine"),
+	"POST /routines/{name}/run":                        operate("runRoutine"), // what an administrator wrote
+	"GET /routines/{name}/executions":                  read("listExecutions"),
+	"POST /routines/{name}/executions/{number}/cancel": operate("cancelExecution"),
+	"GET /routines/{name}/executions/{number}/log":     read("getExecutionLog"),
+
 	"POST /instances/{name}/backups":                     operate("backUpInstance"),
 	"GET /snapshots":                                     read("listSnapshots"),
 	"POST /instances/{name}/snapshots":                   operate("addSnapshot"),
@@ -213,6 +222,11 @@ var rules = map[string]rule{
 	"GET /adoptions/{id}":        read("getAdoption"),
 	"POST /adoptions/{id}/retry": manage("retryAdoption"),
 	"POST /adoptions/{id}/undo":  manage("undoAdoption"),
+	"GET /bridges":               read("listBridges"),
+	"POST /bridges":              manage("createBridge"),
+	"DELETE /bridges/{name}":     manage("deleteBridge"),
+	"POST /bridges/{name}/keep":  manage("keepBridge"),
+	"POST /bridges/{name}/undo":  manage("undoBridge"),
 	"GET /networks":              read("listNetworks"),
 	"POST /networks":             manage("createNetwork"),
 	"DELETE /networks/{name}":    manage("deleteNetwork"),
@@ -238,7 +252,27 @@ var rules = map[string]rule{
 	"DELETE /alerts/{id}/seen":   operate("showAlert"),
 	"GET /settings":              read("getSettings"),
 	"PATCH /settings":            manage("changeSettings"),
+	"GET /updates":               read("getUpdates"),
+	"POST /updates/check":        {operation: "checkUpdates", needs: access.Operator}, // asks the site of VirtualFleet, changes nothing
 	"GET /events":                read("streamEvents"),
+}
+
+// forRoutines holds what a script may do beyond reading, when its routine has the role
+// for it. It is a list of what is allowed, for whatever comes later to stay forbidden:
+// a script creates nothing, deletes nothing, reads no secret, and starts no other one.
+var forRoutines = map[string]bool{
+	"startInstance": true, "stopInstance": true, "restartInstance": true, "startGroup": true, "stopGroup": true, "restartGroup": true,
+	"backUpInstance": true, "runBackupSchedule": true, "checkBackup": true, "addSnapshot": true,
+	"deployApp": true, "restoreRelease": true, "cancelRelease": true,
+	"pauseInstance": true, "resumeInstance": true, "hideAlert": true, "showAlert": true,
+}
+
+// closedToRoutines says whether no script can make this request, whatever its role.
+func (r rule) closedToRoutines() bool {
+	if r.operation == "getAccess" { // the command line asks it who it talks to
+		return false
+	}
+	return r.public || !forRoutines[r.operation] && (r.logged || r.needs != access.Viewer)
 }
 
 // guarded is a mux that applies the rules. It is the only place where the rights
@@ -261,6 +295,11 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 		seen := &observed{ResponseWriter: w}
 		seen.entry.Action, seen.entry.Target = rule.operation, target(r)
 		actor, known := access.Of(r.Context())
+		if actor.Kind == access.Routine && rule.closedToRoutines() {
+			h.fail(seen, instance.Errorf(instance.CodeForbidden, "the script of a routine cannot do this, whatever its role"))
+			h.record(r.Context(), seen)
+			return
+		}
 		if !rule.public {
 			if !known {
 				err := denied(r.Context())
@@ -355,8 +394,8 @@ func (o *observed) details(key, value string) {
 }
 
 // changed keeps what a request asks to change: the numbers, the names and the
-// choices, but only the presence of a certificate, whose key is a secret. The
-// body must hold no other secret.
+// choices, but only the presence of a certificate, whose key is a secret, and of a
+// password. The body must hold no other secret.
 func (o *observed) changed(body any) {
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -367,6 +406,13 @@ func (o *observed) changed(body any) {
 		return
 	}
 	for key, value := range fields {
+		if key == "password" {
+			o.details(key, "changed")
+			if value == "" {
+				o.details(key, "removed")
+			}
+			continue
+		}
 		switch value := value.(type) {
 		case string:
 			o.details(key, value)
@@ -375,7 +421,7 @@ func (o *observed) changed(body any) {
 		case float64:
 			o.details(key, strconv.FormatFloat(value, 'f', -1, 64))
 		case []any:
-			if text, err := json.Marshal(value); err == nil && key == "from" {
+			if text, err := json.Marshal(value); err == nil && (key == "from" || key == "allow") {
 				o.details(key, string(text))
 			}
 		case map[string]any:

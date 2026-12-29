@@ -29,6 +29,8 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import { ProjectPage } from "@/pages/ProjectPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
+import { RoutinePage } from "@/pages/RoutinePage";
+import { RoutinesPage } from "@/pages/RoutinesPage";
 import { ScriptsPage } from "@/pages/ScriptsPage";
 import { SecretsPage } from "@/pages/SecretsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -36,6 +38,7 @@ import { readStorageSearch, StoragePage } from "@/pages/StoragePage";
 import { SummaryPage } from "@/pages/SummaryPage";
 import { TokensPage } from "@/pages/TokensPage";
 import { readTrafficSearch, TrafficPage } from "@/pages/TrafficPage";
+import { UpdatesPage } from "@/pages/UpdatesPage";
 import { type View, views } from "./instances";
 import { LocaleProvider } from "./locale";
 import { Root } from "./Shell";
@@ -92,6 +95,8 @@ const routes = [
     component: AppPage,
     validateSearch: readAppSearch,
   }),
+  createRoute({ getParentRoute: () => root, path: "/routines", component: RoutinesPage }),
+  createRoute({ getParentRoute: () => root, path: "/routines/$name", component: RoutinePage }),
   createRoute({ getParentRoute: () => root, path: "/alerts", component: AlertsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/accounts", component: AccountsPage }),
@@ -99,6 +104,7 @@ const routes = [
   createRoute({ getParentRoute: () => root, path: "/settings/notifications", component: NotificationsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/secrets", component: SecretsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/scripts", component: ScriptsPage }),
+  createRoute({ getParentRoute: () => root, path: "/settings/updates", component: UpdatesPage }),
   createRoute({ getParentRoute: () => root, path: "/account", component: AccountPage }),
   createRoute({
     getParentRoute: () => root,

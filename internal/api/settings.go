@@ -87,6 +87,11 @@ func fromInstanceSettings(s apiv1.InstanceSettings) (instance.Spec, error) {
 			return instance.Spec{}, instance.Errorf(instance.CodeInvalid, "say which secret the variable %s is", name)
 		}
 	}
+	for name, secret := range s.FileSecrets {
+		if secret == "" {
+			return instance.Spec{}, instance.Errorf(instance.CodeInvalid, "say which secret the file %s is", name)
+		}
+	}
 	var out instance.Spec
 	return out, convertJSON(fields, &out)
 }
@@ -197,7 +202,7 @@ func auditSettings(entry *observed, change map[string]any) {
 			entry.details(name, "changed")
 			continue
 		}
-		if variables, ok := value.(map[string]any); ok && (name == "env" || name == "env_secrets") {
+		if variables, ok := value.(map[string]any); ok && (name == "env" || name == "env_secrets" || name == "file_secrets") {
 			entry.details(name, strings.Join(slices.Sorted(maps.Keys(variables)), ", "))
 			continue
 		}

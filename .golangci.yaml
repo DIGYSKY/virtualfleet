@@ -30,3 +30,4 @@ formatters:
 run:
   build-tags:
     - integration
+    - sdk

@@ -228,6 +228,7 @@ export const settingsEn: typeof settingsFr = {
       volumes: "Volumes",
       env: "Environment variables",
       env_secrets: "Variables taken from a secret",
+      file_secrets: "Secrets given in a file",
       restart: "Restart",
       user: "User",
       pool: "Pool",

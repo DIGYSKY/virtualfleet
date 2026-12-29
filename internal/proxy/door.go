@@ -17,7 +17,7 @@ func (i *Interface) door(open *atomic.Bool) http.Handler {
 		switch {
 		case open.Load():
 			i.Open.ServeHTTP(w, r)
-		case nearby(r.RemoteAddr):
+		case i.nearby(r.RemoteAddr):
 			i.Handler.ServeHTTP(w, r)
 		default:
 			http.Error(w, "403 This address only answers its local network", http.StatusForbidden)
@@ -25,21 +25,33 @@ func (i *Interface) door(open *atomic.Bool) http.Handler {
 	})
 }
 
-// nearby says whether a visitor is on a local network. In IPv6, the machines of a
-// home have public addresses, in the network of the node. In IPv4, the neighbors of
-// a node with a public address are strangers.
-func nearby(remote string) bool {
+// nearby says whether a visitor is on a local network: one of those that were chosen,
+// or else any but those of the instances. In IPv6, the machines of a home have public
+// addresses, in the network of the node. In IPv4, the neighbors of a node with a public
+// address are strangers.
+func (i *Interface) nearby(remote string) bool {
 	from, _, err := net.SplitHostPort(remote)
 	if err != nil {
 		return false
 	}
-	address, err := netip.ParseAddr(from)
+	zoned, err := netip.ParseAddr(from)
 	if err != nil {
 		return false
 	}
-	address = address.Unmap().WithZone("")
-	if !host.IsPublic(address) {
+	zoned = zoned.Unmap()
+	address := zoned.WithZone("")
+	within := func(n netip.Prefix) bool { return n.Contains(address) }
+	switch {
+	case address.IsLoopback():
+		return true
+	case len(i.Networks) > 0:
+		return slices.ContainsFunc(i.Networks, within)
+	case fromGuest(zoned):
+		return false
+	case !host.IsPublic(address):
 		return true
 	}
-	return address.Is6() && slices.ContainsFunc(host.Networks(), func(n netip.Prefix) bool { return n.Contains(address) })
+	return address.Is6() && slices.ContainsFunc(host.Networks(), within)
 }
+
+var fromGuest = host.FromGuest // the tests change it

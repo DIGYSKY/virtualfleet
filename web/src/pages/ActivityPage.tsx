@@ -406,7 +406,7 @@ function detailText(key: string, value: string, t: Messages, locale: Locale) {
 function auditedSetting(name: string, value: string, t: Messages, locale: Locale) {
   if (value === "default") return t.config.usual;
   if (value === "changed") return t.config.hidden;
-  if (name === "env" || name === "env_secrets") return value;
+  if (["env", "env_secrets", "file_secrets"].includes(name)) return value;
   try {
     return settingText(name, JSON.parse(value), t, locale);
   } catch {
@@ -424,9 +424,11 @@ function Details({ e }: { e: AuditEntry }) {
       label: key === "role" ? t.roles.label : (t.activity.detail[key] ?? settingLabel(key, t)),
       value: <span className="break-all">{detailText(key, value, t, locale)}</span>,
     }));
-  const origin = [t.activity.via[e.via], e.actor.kind === "token" && actorName(e.actor, t), e.address].filter(
-    Boolean,
-  );
+  const origin = [
+    e.actor.kind !== "routine" && t.activity.via[e.via],
+    e.actor.kind === "token" && actorName(e.actor, t),
+    e.address,
+  ].filter(Boolean);
   return (
     <>
       {text && <p className="m-0 py-1.5 font-medium">{text}</p>}

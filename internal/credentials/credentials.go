@@ -160,15 +160,16 @@ func selfSign(certPath, keyPath string) error {
 		}
 	}
 	now := time.Now()
+	// Not an authority: whoever steals the key of a node must not sign for other sites,
+	// in the browsers that were told to trust this certificate.
 	template := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "VirtualFleet"},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(certificateLifetime),
-		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
-		IsCA:                  true, // so that a client can trust this one certificate
 		DNSNames:              names,
 		IPAddresses:           addresses,
 	}

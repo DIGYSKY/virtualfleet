@@ -694,7 +694,7 @@ func (s *Service) checkSchedule(ctx context.Context, req ScheduleRequest) (store
 		return none, invalid("exceptions only go with everything")
 	case c.All && len(c.Groups)+len(req.Instances) > 0:
 		return none, invalid("everything already has these instances and these groups")
-	case c.Minute < 0 || c.Minute >= 24*60:
+	case c.Minute < 0 || c.Minute >= minutesADay:
 		return none, invalid("the time goes from 00:00 to 23:59")
 	case c.Keep < 0 || c.KeepDays < 0 || c.Keep > maxKeep || c.KeepDays > maxKeep:
 		return none, invalid("keep between 0 and %d backups or days", maxKeep)
@@ -796,14 +796,28 @@ func lastRun(c store.ScheduleConfig, now time.Time) time.Time { return runAround
 func nextRun(c store.ScheduleConfig, now time.Time) time.Time { return runAround(c, now, 1) }
 
 func runAround(c store.ScheduleConfig, now time.Time, direction int) time.Time {
+	return timeAround(store.Timing{Minute: c.Minute, Days: c.Days}, now, direction)
+}
+
+// timeAround gives the time that comes just before now, or just after.
+func timeAround(t store.Timing, now time.Time, direction int) time.Time {
 	now = now.In(time.Local) //nolint:gosmopolitan // that is what people mean
+	minutes := []int{t.Minute}
+	for t.Every > 0 && minutes[len(minutes)-1]+t.Every < minutesADay {
+		minutes = append(minutes, minutes[len(minutes)-1]+t.Every)
+	}
+	if direction < 0 {
+		slices.Reverse(minutes)
+	}
 	for n := 0; n <= 7; n++ {
-		at := time.Date(now.Year(), now.Month(), now.Day()+n*direction, c.Minute/60, c.Minute%60, 0, 0, now.Location())
-		if len(c.Days) > 0 && !slices.Contains(c.Days, at.Weekday()) {
-			continue
-		}
-		if direction < 0 && !at.After(now) || direction > 0 && at.After(now) {
-			return at.UTC()
+		for _, minute := range minutes {
+			at := time.Date(now.Year(), now.Month(), now.Day()+n*direction, minute/60, minute%60, 0, 0, now.Location())
+			if len(t.Days) > 0 && !slices.Contains(t.Days, at.Weekday()) {
+				continue
+			}
+			if direction < 0 && !at.After(now) || direction > 0 && at.After(now) {
+				return at.UTC()
+			}
 		}
 	}
 	return time.Time{}

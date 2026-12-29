@@ -169,8 +169,10 @@ func (s *Service) admit(ctx context.Context, list []store.Instance, record func(
 		return err
 	}
 	for _, i := range list {
-		if err := s.checkSecrets(ctx, i.Group, i.Spec.EnvSecrets); err != nil {
-			return err
+		for _, wanted := range []map[string]string{i.Spec.EnvSecrets, i.Spec.FileSecrets} {
+			if err := s.checkSecrets(ctx, i.Group, wanted); err != nil {
+				return err
+			}
 		}
 	}
 	return record()

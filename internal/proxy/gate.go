@@ -28,6 +28,7 @@ const (
 	gateWindow   = time.Minute
 	gateChecks   = 2 // passwords compared at once: it is slow on purpose
 	gateRemember = 10_000
+	gateLook     = 100 // places to compare before forgetting one
 )
 
 // gate asks for a password before an entrypoint. A cookie then opens it, until the
@@ -69,13 +70,37 @@ func placeOf(client string) netip.Prefix {
 func (t *tries) take(place netip.Prefix) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if now := time.Now(); now.Sub(t.since) > gateWindow || len(t.failed) > gateRemember {
+	if now := time.Now(); now.Sub(t.since) > gateWindow {
 		t.since, t.failed = now, map[netip.Prefix]int{}
 	}
 	if t.failed[place] >= gateTries {
 		return false
 	}
+	// Full of other places, it makes room among those that may still try: a crowd must
+	// not free the ones that wait.
+	if _, known := t.failed[place]; !known && len(t.failed) >= gateRemember && !t.forget() {
+		return false
+	}
 	t.failed[place]++
+	return true
+}
+
+// forget makes room for one place, unless all of them wait.
+func (t *tries) forget() bool {
+	fewest, tried := netip.Prefix{}, gateTries
+	seen := 0
+	for place, n := range t.failed {
+		if n < tried {
+			fewest, tried = place, n
+		}
+		if seen++; tried <= 1 || seen >= gateLook && tried < gateTries {
+			break
+		}
+	}
+	if tried == gateTries {
+		return false
+	}
+	delete(t.failed, fewest)
 	return true
 }
 
@@ -200,10 +225,10 @@ type gateWords struct {
 
 // ask shows the page, in French or in English.
 func ask(w http.ResponseWriter, r *http.Request, status int, problem string) {
-	words := gateWords{Lang: "en", Title: "This preview is protected", Why: "Type the password that you were given to open it.", Label: "Password", Open: "Open"}
+	words := gateWords{Lang: "en", Title: "This site is protected", Why: "Type the password that you were given to open it.", Label: "Password", Open: "Open"}
 	problems := map[string]string{"wrong": "This is not the password.", "wait": "Too many tries. Wait a minute."}
 	if speaksFrench(r.Header.Get("Accept-Language")) {
-		words = gateWords{Lang: "fr", Title: "Cet aperçu est protégé", Why: "Saisissez le mot de passe qui vous a été donné pour l'ouvrir.", Label: "Mot de passe", Open: "Ouvrir"}
+		words = gateWords{Lang: "fr", Title: "Ce site est protégé", Why: "Saisissez le mot de passe qui vous a été donné pour l'ouvrir.", Label: "Mot de passe", Open: "Ouvrir"}
 		problems = map[string]string{"wrong": "Ce n'est pas le bon mot de passe.", "wait": "Trop d'essais. Attendez une minute."}
 	}
 	words.Problem, words.Field = problems[problem], gateField

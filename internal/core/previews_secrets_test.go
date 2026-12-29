@@ -68,7 +68,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	n.proposes(f, map[string]string{"Dockerfile": "FROM scratch\nARG NPM_TOKEN"}, AppRequest{
 		Args: map[string]*string{"MODE": new(production + "mode")}, Secrets: map[string]*string{"KEY": new(production + "key")},
 		Shared: map[string]*string{"NPM_TOKEN": new("npm")},
-		Spec:   instance.Spec{Env: map[string]string{"PLAIN": production + "plain"}, EnvSecrets: map[string]string{"PASSWORD": "db"}},
+		Spec:   instance.Spec{Env: map[string]string{"PLAIN": production + "plain"}, EnvSecrets: map[string]string{"PASSWORD": "db"}, FileSecrets: map[string]string{"/run/secrets/db": "db"}},
 	})
 	if n.variable("web", "PASSWORD") != production+"db" || n.ctrs.Builds()[0].Secrets["NPM_TOKEN"] != production+"npm" {
 		t.Fatal("the app does not have its own secrets: this test would prove nothing")
@@ -79,7 +79,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	push(f, "cart", nil)
 	f.Propose(sourcetest.Pull{Number: 7, Branch: "cart"})
 	p := n.previews(PreviewsRequest{On: new(true), Domain: new(previewDomain)})
-	if want := []string{"KEY", "MODE", "NPM_TOKEN", "PASSWORD", "PLAIN"}; !slices.Equal(p.Missing, want) {
+	if want := []string{"/run/secrets/db", "KEY", "MODE", "NPM_TOKEN", "PASSWORD", "PLAIN"}; !slices.Equal(p.Missing, want) {
 		t.Errorf("missing = %v, want %v", p.Missing, want)
 	}
 	n.pulled(7)
@@ -94,6 +94,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	// With them, it has these and nothing else.
 	n.previews(PreviewsRequest{Values: map[string]*string{
 		"KEY": new("fake-key"), "MODE": new("fake-mode"), "NPM_TOKEN": new("fake-npm"), "PASSWORD": new("fake-db"), "PLAIN": new("fake-plain"),
+		"/run/secrets/db": new("fake-file"), "/nowhere": new("nothing"),
 	}})
 	online := func(number int) App {
 		t.Helper()
@@ -111,6 +112,9 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	env := map[string]string{"PASSWORD": "fake-db", "PLAIN": "fake-plain", "VF_URL": "https://web-7." + previewDomain}
 	if got := n.get("web-pr-7").Spec.Env; !equalMaps(got, env) {
 		t.Errorf("variables = %v", got)
+	}
+	if got := n.get("web-pr-7").Spec; !equalMaps(got.FileValues, map[string]string{"/run/secrets/db": "fake-file"}) || len(got.FileSecrets) != 0 {
+		t.Errorf("files = %v %v", got.FileValues, got.FileSecrets)
 	}
 	if b := n.ctrs.Builds()[built]; !equalMaps(b.Secrets, map[string]string{"KEY": "fake-key", "NPM_TOKEN": "fake-npm"}) || !equalMaps(b.Args, map[string]string{"MODE": "fake-mode"}) {
 		t.Errorf("build = %+v", b)
@@ -155,7 +159,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	// A new value of a secret is not for them either.
 	n.renew("shop", "npm", production+"npm-2")
 	n.renew("shop", "db", production+"db-2")
-	if npm, db := n.uses("shop", "npm"), n.uses("shop", "db"); npm != "the app web:NPM_TOKEN*" || db != "web:PASSWORD*" {
+	if npm, db := n.uses("shop", "npm"), n.uses("shop", "db"); npm != "the app web:NPM_TOKEN*" || db != "web:PASSWORD,/run/secrets/db*" {
 		t.Errorf("uses = %q %q", npm, db)
 	}
 

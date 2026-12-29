@@ -8,6 +8,7 @@ export const kinds = [
   "networks",
   "volumes",
   "pools",
+  "routines",
   "actions",
   "pages",
 ] as const;

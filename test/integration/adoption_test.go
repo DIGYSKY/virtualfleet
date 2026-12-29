@@ -145,6 +145,32 @@ func TestAdoptContainers(t *testing.T) {
 	}
 }
 
+// A program that is slow to work again, such as a VPN whose first server does not
+// answer: Docker calls it unhealthy, then healthy.
+func TestAdoptAContainerThatRecovers(t *testing.T) {
+	together(t, needs{})
+	slow := unique("vf-it-slow")
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "rm", "-f", slow, slow+"-vf-old").Run()
+		_ = exec.Command("docker", "volume", "rm", slow).Run()
+	})
+	dockerCLI(t, "run", "-d", "--stop-timeout", "1", "--name", slow, "-v", slow+":/data",
+		"--health-cmd", "test -e /tmp/ready", "--health-interval", "1s", "--health-retries", "1", testImage,
+		"sh", "-c", "[ -e /data/seen ] && sleep 8; touch /data/seen /tmp/ready; exec sleep 600")
+	health := func() string { return dockerCLI(t, "inspect", "-f", "{{.State.Health.Status}}", slow) }
+	for range 120 {
+		if health() == "healthy" {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	c, _ := serve(t, t.TempDir())
+	a := adopt(t, c, apiv1.AdoptionCreate{Instances: []apiv1.AdoptionChoice{{Name: slow, Type: apiv1.TypeContainer}}, Restart: true})
+	if a.Status != "done" || health() != "healthy" {
+		t.Errorf("adoption = %+v, and it is %s", a, health())
+	}
+}
+
 // A VM is taken over as it is: same UUID, same definition, and no stop.
 func TestAdoptVM(t *testing.T) {
 	together(t, needs{})

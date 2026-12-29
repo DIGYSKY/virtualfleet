@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
@@ -19,8 +18,6 @@ import (
 
 const (
 	cloudflareServer = "https://api.cloudflare.com/client/v4"
-	// cloudflareNote tells the owner of the domain who made a record.
-	cloudflareNote = "VirtualFleet"
 	// accountToken starts a token that belongs to an account, and not to a person.
 	accountToken = "cfat_"
 	// noRecord is the ID of no record.
@@ -33,13 +30,19 @@ const (
 
 var cloudflareDriver = driver{
 	name: "Cloudflare",
-	keys: []key{{"token", func(a *Account) *string { return &a.Token }}},
+	keys: []key{tokenKey},
 	page: cloudflarePage,
+	advice: func(domains []string) string {
+		return "This page proposes all the domains of the account: under \"Zone Resources\", choose only " + strings.Join(domains, ", ") + ". It then shows one token"
+	},
 	open: func(a Account, server string) Provider {
-		return &cloudflare{
-			caller: newCaller("Cloudflare", cmp.Or(server, cloudflareServer), explainCloudflare),
-			token:  a.Token, zones: map[string]string{},
+		c := &cloudflare{caller: newCaller("Cloudflare", cmp.Or(server, cloudflareServer), explainCloudflare), token: a.Token}
+		c.sign = bearer(a.Token)
+		c.zones.find = func(ctx context.Context, domain string) (string, error) {
+			z, err := c.find(ctx, domain)
+			return z.ID, err
 		}
+		return c
 	},
 }
 
@@ -53,9 +56,7 @@ func cloudflarePage(string, ...string) string {
 type cloudflare struct {
 	caller
 	token string
-
-	mu    sync.Mutex
-	zones map[string]string // the ID of a domain
+	zones zones
 }
 
 type cloudflareError struct {
@@ -89,17 +90,6 @@ func explainCloudflare(resp *http.Response, answer io.Reader) error {
 		out.err = refused("Cloudflare", resp, message)
 	}
 	return out
-}
-
-func (c *cloudflare) call(ctx context.Context, method, path string, body, into any) error {
-	var data []byte
-	if body != nil {
-		var err error
-		if data, err = json.Marshal(body); err != nil {
-			return err
-		}
-	}
-	return c.send(ctx, method, path, data, into, func(req *http.Request) { req.Header.Set("Authorization", "Bearer "+c.token) })
 }
 
 type cloudflareZone struct {
@@ -193,7 +183,7 @@ func (c *cloudflare) Check(ctx context.Context, domain string) error {
 	if z.Type != fullZone {
 		return invalid("the records of %s are not written at Cloudflare, which only follows another provider for it", domain)
 	}
-	records := "/zones/" + url.PathEscape(z.ID) + "/dns_records"
+	records := cloudflareRecords(z.ID)
 	if err := c.call(ctx, http.MethodGet, records+"?per_page=1", nil, nil); err != nil {
 		return err
 	}
@@ -217,50 +207,13 @@ func (c *cloudflare) Servers(ctx context.Context, domain string) ([]string, erro
 	return out, err
 }
 
-// records is where the records of a domain are.
-func (c *cloudflare) records(ctx context.Context, domain string) (string, error) {
-	c.mu.Lock()
-	id := c.zones[domain]
-	c.mu.Unlock()
-	if id == "" {
-		z, err := c.find(ctx, domain)
-		if err != nil {
-			return "", err
-		}
-		id = z.ID
-		c.mu.Lock()
-		c.zones[domain] = id
-		c.mu.Unlock()
-	}
-	return "/zones/" + url.PathEscape(id) + "/dns_records", nil
-}
+func cloudflareRecords(zone string) string { return "/zones/" + url.PathEscape(zone) + "/dns_records" }
 
-// forget looks at a refusal about a domain, which may have been taken out of
-// Cloudflare and put back with another ID: the next request asks for it again.
-func (c *cloudflare) forget(domain string, err error) error {
-	if statusOf(err)/100 == 4 {
-		c.mu.Lock()
-		delete(c.zones, domain)
-		c.mu.Unlock()
-	}
-	return err
-}
-
-// onRecord sends a request about one record. It only returns ErrNoRecord when the
-// domain is still there: a domain that the token no longer opens proves nothing.
+// onRecord sends a request about one record.
 func (c *cloudflare) onRecord(ctx context.Context, method, domain, id string, body, into any) error {
-	records, err := c.records(ctx, domain)
-	if err != nil {
-		return err
-	}
-	err = c.forget(domain, c.call(ctx, method, records+"/"+url.PathEscape(id), body, into))
-	if statusOf(err) != http.StatusNotFound {
-		return err
-	}
-	if _, err := c.records(ctx, domain); err != nil {
-		return err
-	}
-	return ErrNoRecord
+	return c.zones.onRecord(ctx, domain, func(zone string) error {
+		return c.call(ctx, method, cloudflareRecords(zone)+"/"+url.PathEscape(id), body, into)
+	})
 }
 
 // cloudflareLine is a record, as Cloudflare describes it. A change leaves what it
@@ -290,13 +243,13 @@ func toCloudflare(domain string, r Record) cloudflareLine {
 
 // Find implements Provider.
 func (c *cloudflare) Find(ctx context.Context, domain, name string, types ...Type) ([]Record, error) {
-	records, err := c.records(ctx, domain)
+	var lines []cloudflareLine
+	err := c.zones.on(ctx, domain, func(zone string) (err error) {
+		lines, err = listed[cloudflareLine](ctx, c, cloudflareRecords(zone), url.Values{"name": {Join(name, domain)}}, namePage)
+		return err
+	})
 	if err != nil {
 		return nil, err
-	}
-	lines, err := listed[cloudflareLine](ctx, c, records, url.Values{"name": {Join(name, domain)}}, namePage)
-	if err != nil {
-		return nil, c.forget(domain, err)
 	}
 	var out []Record
 	for _, l := range lines {
@@ -323,14 +276,13 @@ func (c *cloudflare) Get(ctx context.Context, domain, id string) (Record, error)
 // Create implements Provider. The name leads to the address itself, and not to
 // the proxy of Cloudflare.
 func (c *cloudflare) Create(ctx context.Context, domain string, r Record) (Record, error) {
-	records, err := c.records(ctx, domain)
-	if err != nil {
-		return Record{}, err
-	}
 	l := toCloudflare(domain, r)
-	l.TTL, l.Proxied, l.Comment = r.TTL, new(false), cloudflareNote
+	l.TTL, l.Proxied, l.Comment = r.TTL, new(false), providerNote
 	var made cloudflareAnswer
-	if err := c.forget(domain, c.call(ctx, http.MethodPost, records, l, &made)); err != nil {
+	err := c.zones.on(ctx, domain, func(zone string) error {
+		return c.call(ctx, http.MethodPost, cloudflareRecords(zone), l, &made)
+	})
+	if err != nil {
 		return Record{}, err
 	}
 	r.ID = made.Result.ID
@@ -338,8 +290,8 @@ func (c *cloudflare) Create(ctx context.Context, domain string, r Record) (Recor
 }
 
 // Update implements Provider.
-func (c *cloudflare) Update(ctx context.Context, domain string, r Record) error {
-	return c.onRecord(ctx, http.MethodPatch, domain, r.ID, toCloudflare(domain, r), nil)
+func (c *cloudflare) Update(ctx context.Context, domain string, r Record) (Record, error) {
+	return r, c.onRecord(ctx, http.MethodPatch, domain, r.ID, toCloudflare(domain, r), nil)
 }
 
 // Delete implements Provider.

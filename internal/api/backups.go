@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -34,7 +33,7 @@ func toSchedule(s core.Schedule) apiv1.BackupSchedule {
 	c := s.Config
 	return apiv1.BackupSchedule{
 		Name: s.Name, Destination: s.Destination, All: c.All, Except: list(s.Except), Groups: list(c.Groups), Instances: list(s.Instances), State: c.State,
-		Time: fmt.Sprintf("%02d:%02d", c.Minute/60, c.Minute%60), Days: mapSlice(c.Days, toWeekday), Keep: c.Keep, KeepDays: c.KeepDays,
+		Time: toClock(c.Minute), Days: mapSlice(c.Days, toWeekday), Keep: c.Keep, KeepDays: c.KeepDays,
 		Mode: apiv1.BackupMode(c.Mode), Paused: c.Paused, Problem: s.Failure, LastRunAt: optionalTime(s.LastRunAt), NextRunAt: optionalTime(s.NextRunAt),
 	}
 }
@@ -48,19 +47,31 @@ func fromSchedule(name string, body apiv1.BackupScheduleChange) (core.ScheduleRe
 			All: body.All, Groups: body.Groups, State: body.State, Keep: body.Keep, KeepDays: body.KeepDays, Mode: instance.BackupMode(body.Mode), Paused: body.Paused,
 		},
 	}
-	hour, minute, ok := strings.Cut(body.Time, ":")
+	var err error
+	if out.Config.Minute, err = fromClock(body.Time); err == nil {
+		out.Config.Days, err = fromWeekdays(body.Days)
+	}
+	return out, err
+}
+
+func fromClock(text string) (int, error) {
+	hour, minute, ok := strings.Cut(text, ":")
 	h, errHour := strconv.Atoi(hour)
 	m, errMinute := strconv.Atoi(minute)
 	if !ok || errHour != nil || errMinute != nil || h < 0 || h > 23 || m < 0 || m > 59 {
-		return out, instance.Errorf(instance.CodeInvalid, "invalid time %q: give it as 02:00", body.Time)
+		return 0, instance.Errorf(instance.CodeInvalid, "invalid time %q: give it as 02:00", text)
 	}
-	out.Config.Minute = h*60 + m
-	for _, day := range body.Days {
+	return h*60 + m, nil
+}
+
+func fromWeekdays(days []apiv1.Weekday) ([]time.Weekday, error) {
+	var out []time.Weekday
+	for _, day := range days {
 		n := slices.IndexFunc([]int{0, 1, 2, 3, 4, 5, 6}, func(n int) bool { return toWeekday(time.Weekday(n)) == day })
 		if n < 0 {
-			return out, instance.Errorf(instance.CodeInvalid, "unknown day %q: use monday to sunday", day)
+			return nil, instance.Errorf(instance.CodeInvalid, "unknown day %q: use monday to sunday", day)
 		}
-		out.Config.Days = append(out.Config.Days, time.Weekday(n))
+		out = append(out, time.Weekday(n))
 	}
 	return out, nil
 }

@@ -248,7 +248,7 @@ function Creation({
           >
             {staysApart(draft, around) && (
               <>
-                {t.networks.apartHint} {t.networks.untouched}
+                {t.networks.apartHint} {draft.type === "vm" && t.networks.bridgeFirst} {t.networks.untouched}
               </>
             )}
           </Notice>

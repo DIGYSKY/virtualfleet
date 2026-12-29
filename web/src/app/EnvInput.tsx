@@ -48,7 +48,7 @@ export function EnvInput({
   const rows = groups.flatMap((g) => g.rows);
   const shown = mergeEnv(text?.source ?? start, rows);
   const { entries, problems } = parseEnv(shown);
-  const kept = rows.flatMap((r) => (r.name && isHidden(r) ? [r.name] : []));
+  const kept = rows.flatMap((r) => ((r.file ?? r.name) && isHidden(r) ? [r.file ?? r.name] : []));
   // The line that is being typed is not wrong yet.
   const last = shown.split("\n").length;
   const mistakes = [

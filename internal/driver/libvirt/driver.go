@@ -258,7 +258,7 @@ func complete(known, told []string) string {
 		has[strings.Contains(a, ":")] = true
 	}
 	out := slices.Clone(known)
-	for _, a := range told {
+	for _, a := range instance.SortAddresses(told) {
 		if v6 := strings.Contains(a, ":"); !has[v6] {
 			has[v6], out = true, append(out, a) // a system may have many in IPv6: one is enough
 		}

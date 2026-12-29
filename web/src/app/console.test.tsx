@@ -296,3 +296,59 @@ test("reaches a VM of the local network without the node", async () => {
   await expect.element(card.getByText("Depuis le réseau local")).toBeVisible();
   await expect.element(card.getByText("ssh debian@192.168.1.65", { exact: true })).toBeVisible();
 });
+
+test("shows the address that a VM of the local network gets after its start", async () => {
+  const lan = {
+    ...server.networks[0],
+    engine: "libvirt",
+    name: "maison",
+    kind: "bridge",
+    interface: "enp3s0",
+  };
+  server.networks.push(lan as (typeof server.networks)[number]);
+  const mac = "52:54:00:00:00:01";
+  change("domotique", { addresses: [], networks: [{ name: "maison", mac }] });
+  visit("/instances/domotique");
+  const card = page.getByRole("region", { name: "Se connecter" });
+  await expect.element(card.getByText(/quand la VM a une adresse/)).toBeVisible();
+
+  // Its guest agent gives it later, and no event says so.
+  change("domotique", { networks: [{ name: "maison", mac, address: "192.168.1.29, 2001:db8::29" }] });
+  await expect
+    .element(card.getByText("ssh debian@192.168.1.29", { exact: true }), { timeout: 7000 })
+    .toBeVisible();
+  await expect.element(page.getByText("2001:db8::29")).toBeVisible();
+  // The node does not reach it: going through it would fail.
+  await expect.element(card.getByText(/le nœud lui-même ne peut pas la joindre/)).toBeVisible();
+  await expect.element(card.getByRole("textbox")).not.toBeInTheDocument();
+  await accessible();
+  root.unmount();
+
+  // A VM may lie.
+  change("domotique", { networks: [{ name: "maison", mac, address: "$(reboot)" }] });
+  visit("/instances/domotique");
+  await expect.element(card.getByText("ssh 'debian@$(reboot)'", { exact: true })).toBeVisible();
+});
+
+test("gives a password to a VM that has none", async () => {
+  change("domotique", { password_login: false, guest_agent: "ready" });
+  visit("/instances/domotique?view=console");
+  await opened();
+  await button("Définir un mot de passe").click();
+  const dialog = page.getByRole("dialog", { name: "Mot de passe de domotique" });
+  const field = dialog.getByLabelText("Nouveau mot de passe de debian");
+  await field.fill("court");
+  await dialog.getByRole("button", { name: "Définir un mot de passe" }).click();
+  await expect.element(dialog.getByText(/Entre 8 et 72 caractères/)).toBeVisible();
+  await accessible();
+  await field.fill("assez long pour lui");
+  await dialog.getByRole("button", { name: "Définir un mot de passe" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.poll(() => server.requests).toContain("PATCH /instances/domotique");
+  root.unmount();
+
+  change("domotique", { password_login: false, guest_agent: "silent" });
+  visit("/instances/domotique?view=console");
+  await button("Définir un mot de passe").click();
+  await expect.element(page.getByText(/L'agent invité ne répond pas/)).toBeVisible();
+});

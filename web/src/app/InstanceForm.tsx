@@ -26,7 +26,18 @@ import { Notice } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { formatNumber, formatSize, writeSize } from "@/lib/format";
-import { alone, type Draft, fullName, isAddress, moveTo, type Restart, sizes, stops } from "./draft";
+import {
+  alone,
+  type Draft,
+  fullName,
+  isAddress,
+  moveTo,
+  pickSecret,
+  putInFile,
+  type Restart,
+  sizes,
+  stops,
+} from "./draft";
 import { EnvInput } from "./EnvInput";
 import { rowsOf } from "./envText";
 import { GroupField } from "./GroupField";
@@ -1001,38 +1012,59 @@ function Variables({ draft, edit, wrong, variablesNote }: Part) {
         hint={hint}
       >
         {(e, set) => (
-          <>
-            <TextField
-              label={t.create.variableName}
-              error={wrong[`env.${e.id}.name`]}
-              mono
-              hint={e.from && t.image.from(e.from)}
-              value={e.name}
-              onValueChange={(name) => set({ name: name.trim() })}
-            />
-            <ValueOrSecret
-              variable={e.name}
-              shared={e.shared}
-              error={wrong[`env.${e.id}.value`]}
-              onChange={(shared) => set({ shared })}
-            >
-              {e.secret ? (
-                <PasswordField
-                  label={t.create.variableValue}
-                  hint={t.image.secret}
-                  value={e.value}
-                  onValueChange={(value) => set({ value })}
+          <div className="col-span-full flex min-w-0 flex-col gap-3">
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-3">
+              {e.file === undefined ? (
+                <TextField
+                  label={t.create.variableName}
+                  error={wrong[`env.${e.id}.name`]}
+                  mono
+                  hint={e.from && t.image.from(e.from)}
+                  value={e.name}
+                  onValueChange={(name) => set({ name: name.trim() })}
                 />
               ) : (
                 <TextField
-                  label={t.create.variableValue}
+                  label={t.secrets.path}
+                  error={wrong[`env.${e.id}.name`]}
                   mono
-                  value={e.value}
-                  onValueChange={(value) => set({ value })}
+                  spellCheck={false}
+                  value={e.file}
+                  onValueChange={(file) => set({ file: file.trim() })}
                 />
               )}
-            </ValueOrSecret>
-          </>
+              <ValueOrSecret
+                variable={e.name}
+                shared={e.shared}
+                error={wrong[`env.${e.id}.value`]}
+                onChange={(shared) => set(pickSecret(e, shared))}
+              >
+                {e.secret ? (
+                  <PasswordField
+                    label={t.create.variableValue}
+                    hint={t.image.secret}
+                    value={e.value}
+                    onValueChange={(value) => set({ value })}
+                  />
+                ) : (
+                  <TextField
+                    label={t.create.variableValue}
+                    mono
+                    value={e.value}
+                    onValueChange={(value) => set({ value })}
+                  />
+                )}
+              </ValueOrSecret>
+            </div>
+            {e.shared !== undefined && (
+              <CheckboxField
+                label={t.secrets.inFile}
+                hint={e.file === undefined ? t.secrets.inFileHint : t.secrets.inFileUse(e.file)}
+                checked={e.file !== undefined}
+                onCheckedChange={(on) => set(putInFile(e, on))}
+              />
+            )}
+          </div>
         )}
       </Rows>
     </EnvInput>

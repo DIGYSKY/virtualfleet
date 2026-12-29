@@ -5,6 +5,7 @@ import {
   QueryClient,
   queryOptions,
 } from "@tanstack/react-query";
+import { addressesOf } from "@/app/instances";
 import {
   type Actor,
   ApiError,
@@ -90,6 +91,9 @@ export const instanceQuery = (name: string, type?: InstanceType) =>
   queryOptions({
     queryKey: ["instances", name, type ?? ""],
     queryFn: () => ask(api.GET("/instances/{name}", { params: { path: { name }, query: { type } } })),
+    // No event says that a VM got its address, some time after its start.
+    refetchInterval: ({ state: { data: i } }) =>
+      i?.type === "vm" && i.state === "running" && !addressesOf(i).length && 5000,
   });
 
 /** What a deletion would do. */
@@ -133,6 +137,15 @@ export const groupsQuery = queryOptions({ queryKey: ["groups"], queryFn: () => a
 export const networksQuery = queryOptions({
   queryKey: ["networks"],
   queryFn: () => ask(api.GET("/networks")),
+});
+
+/** The bridges of the node. While its network changes, no event may come, and an answer may be lost. */
+export const bridgesQuery = queryOptions({
+  queryKey: ["bridges"],
+  queryFn: ({ signal }) =>
+    ask(api.GET("/bridges", { signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) })),
+  refetchInterval: ({ state }) =>
+    ["applying", "waiting", "undoing"].includes(state.data?.trial?.phase ?? "") ? 1000 : false,
 });
 
 export const adoptionsQuery = queryOptions({
@@ -246,6 +259,25 @@ export const scriptsQuery = queryOptions({
   queryKey: ["scripts"],
   queryFn: () => ask(api.GET("/scripts")),
 });
+
+/** The scripts that run at fixed times or when something happens. */
+export const routinesQuery = queryOptions({
+  queryKey: ["routines"],
+  queryFn: () => ask(api.GET("/routines")),
+});
+
+export const routineQuery = (name: string) =>
+  queryOptions({
+    queryKey: ["routines", name],
+    queryFn: () => ask(api.GET("/routines/{name}", { params: { path: { name } } })),
+  });
+
+/** The last times that a routine ran, newest first. */
+export const executionsQuery = (name: string) =>
+  queryOptions({
+    queryKey: ["routines", name, "executions"],
+    queryFn: () => ask(api.GET("/routines/{name}/executions", { params: { path: { name } } })),
+  });
 
 /** The accesses to the DNS providers, for the administrators only. */
 export const dnsAccessesQuery = queryOptions({
@@ -368,6 +400,14 @@ export const alertsQuery = queryOptions({ queryKey: ["alerts"], queryFn: () => a
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: () => ask(api.GET("/settings")),
+});
+
+/** The server looks for a new version once a day: no event tells what it found. */
+export const updatesQuery = queryOptions({
+  queryKey: ["settings", "updates"],
+  queryFn: () => ask(api.GET("/updates")),
+  staleTime: 60_000,
+  refetchInterval: 3600_000,
 });
 
 /** The server measures every 15 seconds: no event tells it. A hidden page asks for nothing. */

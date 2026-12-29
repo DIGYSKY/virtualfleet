@@ -129,7 +129,7 @@ func readNetwork(root fs.FS, out *instance.NodeLoad) error {
 }
 
 func virtual(card string) bool {
-	for _, prefix := range []string{"veth", "br", "docker", "virbr", "vnet", "tap", "tun", "wg", "bond", "dummy"} {
+	for _, prefix := range []string{"veth", "br", "docker", "virbr", "vfbr", "vnet", "tap", "tun", "wg", "bond", "dummy"} {
 		if strings.HasPrefix(card, prefix) {
 			return true
 		}
@@ -177,12 +177,16 @@ func unescape(s string) string {
 	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)
 }
 
-// listening finds the sockets that listen on a port in /proc/net/tcp.
-func listening(table string, port uint16) []string {
+// listening finds the sockets that listen on a port in /proc/net/tcp or
+// /proc/net/udp.
+func listening(table, network string, port uint16) []string {
 	const (
 		local, state, inode = 1, 3, 9 // columns
-		listen              = "0A"
 	)
+	listen := "0A"
+	if network == "udp" {
+		listen = "07" // one that waits for anybody
+	}
 	suffix := fmt.Sprintf(":%04X", port)
 	var out []string
 	for line := range strings.Lines(table) {

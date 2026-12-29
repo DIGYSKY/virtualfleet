@@ -3,6 +3,7 @@ import { adoptionEn } from "./adoption.en";
 import { backupsEn } from "./backups.en";
 import { catalogEn } from "./catalog.en";
 import { composeEn } from "./compose.en";
+import { databasesEn } from "./databases.en";
 import { domainsEn } from "./domains.en";
 import { envEn } from "./env.en";
 import { groupsEn } from "./groups.en";
@@ -15,9 +16,11 @@ import { previewsEn } from "./previews.en";
 import { projectsEn } from "./projects.en";
 import { reachEn } from "./reach.en";
 import { resourcesEn } from "./resources.en";
+import { routinesEn } from "./routines.en";
 import { scriptEn } from "./script.en";
 import { secretsEn } from "./secrets.en";
 import { settingsEn } from "./settings.en";
+import { updatesEn } from "./updates.en";
 
 export const en: Messages = {
   ...accessEn,
@@ -35,10 +38,13 @@ export const en: Messages = {
   ...imageEn,
   ...scriptEn,
   ...libraryEn,
+  ...databasesEn,
+  ...routinesEn,
   ...domainsEn,
   ...reachEn,
   ...backupsEn,
   ...notificationsEn,
+  ...updatesEn,
   close: "Close",
   cancel: "Cancel",
   copy: "Copy",
@@ -134,6 +140,7 @@ export const en: Messages = {
       networks: "Networks",
       volumes: "Volumes",
       pools: "Storage pools",
+      routines: "Routines",
       actions: "Actions",
       pages: "Pages",
     },
@@ -506,6 +513,10 @@ export const en: Messages = {
     none: "This instance has no console",
     noScreen: "This VM was created without a screen. New VMs have one.",
     noPassword: "No password was chosen for this VM: it only lets people in over SSH.",
+    setPassword: "Set a password",
+    passwordOf: (name) => `Password of ${name}`,
+    setPasswordHint:
+      "It works in the console at once. VirtualFleet only keeps a hash of it: write it down, nobody can read it again.",
     enter: "Press Enter if nothing shows up.",
     quiet: "Nothing to show yet. Press Enter to bring up the login prompt.",
     blackScreen: "Black screen? In the settings of the VM, choose the VirtIO video card, then restart it.",
@@ -524,6 +535,8 @@ export const en: Messages = {
     noAccount: (address) =>
       `The account of this VM is not known: add it before its address, for example admin@${address}.`,
     fromNetwork: "From the local network",
+    apart:
+      "This VM is directly on the local network: the node itself cannot reach it. Run this command from another computer of the network, or use the console.",
     node: "The node, seen from your computer",
     nodeHint:
       "What you type after ssh to get there, with your account on the node. If another machine is on the way, write it first, with a comma. This browser remembers it.",
@@ -591,6 +604,8 @@ export const en: Messages = {
     keys: "Public SSH keys",
     keysHint: "One per line, for example the content of ~/.ssh/id_ed25519.pub.",
     noKey: "Without a key or a password, nobody will be able to log in to this VM",
+    noConsole: "Without a password, the console of this VM will let nobody in",
+    noConsoleHint: "SSH remains, with your key. A password can also be set later.",
     restart: "Restart",
     ports: "Published ports",
     port: (n: number) => `Port ${n}`,
@@ -644,13 +659,12 @@ export const en: Messages = {
     see: "Open",
     seeAll: "All entrypoints",
     requests: "Requests",
-    connections: "Connections",
     perSecond: (n: string) => `${n} /s`,
     mostly: (name: string, n: string) => `${name} receives ${n}`,
     errors: "Errors",
     ofWeb: "of the HTTP requests",
     active: "In progress",
-    activeHint: "HTTP requests and TCP connections",
+    activeHint: "HTTP requests, TCP connections and UDP sessions",
     latency: "Latency",
     latencyHint: "95 % of the requests",
     peak: (value: string, period: string) =>
@@ -671,16 +685,36 @@ export const en: Messages = {
     attention: "Needs attention",
     web: "HTTP",
     tcp: "TCP",
+    udp: "UDP",
     name: "Name",
     listen: "Listens on",
     target: "Target",
     state: "State",
     load: "Traffic",
     action: "Action",
-    protocols: { https: "HTTP, encrypted with TLS", http: "HTTP, not encrypted", tcp: "TCP" },
+    protocols: { https: "HTTP, encrypted with TLS", http: "HTTP, not encrypted", tcp: "TCP", udp: "UDP" },
     healthy: (n: number, total: number) =>
       n === 0 ? `none of ${total} available` : `${n} of ${total} healthy`,
-    openConnections: (n: number) => (n === 1 ? `${n} connection` : `${n} connections`),
+    flows: {
+      tcp: {
+        many: "Connections",
+        count: (n: number) => (n === 1 ? `${n} connection` : `${n} connections`),
+        atMost: (n: string) => `At most ${n} connections per instance`,
+        refused: "Connections are refused.",
+        open: "Open connections",
+        unit: "connections",
+        most: "Connections at most",
+      },
+      udp: {
+        many: "Sessions",
+        count: (n: number) => (n === 1 ? `${n} session` : `${n} sessions`),
+        atMost: (n: string) => `At most ${n} sessions per instance`,
+        refused: "Visitors get no answer.",
+        open: "Sessions in progress",
+        unit: "sessions",
+        most: "Sessions at most",
+      },
+    },
     noMatch: "No matching entrypoint",
     noMatchHint: "Try another name, or show every entrypoint.",
     clear: "Show all",
@@ -703,11 +737,9 @@ export const en: Messages = {
     starting: "Starting",
     unavailable: "No instance available",
     error503: "Visitors see an error 503.",
-    refused: "Connections are refused.",
     validUntil: (day: string) => `Certificate valid until ${day}`,
     expires: (day: string) => `It expires on ${day}.`,
-    atMost: (n: string, web: boolean) =>
-      web ? `At most ${n} requests in progress per instance` : `At most ${n} connections per instance`,
+    atMost: (n: string) => `At most ${n} requests in progress per instance`,
     replaceIt: "Replace it with a new one.",
     reasons: {
       provider:
@@ -722,7 +754,12 @@ export const en: Messages = {
     renew: "Try again",
     renewed: (name: string) => `A certificate was requested for ${name}`,
     renewFailed: (name: string) => `The certificate of ${name} could not be requested`,
-    lead: { https: "HTTPS entrypoint", http: "HTTP entrypoint", tcp: "TCP entrypoint" },
+    lead: {
+      https: "HTTPS entrypoint",
+      http: "HTTP entrypoint",
+      tcp: "TCP entrypoint",
+      udp: "UDP entrypoint",
+    },
     to: "to",
     delete: "Delete",
     deleteTitle: (name: string) => `Delete ${name}?`,
@@ -772,7 +809,6 @@ export const en: Messages = {
       in: "Download",
       lat: "Latency",
     },
-    open: "Open connections",
     units: {
       conn: "requests",
       cpu: "% of its limit",
@@ -781,7 +817,6 @@ export const en: Messages = {
       in: "Mbit/s",
       lat: "ms",
     },
-    openUnit: "connections",
     threshold: (name: string) => `Threshold: ${name}`,
     now: (value: string) => `Currently ${value}`,
     over: (value: string) => `Crossed: ${value}`,
@@ -806,7 +841,6 @@ export const en: Messages = {
     originWeight: "Share of the origin",
     replicaWeight: "Share of a replica",
     maxActive: "Requests in progress at most",
-    maxOpen: "Connections at most",
     maxActiveHint: "Per instance. Empty for no limit.",
     beyond: "Beyond",
     queue: "Wait",
@@ -816,6 +850,11 @@ export const en: Messages = {
     checkKind: "Type of check",
     checkPage: "HTTP page",
     checkPort: "Open port",
+    checkPackets: "UDP port not refused",
+    checkBoth: "Open TCP port",
+    checkPacketsHint:
+      "In UDP, a program may stay silent and be fine. The instance is set aside when nothing listens on its port.",
+    checkBothHint: "For a program that also listens in TCP on the same port, such as a DNS server.",
     path: "Page to call",
     pathHint: "It must answer without an error, for example /health.",
     frequency: "Every, in seconds",
@@ -826,7 +865,57 @@ export const en: Messages = {
     ownState: (day: string) => `Valid until ${day}, to be replaced before`,
     change: "Change",
     changeTitle: (name: string) => `Port and certificate of ${name}`,
+    access: {
+      title: "Access",
+      private: "Private (this server only)",
+      public: "Public (Internet)",
+      other: (address: string) => `Address ${address}`,
+      privateHint: "Only the programs of this server connect to it. From elsewhere, it takes an SSH tunnel.",
+      publicHint: "Anyone who knows the address can open it.",
+      leaves: (host: string) =>
+        `${host} will no longer lead here: only the programs of this server will connect to it.`,
+      warning: "This entrypoint is about to open to the Internet",
+      warningWeb:
+        "Anyone who knows the address will be able to open it. Only the login of the app, if it has one, will protect it.",
+      warningTcp:
+        "The whole Internet will be able to connect to this port, with no encryption added by VirtualFleet. Only the program, with its own passwords, will protect it.",
+      open: "Open to the Internet",
+    },
+    protection: {
+      title: "Protection",
+      password: "Ask visitors for a password",
+      passwordHint: "VirtualFleet asks for it before the app receives anything.",
+      httpsOnly: "Only over HTTPS: elsewhere, the password would travel in clear.",
+      choose: "Password of the visitors",
+      newPassword: "New password of the visitors",
+      chooseHint: "At least 8 characters. Write it down: VirtualFleet cannot show it again.",
+      keepPassword: "Empty, the current one stays. A new one closes what was already open.",
+      badPassword: "Between 8 and 72 characters. An accented letter counts for two.",
+      preview: "This is the address of a preview: change its password in the previews of the app.",
+      addresses: "Only let in some IP addresses",
+      addressesHint: "Other visitors see a page that does not exist.",
+      addressesHintPort: "The others get no answer from the program.",
+      allowed: "Addresses or networks to let in",
+      allowedHint:
+        "One for each line. A visitor may come in IPv4 or in IPv6: give both. In IPv6, prefer its network, in /64.",
+      allowedHintUdp:
+        "In UDP, an address of the Internet can be imitated: the program must keep its own protections.",
+      badAddresses: (list) =>
+        `${list.join(", ")}: this is neither an address, such as 203.0.113.7, nor a network, such as 203.0.113.0/24.`,
+      noAddress: "Give at least one address.",
+      leaves: "The password and the list of addresses will be removed.",
+      who: (password, addresses) =>
+        password && addresses
+          ? "Only the IP addresses of the list will open it, with the password."
+          : password
+            ? "Visitors will have to give the password."
+            : "Only the IP addresses of the list will connect to it.",
+      asked: "Asks for a password",
+      only: (list) =>
+        list.length > 3 ? `Only for ${list.length} IP addresses or networks` : `Only for ${list.join(", ")}`,
+    },
     changeListen: "Edit where it listens",
+    changeAll: (name: string) => `Change ${name}`,
     commands: "The same from the command line",
     apply: "Apply",
     reset: "Undo the changes",
@@ -849,6 +938,8 @@ export const en: Messages = {
     host: "Domain",
     hostHint: "Empty, every domain without its own entrypoint.",
     port: "Node port",
+    address: "Node address",
+    addressHint: "Empty, every one. Give it if another program already has this port on another address.",
     source: "Where the certificate comes from",
     sourceAuto: "Automatic",
     sourceOwn: "Yours",
@@ -864,6 +955,7 @@ export const en: Messages = {
       https: "The visitor arrives over HTTPS",
       http: "The visitor arrives over HTTP, not encrypted",
       tcp: "The client connects over TCP",
+      udp: "The client sends over UDP",
       entry: "Shares the traffic and checks health",
       running: "Already running",
       stopped: "To be started",
@@ -897,6 +989,7 @@ export const en: Messages = {
       domain_unknown: () => "The domain does not exist in the DNS yet",
       domain_taken: (d) => `The domain already leads to ${d("holder")}`,
       target_answers: (d) => `${d("target")} answers on port ${d("port")}`,
+      target_listens: (d) => `${d("target")} does not refuse port ${d("port")}, in UDP`,
       target_silent: (d) => `${d("target")} does not answer on port ${d("port")}`,
       target_unhealthy: (d) => `${d("target")} does not answer well on ${d("path")}: ${d("failure")}`,
       target_stopped: (d) => `${d("target")} is not running`,

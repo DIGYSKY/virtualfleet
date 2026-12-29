@@ -168,6 +168,9 @@ func networkXML(m instance.Managed, spec instance.NetworkSpec) (string, error) {
 			n.Bridge = &libvirtxml.NetworkBridge{Name: spec.Interface}
 		} else {
 			n.Forward.Interfaces = []libvirtxml.NetworkForwardInterface{{Dev: spec.Interface}}
+			// Else the card only lets in the IPv6 address that comes from its MAC, not a
+			// fixed or a random one: nobody finds the VM (ADR-0034).
+			n.TrustGuestRxFilters = yes
 		}
 		return n.Marshal()
 	}
@@ -249,6 +252,43 @@ func (d *Driver) AddNetwork(ctx context.Context, m instance.Managed, spec instan
 			_ = l.NetworkDestroy(n)
 			_ = l.NetworkUndefine(n)
 			return struct{}{}, instance.Errorf(instance.CodeInvalid, "libvirt cannot start this network: %s", err)
+		}
+		return struct{}{}, nil
+	})
+	return translate(err)
+}
+
+// MoveNetwork implements driver.Driver. The cards of the VMs keep the name of their
+// network, and their MAC address: nothing changes in them.
+func (d *Driver) MoveNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error {
+	if err := m.Check(); err != nil {
+		return err
+	}
+	uuid, err := parseUUID(m.ID())
+	if err != nil {
+		return err
+	}
+	text, err := networkXML(m, spec)
+	if err != nil {
+		return err
+	}
+	_, err = call(ctx, d.conn, func(l *golibvirt.Libvirt) (struct{}, error) {
+		if _, err := l.NetworkLookupByUUID(uuid); err != nil {
+			return struct{}{}, fmt.Errorf("look up network: %w", err)
+		}
+		n, err := l.NetworkDefineXML(text) // the one with the same name and UUID
+		if err != nil {
+			return struct{}{}, fmt.Errorf("define network: %w", err)
+		}
+		if active, err := l.NetworkIsActive(n); err != nil {
+			return struct{}{}, fmt.Errorf("read network: %w", err)
+		} else if active != 0 { // it only reads its new settings when it starts
+			if err := l.NetworkDestroy(n); err != nil {
+				return struct{}{}, fmt.Errorf("stop network: %w", err)
+			}
+		}
+		if err := l.NetworkCreate(n); err != nil {
+			return struct{}{}, fmt.Errorf("start network: %w", err)
 		}
 		return struct{}{}, nil
 	})

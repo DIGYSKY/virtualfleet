@@ -16,6 +16,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { Link } from "@/lib/link";
 import { ConnectCommands } from "./ConnectCard";
+import { PasswordDialog } from "./PasswordDialog";
 
 // Each one is as heavy as the rest of the interface: they come when they are needed.
 const Terminal = lazy(() => import("@/components/Terminal"));
@@ -119,6 +120,8 @@ function Forbidden({ i }: { i: InstanceDetail }) {
 
 function Session({ i, modes, first }: { i: InstanceDetail; modes: ConsoleMode[]; first: ConsoleMode }) {
   const { t } = useI18n();
+  const { can } = useRights();
+  const [giving, setGiving] = useState(false);
   const [mode, setMode] = useState(first);
   const [shell, setShell] = useState<keyof typeof t.console.shells>("");
   const [user, setUser] = useState<keyof typeof t.console.accounts>("");
@@ -281,7 +284,17 @@ function Session({ i, modes, first }: { i: InstanceDetail; modes: ConsoleMode[];
           <p role="status" className="m-0 font-medium text-warning empty:hidden">
             {unknownKey && t.console.unknownKey}
           </p>
-          {i.type === "vm" && i.password_login === false && <Line>{t.console.noPassword}</Line>}
+          {i.type === "vm" && i.password_login === false && (
+            <>
+              <Line>{t.console.noPassword}</Line>
+              {can("admin") && !i.parent && (
+                <Button className="mb-1 self-start" onClick={() => setGiving(true)}>
+                  {t.console.setPassword}
+                </Button>
+              )}
+              {giving && <PasswordDialog i={i} onClose={() => setGiving(false)} />}
+            </>
+          )}
           {i.type === "vm" && !modes.includes("screen") && <Line>{t.console.noScreen}</Line>}
           <p id={hint} className="m-0">
             {hints.join(" ")}

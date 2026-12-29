@@ -1,0 +1,13 @@
+[Unit]
+Description=Orders of VirtualFleet about the network of this node
+Documentation=https://github.com/DIGYSKY/virtualfleet
+
+[Socket]
+ListenStream=/run/virtualfleet-network.sock
+# Nobody else may ask.
+SocketUser=virtualfleet
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

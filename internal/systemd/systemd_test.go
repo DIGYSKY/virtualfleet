@@ -54,10 +54,10 @@ func TestWithoutSystemd(t *testing.T) {
 		t.Fatal(err)
 	}
 	var none *Store
-	if none.Active() || none.Take("127.0.0.1:80") != nil || none.Keep("127.0.0.1:80", nil) != nil {
+	if none.Active() || none.Take("127.0.0.1:80") != nil || none.TakePackets("127.0.0.1:80") != nil || none.Keep("tcp", "127.0.0.1:80", nil) != nil {
 		t.Fatal("nothing should happen without a store")
 	}
-	none.Forget("127.0.0.1:80")
+	none.Forget("tcp", "127.0.0.1:80")
 	none.Release()
 }
 
@@ -70,14 +70,14 @@ func TestKeep(t *testing.T) {
 		t.Fatal(err)
 	}
 	address := first.Addr().String()
-	if err := (&Store{}).Keep(address, first); err != nil {
+	if err := (&Store{}).Keep("tcp", address, first); err != nil {
 		t.Fatal(err)
 	}
 	if text, _ := read(); !strings.HasPrefix(text, "FDSTOREREMOVE=1\n") {
 		t.Fatalf("got %q", text)
 	}
 	text, files := read()
-	name := nameOf(address)
+	name := nameOf("tcp", address)
 	if text != "FDSTORE=1\nFDNAME="+name || len(files) != 1 {
 		t.Fatalf("got %q, %d files", text, len(files))
 	}
@@ -102,6 +102,50 @@ func TestKeep(t *testing.T) {
 	_ = conn.Close()
 	if next.Take(address) != nil {
 		t.Fatal("a listener is only there once")
+	}
+}
+
+// In UDP, what comes during the restart is read by the next run.
+func TestKeepPackets(t *testing.T) {
+	read := manager(t)
+	t.Setenv("FDSTORE", "8")
+	first, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := first.LocalAddr().String()
+	if err := (&Store{}).Keep("udp", address, first); err != nil {
+		t.Fatal(err)
+	}
+	read()
+	text, files := read()
+	name := nameOf("udp", address)
+	if text != "FDSTORE=1\nFDNAME="+name || len(files) != 1 {
+		t.Fatalf("got %q, %d files", text, len(files))
+	}
+	_ = first.Close()
+	visitor, err := net.Dial("udp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = visitor.Close() }()
+	if _, err := visitor.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+
+	next := &Store{inherited: map[string]*os.File{name: os.NewFile(uintptr(files[0]), name)}}
+	if next.Take(address) != nil {
+		t.Fatal("the same address in TCP is another port")
+	}
+	second := next.TakePackets(address)
+	if second == nil {
+		t.Fatal("the next run did not get the socket")
+	}
+	defer func() { _ = second.Close() }()
+	_ = second.SetReadDeadline(time.Now().Add(5 * time.Second))
+	buffer := make([]byte, 16)
+	if n, _, err := second.ReadFrom(buffer); err != nil || string(buffer[:n]) != "hello" {
+		t.Fatalf("got %q, %v", buffer[:n], err)
 	}
 }
 

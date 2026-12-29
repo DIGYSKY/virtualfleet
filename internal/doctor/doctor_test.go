@@ -36,7 +36,7 @@ func healthy() Node {
 		Libvirt:       engine("12.9.0"),
 		CheckBuild:    func(context.Context) error { return nil },
 		CheckFirewall: func(context.Context) error { return nil },
-		Listener:      func(uint16) (string, bool) { return "vfctl", true },
+		Listener:      func(string, uint16) (string, bool) { return "vfctl", true },
 		GroupsOf:      func(string) ([]string, error) { return []string{"virtualfleet", "docker", "libvirt"}, nil },
 		FreeSpace:     func(string) (int64, error) { return 20 << 30, nil },
 	}
@@ -124,10 +124,10 @@ func TestWhatIsMissing(t *testing.T) {
 			n.GroupsOf = func(string) ([]string, error) { return []string{"virtualfleet"}, nil }
 		}, "rights", Problem, "docker nor libvirt"},
 		{"port taken", func(n *Node, _ *Options) {
-			n.Listener = func(p uint16) (string, bool) { return "nginx", p == 7443 }
+			n.Listener = func(_ string, p uint16) (string, bool) { return "nginx", p == 7443 }
 		}, "interface", Problem, "nginx"},
 		{"web port taken", func(n *Node, _ *Options) {
-			n.Listener = func(p uint16) (string, bool) { return "nginx", p == 80 }
+			n.Listener = func(_ string, p uint16) (string, bool) { return "nginx", p == 80 }
 		}, "port-80", Warning, "nginx"},
 		{"bad address", func(_ *Node, o *Options) { o.Listen = "here" }, "interface", Problem, "here"},
 		{"ufw", func(n *Node, _ *Options) {

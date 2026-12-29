@@ -87,8 +87,15 @@ func TestListening(t *testing.T) {
    1: 0100007F:01BB 0100007F:C350 01 00000000:00000000 00:00000000 00000000     0        0 4243 1 0 100 0 0 10 0
    2: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 4244 1 0 100 0 0 10 0
 `
-	if got := listening(table, 443); len(got) != 1 || got[0] != "4242" {
+	if got := listening(table, "tcp", 443); len(got) != 1 || got[0] != "4242" {
 		t.Errorf("listening = %v", got)
+	}
+	packets := `   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops
+  100: 00000000:0035 00000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 4245 2 0000000000000000 0
+  101: 0100007F:0035 0100007F:C350 01 00000000:00000000 00:00000000 00000000     0        0 4246 2 0000000000000000 0
+`
+	if got := listening(packets, "udp", 53); len(got) != 1 || got[0] != "4245" {
+		t.Errorf("listening in UDP = %v", got)
 	}
 }
 

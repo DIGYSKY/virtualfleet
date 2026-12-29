@@ -38,6 +38,12 @@ type Service struct {
 	// StateDir has the files that a copy of the state needs, and BackupKey opens the
 	// backups. The same goes for them.
 	StateDir, BackupKey string
+	// ReleaseSite is where the new versions of VirtualFleet are found. Nothing looks for
+	// them when it is empty. The same goes for it.
+	ReleaseSite string
+	// OpenDoor makes a socket in a directory, by which a routine reaches the API as this
+	// actor, until it is closed. Without it, no routine can.
+	OpenDoor func(directory string, actor access.Actor) (io.Closer, error)
 
 	store      store.Store
 	agent      agent.Agent
@@ -45,6 +51,7 @@ type Service struct {
 	hub        *hub
 	reconciler *reconcile.Reconciler
 	monitor    *monitor
+	census     *census
 	sentinel   *sentinel
 	sender     *sender
 	router     *router
@@ -53,6 +60,7 @@ type Service struct {
 	certifier  *certifier
 	registrar  *registrar
 	scout      *scout
+	updater    *updater
 
 	sampleEvery   time.Duration // between two looks at the traffic
 	interfacePort uint16        // of the web interface, on its domain
@@ -61,6 +69,7 @@ type Service struct {
 	entrypointLock sync.Mutex
 	domainLock     sync.Mutex
 	resourceLock   sync.Mutex // on the networks, the volumes and the pools
+	undoneAt       time.Time  // the start of the last change of the network that the audit log knows as undone
 	// groupLock is held while something takes room in a group. groupNetworkLock comes
 	// after it, and resourceLock last.
 	groupLock        sync.Mutex
@@ -71,7 +80,9 @@ type Service struct {
 	watcher          *watcher
 	previewer        *previewer
 	setups           *setups
+	routines         *routines
 	keeper           *keeper
+	relinker         *relinker
 	forges           forges
 	consoles         consoles
 }
@@ -103,14 +114,18 @@ func New(s store.Store, h *metrics.Store, a agent.Agent, authority certs.Authori
 	svc := &Service{store: s, agent: a, version: version, hub: newHub(), images: newImageKeeper(), sampleEvery: sampleInterval, interfacePort: 443, groupWork: make(chan struct{}, 1)}
 	svc.router, svc.scaler, svc.certifier = newRouter(svc, log), newScaler(svc, log), newCertifier(svc, authority, log)
 	svc.registrar, svc.scout = newRegistrar(svc, log), newScout(svc, log)
+	svc.updater = newUpdater(svc, log)
 	svc.adopter = &adopter{service: svc, log: log, work: make(chan struct{}, 1)}
 	svc.deployer, svc.watcher, svc.previewer = newDeployer(svc, log), newWatcher(svc, log), newPreviewer(svc, log)
 	svc.setups = &setups{service: svc, log: log, work: make(chan struct{}, 1), going: map[string]bool{}}
+	svc.routines = newRoutines(svc, log)
 	svc.keeper = newKeeper(svc, log)
+	svc.relinker = &relinker{service: svc, log: log, work: make(chan struct{}, 1), done: map[string]time.Time{}}
 	svc.forges = forges{clients: map[string]*forgeClient{}, register: map[string]registration{}}
 	svc.sender = newSender(svc, log)
 	svc.sentinel = newSentinel(s, svc.hub, svc.sender.work, log)
-	svc.monitor = newMonitor(svc, h, log)
+	svc.sentinel.happened = svc.routines.happened
+	svc.monitor, svc.census = newMonitor(svc, h, log), &census{service: svc, log: log}
 	svc.reconciler = reconcile.New(s, a, svc.notifier(), log)
 	return svc
 }
@@ -133,18 +148,22 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.hub.save(ctx, s.store, s.monitor.log) })
 	wg.Go(func() { s.reconciler.Run(ctx) })
 	wg.Go(func() { s.monitor.run(ctx) })
+	wg.Go(func() { s.census.run(ctx) })
 	wg.Go(func() { s.router.run(ctx) })
 	wg.Go(func() { s.certifier.run(ctx) })
 	wg.Go(func() { s.registrar.run(ctx) })
 	wg.Go(func() { s.scout.run(ctx) })
+	wg.Go(func() { s.updater.run(ctx) })
 	wg.Go(func() { s.adopter.run(ctx) })
 	wg.Go(func() { s.images.run(ctx) })
 	wg.Go(func() { s.deployer.run(ctx) })
 	wg.Go(func() { s.watcher.run(ctx) })
 	wg.Go(func() { s.setups.run(ctx) })
+	wg.Go(func() { s.routines.run(ctx) })
 	wg.Go(func() { s.keeper.run(ctx) })
 	wg.Go(func() { s.sender.run(ctx) })
 	wg.Go(func() { s.tidyGroups(ctx) })
+	wg.Go(func() { s.relinker.run(ctx) })
 	wg.Go(func() { s.startWithNode(ctx) })
 	wg.Wait()
 	s.consoles.close() // the shells must not outlive the server
@@ -171,11 +190,12 @@ type notifier struct {
 	adopter  *adopter
 	deployer *deployer
 	keeper   *keeper
+	relinker *relinker
 	groups   chan struct{}
 }
 
 func (s *Service) notifier() notifier {
-	return notifier{s.hub, s.monitor, s.router, s.adopter, s.deployer, s.keeper, s.groupWork}
+	return notifier{s.hub, s.monitor, s.router, s.adopter, s.deployer, s.keeper, s.relinker, s.groupWork}
 }
 
 func (n notifier) OperationChanged(op store.Operation) {
@@ -183,6 +203,7 @@ func (n notifier) OperationChanged(op store.Operation) {
 		n.monitor.wake()
 		n.router.wake()
 		signal(n.groups)
+		signal(n.relinker.work)
 	}
 	if op.Done() && instance.OfAdoption(op.Action) {
 		n.adopter.wake()
@@ -205,6 +226,9 @@ func (n notifier) OperationChanged(op store.Operation) {
 func (n notifier) EngineEvent(e instance.Event) {
 	n.monitor.wake()
 	n.router.wake()
+	if e.Kind == instance.Container {
+		signal(n.relinker.work)
+	}
 	n.hub.publish(Event{Time: e.Time, Kind: InstanceEvent, Action: e.Action, Instance: e.Name, Type: e.Kind})
 }
 

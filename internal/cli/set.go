@@ -19,7 +19,8 @@ import (
 const partHelp = "A list such as port= is replaced as a whole. port+=8080:80 adds to it, and port-=8080:80 takes away.\n" +
 	"disk= grows the main disk, disk+=NAME:50G:POOL adds or grows another one, and disk-=NAME detaches it.\n" +
 	"A key without a value goes back to the default, and env.NAME-= takes a variable away. env-file= gives several, and leaves the others.\n" +
-	"env-secret.NAME=SECRET takes the value of a secret of its group, and env-secret.NAME-= takes the variable away."
+	"env-secret.NAME=SECRET takes the value of a secret of its group, and env-secret.NAME-= takes the variable away.\n" +
+	"file-secret.PATH=SECRET gives it in a file, in /run/secrets without a directory, and file-secret.PATH-= takes the file away."
 
 // setter is the command that changes instances, among other things.
 type setter struct {
@@ -43,7 +44,7 @@ func isNotFound(err error) bool {
 
 // readChange turns what was typed into what changes, from the current settings.
 func readChange(kind apiv1.InstanceType, current fields, args []string) (fields, error) {
-	out, env, secrets := fields{}, map[string]any{}, map[string]any{}
+	out, env, secrets, paths := fields{}, map[string]any{}, map[string]any{}, map[string]any{}
 	var files []string
 	seen := map[string]bool{}
 	for _, arg := range args {
@@ -68,6 +69,18 @@ func readChange(kind apiv1.InstanceType, current fields, args []string) (fields,
 				secrets[removed] = nil
 			} else if secrets[name] = value; value == "" {
 				return nil, fmt.Errorf("%s: give the name of a secret of its group", key)
+			}
+			continue
+		}
+		if name, ok := strings.CutPrefix(key, fileSecretPrefix); ok && kind == apiv1.TypeContainer {
+			removed, remove := strings.CutSuffix(name, "-")
+			switch {
+			case remove && value == "":
+				paths[secretFile(removed)] = nil
+			case name == "" || value == "":
+				return nil, fmt.Errorf("%s: give the name of a secret of its group", key)
+			default:
+				paths[secretFile(name)] = value
 			}
 			continue
 		}
@@ -116,6 +129,9 @@ func readChange(kind apiv1.InstanceType, current fields, args []string) (fields,
 	}
 	if len(secrets) > 0 {
 		out["env_secrets"] = secrets
+	}
+	if len(paths) > 0 {
+		out["file_secrets"] = paths
 	}
 	return out, nil
 }

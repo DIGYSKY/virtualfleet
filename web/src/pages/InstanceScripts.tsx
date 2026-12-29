@@ -4,12 +4,12 @@ import { api, ask, type InstanceDetail, type ScriptRun } from "@/api/client";
 import { instancesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
 import { runLooks } from "@/app/library";
-import { type LogsStatus, useScriptLog } from "@/app/logs";
+import { useScriptLog } from "@/app/logs";
 import { useRights } from "@/app/rights";
+import { ScriptOutput } from "@/app/ScriptOutput";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
-import { LogView } from "@/components/LogView";
 import { Notice } from "@/components/Notice";
 import { StateBadge } from "@/components/State";
 import { useToast } from "@/components/Toast";
@@ -60,28 +60,13 @@ export function InstanceScripts({ i }: { i: InstanceDetail }) {
 
 function ScriptLog({ vm, run }: { vm: string; run: ScriptRun }) {
   const { t } = useI18n();
-  const errorText = useErrorText();
-  const { lines, status, error, retry } = useScriptLog(vm, run.number);
-  if (status === "refused") {
-    return (
-      <Notice tone="danger" title={t.library.logRefused} actions={<Button onClick={retry}>{t.retry}</Button>}>
-        {error && errorText(error)}
-      </Notice>
-    );
-  }
-  const notes: Record<Exclude<LogsStatus, "refused">, string> = {
-    connecting: t.logs.connecting,
-    lost: t.library.logLost,
-    open: t.logs.live,
-    ended: t.library.status[run.status],
-  };
   return (
-    <div className="flex flex-col gap-3">
-      <span role="status" className="text-muted">
-        {notes[status]}
-      </span>
-      <LogView label={t.library.logOf(run.script)} lines={lines} times empty={t.library.logEmpty} />
-    </div>
+    <ScriptOutput
+      log={useScriptLog(vm, run.number)}
+      label={t.library.logOf(run.script)}
+      ended={t.library.status[run.status]}
+      empty={t.library.logEmpty}
+    />
   );
 }
 

@@ -5,7 +5,8 @@ import (
 	"syscall"
 )
 
-func peerID(conn *net.UnixConn) (uint32, bool) {
+// PeerID returns the system account behind a connection, when the system tells it.
+func PeerID(conn *net.UnixConn) (uint32, bool) {
 	raw, err := conn.SyscallConn()
 	if err != nil {
 		return 0, false

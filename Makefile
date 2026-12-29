@@ -10,7 +10,7 @@ LINT_VERSION := v2.16.0
 LINT         := bin/golangci-lint-$(LINT_VERSION)
 VULN_VERSION := v1.11.0
 
-.PHONY: build build-all test test-integration lint audit fmt generate generate-check check web-deps web-build web-check web-browsers deb notices sbom clean
+.PHONY: sdk-check build build-all test test-integration lint audit fmt generate generate-check check web-deps web-build web-check web-browsers deb notices sbom clean
 
 build: ## Build for this machine
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/vfctl ./cmd/vfctl
@@ -49,11 +49,14 @@ generate: web-deps ## Rebuild the code generated from api/openapi.yaml
 
 generate-check: ## Fail when the generated code is not up to date
 	go generate ./...
-	git diff --exit-code -- internal/api/v1
+	git diff --exit-code -- internal/api/v1 sdk
 
 lint: $(LINT) ## Formatting, static analysis and go.mod
 	$(LINT) run
 	go mod tidy -diff
+
+sdk-check: ## Try the SDKs against a real server (needs Node, Python, Rust, Java with Maven, and PHP)
+	go test -tags sdk -count=1 -timeout 10m ./test/sdk
 
 audit: ## Look for known vulnerabilities in the dependencies
 	GOBIN=$(CURDIR)/bin go install golang.org/x/vuln/cmd/govulncheck@$(VULN_VERSION)
@@ -80,8 +83,7 @@ web-browsers: web-deps ## Test the web interface in Firefox and in the engine of
 	cd web && BROWSER=webkit pnpm test
 
 $(LINT):
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(LINT_VERSION)/install.sh | sh -s -- -b bin $(LINT_VERSION)
-	mv bin/golangci-lint $(LINT)
+	packaging/get-lint $(LINT_VERSION) $(LINT)
 
 clean: ## Remove what was built
 	rm -rf bin dist coverage.out

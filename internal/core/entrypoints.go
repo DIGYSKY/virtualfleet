@@ -56,6 +56,7 @@ type Entrypoint struct {
 	// RedirectProblem says why nothing is redirected to it.
 	RedirectProblem string
 	Certificate     *Certificate
+	Preview         bool       // VirtualFleet made it, for a preview
 	Subdomain       *Subdomain // that VirtualFleet looks after for it
 	Reach           *Reach     // nil when the Internet does not matter, or is not known yet
 	Traffic         Traffic
@@ -134,9 +135,11 @@ type EntrypointRequest struct {
 	DNS             *bool         // make the domain lead to the node, by default when VirtualFleet manages it
 	Scale           *ScaleRequest // only for a creation
 	From            *[]string     // the only groups that may use it, everybody when empty
+	Allow           *[]string     // the same, for addresses and networks
+	Password        *string       // the one that visitors must give, none when empty
 
-	shared   *string // the domain whose certificate it uses, with others
-	password *string // the hash of the one that visitors must give
+	shared *string // the domain whose certificate it uses, with others
+	hash   *string // of the password of the previews
 }
 
 // draft is a request with everything it needs to be carried out.
@@ -182,24 +185,42 @@ func (s *Service) apply(e store.Entrypoint, req EntrypointRequest, v view) (draf
 	set(&spec.Rules.Check, req.Check)
 	set(&spec.AutoCertificate, req.AutoCertificate)
 	set(&spec.Shared, req.shared)
-	set(&spec.Password, req.password)
+	set(&spec.Password, req.hash)
+	if req.Password != nil {
+		if spec.Password, err = visitorsPassword(*req.Password); err != nil {
+			return out, err
+		}
+	}
+	if req.Allow != nil {
+		if spec.Allow, err = allowed(*req.Allow); err != nil {
+			return out, err
+		}
+	}
 	if req.From != nil {
 		spec.From = slices.Compact(slices.Sorted(slices.Values(*req.From)))
+	}
+	if (e.Spec.Protocol == traffic.UDP) != (spec.Protocol == traffic.UDP) && req.Check == nil {
+		spec.Rules.Check.Kind = "" // the usual one of the new protocol
 	}
 	secured := e.Spec.Protocol != traffic.HTTPS && spec.Protocol == traffic.HTTPS
 	if req.Keys != nil {
 		spec.AutoCertificate = false
 	} else if req.Protocol != nil && spec.Protocol == traffic.HTTPS && req.AutoCertificate == nil {
 		spec.AutoCertificate = true
+	} else if req.Protocol != nil && spec.Protocol != traffic.HTTPS && req.AutoCertificate == nil {
+		spec.AutoCertificate = false // it has nothing to certify any more
 	}
 	if err := normalizeEntrypoint(spec, out.target, req.TargetPort, s.router.webPort); err != nil {
 		return out, err
+	}
+	if spec.Protocol == traffic.UDP && out.target.Parent != "" {
+		return out, invalid("%q runs inside %q, which the node only reaches in TCP: publish its port in %q, then give this VM as the target", out.target.Name, out.target.Within, out.target.Within)
 	}
 	if parent, _ := strings.CutPrefix(spec.Host, firstLabel(spec.Host)+"."); !spec.AutoCertificate || parent != spec.Shared {
 		spec.Shared = ""
 	}
 	if spec.Password != "" && spec.Protocol != traffic.HTTPS {
-		return out, invalid("%q asks for a password: only HTTPS keeps it secret", out.Name)
+		return out, invalid("%q asks for a password, that only HTTPS keeps secret: use HTTPS, or remove the password too", out.Name)
 	}
 	switch {
 	case req.Redirect != nil && *req.Redirect && spec.Protocol != traffic.HTTPS:
@@ -253,12 +274,12 @@ func (v view) crosses(i Instance) bool {
 func normalizeEntrypoint(s *store.EntrypointSpec, target Instance, port *uint16, webPort uint16) error {
 	switch s.Protocol {
 	case traffic.HTTPS, traffic.HTTP:
-	case traffic.TCP:
+	case traffic.TCP, traffic.UDP:
 		if s.Host != "" {
-			return invalid("a TCP entrypoint cannot be sorted by domain")
+			return invalid("a %s entrypoint cannot be sorted by domain", strings.ToUpper(string(s.Protocol)))
 		}
 	default:
-		return invalid("unknown protocol %q: use http, https or tcp", s.Protocol)
+		return invalid("unknown protocol %q: use http, https, tcp or udp", s.Protocol)
 	}
 	if s.Protocol != traffic.HTTPS && s.AutoCertificate {
 		return invalid("a certificate only applies to HTTPS")
@@ -286,7 +307,7 @@ func normalizeEntrypoint(s *store.EntrypointSpec, target Instance, port *uint16,
 		return err
 	}
 	if s.TargetPort == 0 || port != nil && *port == 0 {
-		found, err := portOf(target)
+		found, err := portOf(target, s.Protocol.Network())
 		if err != nil {
 			return err
 		}
@@ -314,10 +335,10 @@ func normalizeHost(s *store.EntrypointSpec) error {
 }
 
 // portOf guesses the port of an instance, when it has only one.
-func portOf(target Instance) (uint16, error) {
+func portOf(target Instance, network string) (uint16, error) {
 	found := map[uint16]bool{}
 	for _, p := range target.Ports {
-		if p.Protocol == "tcp" {
+		if p.Protocol == network {
 			found[p.Container] = true
 		}
 	}
@@ -330,12 +351,17 @@ func portOf(target Instance) (uint16, error) {
 }
 
 func normalizeTrafficRules(r *traffic.Rules, protocol traffic.Protocol) error {
-	fill(&r.Algorithm, traffic.LeastConn)
+	usual, check := traffic.LeastConn, traffic.CheckTCP
+	if protocol == traffic.UDP {
+		// Who comes back from another port, after a cut, must find the same instance.
+		usual, check = traffic.Sticky, traffic.CheckUDP
+	}
+	fill(&r.Algorithm, usual)
 	fill(&r.OriginWeight, defaultOriginWeight)
 	fill(&r.ReplicaWeight, defaultReplicaWeight)
 	fill(&r.Over, traffic.Queue)
 	fill(&r.Queue, defaultQueue)
-	fill(&r.Check.Kind, traffic.CheckTCP)
+	fill(&r.Check.Kind, check)
 	fill(&r.Check.Every, defaultEvery)
 	switch {
 	case !slices.Contains([]traffic.Algorithm{traffic.LeastConn, traffic.RoundRobin, traffic.Weighted, traffic.Sticky}, r.Algorithm):
@@ -352,18 +378,23 @@ func normalizeTrafficRules(r *traffic.Rules, protocol traffic.Protocol) error {
 		return invalid("a health check must run between every second and every hour")
 	}
 	switch r.Check.Kind {
-	case traffic.CheckTCP:
+	case traffic.CheckTCP: // also in UDP: a DNS server listens to both, for instance
+		r.Check.Path = ""
+	case traffic.CheckUDP:
+		if protocol != traffic.UDP {
+			return invalid("only a UDP entrypoint can check a port in UDP")
+		}
 		r.Check.Path = ""
 	case traffic.CheckHTTP:
 		if !protocol.Web() {
-			return invalid("a TCP entrypoint can only check that a port is open")
+			return invalid("a %s entrypoint can only check a port, not a page", strings.ToUpper(string(protocol)))
 		}
 		fill(&r.Check.Path, "/")
 		if !path.IsAbs(r.Check.Path) || strings.ContainsAny(r.Check.Path, " \t\r\n#") {
 			return invalid("invalid page %q for the health check: use a path such as /health", r.Check.Path)
 		}
 	default:
-		return invalid("unknown health check %q: use http or tcp", r.Check.Kind)
+		return invalid("unknown health check %q: use http, tcp or udp", r.Check.Kind)
 	}
 	return nil
 }
@@ -378,7 +409,7 @@ func fill[T comparable](field *T, value T) {
 // conflict finds the entrypoint that keeps another from listening.
 func conflict(e store.Entrypoint, others []store.Entrypoint) error {
 	for _, o := range others {
-		if o.ID == e.ID || o.Spec.Port != e.Spec.Port ||
+		if o.ID == e.ID || o.Spec.Protocol.Network() != e.Spec.Protocol.Network() || o.Spec.Port != e.Spec.Port ||
 			o.Spec.Address != e.Spec.Address && o.Spec.Address != "" && e.Spec.Address != "" {
 			continue
 		}
@@ -409,11 +440,11 @@ func (s *Service) checkPort(ctx context.Context, spec store.EntrypointSpec, v vi
 	if err := v.checkOtherVMs("", spec); err != nil {
 		return err
 	}
-	use := s.agent.PortUse(ctx, spec.Address, spec.Port, true)
+	use := s.agent.PortUse(ctx, spec.Protocol.Network(), spec.Address, spec.Port, true)
 	if use.Free {
 		return nil
 	}
-	holder := v.publisher(spec.Port)
+	holder := v.publisher(spec.Protocol.Network(), spec.Port)
 	if holder == "" {
 		holder = use.Holder
 	}
@@ -458,9 +489,9 @@ func (s *Service) checkRedirect(ctx context.Context, e store.Entrypoint, all []s
 }
 
 // publisher names the container that publishes a port of the node.
-func (v view) publisher(port uint16) string {
+func (v view) publisher(network string, port uint16) string {
 	for _, i := range v.instances {
-		if i.Parent == "" && slices.ContainsFunc(i.Ports, func(p instance.Port) bool { return p.Host == port && p.Protocol == "tcp" }) {
+		if i.Parent == "" && slices.ContainsFunc(i.Ports, func(p instance.Port) bool { return p.Host == port && p.Protocol == network }) {
 			return i.Name
 		}
 	}
@@ -554,9 +585,7 @@ func (s *Service) PlanEntrypoint(ctx context.Context, req EntrypointRequest) (Pl
 		return Plan{}, err
 	}
 	plan := Plan{Actions: []string{fmt.Sprintf("listen on %s and lead to %s:%d", listening(d.Spec), d.target.Name, d.Spec.TargetPort)}}
-	if len(d.Spec.From) > 0 {
-		plan.Actions = append(plan.Actions, "only let in the instances of "+strings.Join(d.Spec.From, ", "))
-	}
+	plan.Actions = append(plan.Actions, protecting(d.Spec)...)
 	if d.Spec.Redirect {
 		plan.Actions = append(plan.Actions, fmt.Sprintf("redirect port %d, in HTTP, to it", s.router.webPort))
 	}
@@ -637,6 +666,13 @@ func (s *Service) draftChange(ctx context.Context, req EntrypointRequest) (draft
 	if err != nil {
 		return draft{}, before, err
 	}
+	if req.Password != nil {
+		if ours, err := s.openedPreviews(ctx, []store.Entrypoint{before}); err != nil {
+			return draft{}, before, err
+		} else if ours[before.ID] {
+			return draft{}, before, invalid("%q is a preview: its password is the one of all the previews of the project, change it there", req.Name)
+		}
+	}
 	v, err := s.look(ctx)
 	if err != nil {
 		return draft{}, before, err
@@ -673,7 +709,8 @@ func (s *Service) PlanChangeEntrypoint(ctx context.Context, req EntrypointReques
 	if err != nil {
 		return Plan{}, err
 	}
-	return Plan{Actions: []string{fmt.Sprintf("listen on %s and lead to %s:%d with the new rules", listening(d.Spec), d.target.Name, d.Spec.TargetPort)}}, nil
+	actions := []string{fmt.Sprintf("listen on %s and lead to %s:%d with the new rules", listening(d.Spec), d.target.Name, d.Spec.TargetPort)}
+	return Plan{Actions: append(actions, protecting(d.Spec)...)}, nil
 }
 
 // ChangeEntrypoint changes some of an entrypoint. The requests in progress go on.
@@ -840,10 +877,14 @@ func (s *Service) describeEntrypoints(ctx context.Context, v view, list []store.
 	if err != nil {
 		return nil, err
 	}
+	previews, err := s.openedPreviews(ctx, list)
+	if err != nil {
+		return nil, err
+	}
 	now := s.router.measure(ctx)
 	out := make([]Entrypoint, 0, len(list))
 	for _, e := range list {
-		item := Entrypoint{Entrypoint: e, State: Serving}
+		item := Entrypoint{Entrypoint: e, State: Serving, Preview: previews[e.ID]}
 		m := now[e.ID]
 		item.Traffic, item.Problem = m.Traffic, m.problem
 		if e.Spec.Redirect {
@@ -975,7 +1016,9 @@ func (s *Service) CheckEntrypoint(ctx context.Context, req EntrypointRequest) ([
 			reason = "port_denied"
 		}
 		add("port", "failed", reason, problem.Details)
-	case d.Spec.Protocol.Web() && slices.ContainsFunc(all, func(e store.Entrypoint) bool { return e.Spec.Port == d.Spec.Port && e.ID != d.ID }):
+	case d.Spec.Protocol.Web() && slices.ContainsFunc(all, func(e store.Entrypoint) bool {
+		return e.Spec.Port == d.Spec.Port && e.Spec.Protocol.Web() && e.ID != d.ID
+	}):
 		add("port", "ok", "port_shared", port)
 	default:
 		add("port", "ok", "port_free", port)
@@ -1018,7 +1061,14 @@ func (s *Service) CheckEntrypoint(ctx context.Context, req EntrypointRequest) ([
 		if err != nil {
 			return nil, err
 		}
-		failure := s.agent.Probe(ctx, traffic.Check{Kind: traffic.CheckTCP}, in, at, "")
+		first, answers := traffic.CheckTCP, "target_answers"
+		if d.Spec.Protocol == traffic.UDP {
+			first, answers = traffic.CheckUDP, "target_listens"
+		}
+		failure := s.agent.Probe(ctx, traffic.Check{Kind: first}, in, at, "")
+		if failure == "" && first != traffic.CheckTCP && d.Spec.Rules.Check.Kind == traffic.CheckTCP {
+			failure = s.agent.Probe(ctx, d.Spec.Rules.Check, in, at, "")
+		}
 		if failure == "" && d.Spec.Rules.Check.Kind == traffic.CheckHTTP {
 			if failure = s.agent.Probe(ctx, d.Spec.Rules.Check, in, at, d.Spec.Host); failure != "" {
 				details["failure"] = failure
@@ -1029,7 +1079,7 @@ func (s *Service) CheckEntrypoint(ctx context.Context, req EntrypointRequest) ([
 			add("target", "failed", "target_silent", details)
 		}
 		if failure == "" {
-			add("target", "ok", "target_answers", details)
+			add("target", "ok", answers, details)
 		}
 	}
 	if d.target.Kind == instance.VM {

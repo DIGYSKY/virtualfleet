@@ -80,12 +80,17 @@ func identified(keeper *accounts.Keeper, sessions *session.Sessions, origin func
 				next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, deniedKey{}, err)))
 				return
 			}
+			// The first id is the one whose requests are counted: the account, not this address.
 			if access.OriginOf(ctx).Outside {
 				who.ids = append(who.ids, outsideID)
 			}
-			bound, done, ok := sessions.Bind(ctx, cuts, who.session, who.ids...)
-			if !ok {
+			bound, done, err := sessions.Bind(ctx, cuts, who.session, who.ids...)
+			if errors.Is(err, session.ErrChanged) {
 				continue // the rights of someone have just changed: look again
+			}
+			if err != nil {
+				next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, deniedKey{}, errBusy)))
+				return
 			}
 			defer done()
 			if !who.token.ExpiresAt.IsZero() {
@@ -142,6 +147,7 @@ type identity struct {
 
 var (
 	errAnonymous = instance.Errorf(instance.CodeUnauthorized, "a valid token or an open session is required")
+	errBusy      = instance.Errorf(instance.CodeUnavailable, "this account has too many requests in progress: close some tabs or programs")
 	errClosed    = instance.Errorf(instance.CodeUnauthorized, "this session was closed: log in again")
 	errLocalOnly = instance.Errorf(instance.CodeLocalOnly, "this address is open to the Internet: do this from the local network, by the address of the server")
 )
@@ -165,7 +171,7 @@ func identify(ctx context.Context, keeper *accounts.Keeper, sessions *session.Se
 		}
 		ids := []string{token.ID}
 		if token.OwnerID != "" {
-			ids = append(ids, token.OwnerID)
+			ids = []string{token.OwnerID, token.ID}
 		}
 		return identity{actor: actor, token: token, ids: ids}, nil
 	}

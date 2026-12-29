@@ -606,7 +606,7 @@ func share(c *store.AppConfig, req AppRequest) error {
 func editVariables(what string, before map[string]string, change map[string]*string) (map[string]string, error) {
 	out := maps.Clone(before)
 	for name, value := range change {
-		if !variablePattern.MatchString(name) {
+		if !variablePattern.MatchString(name) && (what != previewVariable || checkSecretFile(name) != nil) {
 			return nil, invalid("invalid name %q for a %s", name, what)
 		}
 		if value == nil {

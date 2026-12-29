@@ -336,7 +336,7 @@ func TestWrongEntrypoints(t *testing.T) {
 		}, instance.CodeInvalid, "only containers have replicas"},
 		"external":     {func(r *EntrypointRequest) { r.Target = new("theirs") }, instance.CodeReadOnly, "not created"},
 		"no port":      {func(r *EntrypointRequest) { r.TargetPort = nil }, instance.CodeInvalid, "target=web:80"},
-		"protocol":     {func(r *EntrypointRequest) { r.Protocol = new(traffic.Protocol("udp")) }, instance.CodeInvalid, "udp"},
+		"protocol":     {func(r *EntrypointRequest) { r.Protocol = new(traffic.Protocol("sctp")) }, instance.CodeInvalid, "sctp"},
 		"address":      {func(r *EntrypointRequest) { r.Address = new("here") }, instance.CodeInvalid, "here"},
 		"domain":       {func(r *EntrypointRequest) { r.Host = new("a_b.org") }, instance.CodeInvalid, "a_b.org"},
 		"domain is IP": {func(r *EntrypointRequest) { r.Host = new("10.0.0.1") }, instance.CodeInvalid, "10.0.0.1"},
@@ -529,6 +529,33 @@ func TestAutomaticCertificate(t *testing.T) {
 	if c.Reason != certs.Domain || c.Failure == "" || time.Until(c.NextTry) < 14*time.Minute || !c.NotAfter.IsZero() {
 		t.Errorf("certificate = %+v", c)
 	}
+}
+
+func TestFromEverybodyToThisNodeOnly(t *testing.T) {
+	n := newNode(t)
+	site := n.site(hello)
+	n.create("web")
+	n.open(entry("front", "web", freePort(t), site))
+	change := func(req EntrypointRequest) Entrypoint {
+		t.Helper()
+		req.Name = "front"
+		if _, err := n.ChangeEntrypoint(t.Context(), req); err != nil {
+			t.Fatal(err)
+		}
+		return n.entrypoint("front")
+	}
+	public := change(EntrypointRequest{
+		Protocol: new(traffic.HTTPS), Address: new(""), Port: new(freePort(t)), Host: new("shop.example.org"), AutoCertificate: new(true), Redirect: new(false),
+	})
+	if public.Spec.Address != "" || !public.Spec.AutoCertificate || public.Certificate == nil {
+		t.Errorf("for everybody: %+v", public.Spec)
+	}
+	port := freePort(t)
+	private := change(EntrypointRequest{Protocol: new(traffic.HTTP), Address: new("127.0.0.1"), Port: &port, Host: new("")})
+	if private.Spec.Address != "127.0.0.1" || private.Spec.AutoCertificate || private.Certificate != nil {
+		t.Errorf("for this node: %+v", private.Spec)
+	}
+	n.eventually("it answers without a domain", func() bool { code, _ := fetch(port, "localhost"); return code == http.StatusOK })
 }
 
 // A certificate of the user goes on serving until the automatic one is there, even if

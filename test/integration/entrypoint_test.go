@@ -223,3 +223,79 @@ func TestEntrypointFollowsItsReplicas(t *testing.T) {
 		t.Error("the port is still open")
 	}
 }
+
+// In UDP, a visitor stays on one instance, and the others get theirs.
+func TestUDPEntrypointFollowsItsReplicas(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	dir := t.TempDir()
+	_, _ = serve(t, dir)
+	vfctl := func(args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		if code := cli.Execute(ctx, append([]string{"--socket", filepath.Join(dir, "a.sock")}, args...), strings.NewReader(""), &out, &out); code != cli.ExitOK {
+			t.Fatalf("vfctl %s exited with %d: %s", strings.Join(args, " "), code, out.String())
+		}
+		return out.String()
+	}
+	name := unique("udp")
+	t.Cleanup(func() {
+		list, _ := exec.Command("docker", "ps", "-aq", "--filter", "name="+name).Output()
+		for _, id := range strings.Fields(string(list)) {
+			_ = exec.Command("docker", "rm", "-f", id).Run()
+		}
+	})
+	// Each instance answers every datagram with its own name.
+	vfctl("add", "ctr", name, "image="+testImage, "--",
+		"sh", "-c", "trap exit TERM; udpsvd -E 0 5353 hostname & wait")
+	address := freeAddress(t)
+	vfctl("add", "entrypoint", name, "proto=udp", "listen="+address, "target="+name+":5353", "algo=round-robin", "every=1s")
+
+	ask := func(conn net.Conn) string {
+		data := make([]byte, 512)
+		for range 20 { // a datagram may be lost, above all when an instance starts
+			_, _ = conn.Write([]byte("who?"))
+			_ = conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+			if size, err := conn.Read(data); err == nil {
+				return strings.TrimSpace(string(data[:size]))
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		t.Fatalf("no answer\n%s", vfctl("status", "entrypoint", name))
+		return ""
+	}
+	visitor := func() net.Conn {
+		conn, err := net.Dial("udp", address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return conn
+	}
+	faithful := visitor()
+	defer func() { _ = faithful.Close() }()
+	first := ask(faithful)
+	vfctl("scale", name, "replicas=2")
+	found := map[string]bool{}
+	for start := time.Now(); len(found) < 3; {
+		if time.Since(start) > 30*time.Second {
+			t.Fatalf("%d instances answer, not 3\n%s", len(found), vfctl("status", "entrypoint", name))
+		}
+		conn := visitor()
+		found[ask(conn)] = true
+		_ = conn.Close()
+		if again := ask(faithful); again != first {
+			t.Fatalf("a visitor went from %s to %s", first, again)
+		}
+	}
+	vfctl("scale", name, "replicas=0")
+	if last := ask(visitor()); last == "" {
+		t.Error("no answer without replicas")
+	}
+	vfctl("delete", name, "--yes")
+	if conn, err := net.ListenPacket("udp", address); err != nil {
+		t.Errorf("the port is still taken: %v", err)
+	} else {
+		_ = conn.Close()
+	}
+}

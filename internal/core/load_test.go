@@ -13,6 +13,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
 )
 
 const gib = 1 << 30
@@ -28,6 +29,8 @@ type fakeMachine struct {
 
 	fragile6 string
 	boot     string
+
+	nodebridgetest.Fake
 }
 
 func (m *fakeMachine) PublicAddress(_ context.Context, v6 bool) (netip.Addr, error) {
@@ -88,7 +91,7 @@ func (m *fakeMachine) Holding(path string) (host.Filesystem, error) {
 	return host.Filesystem{Mount: "/", Used: 10 * gib, Capacity: 100 * gib}, nil
 }
 
-func (m *fakeMachine) Listener(uint16) (string, bool) { return "", false }
+func (m *fakeMachine) Listener(string, uint16) (string, bool) { return "", false }
 
 func (m *fakeMachine) Links() (instance.Links, error) {
 	return instance.Links{

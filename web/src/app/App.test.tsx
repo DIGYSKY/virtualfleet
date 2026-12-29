@@ -897,6 +897,7 @@ test("creates a VM, and keeps what was typed when the window closes", async () =
   await dialog.getByRole("slider", { name: "Mémoire" }).fill("4");
   await dialog.getByLabelText("Clés SSH publiques").fill("ssh-ed25519 AAAA camille");
   await expect.element(dialog.getByText(/Sans clé ni mot de passe, personne/)).not.toBeInTheDocument();
+  await expect.element(dialog.getByText(/la console de cette VM ne laissera entrer personne/)).toBeVisible();
   await dialog.getByLabelText("Clés SSH publiques").fill("");
   const password = dialog.getByRole("textbox", { name: /^Mot de passe administrateur/ });
   await button("Afficher le mot de passe").click();
@@ -906,6 +907,7 @@ test("creates a VM, and keeps what was typed when the window closes", async () =
   await button("Afficher le mot de passe").click();
   expect(document.querySelector("input[type=password]")).toHaveValue("cheval correct");
   await dialog.getByLabelText("Clés SSH publiques").fill("ssh-ed25519 AAAA camille");
+  await expect.element(dialog.getByText(/ne laissera entrer personne/)).not.toBeInTheDocument();
   await accessible();
   await dialog.getByRole("button", { name: "Créer la VM" }).click();
   await expect.element(heading("essai")).toBeVisible();

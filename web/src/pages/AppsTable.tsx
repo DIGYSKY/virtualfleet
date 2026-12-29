@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { App } from "@/api/client";
 import { entrypointsQuery } from "@/api/queries";
 import { ReleaseBadge, useDeployments } from "@/app/deployments";
+import { webAddress } from "@/app/entrypoints";
 import { appHref, isOver } from "@/app/projects";
 import { useRights } from "@/app/rights";
 import { Button } from "@/components/Button";
@@ -16,12 +17,9 @@ export function useAddresses() {
   const { data } = useQuery(entrypointsQuery);
   return (a: App) =>
     (data?.items ?? [])
-      .filter((e) => a.instance && e.target === a.instance && e.host && e.protocol !== "tcp")
-      .map((e) => {
-        const usual = e.port === (e.protocol === "https" ? 443 : 80);
-        const shown = `${e.host}${usual ? "" : `:${e.port}`}`;
-        return { shown, href: `${e.protocol}://${shown}` };
-      });
+      .filter((e) => a.instance && e.target === a.instance)
+      .map(webAddress)
+      .filter((address) => !!address);
 }
 
 const external = "break-all text-accent underline-offset-3 hover:underline";

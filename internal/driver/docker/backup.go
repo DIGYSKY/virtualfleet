@@ -41,7 +41,7 @@ type saved struct{ name, path string }
 // volumesIn lists the volumes of a container, each once.
 func volumesIn(c container.InspectResponse) []saved {
 	var out []saved
-	for _, m := range c.Mounts {
+	for _, m := range withoutSecrets(c) {
 		if m.Type == mount.TypeVolume && m.Name != "" && !slices.ContainsFunc(out, func(s saved) bool { return s.name == m.Name }) {
 			out = append(out, saved{m.Name, path.Clean(m.Destination)})
 		}
@@ -425,9 +425,13 @@ func (d *Driver) Load(ctx context.Context, m instance.Managed, l driver.Loading)
 	if err := d.ensureVolumes(ctx, m, l.After.Mounts); err != nil {
 		return fail(err)
 	}
+	if err := d.giveSecrets(ctx, m, b, l.After); err != nil {
+		return fail(err)
+	}
 	if _, err := d.create(ctx, m.Name(), b); err != nil {
 		return fail(err)
 	}
+	_ = d.sweepSecrets(ctx, m) // those of the container that was there
 	return d.resumeLoad(ctx, m, l)
 }
 

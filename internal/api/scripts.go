@@ -12,10 +12,12 @@ import (
 func toScript(s core.Script) apiv1.Script {
 	return apiv1.Script{
 		Name: s.Name, Description: s.Description, Text: s.Body, ChangedAt: s.ChangedAt,
-		Inputs: mapSlice(s.Inputs, func(i recipe.Input) apiv1.ScriptInput {
-			return apiv1.ScriptInput{Name: i.Name, Description: i.About, Default: i.Default, Required: !i.Optional, Secret: i.Secret}
-		}),
+		Inputs: mapSlice(s.Inputs, toScriptInput),
 	}
+}
+
+func toScriptInput(i recipe.Input) apiv1.ScriptInput {
+	return apiv1.ScriptInput{Name: i.Name, Description: i.About, Default: i.Default, Required: !i.Optional, Secret: i.Secret}
 }
 
 func toScriptRun(r store.Run) apiv1.ScriptRun {

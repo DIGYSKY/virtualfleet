@@ -2,13 +2,37 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import type { ReactNode, RefObject } from "react";
 import type { Entrypoint, Measure, Scaling } from "@/api/client";
-import { entrypointsQuery, groupsQuery, instancesQuery, scalingQuery } from "@/api/queries";
-import { CheckboxField, FileField, SelectField, SliderField, TextField } from "@/components/Field";
+import { entrypointsQuery, groupsQuery, instancesQuery, scalingQuery, settingsQuery } from "@/api/queries";
+import {
+  CheckboxField,
+  FileField,
+  PasswordField,
+  SelectField,
+  SliderField,
+  TextAreaField,
+  TextField,
+} from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { formatNumber } from "@/lib/format";
-import { type Balancing, type Capacity, type Listen, measures, usualPorts, type Wrong } from "./entrypoints";
+import {
+  asksPassword,
+  type Balancing,
+  type Capacity,
+  crowded,
+  flowOf,
+  isPrivate,
+  isProtected,
+  isWeb,
+  type Listen,
+  listenOf,
+  measures,
+  moveTo,
+  opens,
+  usualPorts,
+  type Wrong,
+} from "./entrypoints";
 import { HostField, useManaged } from "./HostField";
 import { byName, isReachable } from "./instances";
 
@@ -45,14 +69,20 @@ export function useScaling(name: string, enabled = true) {
   return { vm: type === "vm", scaling };
 }
 
+/** An instance to choose from, under the name that it has in its app. */
+export type Choice = { name: string; label: string; port?: number };
+
+/** `among`: the only instances to offer, instead of all of them. */
 export function TargetFields({
   value,
   edit,
   wrong,
   first,
-}: Part<Listen> & { first?: RefObject<HTMLElement | null> }) {
+  among,
+}: Part<Listen> & { first?: RefObject<HTMLElement | null>; among?: readonly Choice[] }) {
   const { t } = useI18n();
-  const targets = useTargets();
+  const all = useTargets();
+  const targets = among ? all.filter((i) => among.some((c) => c.name === i.name)) : all;
   return (
     <Pair>
       <SelectField
@@ -64,14 +94,17 @@ export function TargetFields({
           { value: "", label: t.traffic.chooseInstance, disabled: true },
           ...targets.map((i) => ({
             value: i.name,
-            label: i.type === "vm" ? `${i.name} (${t.type.vm})` : i.name,
+            label:
+              among?.find((c) => c.name === i.name)?.label ??
+              (i.type === "vm" ? `${i.name} (${t.type.vm})` : i.name),
           })),
         ]}
         value={value.target}
         onValueChange={(target) => {
           // The port of another instance says nothing about this one.
           const ports = targets.find((i) => i.name === target)?.ports ?? [];
-          edit({ target, targetPort: ports.length === 1 ? String(ports[0]?.container) : "" });
+          const known = among?.find((c) => c.name === target)?.port;
+          edit({ target, targetPort: String(known ?? (ports.length === 1 ? ports[0]?.container : "")) });
         }}
       />
       <TextField
@@ -91,11 +124,72 @@ export function TargetFields({
   );
 }
 
+/** For this server only, or for everybody. */
+function AccessField({ value, edit, saved }: Omit<Part<Listen>, "wrong"> & { saved?: Entrypoint }) {
+  const { t } = useI18n();
+  const { data } = useQuery(entrypointsQuery);
+  const accessOf = (e: { address?: string }) => (isPrivate(e) ? "private" : e.address ? "other" : "public");
+  const access = accessOf(value);
+  const before = saved && listenOf(saved);
+  const words = t.traffic.access;
+  return (
+    <div className="flex flex-col gap-2">
+      <SegmentedControl
+        look="separate"
+        label={words.title}
+        value={access}
+        onValueChange={(next) => {
+          if (next === access) return;
+          if (before && accessOf(before) === next) {
+            const { protocol, address, host, dns, port, redirect } = before;
+            const { locked, password, limited, allow } = before;
+            edit({ protocol, address, host, dns, port, redirect, locked, password, limited, allow });
+          } else if (next !== "other") {
+            edit(moveTo(next, value, data?.items));
+          }
+        }}
+        segments={[
+          { value: "private", label: words.private },
+          { value: "public", label: words.public },
+          // Another address of the node, typed below or chosen with vfctl.
+          ...(access === "other"
+            ? [{ value: "other" as const, label: words.other(value.address) }]
+            : before && accessOf(before) === "other"
+              ? [{ value: "other" as const, label: words.other(before.address) }]
+              : []),
+        ]}
+      />
+      {opens(value, before) ? (
+        <Notice tone="warning" title={words.warning}>
+          {isProtected(value)
+            ? t.traffic.protection.who(asksPassword(value), value.limited)
+            : isWeb(value)
+              ? words.warningWeb
+              : words.warningTcp}
+        </Notice>
+      ) : (
+        <p className="m-0 text-muted text-sm">
+          {access === "private"
+            ? before?.host && !isPrivate(before)
+              ? words.leaves(before.host)
+              : words.privateHint
+            : access === "public" &&
+              (isProtected(value)
+                ? t.traffic.protection.who(asksPassword(value), value.limited)
+                : words.publicHint)}
+          {access === "private" && before && isProtected(before) && ` ${t.traffic.protection.leaves}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ListenFields({ value, edit, wrong, saved }: Part<Listen> & { saved?: Entrypoint }) {
   const { t } = useI18n();
   const managed = useManaged(value.host);
   return (
     <>
+      <AccessField value={value} edit={edit} saved={saved} />
       <SegmentedControl
         look="separate"
         label={t.traffic.protocol}
@@ -114,10 +208,11 @@ export function ListenFields({ value, edit, wrong, saved }: Part<Listen> & { sav
           { value: "https", label: "HTTPS" },
           { value: "http", label: "HTTP" },
           { value: "tcp", label: "TCP" },
+          { value: "udp", label: "UDP" },
         ]}
       />
       <Pair>
-        {value.protocol !== "tcp" && (
+        {isWeb(value) && (
           <HostField
             label={t.traffic.host}
             hint={value.protocol === "https" && value.certificate === "auto" ? undefined : t.traffic.hostHint}
@@ -140,8 +235,18 @@ export function ListenFields({ value, edit, wrong, saved }: Part<Listen> & { sav
             edit({ port, ...(value.redirect === usual(value.port) && { redirect: usual(port) }) });
           }}
         />
+        {(!isWeb(value) || value.address || saved?.address) && (
+          <TextField
+            {...plain}
+            label={t.traffic.address}
+            hint={t.traffic.addressHint}
+            mono
+            value={value.address}
+            onValueChange={(address) => edit({ address: address.trim() })}
+          />
+        )}
       </Pair>
-      {value.protocol !== "tcp" && managed && (
+      {isWeb(value) && managed && (
         <CheckboxField
           label={t.subdomains.create}
           hint={t.subdomains.createHint}
@@ -158,6 +263,57 @@ export function ListenFields({ value, edit, wrong, saved }: Part<Listen> & { sav
         />
       )}
     </>
+  );
+}
+
+/** What visitors must have or give before the program gets anything. */
+export function ProtectionFields({ value, edit, wrong, saved }: Part<Listen> & { saved?: Entrypoint }) {
+  const { t } = useI18n();
+  if (isPrivate(value)) return null;
+  const words = t.traffic.protection;
+  const kept = !!saved?.password;
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+      <legend className="p-0 pb-1 font-medium">{words.title}</legend>
+      {saved?.preview ? (
+        <p className="m-0 text-muted text-sm">{words.preview}</p>
+      ) : (
+        <CheckboxField
+          label={words.password}
+          hint={value.protocol === "https" ? words.passwordHint : words.httpsOnly}
+          disabled={value.protocol !== "https"}
+          checked={asksPassword(value)}
+          onCheckedChange={(locked) => edit({ locked, password: "" })}
+        />
+      )}
+      {asksPassword(value) && !saved?.preview && (
+        <PasswordField
+          label={kept ? words.newPassword : words.choose}
+          hint={kept ? words.keepPassword : words.chooseHint}
+          error={wrong.password}
+          value={value.password}
+          onValueChange={(password) => edit({ password })}
+        />
+      )}
+      <CheckboxField
+        label={words.addresses}
+        hint={isWeb(value) ? words.addressesHint : words.addressesHintPort}
+        checked={value.limited}
+        onCheckedChange={(limited) => edit({ limited })}
+      />
+      {value.limited && (
+        <TextAreaField
+          label={words.allowed}
+          hint={value.protocol === "udp" ? `${words.allowedHint} ${words.allowedHintUdp}` : words.allowedHint}
+          error={wrong.allow}
+          mono
+          rows={3}
+          placeholder={"203.0.113.7\n2001:db8:1::/64"}
+          value={value.allow}
+          onValueChange={(allow) => edit({ allow })}
+        />
+      )}
+    </fieldset>
   );
 }
 
@@ -241,21 +397,35 @@ export function CertificateFields({ value, edit, wrong, own }: Part<Listen> & { 
   );
 }
 
-export function HealthFields({ value, edit, wrong, web }: Part<Balancing> & { web: boolean }) {
+type Spoken = { protocol: Entrypoint["protocol"] };
+
+export function HealthFields({ value, edit, wrong, protocol }: Part<Balancing> & Spoken) {
   const { t } = useI18n();
   return (
     <>
-      {web && (
+      {protocol !== "tcp" && (
         <SegmentedControl
           look="separate"
           label={t.traffic.checkKind}
           value={value.check}
           onValueChange={(check) => edit({ check })}
-          segments={[
-            { value: "tcp", label: t.traffic.checkPort },
-            { value: "http", label: t.traffic.checkPage },
-          ]}
+          segments={
+            protocol === "udp"
+              ? [
+                  { value: "udp", label: t.traffic.checkPackets },
+                  { value: "tcp", label: t.traffic.checkBoth },
+                ]
+              : [
+                  { value: "tcp", label: t.traffic.checkPort },
+                  { value: "http", label: t.traffic.checkPage },
+                ]
+          }
         />
+      )}
+      {protocol === "udp" && (
+        <p className="m-0 text-muted text-sm">
+          {value.check === "udp" ? t.traffic.checkPacketsHint : t.traffic.checkBothHint}
+        </p>
       )}
       <Pair>
         {value.check === "http" && (
@@ -281,7 +451,7 @@ export function HealthFields({ value, edit, wrong, web }: Part<Balancing> & { we
   );
 }
 
-export function BalancingFields({ value, edit, wrong, web }: Part<Balancing> & { web: boolean }) {
+export function BalancingFields({ value, edit, wrong, protocol }: Part<Balancing> & Spoken) {
   const { t } = useI18n();
   const algorithms: Entrypoint["algorithm"][] = ["least-conn", "round-robin", "weighted", "sticky"];
   return (
@@ -311,7 +481,7 @@ export function BalancingFields({ value, edit, wrong, web }: Part<Balancing> & {
         </>
       )}
       <TextField
-        label={web ? t.traffic.maxActive : t.traffic.maxOpen}
+        label={isWeb({ protocol }) ? t.traffic.maxActive : flowOf(protocol, t).most}
         hint={t.traffic.maxActiveHint}
         error={wrong.maxActive}
         inputMode="numeric"
@@ -358,12 +528,12 @@ export function CapacityFields({
   value,
   edit,
   wrong,
-  web,
+  protocol,
   target,
   scaling,
   live,
 }: Part<Capacity> & {
-  web: boolean;
+  protocol: Entrypoint["protocol"];
   target: string;
   scaling?: Scaling;
   /** The measures of now, next to their thresholds. */
@@ -371,6 +541,8 @@ export function CapacityFields({
 }) {
   const { t, locale } = useI18n();
   const measured = useMeasured();
+  const web = isWeb({ protocol });
+  const flow = flowOf(protocol, t);
   const auto = value.mode === "auto";
   const most = auto ? Number(value.max) : value.count;
   const number = (key: "min" | "max" | "for" | "down" | "downFor", label: string) => (
@@ -383,6 +555,8 @@ export function CapacityFields({
     />
   );
   const shared = scaling?.local_state ?? [];
+  const { data: settings } = useQuery(settingsQuery);
+  const full = crowded(scaling, most, settings?.alerts.connections_percent ?? 80);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
@@ -437,7 +611,7 @@ export function CapacityFields({
               const { on, limit } = value.loads[m];
               const now = scaling?.measures.find((s) => s.measure === m)?.value;
               const over = on && now !== undefined && now > Number(limit.replace(",", "."));
-              const name = m === "conn" && !web ? t.traffic.open : t.traffic.load_names[m];
+              const name = m === "conn" && !web ? flow.open : t.traffic.load_names[m];
               // Between a request and its answer: a connection has neither.
               if (m === "lat" && !web && !on) return null;
               const set = (change: Partial<Capacity["loads"][Measure]>) =>
@@ -476,7 +650,7 @@ export function CapacityFields({
                     className="w-52 flex-none"
                     quietLabel
                     label={t.traffic.threshold(name)}
-                    unit={m === "conn" && !web ? t.traffic.openUnit : t.traffic.units[m]}
+                    unit={m === "conn" && !web ? flow.unit : t.traffic.units[m]}
                     error={wrong[`load.${m}`]}
                     disabled={!on}
                     inputMode="decimal"
@@ -491,6 +665,11 @@ export function CapacityFields({
         )}
       </div>
       {auto && value.loads.mem.on && <Notice tone="warning" title={t.traffic.memoryNote} />}
+      {full.map((d) => (
+        <Notice key={d.app} tone="warning" title={t.databases.crowded(d.app, d.would, d.limit)}>
+          {d.pooled ? t.databases.pooled : t.databases.pool}
+        </Notice>
+      ))}
       {shared.length > 0 && most > 1 && (
         <Notice tone="warning" title={t.traffic.sharedState(target)}>
           <p className="m-0 break-words">{t.traffic.sharedStateHint(shared.join(", "))}</p>

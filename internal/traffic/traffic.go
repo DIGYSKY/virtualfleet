@@ -19,11 +19,20 @@ const (
 	HTTPS Protocol = "https" // the instances behind it speak HTTP
 	HTTP  Protocol = "http"
 	TCP   Protocol = "tcp"
+	UDP   Protocol = "udp"
 )
 
 // Web says whether the entrypoint understands requests, and so can sort them by
 // domain.
 func (p Protocol) Web() bool { return p == HTTPS || p == HTTP }
+
+// Network is "tcp" or "udp": each has its own ports.
+func (p Protocol) Network() string {
+	if p == UDP {
+		return "udp"
+	}
+	return "tcp"
+}
 
 // Algorithm chooses the instance that gets the next request.
 type Algorithm string
@@ -33,7 +42,7 @@ const (
 	LeastConn  Algorithm = "least-conn"
 	RoundRobin Algorithm = "round-robin"
 	Weighted   Algorithm = "weighted"
-	Sticky     Algorithm = "sticky" // by cookie, or by source address in TCP
+	Sticky     Algorithm = "sticky" // by cookie, or by source address in TCP and UDP
 )
 
 // Over says what happens to a request when every instance is full.
@@ -52,6 +61,7 @@ type CheckKind string
 const (
 	CheckHTTP CheckKind = "http" // a page that answers with a 2xx or 3xx status
 	CheckTCP  CheckKind = "tcp"  // a port that is open
+	CheckUDP  CheckKind = "udp"  // a port that does not refuse: in UDP, silence says nothing
 )
 
 // Check is a health check.
@@ -68,7 +78,7 @@ type Rules struct {
 	OriginWeight  int `json:"origin_weight"`
 	ReplicaWeight int `json:"replica_weight"`
 	// MaxActive bounds the requests in progress on each instance, or its open
-	// connections in TCP. 0 means no limit.
+	// connections in TCP, or its sessions in UDP. 0 means no limit.
 	MaxActive int   `json:"max_active"`
 	Over      Over  `json:"over"`
 	Queue     int   `json:"queue"` // how many may wait
@@ -122,7 +132,7 @@ type Route struct {
 
 // Counters only go up. Two of them give rates and averages.
 type Counters struct {
-	Requests uint64 `json:"requests"` // connections in TCP
+	Requests uint64 `json:"requests"` // connections in TCP, sessions in UDP
 	Errors   uint64 `json:"errors"`   // 5xx answers, or no answer
 	Rejected uint64 `json:"rejected"` // among the errors, for lack of room
 	In       uint64 `json:"in"`       // bytes received from the clients
@@ -131,7 +141,8 @@ type Counters struct {
 	// it grows by the number of requests in progress.
 	ActiveSeconds  float64 `json:"active_seconds"`
 	WaitingSeconds float64 `json:"waiting_seconds"`
-	// Latency counts the requests by time to the first byte of the answer.
+	// Latency counts the requests by time to the first byte of the answer, or to the
+	// connection in TCP.
 	Latency Histogram `json:"latency"`
 }
 

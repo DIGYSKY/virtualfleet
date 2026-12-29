@@ -17,11 +17,9 @@ import (
 type Cloudflare struct {
 	Host
 
-	readOnly bool
-	expires  string
-	hidden   map[string]bool // domains that the token no longer opens
-	kinds    map[string]string
-	extra    map[string]cloudflareExtra // by ID of the record
+	expires string
+	kinds   map[string]string
+	extra   map[string]cloudflareExtra // by ID of the record
 }
 
 type cloudflareExtra struct {
@@ -43,16 +41,9 @@ type cloudflareLine struct {
 // them.
 func NewCloudflare(t testing.TB, domains ...string) *Cloudflare {
 	t.Helper()
-	c := &Cloudflare{hidden: map[string]bool{}, kinds: map[string]string{}, extra: map[string]cloudflareExtra{}}
+	c := &Cloudflare{kinds: map[string]string{}, extra: map[string]cloudflareExtra{}}
 	c.start(t, c, dns.Account{Kind: dns.Cloudflare, Token: "cfut_token"}, "%032x", domains)
 	return c
-}
-
-// SetReadOnly takes the right to change the records away from the token.
-func (c *Cloudflare) SetReadOnly() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.readOnly = true
 }
 
 // SetExpiration changes when the token ends.
@@ -60,13 +51,6 @@ func (c *Cloudflare) SetExpiration(at string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.expires = at
-}
-
-// Hide closes a domain to the token.
-func (c *Cloudflare) Hide(domain string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.hidden[domain] = true
 }
 
 // SetType makes a domain "partial" or "secondary", instead of "full".

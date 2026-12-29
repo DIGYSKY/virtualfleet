@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -195,16 +194,18 @@ func newAddCommand() *cobra.Command {
 	var c change
 	cmd := &cobra.Command{
 		Use: "add vm|ctr NAME image=IMAGE [KEY=VALUE...] [-- COMMAND...]\n  vfctl add entrypoint NAME target=CONTAINER[:PORT] [KEY=VALUE...]\n" +
-			"  vfctl add network NAME for=vm|ctr [KEY=VALUE...]\n  vfctl add pool NAME path=DIRECTORY\n  vfctl add volume NAME [pool=POOL]\n  vfctl add image NAME for=vm|ctr\n  vfctl add registry ADDRESS user=NAME password-file=FILE\n" +
+			"  vfctl add network NAME for=vm|ctr [KEY=VALUE...]\n  vfctl add bridge CARD [firewall=ignore]\n  vfctl add pool NAME path=DIRECTORY\n  vfctl add volume NAME [pool=POOL]\n  vfctl add image NAME for=vm|ctr\n  vfctl add registry ADDRESS user=NAME password-file=FILE\n" +
 			"  vfctl add group NAME [KEY=VALUE...]\n  vfctl add secret GROUP/NAME file=FILE|generate=LENGTH [desc=TEXT]\n  vfctl add project NAME\n  vfctl add forge NAME type=TYPE token-file=FILE\n  vfctl add app NAME project=PROJECT repo=ADDRESS [KEY=VALUE...]\n" +
 			"  vfctl add script NAME file=FILE [about=TEXT]\n  vfctl add dns NAME type=PROVIDER keys-file=FILE\n  vfctl add domain DOMAIN dns=NAME [to=ADDRESSES]\n  vfctl add subdomain SUBDOMAIN [to=ADDRESSES]\n" +
 			"  vfctl add account NAME [role=ROLE]\n  vfctl add token NAME [role=ROLE] [expires=90d]\n" +
-			"  vfctl add destination NAME path=DIRECTORY\n  vfctl add schedule NAME for=all|NAMES [KEY=VALUE...]\n  vfctl add channel NAME type=TYPE [KEY=VALUE...]",
+			"  vfctl add destination NAME path=DIRECTORY\n  vfctl add schedule NAME for=all|NAMES [KEY=VALUE...]\n  vfctl add routine NAME file=FILE [KEY=VALUE...]\n  vfctl add channel NAME type=TYPE [KEY=VALUE...]",
 		Short: "Create an instance and start it, an entrypoint, a network, a storage pool, an account...",
 		Long: "Create an instance and start it, or open an entrypoint that shares the traffic between a container and its replicas.\n" +
 			"An account comes with an invitation: whoever opens it chooses their password. The secret of a token is shown only once.\n\n" +
 			paramHelp() + "\n\nParameters of an entrypoint:\n" + settingHelp(entrySettings) +
 			"\n\nParameters of a network:\n" + settingHelp(networkSettings) +
+			"\n\nA bridge takes the network card of the node that it holds. firewall=ignore accepts that the rules of the firewall which name this card no longer see what comes in. The VMs on it and the node then reach each other. " +
+			"The network of the node is cut for a few seconds, and everything is undone after 2 minutes unless you confirm. With --yes, confirm with \"vfctl keep-bridge\"." +
 			"\n\nParameters of a storage pool, for the disks of VMs and the volumes of containers:\n" + settingHelp(poolSettings) +
 			"\n\nParameters of a volume, that several containers can use and that stays after them:\n" + settingHelp(volumeSettings) +
 			"\n\nParameters of an image, to have its latest version before it is needed:\n" + settingHelp(imageSettings) +
@@ -223,6 +224,7 @@ func newAddCommand() *cobra.Command {
 			"\n\nParameters of a token:\n" + settingHelp(tokenSettings) + "\n\n" + roleHelp +
 			"\n\nParameters of a destination for the backups:\n" + settingHelp(destinationSettings) +
 			"\n\nParameters of a schedule of backups. Adding it again replaces it:\n" + settingHelp(scheduleSettings) +
+			"\n\nParameters of a routine, a script that runs by itself. Adding it again replaces it, and keeps the secrets that are absent:\n" + settingHelp(routineSettings) + "\n" + routineHelp +
 			"\n\nParameters of a channel, which tells the alerts. Adding it again replaces it, and keeps the secrets that are absent:\n" + settingHelp(channelSettings) + "\n" + channelHelp +
 			"\n\nAn automatic certificate means that you accept the terms of Let's Encrypt.",
 		Example: "  vfctl add vm web vcpu=2 mem=4G disk=20G image=debian-13 ssh-key=~/.ssh/id_ed25519.pub\n" +
@@ -230,7 +232,7 @@ func newAddCommand() *cobra.Command {
 			"  vfctl add ctr job image=busybox restart=no -- sleep 60\n" +
 			"  vfctl add vm home image=debian-13 mem=4G inside=ctr && vfctl add ctr home/db image=postgres:18\n" +
 			"  vfctl add entrypoint site-in proto=https host=shop.example.org target=site:80\n" +
-			"  vfctl add network lab for=ctr type=isolated\n  vfctl add network lan for=vm type=bridge iface=enp3s0\n" +
+			"  vfctl add network lab for=ctr type=isolated\n  vfctl add network lan for=vm type=bridge iface=enp3s0\n  vfctl add bridge enp3s0\n" +
 			"  vfctl add pool data path=/srv/vm\n  vfctl add image debian-13 for=vm\n" +
 			"  vfctl add registry git.example.org user=dora password-file=token.txt\n" +
 			"  vfctl add group lab max-mem=8G max-instances=10 isolated=on\n" +
@@ -240,6 +242,7 @@ func newAddCommand() *cobra.Command {
 			"  vfctl add dns perso type=ovh keys-file=keys.txt && vfctl add domain example.org dns=perso && vfctl add subdomain blog.example.org\n" +
 			"  vfctl add account dora role=operator\n  vfctl add token ci role=operator expires=1y\n" +
 			"  vfctl add destination nas path=/mnt/nas/virtualfleet && vfctl add schedule nightly for=all state=yes at=03:00 keep=7,30d\n" +
+			"  vfctl add routine tidy file=tidy.sh at=03:00 days=sun role=viewer\n  vfctl add routine wake file=wake.sh on=alert-opened alerts=stopped only=web role=operator\n" +
 			"  vfctl add channel team type=discord url-file=webhook.txt alerts=backup,deployment language=fr",
 		Args: usageArgs(cobra.MinimumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -270,6 +273,8 @@ func newAddCommand() *cobra.Command {
 			}
 			if kind == apiv1.TypeVM && len(req.SshKeys) == 0 && req.Password == "" {
 				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: without ssh-key= or password-file=, nobody will be able to log in to this VM")
+			} else if kind == apiv1.TypeVM && req.Password == "" {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Without password-file=, the console of this VM lets nobody in, only SSH does. To set one later: vfctl set %s password-file=FILE\n", req.Name)
 			}
 			resp, err := api.CreateInstanceWithResponse(cmd.Context(), &apiv1.CreateInstanceParams{DryRun: c.dryRun}, req)
 			if err != nil {
@@ -286,6 +291,7 @@ func newAddCommand() *cobra.Command {
 		ValidArgsFunction: completeAdd,
 	}
 	c.addFlags(cmd)
+	cmd.Flags().BoolVarP(&c.yes, "yes", "y", false, "with \"bridge\": start without asking")
 	return cmd
 }
 
@@ -308,6 +314,7 @@ func paramHelp() string {
 		[]string{"  " + envPrefix + "NAME=", "ctr only, an environment variable (repeatable)"},
 		[]string{"  " + envFileKey + "=", "ctr only, a file of NAME=value lines such as .env (repeatable)"},
 		[]string{"  " + envSecretPrefix + "NAME=", "ctr only, the secret of its group that gives this variable its value (repeatable)"},
+		[]string{"  " + fileSecretPrefix + "PATH=", "ctr only, the secret of its group to read in this file, in /run/secrets without a directory (repeatable)"},
 		[]string{"  " + valuePrefix + "NAME=", "vm only, a value that its scripts ask for (repeatable)"},
 		[]string{"  " + valueFilePrefix + "NAME=", "vm only, a file that holds such a value, for a secret (repeatable)"},
 	))
@@ -533,12 +540,12 @@ func newDeleteCommand() *cobra.Command {
 		return answer{resp.HTTPResponse, resp.JSON200, resp.JSON202, resp.JSONDefault}, nil
 	}
 	cmd := c.lifecycle("delete", "Delete an instance and the volumes created for it", nil, nil)
-	cmd.Example = "  vfctl delete web\n  vfctl delete web --keep-volumes --yes\n  vfctl delete entrypoint site-in\n  vfctl delete network ctr/lab\n" +
+	cmd.Example = "  vfctl delete web\n  vfctl delete web --keep-volumes --yes\n  vfctl delete entrypoint site-in\n  vfctl delete network ctr/lab\n  vfctl delete bridge vfbr0\n" +
 		"  vfctl delete volume old-data\n  vfctl delete image debian-13-95353a3ba848.qcow2\n  vfctl delete image --old\n  vfctl delete registry ghcr.io\n  vfctl delete script docker\n  vfctl delete app front --keep-volumes\n  vfctl delete subdomain blog.example.org\n  vfctl delete token ci\n  vfctl delete backup 1f0c93ab\n  vfctl delete snapshot web/before-update"
 	cmd.Args = usageArgs(cobra.RangeArgs(1, 2))
-	cmd.Use = "delete [vm|ctr|entrypoint|network|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule] NAME"
+	cmd.Use = "delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel] NAME"
 	cmd.Short = "Delete an instance and the volumes created for it, or something else"
-	cmd.ValidArgsFunction = completeAny(&c.conn, apiv1.OwnershipManaged, entrypointWord, networkWord, volumeWord, poolWord, imageWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, channelWord)
+	cmd.ValidArgsFunction = completeAny(&c.conn, apiv1.OwnershipManaged, entrypointWord, networkWord, bridgeWord, volumeWord, poolWord, imageWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, routineWord, channelWord)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if old {
 			if len(args) != 1 || args[0] != imageWord {
@@ -551,6 +558,9 @@ func newDeleteCommand() *cobra.Command {
 		}
 		if len(args) == 2 && args[0] == domainWord {
 			return remove(cmd, &c, c.yes, args[1], deleteDomain(forget))
+		}
+		if len(args) == 2 && args[0] == bridgeWord {
+			return c.deleteBridge(cmd, args[1])
 		}
 		if len(args) == 2 && args[0] == snapshotWord {
 			return c.deleteSnapshot(cmd, args[1])
@@ -595,8 +605,8 @@ func (c *change) addYes(cmd *cobra.Command) {
 // adders create what is not an instance.
 var adders = map[string]func(*cobra.Command, *change, []string) error{
 	entrypointWord: addEntrypoint, accountWord: addAccount, tokenWord: addToken,
-	networkWord: addNetwork, volumeWord: addVolume, poolWord: addPool, imageWord: addImage, registryWord: addRegistry, scriptWord: addScript,
-	destinationWord: addDestination, scheduleWord: addSchedule, channelWord: addChannel,
+	networkWord: addNetwork, bridgeWord: addBridge, volumeWord: addVolume, poolWord: addPool, imageWord: addImage, registryWord: addRegistry, scriptWord: addScript,
+	destinationWord: addDestination, scheduleWord: addSchedule, routineWord: addRoutine, channelWord: addChannel,
 	projectWord: addProject, groupWord: addGroup, secretWord: addSecret, forgeWord: addForge, appWord: addApp,
 	dnsWord: addDNS, domainWord: addDomain, subdomainWord: addSubdomain,
 }
@@ -605,7 +615,7 @@ var adders = map[string]func(*cobra.Command, *change, []string) error{
 var deleters = map[string]func(ctx context.Context, api *client.Client, name string, dryRun bool) (*apiv1.Plan, error){
 	entrypointWord: deleteEntrypoint, accountWord: deleteAccount, tokenWord: deleteToken,
 	networkWord: deleteNetwork, volumeWord: deleteVolume, poolWord: deletePool, imageWord: deleteImage, registryWord: deleteRegistry, scriptWord: deleteScript,
-	backupWord: deleteBackup, destinationWord: deleteDestination, scheduleWord: deleteSchedule, channelWord: deleteChannel,
+	backupWord: deleteBackup, destinationWord: deleteDestination, scheduleWord: deleteSchedule, routineWord: deleteRoutine, channelWord: deleteChannel,
 	projectWord: deleteProject, groupWord: deleteGroup, secretWord: deleteSecret, forgeWord: deleteForge, dnsWord: deleteDNS, subdomainWord: deleteSubdomain,
 }
 
@@ -650,28 +660,53 @@ func confirm(cmd *cobra.Command, plan *apiv1.Plan) error {
 	printActions(w, plan.Actions)
 	caution(w, plan.Warnings)
 	_, _ = fmt.Fprint(w, "Continue? [y/N] ")
-	reply := make(chan string, 1)
+	answer, err := ask(cmd.Context(), cmd)
+	switch {
+	case cmd.Context().Err() != nil:
+		return cmd.Context().Err()
+	case err != nil:
+		return usageError{errors.New("nobody is there to confirm: use --yes")}
+	case !yes(answer):
+		return errors.New("canceled, nothing was changed")
+	}
+	return nil
+}
+
+func yes(answer string) bool { return answer == "y" || answer == "yes" }
+
+// ask reads the answer to a question. It reads no further than its line: another
+// question may follow.
+func ask(ctx context.Context, cmd *cobra.Command) (string, error) {
+	type reply struct {
+		text string
+		err  error
+	}
+	got := make(chan reply, 1)
 	go func() {
-		line, err := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
-		if err != nil && line == "" {
-			close(reply)
-			return
+		var line []byte
+		var one [1]byte
+		for {
+			n, err := cmd.InOrStdin().Read(one[:])
+			if n > 0 && one[0] != '\n' {
+				line = append(line, one[0])
+			}
+			if n > 0 && one[0] == '\n' || err != nil {
+				if len(line) > 0 || n > 0 {
+					err = nil
+				}
+				got <- reply{strings.ToLower(strings.TrimSpace(string(line))), err}
+				return
+			}
 		}
-		reply <- strings.ToLower(strings.TrimSpace(line))
 	}()
 	select {
-	case <-cmd.Context().Done():
-		_, _ = fmt.Fprintln(w)
-		return cmd.Context().Err()
-	case answer, ok := <-reply:
-		switch {
-		case !ok:
-			_, _ = fmt.Fprintln(w)
-			return usageError{errors.New("nobody is there to confirm: use --yes")}
-		case answer == "y" || answer == "yes":
-			return nil
-		default:
-			return errors.New("canceled, nothing was changed")
+	case <-ctx.Done():
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr())
+		return "", ctx.Err()
+	case r := <-got:
+		if r.err != nil {
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr())
 		}
+		return r.text, r.err
 	}
 }

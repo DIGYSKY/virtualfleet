@@ -43,6 +43,7 @@ Mettre une application en ligne demandait de construire son image ailleurs, de l
 ## Conséquences
 
 - Qui peut écrire dans la branche déployée choisit ce qui tourne sur le nœud, avec les droits donnés au conteneur.
+- Qui écrit dans le dépôt choisit aussi les adresses des sous-modules, et c'est le nœud qui s'y rend. Elles ne peuvent donc pas mener à un réseau privé, même par une redirection, sauf sur le serveur du dépôt lui-même (2026-12-28). Les adresses du nœud, même publiques, comptent comme privées. Quand le nœud passe par un proxy HTTP, c'est ce proxy qui décide où mènent les noms.
 - La mémoire doit suffire aux deux versions pendant la bascule.
 - Les images de construction occupent le disque du nœud. Amiral efface les siennes. Tant que l'application existe, Docker gère le cache de ses étapes, que l'administrateur peut vider.
 - Ce qui a été construit avant le suivi du cache n'est pas noté, et reste après la suppression : seul un vidage complet l'enlève.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,9 @@ const (
 	// A variable of a container that is a secret of its group, or one of an app.
 	envSecretPrefix    = "env-secret."
 	sharedSecretPrefix = "shared-secret."
+	// A file of a container that is a secret of its group.
+	fileSecretPrefix = "file-secret."
+	secretsDirectory = "/run/secrets"
 
 	maxGenerated = 512
 )
@@ -56,6 +60,15 @@ func (s *secretInput) give(value string, err error) error {
 	}
 	s.value = &value
 	return err
+}
+
+// secretFile gives the path of a secret in a container: a mere name goes where programs
+// look for them.
+func secretFile(name string) string {
+	if !path.IsAbs(name) {
+		name = path.Join(secretsDirectory, name)
+	}
+	return path.Clean(name)
 }
 
 // parseSecret reads GROUP/NAME.
@@ -98,7 +111,7 @@ func addSecret(cmd *cobra.Command, c *change, args []string) error {
 		return err
 	}
 	return c.out.print(cmd.OutOrStdout(), resp.JSON201, func(w io.Writer) {
-		_, _ = fmt.Fprintf(w, "secret %s created: a container of the group %s uses it with env-secret.VARIABLE=%s\n", args[0], group, name)
+		_, _ = fmt.Fprintf(w, "secret %s created: a container of the group %s uses it with env-secret.VARIABLE=%s, or with file-secret.%s=%s to read it in a file\n", args[0], group, name, name, name)
 	})
 }
 
@@ -247,7 +260,7 @@ func showSecret(cmd *cobra.Command, api *client.Client, out *output, word string
 		}
 		rows = append(rows, []string{"created", moment(&s.CreatedAt)}, []string{"value changed", moment(&s.ChangedAt)})
 		for _, u := range s.Uses {
-			text := user(u) + ": " + strings.Join(u.Variables, ", ")
+			text := user(u) + ": " + strings.Join(slices.Concat(u.Variables, u.Files), ", ")
 			if u.Stale {
 				text += ", still with an earlier value"
 			}

@@ -42,7 +42,7 @@ func init() {
 		client.InstallProtocol(scheme, nil)
 	}
 	over := githttp.NewClient(&http.Client{
-		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: answerWait, TLSHandshakeTimeout: answerWait},
+		Transport: newRoad(),
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if len(via) >= maxHops {
 				return errors.New("too many redirections")
@@ -152,14 +152,15 @@ func Fetch(ctx context.Context, r Repository, hash, dir string) (Commit, error) 
 	if err != nil {
 		return Commit{}, err
 	}
-	if err := checkout(ctx, repo, r, plumbing.NewHash(hash)); err != nil {
+	home := &servers{}
+	if err := checkout(home.learn(ctx), repo, r, plumbing.NewHash(hash)); err != nil {
 		return Commit{}, err
 	}
 	found, err := repo.CommitObject(plumbing.NewHash(hash))
 	if err != nil {
 		return Commit{}, err
 	}
-	if err := submodules(ctx, repo, r, 1); err != nil {
+	if err := submodules(home.only(ctx), repo, r, 1); err != nil {
 		return Commit{}, err
 	}
 	if err := usualModes(dir); err != nil {
@@ -325,6 +326,8 @@ func explain(ctx context.Context, r Repository, err error) error {
 			return instance.Errorf(instance.CodeInvalid, "%s does not give %s with this access: it may have expired, or not cover this repository", host, r.URL)
 		}
 		return instance.Errorf(instance.CodeInvalid, "%s has no public repository at %s: check the address, or give an access if it is private", host, r.URL)
+	case errors.Is(err, errPrivate):
+		return instance.Errorf(instance.CodeInvalid, "%s is on a private network: a submodule can only be there on the same server as its repository", host)
 	case errors.Is(err, git.NoMatchingRefSpecError{}), errors.Is(err, plumbing.ErrObjectNotFound):
 		return instance.Errorf(instance.CodeInvalid, "%s no longer has this commit", r.URL)
 	default:

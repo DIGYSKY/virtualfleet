@@ -7,6 +7,7 @@ import (
 
 	"github.com/DIGYSKY/virtualfleet/internal/driver"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
 )
 
 // StoredImages implements Agent.
@@ -16,6 +17,23 @@ func (l *Local) StoredImages(ctx context.Context, in instance.Managed) ([]instan
 
 // Links implements Agent.
 func (l *Local) Links(context.Context) (instance.Links, error) { return l.Machine.Links() }
+
+// NodeBridges implements Agent.
+func (l *Local) NodeBridges(context.Context) (nodebridge.State, error) { return l.Machine.Bridges() }
+
+// ChangeBridge implements Agent.
+func (l *Local) ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error) {
+	return l.Machine.ChangeBridge(ctx, o)
+}
+
+// MoveNetwork implements Agent.
+func (l *Local) MoveNetwork(ctx context.Context, target instance.Managed, spec instance.NetworkSpec) error {
+	d, err := l.driverOf(target.Parent(), target.Kind())
+	if err != nil {
+		return err
+	}
+	return d.MoveNetwork(ctx, target, spec)
+}
 
 // Pools implements Agent.
 func (l *Local) Pools(ctx context.Context) ([]instance.Pool, error) {

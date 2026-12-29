@@ -108,6 +108,97 @@ test("a bridge says that the node stays apart", async () => {
   expect(server.networks.at(-1)).toMatchObject({ kind: "bridge", interface: "enp3s0", engine: "libvirt" });
 });
 
+test("creates a bridge of the node, once someone keeps it", async () => {
+  visit("/networks");
+  await button("Créer un pont").click();
+  await expect.element(dialog().getByText("vfctl add bridge enp3s0")).toBeVisible();
+  await expect.element(dialog().getByText(/au bout de 2 minutes/)).toBeVisible();
+  await accessible();
+  await inside("Créer le pont").click();
+  const card = region("Pont vers le réseau local");
+  await expect.element(card.getByText("Garder ce pont ?")).toBeVisible();
+  await expect.element(card.getByText(/retour en arrière dans \d+ secondes/)).toBeVisible();
+  await expect.element(button("Créer un pont")).not.toBeInTheDocument();
+  await accessible();
+  await button("Garder").click();
+  await expect.element(page.getByText("Le pont est en place")).toBeVisible();
+  await expect.element(card.getByText("vfbr0")).toBeVisible();
+  expect(server.requests).toContain("POST /bridges/vfbr0/keep");
+
+  await button("Supprimer le pont vfbr0").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await button("Annuler le changement").click();
+  await expect.element(card.getByText("Le pont est toujours là")).toBeVisible();
+  await expect.element(button("Supprimer le pont vfbr0")).toBeEnabled();
+});
+
+test("says why a bridge was not kept, and what a refusal is about", async () => {
+  server.bridges.trial = {
+    bridge: "vfbr0",
+    card: "enp3s0",
+    action: "create",
+    phase: "undone",
+    cause: "failed",
+    reason: "the router 192.168.1.1 no longer answers",
+  };
+  visit("/networks");
+  await expect.element(page.getByText("Le pont n'a pas été gardé")).toBeVisible();
+  await expect.element(page.getByText("the router 192.168.1.1 no longer answers")).toBeVisible();
+  server.refusal = "in_use";
+  await button("Créer un pont").click();
+  await inside("Créer le pont").click();
+  await expect.element(dialog().getByText("Le pont n'a pas été créé")).toBeVisible();
+});
+
+test("asks before a bridge hides the card from the firewall", async () => {
+  server.warnings = ['the firewall of the node has rules that name enp3s0: iifname "enp3s0" drop'];
+  visit("/networks");
+  await button("Créer un pont").click();
+  await expect.element(dialog().getByText("Le pare-feu du nœud nomme cette carte")).toBeVisible();
+  await expect.element(inside("Créer le pont")).toBeDisabled();
+  await accessible();
+  await dialog().getByRole("checkbox").click();
+  await expect.element(dialog().getByText("vfctl add bridge enp3s0 firewall=ignore")).toBeVisible();
+  await inside("Créer le pont").click();
+  await expect.element(page.getByText("Garder ce pont ?")).toBeVisible();
+});
+
+test("warns before a deletion hides the bridge from the firewall", async () => {
+  server.warnings = ['the firewall of the node has rules that name vfbr0: iifname "vfbr0" drop'];
+  server.bridges.items = [
+    {
+      name: "vfbr0",
+      card: "enp3s0",
+      manager: "ifupdown",
+      files: [],
+      networks: [],
+      created_at: "2026-12-28T12:00:00Z",
+    },
+  ];
+  visit("/networks");
+  await button("Supprimer le pont vfbr0").click();
+  const asked = page.getByRole("alertdialog").or(dialog());
+  await expect.element(asked.getByText("Le pare-feu du nœud nomme ce pont")).toBeVisible();
+  await expect.element(asked.getByText(/iifname "vfbr0" drop/)).toBeVisible();
+  await accessible();
+});
+
+test("keeps the networks on a bridge", async () => {
+  server.bridges.items = [
+    {
+      name: "vfbr0",
+      card: "enp3s0",
+      manager: "ifupdown",
+      files: [],
+      networks: ["maison"],
+      created_at: "2026-12-28T12:00:00Z",
+    },
+  ];
+  visit("/networks");
+  await expect.element(page.getByText(/carte enp3s0, réseau maison/)).toBeVisible();
+  await expect.element(button("Supprimer le pont vfbr0")).toHaveAttribute("aria-disabled", "true");
+});
+
 test("a refusal of the server stays next to the range", async () => {
   server.refusal = "range_in_use";
   visit("/networks");

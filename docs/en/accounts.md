@@ -3,10 +3,10 @@
 | Role | What it allows |
 | --- | --- |
 | `viewer` | See everything, except the audit, the accounts and the tokens. No console |
-| `operator` | Also: start, stop, open a console (except in a container that has access to the node), deploy an app (a commit of the branch or a tag that it follows), run the scripts of a VM again, take an instance out of an entrypoint for a while, hide an alert |
+| `operator` | Also: start, stop, open a console (except in a container that has access to the node), deploy an app (a commit of the branch or a tag that it follows), run the scripts of a VM again, run a routine, take an instance out of an entrypoint for a while, hide an alert |
 | `admin` | Everything |
 
-An administrator invites with a link, valid once and for 24 hours (`vfctl add account`). `vfctl invite` makes another one: it is also the answer to a forgotten password or a lost phone. Turn on two-factor authentication in "My account". Five failed connections block the address for 15 minutes.
+An administrator invites with a link, valid once and for 24 hours (`vfctl add account`). `vfctl invite` makes another one: it is also the answer to a forgotten password or a lost phone. Turn on two-factor authentication in "My account". A password has at least 12 characters, and more than common words or keys that follow each other. A session ends after 12 hours, or after 2 hours without an open page. Five failed connections block the address for 15 minutes.
 
 An API token never has more rights than the account that created it, and goes away with it. It lasts 90 days, unless `expires=` says otherwise. It manages neither accounts nor tokens: that takes an account, `admin.token` or the socket of the node ([ADR-0019](../adr/0019-un-jeton-n-admet-personne.md)). `vfctl audit` keeps for a year what was done, asked or refused, with its author and origin ([ADR-0018](../adr/0018-comptes-et-audit.md)).
 

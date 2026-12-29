@@ -12,9 +12,9 @@ export type EnvText = { source: string; shown: boolean };
 
 /**
  * `value` is undefined for a secret that exists: it never comes out of the server. `shared` is
- * the secret of the group that gives the value.
+ * the secret of the group that gives the value, in a `file` when it has a path.
  */
-export type EnvLike = { id: number; name: string; value?: string; shared?: string };
+export type EnvLike = { id: number; name: string; value?: string; shared?: string; file?: string };
 
 /** What a text does not show, and leaves as it is. */
 export const isHidden = (r: EnvLike) => r.value === undefined || r.shared !== undefined;
@@ -152,7 +152,7 @@ export function rowsOf<R extends EnvLike>(
   const left = [...rows];
   let id = Math.max(taken, ...rows.map((r) => r.id));
   const next = entries.map((entry) => {
-    const at = left.findIndex((r) => r.name === entry.name);
+    const at = left.findIndex((r) => r.name === entry.name && r.file === undefined);
     const [row] = at < 0 ? [] : left.splice(at, 1);
     return row ? { ...row, value: entry.value, shared: undefined } : make(entry, ++id);
   });

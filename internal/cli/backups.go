@@ -94,14 +94,9 @@ var scheduleSettings = []keyed[apiv1.BackupScheduleChange]{
 		return nil
 	}},
 	{"days", "sat,sun; every day by default", func(s *apiv1.BackupScheduleChange, v string) error {
-		for _, day := range listed(v) {
-			i := slices.IndexFunc(weekdays, func(d apiv1.Weekday) bool { return len(day) >= 3 && strings.HasPrefix(string(d), strings.ToLower(day)) })
-			if i < 0 {
-				return fmt.Errorf("unknown day %q: use mon, tue, wed, thu, fri, sat or sun", day)
-			}
-			s.Days = append(s.Days, weekdays[i])
-		}
-		return nil
+		var err error
+		s.Days, err = readDays(v)
+		return err
 	}},
 	{"keep", "14 (default) backups of each instance, 30d for thirty days, or 7,30d to keep those that either holds; all keeps everything", func(s *apiv1.BackupScheduleChange, v string) error {
 		s.Keep, s.KeepDays = 0, 0
@@ -344,11 +339,15 @@ func runsAt(s apiv1.BackupSchedule) string {
 	if len(s.Days) == 0 {
 		return s.Time
 	}
-	days := make([]string, 0, len(s.Days))
-	for _, d := range s.Days {
-		days = append(days, string(d)[:3])
+	return s.Time + " " + shortDays(s.Days)
+}
+
+func shortDays(days []apiv1.Weekday) string {
+	out := make([]string, 0, len(days))
+	for _, d := range days {
+		out = append(out, string(d)[:3])
 	}
-	return s.Time + " " + strings.Join(days, ",")
+	return strings.Join(out, ",")
 }
 
 func keeps(s apiv1.BackupSchedule) string {

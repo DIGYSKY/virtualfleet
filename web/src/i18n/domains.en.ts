@@ -117,10 +117,25 @@ export const domainsEn: typeof domainsFr = {
     note: "The keys are encrypted on the node and are never shown again.",
     add: "Add an access",
     empty: "No access",
-    emptyHint: "It lets VirtualFleet create your subdomains, at OVH or at Cloudflare.",
+    emptyHint:
+      "It lets VirtualFleet create your subdomains at your DNS provider: OVH, Cloudflare, GoDaddy, AWS and nine others.",
     name: "Name",
     provider: "Provider",
-    kinds: { ovh: "OVH", cloudflare: "Cloudflare" },
+    kinds: {
+      ovh: "OVH",
+      cloudflare: "Cloudflare",
+      godaddy: "GoDaddy",
+      hostinger: "Hostinger",
+      ionos: "IONOS",
+      hetzner: "Hetzner",
+      gandi: "Gandi",
+      infomaniak: "Infomaniak",
+      scaleway: "Scaleway",
+      route53: "AWS Route 53",
+      google: "Google Cloud DNS",
+      azure: "Azure DNS",
+      digitalocean: "DigitalOcean",
+    },
     regions: { eu: "OVH Europe", ca: "OVH Canada" },
     domains: "Managed domains",
     expires: (day) => `Expires on ${day}`,
@@ -129,11 +144,47 @@ export const domainsEn: typeof domainsFr = {
     scope: "Domains to open",
     scopeHint: "Separated by spaces. The keys will open nothing else.",
     badScope: "Give a full domain, such as example.org.",
-    create: { ovh: "Create the keys at OVH", cloudflare: "Create the token at Cloudflare" },
+    create: {
+      ovh: "Create the keys at OVH",
+      cloudflare: "Create the token at Cloudflare",
+      godaddy: "Create the token at GoDaddy",
+      hostinger: "Create the token at Hostinger",
+      ionos: "Create the key at IONOS",
+      hetzner: "Open the projects at Hetzner",
+      gandi: "Create the token at Gandi",
+      infomaniak: "Create the token at Infomaniak",
+      scaleway: "Create the key at Scaleway",
+      route53: "Create a user at AWS",
+      google: "Create a service account at Google",
+      azure: "Register an application at Azure",
+      digitalocean: "Create the token at DigitalOcean",
+    },
     createHint: {
       ovh: "The page of OVH opens with the rights filled in. Choose an unlimited validity, then copy the three keys here.",
       cloudflare:
         "The page of Cloudflare opens with the two rights filled in. Under “Zone Resources”, choose “Specific zone” and your domains: otherwise, the token opens them all. Then copy the token here.",
+      godaddy:
+        'Only choose the scopes "domains.domain:read" and "domains.dns:update". Beware: this token opens all the domains of the account, GoDaddy cannot limit it. It ends after a year at most.',
+      hostinger:
+        "Beware: this token opens the whole account, its servers and purchases included. Hostinger cannot limit it to a domain. Give it an end date.",
+      ionos:
+        "Beware: this key opens the whole account, IONOS cannot limit it to a domain. Copy its two parts here.",
+      hetzner:
+        'Open the project that has your domains, then "Security" and "API Tokens", and create a "Read & Write" token. It opens the whole project, servers included: a project that only has the DNS is safer.',
+      gandi:
+        "Limit the token to your domains, with the right to manage their technical configuration. It always ends: note the date.",
+      infomaniak:
+        'Only choose "domain:read", "dns:read" and "dns:write". Beware: this token opens all the domains that you manage, Infomaniak cannot limit it.',
+      scaleway:
+        'Create an application that only has the permission "DomainsDNSFullAccess", on the project of your domains, then an API key for it. Copy its secret key here, not its access key.',
+      route53:
+        "Never use the keys of the root account. The user only needs route53:ListHostedZones, and route53:ListResourceRecordSets and route53:ChangeResourceRecordSets on the zones of your domains.",
+      google:
+        'Only give it the role "DNS Administrator", create a key of the type JSON, then paste the whole content of the file here. It opens all the DNS zones of the project, where the API "Cloud DNS" must be enabled.',
+      azure:
+        'Its page gives the two IDs. Create a secret for it, and copy its value, not its ID. Then give it the role "DNS Zone Contributor" on the zone of your domains. The secret ends: note the date.',
+      digitalocean:
+        'Choose "Custom Scopes", and only the four scopes of "domain". Beware: this token opens all the domains of the team, DigitalOcean cannot limit it.',
     },
     newTab: "new tab",
     keys: {
@@ -141,7 +192,17 @@ export const domainsEn: typeof domainsFr = {
       application_secret: "Application Secret",
       consumer_key: "Consumer Key",
       token: "API token",
+      key_prefix: "Public prefix",
+      key_secret: "Secret",
+      access_key_id: "Access key ID",
+      secret_access_key: "Secret access key",
+      service_account: "Content of the JSON file",
+      tenant_id: "Directory (tenant) ID",
+      client_id: "Application (client) ID",
+      client_secret: "Value of the secret",
     },
+    /** At Scaleway, the token has another name. */
+    secretKey: "Secret key",
     noKey: "Copy this key from the page of the provider.",
     noToken: "Copy this token from the page of the provider.",
     checked: "VirtualFleet tries the keys before keeping them.",

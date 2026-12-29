@@ -1,0 +1,29 @@
+[Unit]
+Description=Repair of the network settings that VirtualFleet was writing
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Only after a power cut in the middle of a change. Nothing may read these settings before.
+ConditionPathExists=/var/lib/virtualfleet-network/keeping.json
+DefaultDependencies=no
+RequiresMountsFor=/etc /var/lib/virtualfleet-network
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=network-pre.target virtualfleet.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+# Its sandbox needs directories that someone may have deleted since the node started.
+ExecStartPre=+/usr/bin/systemd-tmpfiles --create virtualfleet.conf
+ExecStart=/usr/bin/vfctl network-helper --boot
+UMask=0022
+CapabilityBoundingSet=CAP_CHOWN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/virtualfleet-network -/etc/systemd/network -/etc/systemd/system/systemd-networkd-wait-online.service.d -/etc/network -/run/systemd/network
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,5 @@
-import { Fieldset } from "@base-ui/react/fieldset";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { api, ask, type BackupSchedule } from "@/api/client";
 import { destinationsQuery, instancesQuery, schedulesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
@@ -14,6 +13,7 @@ import {
   toChange,
   weekdays,
 } from "@/app/backups";
+import { Choices } from "@/app/Choices";
 import { focusFirstError } from "@/app/passwords";
 import { useRemoval } from "@/app/removal";
 import { useRights } from "@/app/rights";
@@ -226,51 +226,6 @@ export function SchedulesView() {
         {t.schedules.removeBody}
       </ConfirmDialog>
     </>
-  );
-}
-
-/** Several choices under one question. */
-function Choices<V extends string>({
-  label,
-  error,
-  options,
-  chosen,
-  onChange,
-  row,
-}: {
-  label: string;
-  error?: string;
-  options: readonly { value: V; label: ReactNode & string }[];
-  chosen: readonly V[];
-  onChange: (next: V[]) => void;
-  row?: boolean;
-}) {
-  if (!options.length) return null;
-  return (
-    <Fieldset.Root className="m-0 min-w-0 border-0 p-0">
-      <Fieldset.Legend className="mb-1.25 font-medium">{label}</Fieldset.Legend>
-      <div
-        className={
-          row ? "flex flex-wrap gap-x-4 gap-y-1.5" : "flex max-h-48 flex-col gap-1.5 overflow-y-auto"
-        }
-      >
-        {options.map((o) => (
-          <CheckboxField
-            key={o.value}
-            label={o.label}
-            checked={chosen.includes(o.value)}
-            onCheckedChange={(on) =>
-              onChange(on ? [...chosen, o.value] : chosen.filter((v) => v !== o.value))
-            }
-          />
-        ))}
-      </div>
-      {error && (
-        <p role="alert" className="m-0 mt-1 text-danger text-sm">
-          {error}
-        </p>
-      )}
-    </Fieldset.Root>
   );
 }
 

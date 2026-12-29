@@ -8,7 +8,10 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -187,4 +190,56 @@ func Networks() []netip.Prefix {
 		}
 	}
 	return out
+}
+
+// FromGuest says whether an address is the one of an instance: it comes from a bridge
+// that no physical card joins, such as those of Docker and of libvirt.
+func FromGuest(a netip.Addr) bool {
+	a = a.Unmap()
+	zone := a.Zone()
+	a = a.WithZone("")
+	interfaces, _ := net.Interfaces()
+	for _, i := range interfaces {
+		if zone != "" && zone != i.Name || !guestBridge(classNet, i.Name) {
+			continue
+		}
+		if zone != "" {
+			return true
+		}
+		found, _ := i.Addrs()
+		for _, one := range found {
+			n, ok := one.(*net.IPNet)
+			if !ok || n.IP.IsLinkLocalUnicast() { // every interface has this network
+				continue
+			}
+			if own, ok := netip.AddrFromSlice(n.IP); ok {
+				ones, _ := n.Mask.Size()
+				if netip.PrefixFrom(own.Unmap(), ones).Contains(a) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+const classNet = "/sys/class/net"
+
+// guestBridge says whether an interface is a bridge that leads to instances only. A
+// bridge with a physical card, a VLAN or a bond in it is the local network.
+func guestBridge(dir, name string) bool {
+	if _, err := os.Stat(filepath.Join(dir, name, "bridge")); err != nil {
+		return false
+	}
+	members, _ := os.ReadDir(filepath.Join(dir, name, "brif"))
+	for _, m := range members {
+		if _, err := os.Stat(filepath.Join(dir, m.Name(), "device")); err == nil {
+			return false
+		}
+		about, _ := os.ReadFile(filepath.Join(dir, m.Name(), "uevent")) //nolint:gosec // an interface of the machine
+		if strings.Contains(string(about), "DEVTYPE=vlan") || strings.Contains(string(about), "DEVTYPE=bond") {
+			return false
+		}
+	}
+	return true
 }

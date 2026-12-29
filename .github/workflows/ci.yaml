@@ -35,6 +35,9 @@ jobs:
       - run: make generate-check
       - run: make lint
       - run: make audit
+      # Every week, so that nobody forgets it.
+      - if: github.event_name == 'schedule'
+        run: packaging/apt/check-key
       # The tests open the ports 80 and 443, and the runner is not root.
       - run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
       - run: make test
@@ -48,8 +51,9 @@ jobs:
     name: Web interface
     if: github.repository == 'DIGYSKY/virtualfleet'
     runs-on: ubuntu-latest
-    # Brings Chromium. Same version as playwright in web/package.json.
-    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    # Brings Chromium. Same version as playwright in web/package.json; its digest comes from
+    # docker buildx imagetools inspect mcr.microsoft.com/playwright:v...-noble
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

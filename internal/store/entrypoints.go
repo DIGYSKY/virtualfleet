@@ -43,6 +43,9 @@ type EntrypointSpec struct {
 	// From names the isolated groups whose instances may use it, and nobody else.
 	// Everybody may when it is empty.
 	From []string `json:"from,omitempty"`
+	// Allow holds the only addresses and networks that may use it, besides those of
+	// From.
+	Allow []string `json:"allow,omitempty"`
 	// Shared is a domain whose certificate, for all the names right under it, serves
 	// this entrypoint and others.
 	Shared string `json:"shared,omitempty"`

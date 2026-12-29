@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -16,7 +15,7 @@ const Service = "virtualfleet.service"
 // Stale says whether the service must start again: it only reads its environment file,
 // and gets the groups of the engines, when it starts. In doubt, it must.
 func Stale(ctx context.Context, files fs.FS, run func(ctx context.Context, name string, args ...string) (string, error)) bool {
-	text, err := run(ctx, "systemctl", "show", Service, "--property=MainPID,ActiveEnterTimestamp", "--timestamp=unix")
+	text, err := run(ctx, "systemctl", "show", Service, "--property=MainPID,ExecMainStartTimestamp", "--timestamp=us+utc")
 	if err != nil {
 		return true
 	}
@@ -25,11 +24,13 @@ func Stale(ctx context.Context, files fs.FS, run func(ctx context.Context, name 
 		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
 		shown[key] = value
 	}
-	seconds, err := strconv.ParseInt(strings.TrimPrefix(shown["ActiveEnterTimestamp"], "@"), 10, 64)
-	if err != nil || seconds == 0 {
+	// It reads the file just before its process starts. Whole seconds would not do: the
+	// installation writes this file, then starts the service at once.
+	started, err := time.Parse("Mon 2006-01-02 15:04:05.000000 MST", shown["ExecMainStartTimestamp"])
+	if err != nil {
 		return true
 	}
-	if info, err := fs.Stat(files, Environment); err == nil && !info.ModTime().Before(time.Unix(seconds, 0)) {
+	if info, err := fs.Stat(files, Environment); err == nil && !info.ModTime().Before(started) {
 		return true
 	}
 	status, err := fs.ReadFile(files, path.Join("proc", shown["MainPID"], "status"))

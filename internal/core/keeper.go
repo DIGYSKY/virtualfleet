@@ -357,6 +357,9 @@ func (k *keeper) record(ctx context.Context, b store.Backup, op *store.Operation
 		err = errors.Join(err, k.finish(ctx, *op, text))
 	}
 	s.publishBackup(b)
+	if err == nil && b.Done() {
+		s.routines.happened(ctx, ofBackup(b))
+	}
 	s.monitor.wake()
 	signal(k.tidy)
 	return err

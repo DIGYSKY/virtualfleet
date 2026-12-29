@@ -30,7 +30,7 @@ sudo vfctl console web              # the serial console of a VM, a terminal in 
 sudo vfctl logs api -f              # the logs
 ```
 
-Leave `vfctl console` with Ctrl + ]. In the web interface, the tab "Console" also shows the screen of the VMs. A console only opens on an instance created by VirtualFleet, and closes after 30 minutes without typing (`vfctl settings console-idle=2h`). The console of a VM asks for a password, to give at its creation, or later, with `password-file=` ([ADR-0015](../adr/0015-console.md)).
+Leave `vfctl console` with Ctrl + ]. In the web interface, the tab "Console" also shows the screen of the VMs. A console only opens on an instance created by VirtualFleet, and closes after 30 minutes without typing (`vfctl settings console-idle=2h`). The console of a VM asks for a password, to give at its creation, or later, with `password-file=` or from the tab "Console" ([ADR-0015](../adr/0015-console.md)).
 
 ## Groups
 
@@ -60,7 +60,18 @@ sudo vfctl relaunch lab/db-password                # gives the new value, after 
 sudo vfctl reveal lab/db-password                  # shows it, and leaves a trace in the audit
 ```
 
-A secret belongs to a group or to a project, and serves all its instances and apps. It is encrypted, and only an administrator can read it again. A program reads its variables only when it starts: after a change, VirtualFleet offers to start again what still has the old value. For a database, first change the password in the database itself. In the web interface: "Settings", "Secrets", and the page of each project ([ADR-0042](../adr/0042-secrets-partages.md)).
+A secret belongs to a group or to a project, and serves all its instances and apps. It is encrypted, and only an administrator can read it again. A program gets its secrets when it starts: after a change, VirtualFleet offers to start again what still has the old value. For a database, first change the password in the database itself. In the web interface: "Settings", "Secrets", and the page of each project ([ADR-0042](../adr/0042-secrets-partages.md)).
+
+A variable can be read in `docker inspect`, and often in the logs of a program that crashes. A secret can be given **in a file** instead:
+
+```sh
+sudo vfctl set lab-pg env-secret.POSTGRES_PASSWORD-= file-secret.db-password=db-password \
+  env.POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+sudo vfctl set lab-web file-secret./etc/site/key.pem=tls-key             # somewhere else
+sudo vfctl set lab-web file-secret./etc/site/key.pem-=                   # take it away
+```
+
+Without a directory, the file goes to `/run/secrets`. It is read-only, and every program of the container can read it, whatever its user. The program must be able to read a file: many images do so with a variable that ends with `_FILE`. This also works for apps. In a Compose file, write the `secrets:` part with `environment:` instead, and give the variable with `shared-secret.`. The administrator of the node can still read these files ([ADR-0050](../adr/0050-secrets-en-fichier.md)).
 
 ## Adopt what already runs
 
@@ -73,7 +84,7 @@ sudo vfctl adopt                                  # the last adoptions
 sudo vfctl adopt --undo ID                         # put everything back, after a failure
 ```
 
-A VM is marked without stopping, unless its name changes. A container is created again, identical, with the same volumes; the old one stays, stopped, until all the copies work. Containers that share a network are adopted together. After the adoption of a Compose project, do not run `docker compose up` anymore: it would create the containers a second time ([ADR-0022](../adr/0022-adopter-une-instance.md)).
+A VM is marked without stopping, unless its name changes. A container is created again, identical, with the same volumes; the old one stays, stopped, until all the copies work. Containers that share a network are adopted together. If the one that lends it (a VPN, for example) later restarts by itself, VirtualFleet restarts the others, which would otherwise lose their access; a container stopped on purpose stays stopped. After the adoption of a Compose project, do not run `docker compose up` anymore: it would create the containers a second time ([ADR-0022](../adr/0022-adopter-une-instance.md)).
 
 ## Scripts to prepare the VMs
 

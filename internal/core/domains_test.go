@@ -32,7 +32,10 @@ func newRegistrarNode(t *testing.T) *node {
 func atEveryProvider(t *testing.T, test func(t *testing.T, n *node)) {
 	t.Helper()
 	for _, kind := range dns.Kinds() {
-		t.Run(string(kind), func(t *testing.T) { test(t, nodeWith(t, dnstest.Fakes[kind](t, ourDomain, "example.net"))) })
+		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
+			test(t, nodeWith(t, dnstest.Fakes[kind](t, ourDomain, "example.net")))
+		})
 	}
 }
 
@@ -233,7 +236,8 @@ func theNodeMoves(t *testing.T, n *node) {
 	n.host.moves("203.0.113.8", ourIPv6, nil)
 	n.ages()
 	n.online("blog", "A 203.0.113.8", "AAAA "+ourIPv6)
-	if again := n.sub("blog." + ourDomain).Records[0].ID; again != id {
+	_, renames := n.names.Provider(n.names.Account).(dns.Renaming)
+	if again := n.sub("blog." + ourDomain).Records[0].ID; again != id && !renames {
 		t.Errorf("the record %s became %s", id, again)
 	}
 
@@ -414,7 +418,13 @@ func TestAnEntrypointWithItsSubdomain(t *testing.T) {
 	n.online("old", "CNAME elsewhere.example.net.")
 }
 
-func TestACertificateByTheDNS(t *testing.T) { atEveryProvider(t, aCertificateByTheDNS) }
+func TestACertificateByTheDNS(t *testing.T) {
+	for _, kind := range dns.Kinds() { // one at a time: the authority is in the environment
+		t.Run(string(kind), func(t *testing.T) {
+			aCertificateByTheDNS(t, nodeWith(t, dnstest.Fakes[kind](t, ourDomain, "example.net")))
+		})
+	}
+}
 
 func aCertificateByTheDNS(t *testing.T, n *node) {
 	n.shutdown()

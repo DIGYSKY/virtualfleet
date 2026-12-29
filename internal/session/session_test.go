@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -94,9 +95,9 @@ func open(t *testing.T, s *Sessions, who Who) *http.Request {
 
 func bind(t *testing.T, s *Sessions, current *Session, ids ...string) context.Context {
 	t.Helper()
-	ctx, done, ok := s.Bind(t.Context(), s.Cuts(), current, ids...)
-	if !ok {
-		t.Fatal("not bound")
+	ctx, done, err := s.Bind(t.Context(), s.Cuts(), current, ids...)
+	if err != nil {
+		t.Fatal(err)
 	}
 	t.Cleanup(done)
 	return ctx
@@ -185,15 +186,66 @@ func TestCutEndsTheRequestsInProgress(t *testing.T) {
 		t.Errorf("after the cut: %v %v %v", mine.Err(), token.Err(), other.Err())
 	}
 	// What was read before the cut may be out of date.
-	if _, _, ok := s.Bind(t.Context(), before, nil, "account"); ok {
-		t.Error("a request was bound with rights read before the cut")
+	if _, _, err := s.Bind(t.Context(), before, nil, "account"); !errors.Is(err, ErrChanged) {
+		t.Errorf("a request was bound with rights read before the cut: %v", err)
 	}
-	_, done, ok := s.Bind(t.Context(), s.Cuts(), nil)
-	if !ok {
-		t.Fatal("not bound")
+	_, done, err := s.Bind(t.Context(), s.Cuts(), nil)
+	if err != nil {
+		t.Fatal(err)
 	}
 	n := len(s.bound)
 	if done(); len(s.bound) != n-1 {
 		t.Error("a request that ended is still known")
+	}
+}
+
+func TestASessionThatNobodyUsesEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := memory{}
+		s := restarted(t, m)
+		r := open(t, s, Who{AccountID: "a"})
+		time.Sleep(idle - time.Minute)
+		current, ok := s.Of(r)
+		if !ok {
+			t.Fatal("it ended too early")
+		}
+		_, done, err := s.Bind(t.Context(), s.Cuts(), &current, "a") // an open page
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * idle)
+		if _, ok := s.Of(r); !ok {
+			t.Error("it ended under an open page")
+		}
+		done()
+		done() // harmless
+		time.Sleep(idle - time.Minute)
+		if _, ok := s.Of(r); !ok {
+			t.Error("the time does not start when the page closes")
+		}
+		time.Sleep(idle + time.Minute)
+		if _, ok := s.Of(r); ok || len(m) != 0 {
+			t.Errorf("it is still open, %d kept", len(m))
+		}
+	})
+}
+
+func TestAnAccountHasSoManyRequests(t *testing.T) {
+	s := empty(t)
+	for range maxBound - 1 {
+		bind(t, s, nil, "a")
+	}
+	_, done, err := s.Bind(t.Context(), s.Cuts(), nil, "a", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Bind(t.Context(), s.Cuts(), nil, "a"); !errors.Is(err, ErrTooMany) {
+		t.Errorf("one more: %v", err)
+	}
+	bind(t, s, nil, "b", "a") // someone else
+	bind(t, s, nil)           // the administration token
+	done()
+	if _, _, err := s.Bind(t.Context(), s.Cuts(), nil, "c"); err != nil {
+		t.Error(err)
 	}
 }

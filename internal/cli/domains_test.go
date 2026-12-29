@@ -28,14 +28,14 @@ func TestDomainsFromTheCommandLine(t *testing.T) {
 	if _, out, stderr := run(t, "", "dns-keys", "example.org", "--type=cloudflare"); !strings.Contains(out, "dash.cloudflare.com") || !strings.Contains(stderr, "example.org") {
 		t.Errorf("page = %s %s", out, stderr)
 	}
-	if code, _, stderr := run(t, "", "dns-keys", "example.org", "--type=other"); code != ExitUsage || !strings.Contains(stderr, "ovh or cloudflare") {
+	if code, _, stderr := run(t, "", "dns-keys", "example.org", "--type=other"); code != ExitUsage || !strings.Contains(stderr, "azure or digitalocean") {
 		t.Errorf("provider: exit %d %s", code, stderr)
 	}
 	write("one two")
 	for line, want := range map[string]string{
 		"add dns perso type=ovh":                         "keys-file=",
-		"add dns perso type=other":                       "use ovh or cloudflare",
-		"add dns perso type=ovh keys-file=" + keys:       "the consumer key, one per line",
+		"add dns perso type=other":                       "use ovh, cloudflare, ",
+		"add dns perso type=ovh keys-file=" + keys:       "and the consumer key, one per line",
 		"add dns cf type=cloudflare keys-file=" + keys:   "must hold the token",
 		"add domain example.org":                         "dns= is required",
 		"add domain example.org dns=perso --dry-run":     "no plan",

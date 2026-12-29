@@ -19,6 +19,8 @@ import (
 
 const (
 	readHeaderTimeout = 5 * time.Second
+	readBodyTimeout   = time.Minute // the API takes 1 MB at most
+	idleTimeout       = 2 * time.Minute
 	shutdownTimeout   = 10 * time.Second
 	socketMode        = 0o660 // owner and the "virtualfleet" group
 )
@@ -71,10 +73,24 @@ func (s *Server) newHTTP(handler http.Handler) *http.Server {
 		mux.Handle("/", handler)
 	}
 	return &http.Server{
-		Handler:           mux,
+		Handler:           Hurry(mux),
 		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelDebug),
 	}
+}
+
+// Hurry limits the time that a client takes to send a body. An answer may last: the
+// events and the consoles stay open for hours. A console takes the connection over, which
+// lifts the limit as well.
+func Hurry(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Body != nil && r.Body != http.NoBody {
+			// The server lifts it by itself at the end of the body.
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(readBodyTimeout))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // Run serves until ctx is canceled, then lets the requests in progress finish.

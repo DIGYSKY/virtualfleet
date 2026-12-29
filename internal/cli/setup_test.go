@@ -71,7 +71,7 @@ func TestShowChecks(t *testing.T) {
 }
 
 func TestRestart(t *testing.T) {
-	const shown = "MainPID=42\nActiveEnterTimestamp=@1800000000\n"
+	const shown = "MainPID=42\nExecMainStartTimestamp=Mon 2026-12-28 11:00:00.400000 UTC\n"
 	for name, tt := range map[string]struct {
 		groups string // of the service
 		fails  string // the command

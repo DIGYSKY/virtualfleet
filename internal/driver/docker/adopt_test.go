@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,5 +117,21 @@ func TestAdoptionRespectsOtherMarkers(t *testing.T) {
 	}
 	if len(f.writes) != 0 {
 		t.Errorf("writes reached docker: %v", f.writes)
+	}
+}
+
+func TestLastCheck(t *testing.T) {
+	said := func(output string) *container.State {
+		return &container.State{Health: &container.Health{Log: []*container.HealthcheckResult{{Output: "first"}, {ExitCode: 7, Output: output}}}}
+	}
+	for want, state := range map[string]*container.State{
+		"":                            {},
+		": no answer from the server": said("no answer\n  from the server\n"),
+		": it ends with the code 7":   said("\n"),
+		": " + strings.Repeat("é", shownCheck) + "…": said(strings.Repeat("é", 4096)),
+	} {
+		if got := lastCheck(state); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }

@@ -75,7 +75,7 @@ func toDetail(d core.InstanceDetails) apiv1.InstanceDetail {
 			return apiv1.Attachment{Name: a.Network, Address: a.Address, Mac: a.MAC, Reserved: a.Reserved, Fixed: a.Fixed}
 		}),
 		User:          d.Details.User,
-		PasswordLogin: d.PasswordLogin,
+		PasswordLogin: passwordLogin(d),
 		GuestAgent:    apiv1.InstanceDetailGuestAgent(d.Details.Agent),
 		Consoles:      mapSlice(d.Details.Consoles, func(m instance.ConsoleMode) apiv1.ConsoleMode { return apiv1.ConsoleMode(m) }),
 
@@ -91,6 +91,14 @@ func toDetail(d core.InstanceDetails) apiv1.InstanceDetail {
 		out.LastExit = &apiv1.Exit{Code: e.Code, OutOfMemory: e.OutOfMemory, At: e.At}
 	}
 	return out
+}
+
+// passwordLogin is nil when VirtualFleet does not know the accounts of the instance.
+func passwordLogin(d core.InstanceDetails) *bool {
+	if d.Kind != instance.VM || d.Spec == nil || d.Spec.Source != "" && d.Spec.Source != instance.SourceImage {
+		return nil
+	}
+	return &d.PasswordLogin
 }
 
 func toInnerEngine(e core.EngineInside) apiv1.InnerEngine {
@@ -133,7 +141,7 @@ func toOperation(o core.Operation) apiv1.Operation {
 func toEvent(e core.Event) apiv1.Event {
 	return apiv1.Event{
 		Time: e.Time, Kind: apiv1.EventKind(e.Kind), Action: e.Action, Instance: e.Instance,
-		Type: apiv1.InstanceType(e.Type), Entrypoint: e.Entrypoint, App: e.App, Group: e.Group,
+		Type: apiv1.InstanceType(e.Type), Entrypoint: e.Entrypoint, App: e.App, Group: e.Group, Routine: e.Routine,
 	}
 }
 

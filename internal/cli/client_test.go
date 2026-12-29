@@ -36,6 +36,8 @@ import (
 	machine "github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
+	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
@@ -45,15 +47,17 @@ import (
 
 // host is a real server on engines in memory, used through the command line.
 type host struct {
-	t      *testing.T
-	ctrs   *drivertest.Fake
-	vms    *drivertest.Fake
-	names  *dnstest.Host
-	inner  *drivertest.Fake // the Docker inside every VM
-	socket string
-	config string // to reach it over HTTPS
-	remote http.Handler
-	own    tls.Certificate
+	t        *testing.T
+	ctrs     *drivertest.Fake
+	vms      *drivertest.Fake
+	names    *dnstest.Host
+	network  *nodebridgetest.Fake
+	firewall *firewalltest.Fake
+	inner    *drivertest.Fake // the Docker inside every VM
+	socket   string
+	config   string // to reach it over HTTPS
+	remote   http.Handler
+	own      tls.Certificate
 }
 
 type address chan string
@@ -72,7 +76,20 @@ func (a address) WithAttrs([]slog.Attr) slog.Handler       { return a }
 func (a address) WithGroup(string) slog.Handler            { return a }
 
 // roomy hides how full the real node is: it would raise alerts.
-type roomy struct{ agent.Machine }
+type roomy struct {
+	agent.Machine
+	network *nodebridgetest.Fake
+}
+
+func (r roomy) Bridges() (nodebridge.State, error) { return r.network.Bridges() }
+
+func (r roomy) ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error) {
+	return r.network.ChangeBridge(ctx, o)
+}
+
+func (roomy) Links() (instance.Links, error) {
+	return instance.Links{Links: []instance.Link{{Name: "enp3s0", Addresses: []string{"192.168.1.20/24"}, Gateway: "192.168.1.1"}}, Ranges: []string{"192.168.1.0/24"}}, nil
+}
 
 func (roomy) Load() (instance.NodeLoad, error) {
 	return instance.NodeLoad{}, machine.ErrUnsupported
@@ -112,7 +129,7 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	h := &host{t: t, ctrs: drivertest.New(instance.Container), vms: drivertest.New(instance.VM), inner: drivertest.New(instance.Container), socket: filepath.Join(dir, "a.sock")}
+	h := &host{t: t, network: new(nodebridgetest.Fake), firewall: new(firewalltest.Fake), ctrs: drivertest.New(instance.Container), vms: drivertest.New(instance.VM), inner: drivertest.New(instance.Container), socket: filepath.Join(dir, "a.sock")}
 	state, err := store.Open(t.Context(), filepath.Join(dir, statefile.Database), func(sealed bool) (*vault.Vault, error) {
 		return credentials.Vault(dir, sealed)
 	})
@@ -129,7 +146,7 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 		t.Fatal(err)
 	}
 	local := agent.NewLocal(log, h.ctrs, drivertest.VMs{Fake: h.vms})
-	local.Machine, local.Firewall = roomy{local.Machine}, new(firewalltest.Fake).Firewall()
+	local.Machine, local.Firewall = roomy{local.Machine, h.network}, h.firewall.Firewall()
 	local.Inner = map[instance.Kind]func(agent.Dial) (driver.Driver, error){
 		instance.Container: func(agent.Dial) (driver.Driver, error) { return h.inner, nil },
 	}

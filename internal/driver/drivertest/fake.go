@@ -55,6 +55,9 @@ type Fake struct {
 	scripting func(vm string, s jobtest.Script) (string, int)
 	scripts   []string
 
+	commanding func(ctx context.Context, c Command) (int, error)
+	works      map[string]bool // the containers of the scripts, by ID
+
 	pools  []instance.Pool
 	latest map[string]string // the version of each image
 
@@ -68,8 +71,9 @@ type Fake struct {
 
 	data     map[string]string // what the instances hold, by name
 	badLoads int
-	kept     map[string][]keptState // the snapshots, by the ID of the instance
-	now      map[string]string      // the snapshot that each instance goes on from
+	outputs  map[string]func() (string, error) // by name, what their programs answer
+	kept     map[string][]keptState            // the snapshots, by the ID of the instance
+	now      map[string]string                 // the snapshot that each instance goes on from
 	damaged  bool
 }
 
@@ -238,8 +242,11 @@ func (f *Fake) set(m instance.Managed, state instance.State) error {
 		return instance.Errorf(instance.CodeNotFound, "%s no longer exists", m.Name())
 	}
 	o.State, o.Addresses = state, nil
-	if state == instance.Running && f.address != "" {
-		o.Addresses = []string{f.address}
+	if state == instance.Running {
+		o.StartedAt, o.NoNetwork = time.Now(), false
+		if f.address != "" {
+			o.Addresses = []string{f.address}
+		}
 	}
 	return nil
 }
@@ -610,6 +617,30 @@ func (f *Fake) Console(_ context.Context, m instance.Managed, opts instance.Cons
 	}
 	out, in := io.Pipe()
 	return &echo{fake: f, name: m.Name(), out: out, in: in}, f.down
+}
+
+// Say chooses what the programs that run in an instance answer.
+func (f *Fake) Say(name string, output func() (string, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.outputs == nil {
+		f.outputs = map[string]func() (string, error){}
+	}
+	f.outputs[name] = output
+}
+
+// Output implements driver.Prober.
+func (f *Fake) Output(_ context.Context, m instance.Managed, command []string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	o := f.find(m)
+	if o == nil || o.State != instance.Running {
+		return "", instance.Errorf(instance.CodeInvalid, "%q is not running", m.Name())
+	}
+	if say := f.outputs[m.Name()]; say != nil {
+		return say()
+	}
+	return "", fmt.Errorf("%s: executable file not found", command[0])
 }
 
 type echo struct {

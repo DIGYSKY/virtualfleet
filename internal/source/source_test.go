@@ -2,6 +2,11 @@ package source
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,7 +153,37 @@ func TestSubmodules(t *testing.T) {
 		t.Error("the submodules are not there")
 	}
 
+	// Another server on the network of the node is none of its business.
+	inside := other.Repository("inside", nil)
+	f.Submodule("private-app", "lib", other.URL+"/inside", inside)
+	app = f.Git(filepath.Join(f.Root, "private-app"), "rev-parse", "HEAD")
+	if _, err := Fetch(t.Context(), r, app, t.TempDir()); instance.CodeOf(err) != instance.CodeInvalid || !strings.Contains(err.Error(), "private network") {
+		t.Errorf("a private server: %v", err)
+	}
+	// Even when the node has just spoken to it, or when a redirection leads there.
+	if _, err := Fetch(t.Context(), Repository{URL: other.URL + "/inside"}, inside, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	reached := len(other.Seen())
+	turn := httptest.NewServer(http.RedirectHandler(other.URL+"/inside/info/refs?service=git-upload-pack", http.StatusFound))
+	defer turn.Close()
+	home := &servers{}
+	if at, err := url.Parse(turn.URL); err == nil {
+		home.add(at)
+	}
+	ctx := home.only(t.Context())
+	for _, address := range []string{other.URL + "/inside", turn.URL + "/a"} {
+		if _, err := List(ctx, Repository{URL: address}); !strings.Contains(fmt.Sprint(err), "private network") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	if got := len(other.Seen()); got != reached {
+		t.Errorf("the private server received %d requests", got-reached)
+	}
+
 	// The token stays with its server.
+	defer func(before func(netip.Addr) bool) { public = before }(public)
+	public = func(netip.Addr) bool { return true }
 	public := other.Repository("lib", map[string]string{"lib": "other"})
 	f.Submodule("private-app", "lib", other.URL+"/lib", public)
 	app = f.Git(filepath.Join(f.Root, "private-app"), "rev-parse", "HEAD")
@@ -193,5 +228,44 @@ func TestAddresses(t *testing.T) {
 		if got, err := r.submodule(given); err != nil || got != want {
 			t.Errorf("submodule(%q) = %+v %v", given, got, err)
 		}
+	}
+}
+
+func TestPublicAddresses(t *testing.T) {
+	for address, want := range map[string]bool{
+		"140.82.121.4": true, "2606:50c0:8000::153": true, "64:ff9b::8c52:7904": true,
+		"127.0.0.1": false, "::1": false, "0.0.0.0": false, "10.0.0.1": false, "192.168.1.1": false, "172.17.0.1": false, "100.64.0.1": false,
+		"169.254.169.254": false, "fe80::1%eth0": false, "fd00::1": false, "2002:7f00:1::1": false, "198.18.0.1": false, "::ffff:127.0.0.1": false, "64:ff9b::a00:1": false,
+	} {
+		if got := public(netip.MustParseAddr(address)); got != want {
+			t.Errorf("public(%s) = %v", address, got)
+		}
+	}
+}
+
+func TestThePublicAddressOfTheNodeIsNotOutside(t *testing.T) {
+	own := []netip.Prefix{netip.MustParsePrefix("203.0.113.2/24"), netip.MustParsePrefix("2001:db8::2/64")}
+	for address, want := range map[string]bool{"203.0.113.2": true, "203.0.113.3": false, "2001:db8::2": true, "2001:db8::3": true, "2001:db8:1::3": false} {
+		if got := near(netip.MustParseAddr(address), own); got != want {
+			t.Errorf("near(%s) = %v", address, got)
+		}
+	}
+}
+
+func TestSubmodulesOfARepositoryThatMoved(t *testing.T) {
+	f := sourcetest.New(t)
+	lib := f.Repository("lib", map[string]string{"lib": "lib"})
+	f.Repository("app", nil)
+	f.Submodule("app", "lib", "../lib", lib)
+	former := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, f.URL+r.URL.RequestURI(), http.StatusMovedPermanently)
+	}))
+	defer former.Close()
+	to := t.TempDir()
+	if _, err := Fetch(t.Context(), Repository{URL: former.URL + "/app"}, f.Git(filepath.Join(f.Root, "app"), "rev-parse", "HEAD"), to); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, to, "lib", "lib") != "lib" {
+		t.Error("the submodule is not there")
 	}
 }

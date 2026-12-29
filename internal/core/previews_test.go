@@ -153,7 +153,7 @@ func TestLifeOfAPreview(t *testing.T) {
 	if err != nil || len(password) < 16 || bcrypt.CompareHashAndPassword([]byte(e.Spec.Password), []byte(password)) != nil {
 		t.Errorf("password = %q %v", password, err)
 	}
-	if e.Spec.Host != "web-12."+previewDomain || e.Spec.Shared != previewDomain || e.Spec.DNS {
+	if !e.Preview || e.Spec.Host != "web-12."+previewDomain || e.Spec.Shared != previewDomain || e.Spec.DNS {
 		t.Errorf("entrypoint = %+v", e.Spec)
 	}
 	n.online("*.preview", "A "+ourIPv4, "AAAA "+ourIPv6)
@@ -204,6 +204,9 @@ func TestLifeOfAPreview(t *testing.T) {
 			t.Errorf("%s keeps the former password", name)
 		}
 	}
+
+	_, err = n.ChangeEntrypoint(ctx, EntrypointRequest{Name: "web-pr-12", Password: new("")})
+	n.refuses(instance.CodeInvalid, "is a preview", err)
 
 	// They are not apps like the others.
 	if p, err := n.Project(ctx, "shop"); err != nil || len(p.Apps) != 1 || !p.Apps[0].Previews {

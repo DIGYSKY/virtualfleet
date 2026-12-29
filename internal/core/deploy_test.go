@@ -191,6 +191,10 @@ func TestOperatorsDeployWhatTheAppFollows(t *testing.T) {
 	n.refuses(instance.CodeForbidden, "administrator", err)
 	_, err = n.Deploy(as(access.Operator), "web", strings.ToUpper(mine), false)
 	n.refuses(instance.CodeForbidden, "administrator", err)
+	// A routine is no way around it, even when an administrator wrote it.
+	routine := access.With(t.Context(), access.Actor{Kind: access.Routine, Name: "tidy", Role: access.Operator})
+	_, err = n.Deploy(routine, "web", mine, false)
+	n.refuses(instance.CodeForbidden, "administrator", err)
 	if list, err := n.Releases(t.Context(), "web"); err != nil || len(list) != 1 || len(n.ctrs.Builds()) != builds {
 		t.Errorf("a refused commit left %+v %v", list, err)
 	}

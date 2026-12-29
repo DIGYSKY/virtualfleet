@@ -1,5 +1,6 @@
 // Package firewall refuses what comes in to the VMs that ask for it. It has a
-// table of its own in nftables, and never reads nor changes anything else there.
+// table of its own in nftables, and changes nothing else there, but for the rule that
+// lets the bridges of VirtualFleet work (Pass).
 package firewall
 
 import (
@@ -161,6 +162,10 @@ type Firewall struct {
 	Run func(ctx context.Context, script string, args ...string) (string, error)
 	// Addresses gives those of the node.
 	Addresses func() []netip.Addr
+	// Filters says whether a setting of the kernel is on.
+	Filters func(setting string) bool
+	// Legacy says whether the node has rules that nft does not show.
+	Legacy func() bool
 	// File keeps the script of the last run, which another service loads before the
 	// VMs that start with the node. Empty, nothing is kept.
 	File string
@@ -170,10 +175,13 @@ type Firewall struct {
 	applied string           // the script
 	there   string           // what nft made of it
 	kept    *string          // what File holds, once known
+	cleaned bool             // Pass has nothing left to remove
 }
 
 // New returns the firewall of this node.
-func New() *Firewall { return &Firewall{Run: run, Addresses: addresses} }
+func New() *Firewall {
+	return &Firewall{Run: run, Addresses: addresses, Filters: filters, Legacy: legacy}
+}
 
 // ErrMissing means that the node has no nft.
 var ErrMissing = instance.Errorf(instance.CodeInvalid, "the firewall needs nft: install the package nftables on the node")

@@ -11,7 +11,7 @@ Amiral n'avait ni paquet, ni service, ni version publiée. Redémarrer `amiral s
 ## Décision
 
 - **Un paquet Debian**, pour Debian 13, Ubuntu 24.04 et Ubuntu 26.04, en x86 64 bits. Le même pour les trois : le programme n'a aucune dépendance à l'exécution, sauf `nft`.
-- **Un dépôt `apt` signé, sur GitHub Pages**, fait des dix dernières versions. Une clé réservée à cet usage le signe, dans un environnement GitHub qui demande un accord. Un script d'une ligne l'ajoute, puis installe.
+- **Un dépôt `apt` signé, sur GitHub Pages**, fait des dix dernières versions. Une clé réservée à cet usage le signe, dans un environnement GitHub qui demande un accord ([0057](0057-cle-des-paquets.md) dit laquelle). Un script d'une ligne l'ajoute, puis installe.
 - **Le paquet n'installe pas les moteurs.** `amiral setup` le propose, avec un oui ou un non pour chacun : Docker depuis son dépôt officiel, à cause des failles des versions des distributions (ADR-0025), libvirt et QEMU depuis la distribution. Un moteur déjà là ne change jamais. Un moteur absent n'est pas une panne : l'interface ne signale que ceux qui sont installés, ou dont une instance a besoin (ajouté le 2026-12-28, ticket 299).
 - **Relancer `setup` ne redémarre VirtualFleet que s'il le faut** (ajouté le 2026-12-28, ticket 297) : quand il a une nouvelle adresse à lire, ou un moteur dont il n'a pas encore le groupe. `setup --show` redonne l'adresse et le code d'installation sans rien changer.
 - **L'interface s'ouvre au réseau local si on l'accepte**, en HTTPS et en IPv4 seulement : à la maison, une adresse IPv6 est souvent joignable depuis tout Internet. Si le nœud a une adresse publique, la réponse conseillée devient non.

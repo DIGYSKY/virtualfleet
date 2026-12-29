@@ -39,7 +39,11 @@ func (d *Driver) WriteFiles(ctx context.Context, volume, image string, files []i
 	if err := d.DeleteFiles(ctx, volume); err != nil { // left by a crash
 		return err
 	}
-	labels := map[string]string{labelVersionFiles: "true"}
+	return d.writeVolume(ctx, volume, image, map[string]string{labelVersionFiles: "true"}, files)
+}
+
+// writeVolume makes a volume with files. The container that writes them has its name.
+func (d *Driver) writeVolume(ctx context.Context, volume, image string, labels map[string]string, files []instance.File) error {
 	if _, err := d.api.VolumeCreate(ctx, client.VolumeCreateOptions{Name: volume, Labels: labels}); err != nil {
 		return translate(err)
 	}
@@ -187,6 +191,11 @@ func (d *Driver) FileVolumes(ctx context.Context) ([]string, error) {
 // DeleteFiles implements driver.Builder. The label is what gives the right to
 // delete (ADR-0008).
 func (d *Driver) DeleteFiles(ctx context.Context, volume string) error {
+	return d.deleteVolume(ctx, volume, labelVersionFiles, "true")
+}
+
+// deleteVolume deletes what writeVolume made with a label.
+func (d *Driver) deleteVolume(ctx context.Context, volume, label, value string) error {
 	found, err := d.api.VolumeInspect(ctx, volume, client.VolumeInspectOptions{})
 	if errdefs.IsNotFound(err) {
 		return nil
@@ -194,11 +203,11 @@ func (d *Driver) DeleteFiles(ctx context.Context, volume string) error {
 	if err != nil {
 		return translate(err)
 	}
-	if found.Volume.Labels[labelVersionFiles] != "true" {
+	if found.Volume.Labels[label] != value {
 		return instance.Errorf(instance.CodeReadOnly, "docker already has a volume named %q, which VirtualFleet did not make", volume)
 	}
 	writer, err := d.api.ContainerInspect(ctx, volume, client.ContainerInspectOptions{})
-	if err == nil && writer.Container.Config != nil && writer.Container.Config.Labels[labelVersionFiles] == "true" { // left by a crash
+	if err == nil && writer.Container.Config != nil && writer.Container.Config.Labels[label] == value { // left by a crash
 		if err := d.discard(ctx, writer.Container.ID); err != nil {
 			return err
 		}

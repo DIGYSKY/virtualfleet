@@ -31,6 +31,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatDuration, formatMoment } from "@/lib/format";
 import { Link } from "@/lib/link";
 import { Addresses, useAddresses } from "./AppsTable";
+import { EntrypointsCard } from "./EntrypointsCard";
 import { LoadFailure } from "./LoadFailure";
 import { NotFoundPage } from "./NotFoundPage";
 
@@ -118,6 +119,7 @@ function Details({ app, version }: { app: App; version?: number }) {
         <div className="flex min-w-0 flex-col gap-5">
           {app.previews && <PreviewsCard app={app} />}
           {app.compose && <Services app={app} />}
+          <EntrypointsCard app={app} />
           <Versions app={app} shown={shown} deployments={deployments} />
           {!!shown && <VersionLog key={shown} app={app} number={shown} asked={!!version} />}
         </div>

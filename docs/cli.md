@@ -45,6 +45,7 @@ Create an instance and start it, an entrypoint, a network, a storage pool, an ac
 vfctl add vm|ctr NAME image=IMAGE [KEY=VALUE...] [-- COMMAND...]
   vfctl add entrypoint NAME target=CONTAINER[:PORT] [KEY=VALUE...]
   vfctl add network NAME for=vm|ctr [KEY=VALUE...]
+  vfctl add bridge CARD [firewall=ignore]
   vfctl add pool NAME path=DIRECTORY
   vfctl add volume NAME [pool=POOL]
   vfctl add image NAME for=vm|ctr
@@ -62,123 +63,127 @@ vfctl add vm|ctr NAME image=IMAGE [KEY=VALUE...] [-- COMMAND...]
   vfctl add token NAME [role=ROLE] [expires=90d]
   vfctl add destination NAME path=DIRECTORY
   vfctl add schedule NAME for=all|NAMES [KEY=VALUE...]
+  vfctl add routine NAME file=FILE [KEY=VALUE...]
   vfctl add channel NAME type=TYPE [KEY=VALUE...]
 
 Create an instance and start it, or open an entrypoint that shares the traffic between a container and its replicas.
 An account comes with an invitation: whoever opens it chooses their password. The secret of a token is shown only once.
 
 Parameters:
-  image=            debian-13, nginx:1.27, or the https address of a qcow2 image for a VM
-  group=            lab
-  vcpu=             2, or 0.5 for a container
-  mem=              512M, 4G
-  network=          NAT by default, where containers reach each other by name. Given again, it adds another network
-  disk=             vm only, 20G. Given again, it adds an empty disk: 50G, 50G:POOL or NAME:50G:POOL
-  user=             account created on first boot, or the one that runs the program of a container
-  ssh-key=          vm only, a public key, or the path of its file (repeatable)
-  password-file=    vm only, a file that holds the password of the account, or /dev/stdin
-  port=             8080:80, 127.0.0.1:53:53/udp, or 80 to let docker choose the host port (repeatable)
-  volume=           ctr only, data:/data, /srv/data:/data:ro (repeatable)
-  restart=          ctr only, no, always, on-failure or unless-stopped
-  desc=             a few words about it
-  tags=             web,test (repeatable)
-  lock=             on to refuse its deletion
-  stop=             60, the seconds before a stop is forced
-  after=            db,cache, the instances that start first when several do: a group, or the VMs with the node (repeatable)
-  delay=            30s, to wait before its start then
-  ip=               a fixed address, with its mask for a VM: 192.168.150.20/24
-  ip6=              a fixed IPv6 address, with its mask for a VM: 2001:db8::20/64
-  dns=              9.9.9.9,1.1.1.1 (repeatable)
-  host=             its name inside, the one of the instance by default
-  cpupin=           2-3, the cores of the node it may use
-  inside=           ctr, vm or both: what VirtualFleet manages inside it. For a container, ctr is Docker in Docker, and gives it every right on the node (repeatable)
-  script=           vm only, docker, a script of "vfctl list script" that it runs once, in order (repeatable)
-  source=           vm only, image, iso, disk or network: what image= is
-  os=               vm only, linux, windows or other
-  cpumodel=         vm only, host, x86-64-v3 or x86-64-v2
-  topo=             vm only, cores, sockets or threads
-  cpulimit=         vm only, 50, the percentage of its vcpu it may use
-  cpuprio=          vm only, low, normal or high
-  memmin=           vm only, 1G, down to which the node may take memory back
-  balloon=          vm only, off to keep the memory it does not use
-  huge=             vm only, on for huge pages, which the node must have
-  nested=           vm only, on to run VMs inside it
-  pool=             vm only, where its disks are
-  format=           vm only, qcow2 or raw
-  bus=              vm only, virtio, scsi or sata
-  cache=            vm only, none, writeback or writethrough
-  iops=             vm only, 2000, the operations per second at most
-  discard=          vm only, off to keep the space of deleted files
-  gw=               vm only, the gateway of a fixed address
-  gw6=              vm only, the gateway of a fixed IPv6 address, if the network does not tell it
-  reserve=          vm only, current, or 192.168.122.20: the address that its network always gives it
-  firewall=         vm only, on to refuse what comes in, except from the node. By default, on where others can reach the VM
-  open=             vm only, 22,53/udp,8000-8010, the ports that the firewall lets in (repeatable)
-  mac=              vm only, 52:54:00:12:34:56
-  nic=              vm only, virtio or e1000e
-  mtu=              vm only, 1500
-  rate=             vm only, 100, in Mbit/s
-  tz=               vm only, Europe/Paris
-  pkgs=             vm only, git,htop, installed on first boot (repeatable)
-  sshpw=            vm only, off to refuse the password over SSH
-  upgrade=          vm only, off to keep the packages of the image
-  ci=               vm only, @cloud-init.yaml, more settings for the first boot
-  fw=               vm only, uefi or bios
-  boot=             vm only, disk, cdrom or network
-  machine=          vm only, q35 or i440fx
-  autostart=        vm only, off to leave it stopped when the node starts
-  secure=           vm only, on for Secure Boot
-  tpm=              vm only, on for a TPM 2.0
-  video=            vm only, virtio, std or none
-  pci=              vm only, 0000:01:00.0, a card of the node (repeatable)
-  usb=              vm only, 1a86:55d4, a device of the node (repeatable)
-  vnc=              vm only, off for no screen
-  serial=           vm only, off for no serial console
-  agent=            vm only, off to do without the agent of QEMU
-  crash=            vm only, restart, stop or dump
-  watchdog=         vm only, on to restart it when it no longer answers
-  runner=           vm only, on to let VirtualFleet run scripts in it as root
-  pull=             ctr only, missing, always or never
-  share=            ctr only, the container whose network it uses, such as a VPN
-  swap=             ctr only, 512M on top of its memory, or 0
-  pids=             ctr only, 200, the processes it may have
-  shm=              ctr only, 256M, the size of /dev/shm
-  logs=             ctr only, 10Mx3: three files of 10M, or unlimited
-  cmd=              ctr only, "npm start", instead of the command of the image
-  entry=            ctr only, instead of the entrypoint of the image
-  dir=              ctr only, /app
-  init=             ctr only, on for a small init that ends lost processes
-  ro=               ctr only, on to only write to the volumes
-  hc=               ctr only, "curl -f http://localhost", or none
-  hci=              ctr only, 30, the seconds between two checks
-  hcr=              ctr only, 3, the failures before it is unhealthy
-  caps=             ctr only, NET_ADMIN,SYS_TIME (repeatable)
-  dev=              ctr only, /dev/ttyUSB0 (repeatable)
-  gpu=              ctr only, dri or nvidia
-  noesc=            ctr only, off to let its programs gain rights
-  priv=             ctr only, on for every right on the node
-  env.NAME=         ctr only, an environment variable (repeatable)
-  env-file=         ctr only, a file of NAME=value lines such as .env (repeatable)
-  env-secret.NAME=  ctr only, the secret of its group that gives this variable its value (repeatable)
-  value.NAME=       vm only, a value that its scripts ask for (repeatable)
-  value-file.NAME=  vm only, a file that holds such a value, for a secret (repeatable)
+  image=             debian-13, nginx:1.27, or the https address of a qcow2 image for a VM
+  group=             lab
+  vcpu=              2, or 0.5 for a container
+  mem=               512M, 4G
+  network=           NAT by default, where containers reach each other by name. Given again, it adds another network
+  disk=              vm only, 20G. Given again, it adds an empty disk: 50G, 50G:POOL or NAME:50G:POOL
+  user=              account created on first boot, or the one that runs the program of a container
+  ssh-key=           vm only, a public key, or the path of its file (repeatable)
+  password-file=     vm only, a file that holds the password of the account, or /dev/stdin
+  port=              8080:80, 127.0.0.1:53:53/udp, or 80 to let docker choose the host port (repeatable)
+  volume=            ctr only, data:/data, /srv/data:/data:ro (repeatable)
+  restart=           ctr only, no, always, on-failure or unless-stopped
+  desc=              a few words about it
+  tags=              web,test (repeatable)
+  lock=              on to refuse its deletion
+  stop=              60, the seconds before a stop is forced
+  after=             db,cache, the instances that start first when several do: a group, or the VMs with the node (repeatable)
+  delay=             30s, to wait before its start then
+  ip=                a fixed address, with its mask for a VM: 192.168.150.20/24
+  ip6=               a fixed IPv6 address, with its mask for a VM: 2001:db8::20/64
+  dns=               9.9.9.9,1.1.1.1 (repeatable)
+  host=              its name inside, the one of the instance by default
+  cpupin=            2-3, the cores of the node it may use
+  inside=            ctr, vm or both: what VirtualFleet manages inside it. For a container, ctr is Docker in Docker, and gives it every right on the node (repeatable)
+  script=            vm only, docker, a script of "vfctl list script" that it runs once, in order (repeatable)
+  source=            vm only, image, iso, disk or network: what image= is
+  os=                vm only, linux, windows or other
+  cpumodel=          vm only, host, x86-64-v3 or x86-64-v2
+  topo=              vm only, cores, sockets or threads
+  cpulimit=          vm only, 50, the percentage of its vcpu it may use
+  cpuprio=           vm only, low, normal or high
+  memmin=            vm only, 1G, down to which the node may take memory back
+  balloon=           vm only, off to keep the memory it does not use
+  huge=              vm only, on for huge pages, which the node must have
+  nested=            vm only, on to run VMs inside it
+  pool=              vm only, where its disks are
+  format=            vm only, qcow2 or raw
+  bus=               vm only, virtio, scsi or sata
+  cache=             vm only, none, writeback or writethrough
+  iops=              vm only, 2000, the operations per second at most
+  discard=           vm only, off to keep the space of deleted files
+  gw=                vm only, the gateway of a fixed address
+  gw6=               vm only, the gateway of a fixed IPv6 address, if the network does not tell it
+  reserve=           vm only, current, or 192.168.122.20: the address that its network always gives it
+  firewall=          vm only, on to refuse what comes in, except from the node. By default, on where others can reach the VM
+  open=              vm only, 22,53/udp,8000-8010, the ports that the firewall lets in (repeatable)
+  mac=               vm only, 52:54:00:12:34:56
+  nic=               vm only, virtio or e1000e
+  mtu=               vm only, 1500
+  rate=              vm only, 100, in Mbit/s
+  tz=                vm only, Europe/Paris
+  pkgs=              vm only, git,htop, installed on first boot (repeatable)
+  sshpw=             vm only, off to refuse the password over SSH
+  upgrade=           vm only, off to keep the packages of the image
+  ci=                vm only, @cloud-init.yaml, more settings for the first boot
+  fw=                vm only, uefi or bios
+  boot=              vm only, disk, cdrom or network
+  machine=           vm only, q35 or i440fx
+  autostart=         vm only, off to leave it stopped when the node starts
+  secure=            vm only, on for Secure Boot
+  tpm=               vm only, on for a TPM 2.0
+  video=             vm only, virtio, std or none
+  pci=               vm only, 0000:01:00.0, a card of the node (repeatable)
+  usb=               vm only, 1a86:55d4, a device of the node (repeatable)
+  vnc=               vm only, off for no screen
+  serial=            vm only, off for no serial console
+  agent=             vm only, off to do without the agent of QEMU
+  crash=             vm only, restart, stop or dump
+  watchdog=          vm only, on to restart it when it no longer answers
+  runner=            vm only, on to let VirtualFleet run scripts in it as root
+  pull=              ctr only, missing, always or never
+  share=             ctr only, the container whose network it uses, such as a VPN
+  swap=              ctr only, 512M on top of its memory, or 0
+  pids=              ctr only, 200, the processes it may have
+  shm=               ctr only, 256M, the size of /dev/shm
+  logs=              ctr only, 10Mx3: three files of 10M, or unlimited
+  cmd=               ctr only, "npm start", instead of the command of the image
+  entry=             ctr only, instead of the entrypoint of the image
+  dir=               ctr only, /app
+  init=              ctr only, on for a small init that ends lost processes
+  ro=                ctr only, on to only write to the volumes
+  hc=                ctr only, "curl -f http://localhost", or none
+  hci=               ctr only, 30, the seconds between two checks
+  hcr=               ctr only, 3, the failures before it is unhealthy
+  caps=              ctr only, NET_ADMIN,SYS_TIME (repeatable)
+  dev=               ctr only, /dev/ttyUSB0 (repeatable)
+  gpu=               ctr only, dri or nvidia
+  noesc=             ctr only, off to let its programs gain rights
+  priv=              ctr only, on for every right on the node
+  env.NAME=          ctr only, an environment variable (repeatable)
+  env-file=          ctr only, a file of NAME=value lines such as .env (repeatable)
+  env-secret.NAME=   ctr only, the secret of its group that gives this variable its value (repeatable)
+  file-secret.PATH=  ctr only, the secret of its group to read in this file, in /run/secrets without a directory (repeatable)
+  value.NAME=        vm only, a value that its scripts ask for (repeatable)
+  value-file.NAME=   vm only, a file that holds such a value, for a secret (repeatable)
 
 Parameters of an entrypoint:
-  target=    api:8080, or api if it only has one port
-  proto=     https, http or tcp
-  listen=    :443, or 127.0.0.1:8080 for one address of the node
-  host=      shop.example.org, or empty for every domain
-  dns=       off to leave the DNS of its domain alone. By default, VirtualFleet creates the subdomain when it manages the domain
-  from=      web, the only isolated groups that may use it, separated by commas, or none for everybody
-  tls=       auto for a certificate from Let's Encrypt, or off
-  cert=      your certificate and the intermediate ones, a file in PEM
-  key=       its private key, a file in PEM
-  redirect=  on to send port 80 to this HTTPS entrypoint, or off
-  algo=      least-conn, round-robin, weighted or sticky
-  weight=    2:1 to give the origin twice the share of a replica
-  rule=      "maxconn=50 over=queue queue=100", what one instance takes at once
-  health=    tcp, or a page such as /health
-  every=     10s, between two health checks
+  target=         api:8080, or api if it only has one port
+  proto=          https, http, tcp or udp
+  listen=         :443, or 127.0.0.1:8080 for one address of the node
+  host=           shop.example.org, or empty for every domain
+  dns=            off to leave the DNS of its domain alone. By default, VirtualFleet creates the subdomain when it manages the domain
+  from=           web, the only isolated groups that may use it, separated by commas, or none for everybody
+  allow=          203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody
+  password-file=  a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none
+  tls=            auto for a certificate from Let's Encrypt, or off
+  cert=           your certificate and the intermediate ones, a file in PEM
+  key=            its private key, a file in PEM
+  redirect=       on to send port 80 to this HTTPS entrypoint, or off
+  algo=           least-conn, round-robin, weighted or sticky
+  weight=         2:1 to give the origin twice the share of a replica
+  rule=           "maxconn=50 over=queue queue=100", what one instance takes at once
+  health=         tcp, or a page such as /health. In UDP: udp, a port that does not refuse, or tcp
+  every=          10s, between two health checks
 
 Parameters of a network:
   for=     vm or ctr, the instances that will be on it
@@ -186,6 +191,8 @@ Parameters of a network:
   range=   10.84.1.0/24, a free one by default; on a bridge, the addresses that containers may take
   range6=  IPv6 addresses too: auto for a private range behind the node, or a public one such as 2001:db8:1::/64 that your router sends to it
   iface=   the network card of the node, for a bridge
+
+A bridge takes the network card of the node that it holds. firewall=ignore accepts that the rules of the firewall which name this card no longer see what comes in. The VMs on it and the node then reach each other. The network of the node is cut for a few seconds, and everything is undone after 2 minutes unless you confirm. With --yes, confirm with "vfctl keep-bridge".
 
 Parameters of a storage pool, for the disks of VMs and the volumes of containers:
   path=  a directory of the node, such as /srv/vm
@@ -274,9 +281,9 @@ Comments at its top say which values it asks for, and gets in its environment:
   # vf-secret TOKEN: opens the account, and never shows
 
 Parameters of an access to a DNS provider, to create subdomains:
-  type=       ovh or cloudflare
+  type=       ovh, cloudflare, godaddy, hostinger, ionos, hetzner, gandi, infomaniak, scaleway, route53, google, azure or digitalocean
   region=     of an account at OVH: eu by default, or ca
-  keys-file=  a file with the keys of the provider, one per line, or /dev/stdin. For OVH: the application key, the application secret and the consumer key. For Cloudflare: the token
+  keys-file=  a file with the keys of the provider, one per line, or /dev/stdin. For OVH: the application key, the application secret and the consumer key. For Cloudflare, GoDaddy, Hostinger, Hetzner, Gandi, Infomaniak and DigitalOcean: the token. For IONOS: the public prefix and the secret. For Scaleway: the secret key. For AWS Route 53: the access key ID and the secret access key. For Google Cloud DNS: the JSON key of a service account. For Azure DNS: the tenant ID, the client ID and the client secret
   "vfctl dns-keys DOMAIN --type=PROVIDER" gives the page of the provider that creates keys.
 
 Parameters of a domain whose subdomains VirtualFleet manages. The entrypoints then create theirs by themselves:
@@ -312,6 +319,25 @@ Parameters of a schedule of backups. Adding it again replaces it:
   mode=    pause (default), stop or live, as for a backup
   paused=  yes to stop it for now
 
+Parameters of a routine, a script that runs by itself. Adding it again replaces it, and keeps the secrets that are absent:
+  file=     the file that holds the script, or /dev/stdin
+  about=    what it does
+  image=    of its own container: debian:stable-slim (default)
+  in=       the instance that runs it instead, or none
+  role=     what it may do with vfctl, from its own container: none (default), viewer or operator
+  at=       02:00, in the time of the node, or none
+  every=    15m or 6h, to run several times a day from the time of at=, or none
+  days=     sat,sun; every day by default, or all
+  on=       what starts it: alert-opened, alert-ended, deployment-succeeded, deployment-failed, backup-succeeded, backup-failed, separated by commas, or none
+  only=     web,shop: only the events of these instances, apps or entrypoints, or none
+  alerts=   stopped,health: only the alerts of these kinds, or none
+  timeout=  1h (default), up to 24h: the script is then stopped
+  paused=   yes to stop it for now
+It never runs on the node itself. With a role, its own container has vfctl: viewer reads, and operator also starts, stops,
+saves and deploys. Neither can create, delete or read a secret. Its text asks for values as the scripts of the VMs do,
+given with value.NAME= or value-file.NAME= for a secret. It also finds VF_EVENT, VF_MESSAGE, VF_INSTANCE, VF_APP and
+others in its environment when an event starts it.
+
 Parameters of a channel, which tells the alerts. Adding it again replaces it, and keeps the secrets that are absent:
   type=           webhook, discord or email
   url-file=       a file that holds the address of the webhook, or /dev/stdin
@@ -338,6 +364,7 @@ Examples:
   vfctl add entrypoint site-in proto=https host=shop.example.org target=site:80
   vfctl add network lab for=ctr type=isolated
   vfctl add network lan for=vm type=bridge iface=enp3s0
+  vfctl add bridge enp3s0
   vfctl add pool data path=/srv/vm
   vfctl add image debian-13 for=vm
   vfctl add registry git.example.org user=dora password-file=token.txt
@@ -349,6 +376,8 @@ Examples:
   vfctl add account dora role=operator
   vfctl add token ci role=operator expires=1y
   vfctl add destination nas path=/mnt/nas/virtualfleet && vfctl add schedule nightly for=all state=yes at=03:00 keep=7,30d
+  vfctl add routine tidy file=tidy.sh at=03:00 days=sun role=viewer
+  vfctl add routine wake file=wake.sh on=alert-opened alerts=stopped only=web role=operator
   vfctl add channel team type=discord url-file=webhook.txt alerts=backup,deployment language=fr
 
 Flags:
@@ -357,6 +386,7 @@ Flags:
       --no-wait         do not wait for the end of the operation
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             with "bridge": start without asking
 ```
 
 ## vfctl adopt
@@ -494,6 +524,21 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl cancel-routine
+
+Stop an execution of a routine, the last one by default.
+
+```text
+vfctl cancel-routine NAME [NUMBER]
+
+Examples:
+  vfctl cancel-routine tidy
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl catalog
 
 List the apps that can be installed without a repository.
@@ -592,7 +637,7 @@ Flags:
 Delete an instance and the volumes created for it, or something else.
 
 ```text
-vfctl delete [vm|ctr|entrypoint|network|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule] NAME
+vfctl delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel] NAME
 
 Delete an instance and the volumes created for it. With a group, all of its instances: .
 
@@ -601,6 +646,7 @@ Examples:
   vfctl delete web --keep-volumes --yes
   vfctl delete entrypoint site-in
   vfctl delete network ctr/lab
+  vfctl delete bridge vfbr0
   vfctl delete volume old-data
   vfctl delete image debian-13-95353a3ba848.qcow2
   vfctl delete image --old
@@ -671,14 +717,14 @@ Flags:
 
 ## vfctl dns-keys
 
-Tell where to create keys that only open some domains.
+Tell where to create the keys that open some domains.
 
 ```text
 vfctl dns-keys DOMAIN...
 
-Tell where to create keys at a DNS provider that only open some domains: nothing else of the account can be read or changed with them.
-The page of OVH knows the domains, and shows three keys. On that of Cloudflare, choose the domains under "Zone Resources": it shows one token.
-Put the keys in a file, one per line, for "vfctl add dns".
+Tell where to create keys at a DNS provider that open some domains, and nothing else of the account when the provider allows it.
+The page of OVH knows the domains. For the others, the command also says what to choose there, or that the keys open the whole account.
+Put the keys in a file, one per line, for "vfctl add dns". At Google Cloud, it is the JSON file itself.
 
 Examples:
   vfctl dns-keys example.org
@@ -686,7 +732,7 @@ Examples:
 
 Flags:
       --region string   the part of OVH that has the account: eu (by default) or ca
-      --type string     the provider: ovh or cloudflare (default "ovh")
+      --type string     the provider: ovh, cloudflare, godaddy, hostinger, ionos, hetzner, gandi, infomaniak, scaleway, route53, google, azure or digitalocean (default "ovh")
 ```
 
 ## vfctl doctor
@@ -786,12 +832,29 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl keep-bridge
+
+Keep the change of the network that waits for a confirmation.
+
+```text
+vfctl keep-bridge
+
+Keep the change of the network that waits for a confirmation.
+
+Adding or deleting a bridge is undone after 2 minutes, or when the node starts again, unless someone confirms that the node still answers. Do it from another machine: from the node itself, it proves nothing.
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl list
 
 List the instances of this node, managed or not, or something else.
 
 ```text
-vfctl list [entrypoint|network|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]
+vfctl list [entrypoint|network|bridge|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|routine|channel]
 
 Examples:
   vfctl list --type vm --group lab
@@ -1153,6 +1216,40 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl routine-log
+
+Show what a routine printed, the last time by default.
+
+```text
+vfctl routine-log NAME [NUMBER]
+
+Show what a routine printed, the last time by default. It goes on until the end of the execution.
+
+Examples:
+  vfctl routine-log tidy
+  vfctl routine-log tidy 12
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl run-routine
+
+Run a routine now, even a paused one, and show what it prints.
+
+```text
+vfctl run-routine NAME
+
+Examples:
+  vfctl run-routine tidy
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --no-wait         do not wait for its end
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl run-schedule
 
 Make the backups of a schedule now.
@@ -1245,13 +1342,14 @@ Run the server and the local agent.
 vfctl serve
 
 Flags:
-      --acme-ca string          PEM file with the certificates that authenticate this authority, if the system does not know it
-      --acme-directory string   address of the authority that issues the certificates of the entrypoints (default "https://acme-v02.api.letsencrypt.org/directory")
-      --listen string           HTTPS address, empty to serve the socket only (default "127.0.0.1:7443")
-      --log-format string       log format: json or text (default "json")
-      --log-level string        log level: debug, info, warn or error (default "info")
-      --socket string           path of the Unix socket to listen on (default "/run/virtualfleet/virtualfleet.sock")
-      --state-dir string        directory of the state, the keys, the token and the certificate (default "/var/lib/virtualfleet")
+      --acme-ca string              PEM file with the certificates that authenticate this authority, if the system does not know it
+      --acme-directory string       address of the authority that issues the certificates of the entrypoints (default "https://acme-v02.api.letsencrypt.org/directory")
+      --interface-networks string   networks that may open the domain of the interface while it is closed to the Internet, such as 192.168.1.0/24,10.8.0.0/24 (default: the local ones, without those of the instances)
+      --listen string               HTTPS address, empty to serve the socket only (default "127.0.0.1:7443")
+      --log-format string           log format: json or text (default "json")
+      --log-level string            log level: debug, info, warn or error (default "info")
+      --socket string               path of the Unix socket to listen on (default "/run/virtualfleet/virtualfleet.sock")
+      --state-dir string            directory of the state, the keys, the token and the certificate (default "/var/lib/virtualfleet")
 ```
 
 ## vfctl set
@@ -1265,6 +1363,7 @@ vfctl set [vm|ctr|entrypoint] NAME KEY=VALUE...
   vfctl set project NAME KEY=VALUE...
   vfctl set group NAME KEY=VALUE...
   vfctl set secret GROUP/NAME KEY=VALUE...
+  vfctl set routine NAME KEY=VALUE...
   vfctl set domain DOMAIN [dns=NAME] [to=ADDRESSES]
   vfctl set subdomain SUBDOMAIN to=ADDRESSES
 
@@ -1276,25 +1375,28 @@ A list such as port= is replaced as a whole. port+=8080:80 adds to it, and port-
 disk= grows the main disk, disk+=NAME:50G:POOL adds or grows another one, and disk-=NAME detaches it.
 A key without a value goes back to the default, and env.NAME-= takes a variable away. env-file= gives several, and leaves the others.
 env-secret.NAME=SECRET takes the value of a secret of its group, and env-secret.NAME-= takes the variable away.
+file-secret.PATH=SECRET gives it in a file, in /run/secrets without a directory, and file-secret.PATH-= takes the file away.
 
 Parameters of an entrypoint:
-  target=    api:8080, or api if it only has one port
-  proto=     https, http or tcp
-  listen=    :443, or 127.0.0.1:8080 for one address of the node
-  host=      shop.example.org, or empty for every domain
-  dns=       off to leave the DNS of its domain alone. By default, VirtualFleet creates the subdomain when it manages the domain
-  from=      web, the only isolated groups that may use it, separated by commas, or none for everybody
-  tls=       auto for a certificate from Let's Encrypt, or off
-  cert=      your certificate and the intermediate ones, a file in PEM
-  key=       its private key, a file in PEM
-  redirect=  on to send port 80 to this HTTPS entrypoint, or off
-  algo=      least-conn, round-robin, weighted or sticky
-  weight=    2:1 to give the origin twice the share of a replica
-  rule=      "maxconn=50 over=queue queue=100", what one instance takes at once
-  health=    tcp, or a page such as /health
-  every=     10s, between two health checks
-  pause=     an instance that must receive nothing more
-  resume=    an instance that may receive traffic again
+  target=         api:8080, or api if it only has one port
+  proto=          https, http, tcp or udp
+  listen=         :443, or 127.0.0.1:8080 for one address of the node
+  host=           shop.example.org, or empty for every domain
+  dns=            off to leave the DNS of its domain alone. By default, VirtualFleet creates the subdomain when it manages the domain
+  from=           web, the only isolated groups that may use it, separated by commas, or none for everybody
+  allow=          203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody
+  password-file=  a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none
+  tls=            auto for a certificate from Let's Encrypt, or off
+  cert=           your certificate and the intermediate ones, a file in PEM
+  key=            its private key, a file in PEM
+  redirect=       on to send port 80 to this HTTPS entrypoint, or off
+  algo=           least-conn, round-robin, weighted or sticky
+  weight=         2:1 to give the origin twice the share of a replica
+  rule=           "maxconn=50 over=queue queue=100", what one instance takes at once
+  health=         tcp, or a page such as /health. In UDP: udp, a port that does not refuse, or tcp
+  every=          10s, between two health checks
+  pause=          an instance that must receive nothing more
+  resume=         an instance that may receive traffic again
 
 Parameters of an account:
   role=  viewer (default), operator or admin
@@ -1360,6 +1462,21 @@ Parameters of a secret:
   generate=  32, to give it a random value of this many letters and digits instead
   desc=      what it opens
 
+Parameters of a routine. What is not given does not change:
+  file=     the file that holds the script, or /dev/stdin
+  about=    what it does
+  image=    of its own container: debian:stable-slim (default)
+  in=       the instance that runs it instead, or none
+  role=     what it may do with vfctl, from its own container: none (default), viewer or operator
+  at=       02:00, in the time of the node, or none
+  every=    15m or 6h, to run several times a day from the time of at=, or none
+  days=     sat,sun; every day by default, or all
+  on=       what starts it: alert-opened, alert-ended, deployment-succeeded, deployment-failed, backup-succeeded, backup-failed, separated by commas, or none
+  only=     web,shop: only the events of these instances, apps or entrypoints, or none
+  alerts=   stopped,health: only the alerts of these kinds, or none
+  timeout=  1h (default), up to 24h: the script is then stopped
+  paused=   yes to stop it for now
+
 Examples:
   vfctl set web mem=2G vcpu=2
   vfctl set api image=nginx:1.29 port+=8443:443 env.TZ=Europe/Paris
@@ -1392,6 +1509,7 @@ Show the settings of the server, or change those that are given:
   storage-alert        85%
   memory-alert         90%
   memory-alert-after   5m
+  connections-alert    80%, of those that a PostgreSQL of the catalog accepts
   stop-alert           on or off
   health-alert         on or off
   drift-alert          on or off
@@ -1401,6 +1519,7 @@ Show the settings of the server, or change those that are given:
   backup-alert         on or off
   history              30d, 1y; what is older is erased at once
   console-idle         30m, before a console that nobody uses is closed
+  update-check         on to look for a new version of VirtualFleet every day, or off
   domain               of the web interface, on port 443; nothing after = to have none
   internet             on lets the Internet reach this domain, and asks every account for the double authentication there; off for the local network only
   tls                  auto for a certificate from Let's Encrypt on this domain, or virtualfleet for its own
@@ -1514,10 +1633,10 @@ Flags:
 
 ## vfctl status
 
-Show an instance, an entrypoint, an app, a script or a secret in detail, or the node without a name.
+Show an instance, an entrypoint, an app, a script, a routine or a secret in detail, or the node without a name.
 
 ```text
-vfctl status [[vm|ctr|entrypoint|app|script|secret] NAME]
+vfctl status [[vm|ctr|entrypoint|app|script|routine|secret] NAME]
 
 Examples:
   vfctl status web
@@ -1632,6 +1751,23 @@ Turn your own double authentication on or off. Once it is on, a login also asks 
 such as Aegis, 2FAS or Google Authenticator.
 ```
 
+## vfctl undo-bridge
+
+Undo the change of the network that waits for a confirmation.
+
+```text
+vfctl undo-bridge
+
+Undo the change of the network that waits for a confirmation.
+
+Adding or deleting a bridge is undone after 2 minutes, or when the node starts again, unless someone confirms that the node still answers. Do it from another machine: from the node itself, it proves nothing.
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl update
 
 Go to a new version of an app of the catalog.
@@ -1679,6 +1815,21 @@ Print the version of VirtualFleet.
 
 ```text
 vfctl version
+
+Print the version of this command.
+
+With --check, the server looks for a newer version of itself, and tells how to install it.
+It reads the public list of apt.virtualfleet.fr and sends nothing about itself.
+
+Examples:
+  vfctl version
+  vfctl version --check
+
+Flags:
+      --check           look for a newer version of the server
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
 ## vfctl whoami

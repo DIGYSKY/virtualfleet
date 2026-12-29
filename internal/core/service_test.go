@@ -49,6 +49,7 @@ type node struct {
 	own       proxy.Interface
 	names     *dnstest.Host // none unless a test sets it before boot
 	shelves   string        // the directory of the destinations, which goes after the node
+	carrier   execute       // replaces the engines for the routines, from the next boot
 	stop      context.CancelFunc
 	runner    chan struct{}
 }
@@ -111,6 +112,9 @@ func (n *node) boot() {
 	n.router.webPort = n.web
 	n.sampleEvery, n.interfacePort = 50*time.Millisecond, n.face
 	local.SetInterface(n.own)
+	if n.carrier != nil {
+		n.routines.execute = n.carrier
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	n.stop, n.runner = cancel, make(chan struct{})
 	go func() {

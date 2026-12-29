@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { api, ask } from "@/api/client";
 import { checkQuery, entrypointsQuery, nodeQuery } from "@/api/queries";
-import { Button, type ButtonVariant } from "@/components/Button";
+import { Button, type ButtonSize, type ButtonVariant } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Dialog } from "@/components/Dialog";
@@ -19,8 +19,10 @@ import {
   BalancingFields,
   CapacityFields,
   CertificateFields,
+  type Choice,
   HealthFields,
   ListenFields,
+  ProtectionFields,
   TargetFields,
   useScaling,
   useTargets,
@@ -28,20 +30,25 @@ import {
 } from "./EntrypointFields";
 import {
   addCommand,
+  asksPassword,
   type Balancing,
   type Capacity,
   capacityOf,
   checkBalancing,
   checkCapacity,
   checkListen,
+  checkProtection,
   checkText,
   entrypointHref,
   firstCapacity,
+  freeName,
+  isWeb,
   type Listen,
   newBalancing,
   newListen,
   sameCapacity,
   scaleCommand,
+  suit,
   toBalancingChange,
   toListenChange,
   toScalingChange,
@@ -63,23 +70,34 @@ type Draft = {
   capacity?: Capacity;
 };
 
-const newDraft = (target?: string): Draft => ({ listen: newListen(target), balancing: newBalancing() });
+const newDraft = (target?: string, port?: number): Draft => ({
+  listen: { ...newListen(target), ...(port && { targetPort: String(port) }) },
+  balancing: newBalancing(),
+});
 
-/** The button and its window. `target` is an instance chosen already. */
+/**
+ * The button and its window. `target` is an instance chosen already, `among` the only
+ * ones to offer, the first one chosen. Then the person stays on the page.
+ */
 export function CreateEntrypoint({
   target,
+  among,
   variant = "primary",
+  size,
 }: {
   target?: string;
+  among?: readonly Choice[];
   variant?: ButtonVariant;
+  size?: ButtonSize;
 }) {
   const { t } = useI18n();
   const { denied } = useRights();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(() => newDraft(target));
+  const fresh = () => newDraft(target ?? among?.[0]?.name, among?.[0]?.port);
+  const [draft, setDraft] = useState(fresh);
   return (
     <>
-      <Button variant={variant} denied={denied("admin")} onClick={() => setOpen(true)}>
+      <Button variant={variant} size={size} denied={denied("admin")} onClick={() => setOpen(true)}>
         {t.traffic.create}
       </Button>
       <Creation
@@ -87,7 +105,8 @@ export function CreateEntrypoint({
         onOpenChange={setOpen}
         draft={draft}
         onDraft={setDraft}
-        onDone={() => setDraft(newDraft(target))}
+        onDone={() => setDraft(fresh())}
+        among={among}
       />
     </>
   );
@@ -99,12 +118,14 @@ function Creation({
   draft,
   onDraft,
   onDone,
+  among,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: Draft;
   onDraft: (change: (now: Draft) => Draft) => void;
   onDone: () => void;
+  among?: readonly Choice[];
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -121,13 +142,12 @@ function Creation({
   const first = useRef<HTMLElement>(null);
   const formId = useId();
 
-  const web = listen.protocol !== "tcp";
-  const name = draft.name ?? (listen.target && `${listen.target}-in`.slice(0, 50));
+  const name = draft.name ?? freeName(listen.target, others?.items);
   const capacity = draft.capacity ?? firstCapacity(scaling);
   const shared = !!scaling?.local_state.length;
   const taken = others?.items.some((e) => e.name === name);
   const all = {
-    listen: checkListen(listen, t, false, vm),
+    listen: { ...checkListen(listen, t, false, vm), ...checkProtection(listen, t) },
     balancing: checkBalancing(balancing, t),
     capacity: vm ? {} : checkCapacity(capacity, shared, t),
   };
@@ -148,11 +168,11 @@ function Creation({
   };
   const editListen = (next: Partial<Listen>) => {
     const after = { ...listen, ...next };
-    if (next.target && after.protocol === "tcp" && !listen.port) after.port = after.targetPort;
+    if (next.target && !isWeb(after) && !listen.port) after.port = after.targetPort;
     change({
       listen: after,
       ...(next.target && { capacity: undefined }),
-      ...(next.protocol === "tcp" && { balancing: { ...balancing, check: "tcp" as const } }),
+      ...(next.protocol && { balancing: suit(balancing, listen.protocol, next.protocol) }),
     });
   };
   const close = (next: boolean) => {
@@ -189,7 +209,7 @@ function Creation({
       close(false);
       onDone();
       toast.success(t.traffic.created(name));
-      router.history.push(entrypointHref(name));
+      if (!among) router.history.push(entrypointHref(name));
     } catch (failure) {
       setRefusal(failure);
     } finally {
@@ -226,7 +246,13 @@ function Creation({
         >
           <Card title={t.traffic.target}>
             <Fields>
-              <TargetFields value={listen} edit={editListen} wrong={wrong.listen} first={first} />
+              <TargetFields
+                value={listen}
+                edit={editListen}
+                wrong={wrong.listen}
+                first={first}
+                among={among}
+              />
               <TextField
                 label={t.traffic.entryName}
                 hint={t.create.nameHint}
@@ -243,6 +269,7 @@ function Creation({
           <Card title={t.traffic.listen}>
             <Fields>
               <ListenFields value={listen} edit={editListen} wrong={wrong.listen} />
+              <ProtectionFields value={listen} edit={editListen} wrong={wrong.listen} />
               <VisitorFields value={listen} edit={editListen} />
             </Fields>
           </Card>
@@ -256,7 +283,7 @@ function Creation({
           <Card title={t.traffic.check}>
             <Fields>
               <HealthFields
-                web={web}
+                protocol={listen.protocol}
                 value={balancing}
                 edit={(next) => change({ balancing: { ...balancing, ...next } })}
                 wrong={wrong.balancing}
@@ -266,7 +293,7 @@ function Creation({
           <Card title={t.traffic.balancing} className="col-span-full">
             <Fields>
               <BalancingFields
-                web={web}
+                protocol={listen.protocol}
                 value={balancing}
                 edit={(next) => change({ balancing: { ...balancing, ...next } })}
                 wrong={wrong.balancing}
@@ -277,7 +304,7 @@ function Creation({
             <Card title={t.traffic.capacity} className="col-span-full">
               <Fields>
                 <CapacityFields
-                  web={web}
+                  protocol={listen.protocol}
                   target={listen.target}
                   scaling={scaling}
                   value={capacity}
@@ -319,7 +346,8 @@ function Creation({
   );
 }
 
-const omitFiles = ({ chain, key, ...rest }: Wrong) => rest;
+/** What the checks of the server say nothing about. */
+const omitFiles = ({ chain, key, password, allow, ...rest }: Wrong) => rest;
 
 /** From the visitor to the instances. */
 function Route({
@@ -352,7 +380,7 @@ function Route({
   const shown = names.slice(0, Math.min(3, planned));
   const steps = [
     {
-      title: `${(listen.protocol !== "tcp" && listen.host) || node?.name || t.traffic.node}:${listen.port || usualPorts[listen.protocol]}`,
+      title: `${(isWeb(listen) && listen.host) || listen.address || node?.name || t.traffic.node}:${listen.port || usualPorts[listen.protocol]}`,
       note: hops[listen.protocol],
     },
     { title: name || t.traffic.unnamed, note: hops.entry },
@@ -421,7 +449,14 @@ export function Verifications({
   const errorText = useErrorText();
   // Without a domain, a certificate of the person is needed to know anything.
   const possible = ready && (listen.protocol !== "https" || !!listen.host || !!listen.chain);
-  const wanted = { ...toListenChange(listen), check: toBalancingChange(balancing).check };
+  // The password and the addresses have nothing to be tried, and a password goes no
+  // further than it must.
+  const { password, allow, ...where } = toListenChange(listen);
+  const wanted = {
+    ...where,
+    ...(entrypoint && !asksPassword(listen) && { password: "" }), // HTTP is refused with one
+    check: toBalancingChange(balancing).check,
+  };
   const asked = useSettled(wanted);
   const settled = JSON.stringify(asked) === JSON.stringify(wanted);
   const found = useQuery({ ...checkQuery(asked, entrypoint), enabled: possible && settled });

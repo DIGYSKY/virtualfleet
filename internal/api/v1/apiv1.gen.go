@@ -47,6 +47,7 @@ const (
 	ActorAdminToken   ActorKind = "admin_token"
 	ActorAnonymous    ActorKind = "anonymous"
 	ActorLocal        ActorKind = "local"
+	ActorRoutine      ActorKind = "routine"
 	ActorToken        ActorKind = "token"
 	ActorVirtualFleet ActorKind = "virtualfleet"
 )
@@ -61,6 +62,8 @@ func (e ActorKind) Valid() bool {
 	case ActorAnonymous:
 		return true
 	case ActorLocal:
+		return true
+	case ActorRoutine:
 		return true
 	case ActorToken:
 		return true
@@ -199,6 +202,7 @@ const (
 	AlertBackup      AlertKind = "backup"
 	AlertCertificate AlertKind = "certificate"
 	AlertChannel     AlertKind = "channel"
+	AlertConnections AlertKind = "connections"
 	AlertDeployment  AlertKind = "deployment"
 	AlertDrift       AlertKind = "drift"
 	AlertEntrypoint  AlertKind = "entrypoint"
@@ -207,6 +211,7 @@ const (
 	AlertMemory      AlertKind = "memory"
 	AlertOperation   AlertKind = "operation"
 	AlertRepository  AlertKind = "repository"
+	AlertRoutine     AlertKind = "routine"
 	AlertScript      AlertKind = "script"
 	AlertStopped     AlertKind = "stopped"
 	AlertStorage     AlertKind = "storage"
@@ -224,6 +229,8 @@ func (e AlertKind) Valid() bool {
 		return true
 	case AlertChannel:
 		return true
+	case AlertConnections:
+		return true
 	case AlertDeployment:
 		return true
 	case AlertDrift:
@@ -239,6 +246,8 @@ func (e AlertKind) Valid() bool {
 	case AlertOperation:
 		return true
 	case AlertRepository:
+		return true
+	case AlertRoutine:
 		return true
 	case AlertScript:
 		return true
@@ -437,6 +446,72 @@ func (e BalancingAlgorithm) Valid() bool {
 	case Sticky:
 		return true
 	case Weighted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BridgeTrialAction.
+const (
+	BridgeCreation BridgeTrialAction = "create"
+	BridgeRemoval  BridgeTrialAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the BridgeTrialAction enum.
+func (e BridgeTrialAction) Valid() bool {
+	switch e {
+	case BridgeCreation:
+		return true
+	case BridgeRemoval:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BridgeTrialCause.
+const (
+	BridgeCanceled BridgeTrialCause = "canceled"
+	BridgeExpired  BridgeTrialCause = "expired"
+	BridgeFailed   BridgeTrialCause = "failed"
+)
+
+// Valid indicates whether the value is a known member of the BridgeTrialCause enum.
+func (e BridgeTrialCause) Valid() bool {
+	switch e {
+	case BridgeCanceled:
+		return true
+	case BridgeExpired:
+		return true
+	case BridgeFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BridgeTrialPhase.
+const (
+	BridgeApplying BridgeTrialPhase = "applying"
+	BridgeBroken   BridgeTrialPhase = "broken"
+	BridgeUndoing  BridgeTrialPhase = "undoing"
+	BridgeUndone   BridgeTrialPhase = "undone"
+	BridgeWaiting  BridgeTrialPhase = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the BridgeTrialPhase enum.
+func (e BridgeTrialPhase) Valid() bool {
+	switch e {
+	case BridgeApplying:
+		return true
+	case BridgeBroken:
+		return true
+	case BridgeUndoing:
+		return true
+	case BridgeUndone:
+		return true
+	case BridgeWaiting:
 		return true
 	default:
 		return false
@@ -673,16 +748,49 @@ func (e ConsoleMode) Valid() bool {
 
 // Defines values for DnsProvider.
 const (
-	DnsCloudflare DnsProvider = "cloudflare"
-	DnsOvh        DnsProvider = "ovh"
+	DnsAzure        DnsProvider = "azure"
+	DnsCloudflare   DnsProvider = "cloudflare"
+	DnsDigitalOcean DnsProvider = "digitalocean"
+	DnsGandi        DnsProvider = "gandi"
+	DnsGoDaddy      DnsProvider = "godaddy"
+	DnsGoogle       DnsProvider = "google"
+	DnsHetzner      DnsProvider = "hetzner"
+	DnsHostinger    DnsProvider = "hostinger"
+	DnsInfomaniak   DnsProvider = "infomaniak"
+	DnsIonos        DnsProvider = "ionos"
+	DnsOvh          DnsProvider = "ovh"
+	DnsRoute53      DnsProvider = "route53"
+	DnsScaleway     DnsProvider = "scaleway"
 )
 
 // Valid indicates whether the value is a known member of the DnsProvider enum.
 func (e DnsProvider) Valid() bool {
 	switch e {
+	case DnsAzure:
+		return true
 	case DnsCloudflare:
 		return true
+	case DnsDigitalOcean:
+		return true
+	case DnsGandi:
+		return true
+	case DnsGoDaddy:
+		return true
+	case DnsGoogle:
+		return true
+	case DnsHetzner:
+		return true
+	case DnsHostinger:
+		return true
+	case DnsInfomaniak:
+		return true
+	case DnsIonos:
+		return true
 	case DnsOvh:
+		return true
+	case DnsRoute53:
+		return true
+	case DnsScaleway:
 		return true
 	default:
 		return false
@@ -850,6 +958,7 @@ const (
 	EntrypointProtocolHttp  EntrypointProtocol = "http"
 	EntrypointProtocolHttps EntrypointProtocol = "https"
 	EntrypointProtocolTcp   EntrypointProtocol = "tcp"
+	EntrypointProtocolUdp   EntrypointProtocol = "udp"
 )
 
 // Valid indicates whether the value is a known member of the EntrypointProtocol enum.
@@ -860,6 +969,8 @@ func (e EntrypointProtocol) Valid() bool {
 	case EntrypointProtocolHttps:
 		return true
 	case EntrypointProtocolTcp:
+		return true
+	case EntrypointProtocolUdp:
 		return true
 	default:
 		return false
@@ -1022,6 +1133,7 @@ const (
 	EventNetwork    EventKind = "network"
 	EventOperation  EventKind = "operation"
 	EventProject    EventKind = "project"
+	EventRoutine    EventKind = "routine"
 	EventSettings   EventKind = "settings"
 	EventStorage    EventKind = "storage"
 )
@@ -1049,9 +1161,65 @@ func (e EventKind) Valid() bool {
 		return true
 	case EventProject:
 		return true
+	case EventRoutine:
+		return true
 	case EventSettings:
 		return true
 	case EventStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionCause.
+const (
+	ExecutionOnDemand   ExecutionCause = "demand"
+	ExecutionOnEvent    ExecutionCause = "event"
+	ExecutionOnSchedule ExecutionCause = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionCause enum.
+func (e ExecutionCause) Valid() bool {
+	switch e {
+	case ExecutionOnDemand:
+		return true
+	case ExecutionOnEvent:
+		return true
+	case ExecutionOnSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExecutionStatus.
+const (
+	ExecutionCanceled  ExecutionStatus = "canceled"
+	ExecutionFailed    ExecutionStatus = "failed"
+	ExecutionMissed    ExecutionStatus = "missed"
+	ExecutionRunning   ExecutionStatus = "running"
+	ExecutionSkipped   ExecutionStatus = "skipped"
+	ExecutionSucceeded ExecutionStatus = "succeeded"
+	ExecutionWaiting   ExecutionStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ExecutionStatus enum.
+func (e ExecutionStatus) Valid() bool {
+	switch e {
+	case ExecutionCanceled:
+		return true
+	case ExecutionFailed:
+		return true
+	case ExecutionMissed:
+		return true
+	case ExecutionRunning:
+		return true
+	case ExecutionSkipped:
+		return true
+	case ExecutionSucceeded:
+		return true
+	case ExecutionWaiting:
 		return true
 	default:
 		return false
@@ -1083,6 +1251,7 @@ func (e ForgeKind) Valid() bool {
 const (
 	HealthCheckKindHttp HealthCheckKind = "http"
 	HealthCheckKindTcp  HealthCheckKind = "tcp"
+	HealthCheckKindUdp  HealthCheckKind = "udp"
 )
 
 // Valid indicates whether the value is a known member of the HealthCheckKind enum.
@@ -1091,6 +1260,8 @@ func (e HealthCheckKind) Valid() bool {
 	case HealthCheckKindHttp:
 		return true
 	case HealthCheckKindTcp:
+		return true
+	case HealthCheckKindUdp:
 		return true
 	default:
 		return false
@@ -2729,6 +2900,54 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RoutineEvent.
+const (
+	RoutineAlertEnded          RoutineEvent = "alert_ended"
+	RoutineAlertOpened         RoutineEvent = "alert_opened"
+	RoutineBackupFailed        RoutineEvent = "backup_failed"
+	RoutineBackupSucceeded     RoutineEvent = "backup_succeeded"
+	RoutineDeploymentFailed    RoutineEvent = "deployment_failed"
+	RoutineDeploymentSucceeded RoutineEvent = "deployment_succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RoutineEvent enum.
+func (e RoutineEvent) Valid() bool {
+	switch e {
+	case RoutineAlertEnded:
+		return true
+	case RoutineAlertOpened:
+		return true
+	case RoutineBackupFailed:
+		return true
+	case RoutineBackupSucceeded:
+		return true
+	case RoutineDeploymentFailed:
+		return true
+	case RoutineDeploymentSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineRole.
+const (
+	RoutineOperator RoutineRole = "operator"
+	RoutineViewer   RoutineRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the RoutineRole enum.
+func (e RoutineRole) Valid() bool {
+	switch e {
+	case RoutineOperator:
+		return true
+	case RoutineViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScalingEventCause.
 const (
 	Bounds   ScalingEventCause = "bounds"
@@ -3107,8 +3326,9 @@ type AccountList struct {
 type Actor struct {
 	// Kind `account`: a person. `token`: an API token. `admin_token`: the
 	// administration token of the node. `local`: the socket of the node, with
-	// the name of the system account. `virtualfleet`: VirtualFleet itself. `anonymous`:
-	// someone who has not logged in.
+	// the name of the system account. `routine`: a script, with the name of its
+	// routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
+	// logged in.
 	Kind ActorKind `json:"kind"`
 
 	// Name Of the account, the token or the system account.
@@ -3117,8 +3337,9 @@ type Actor struct {
 
 // ActorKind `account`: a person. `token`: an API token. `admin_token`: the
 // administration token of the node. `local`: the socket of the node, with
-// the name of the system account. `virtualfleet`: VirtualFleet itself. `anonymous`:
-// someone who has not logged in.
+// the name of the system account. `routine`: a script, with the name of its
+// routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
+// logged in.
 type ActorKind string
 
 // Adoption defines model for Adoption.
@@ -3273,7 +3494,7 @@ type Alert struct {
 	// Channel Of notifications.
 	Channel string `json:"channel,omitempty"`
 
-	// Critical The storage is about to be full, or there is no valid certificate.
+	// Critical The storage is about to be full, there is no valid certificate, or a database is about to refuse connections.
 	Critical bool   `json:"critical,omitempty"`
 	Drift    string `json:"drift,omitempty"`
 
@@ -3281,8 +3502,11 @@ type Alert struct {
 	Entrypoint string `json:"entrypoint,omitempty"`
 
 	// Error What went wrong.
-	Error    string `json:"error,omitempty"`
-	ExitCode int    `json:"exit_code,omitempty"`
+	Error string `json:"error,omitempty"`
+
+	// Execution The number of the one that failed.
+	Execution int `json:"execution,omitempty"`
+	ExitCode  int `json:"exit_code,omitempty"`
 
 	// ExpiresAt Of a certificate. Absent when there is none.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
@@ -3299,17 +3523,26 @@ type Alert struct {
 	// `entrypoint`: no instance answers behind it, or it cannot listen,
 	// `deployment`: the last version of an app did not go online,
 	// `repository`: the one of an app cannot be read, `version`: a new one waits
-	// for someone, `script`: one failed in a new VM, `subdomain`: its
+	// for someone, `script`: one failed in a new VM, `routine`: its last execution
+	// failed, `subdomain`: its
 	// records cannot be changed, or were changed at the provider,
 	// `firewall`: it does not protect the VMs that ask for it, `backup`: the
 	// last one failed, one is damaged, or a schedule cannot run, `channel`:
 	// the notifications no longer go through it, `suggestion`: the
-	// Dockerfile of an app asks for settings that it does not have.
+	// Dockerfile of an app asks for settings that it does not have,
+	// `connections`: a PostgreSQL of the catalog has almost all those that it
+	// accepts.
 	Kind AlertKind `json:"kind"`
 
 	// LastAt Time of the last stop.
-	LastAt  *time.Time `json:"last_at,omitempty"`
-	Percent int        `json:"percent,omitempty"`
+	LastAt *time.Time `json:"last_at,omitempty"`
+
+	// Limit Connections that the database accepts.
+	Limit   int `json:"limit,omitempty"`
+	Percent int `json:"percent,omitempty"`
+
+	// Pooled PgBouncer already shares the connections of the database.
+	Pooled bool `json:"pooled,omitempty"`
 
 	// Reason Why the instance stopped. Absent when nothing tells.
 	Reason AlertReason `json:"reason,omitempty"`
@@ -3318,7 +3551,8 @@ type Alert struct {
 	Release int `json:"release,omitempty"`
 
 	// Restarted The instance came back by itself.
-	Restarted bool `json:"restarted,omitempty"`
+	Restarted bool   `json:"restarted,omitempty"`
+	Routine   string `json:"routine,omitempty"`
 
 	// Schedule Of the backups. Alone, it is the schedule that cannot run.
 	Schedule  string       `json:"schedule,omitempty"`
@@ -3328,6 +3562,9 @@ type Alert struct {
 	Storage   string       `json:"storage,omitempty"`
 	Threshold int          `json:"threshold,omitempty"`
 	Type      InstanceType `json:"type,omitempty"`
+
+	// Used Connections of the database.
+	Used int `json:"used,omitempty"`
 }
 
 // AlertReason Why the instance stopped. Absent when nothing tells.
@@ -3340,12 +3577,15 @@ type AlertReason string
 // `entrypoint`: no instance answers behind it, or it cannot listen,
 // `deployment`: the last version of an app did not go online,
 // `repository`: the one of an app cannot be read, `version`: a new one waits
-// for someone, `script`: one failed in a new VM, `subdomain`: its
+// for someone, `script`: one failed in a new VM, `routine`: its last execution
+// failed, `subdomain`: its
 // records cannot be changed, or were changed at the provider,
 // `firewall`: it does not protect the VMs that ask for it, `backup`: the
 // last one failed, one is damaged, or a schedule cannot run, `channel`:
 // the notifications no longer go through it, `suggestion`: the
-// Dockerfile of an app asks for settings that it does not have.
+// Dockerfile of an app asks for settings that it does not have,
+// `connections`: a PostgreSQL of the catalog has almost all those that it
+// accepts.
 type AlertKind string
 
 // AlertList defines model for AlertList.
@@ -3945,8 +4185,74 @@ type BackupScheduleList struct {
 }
 
 // BalancingAlgorithm `sticky` keeps a client on the same instance, thanks to a cookie, or to
-// its address in TCP.
+// its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
 type BalancingAlgorithm string
+
+// Bridge defines model for Bridge.
+type Bridge struct {
+	// Card The network card that it holds.
+	Card      string    `json:"card"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Files What VirtualFleet wrote for it.
+	Files []string `json:"files"`
+
+	// Manager What sets the network of the node, such as `systemd-networkd`.
+	Manager string `json:"manager"`
+	Name    string `json:"name"`
+
+	// Networks The networks that use it.
+	Networks []string `json:"networks"`
+}
+
+// BridgeCreate defines model for BridgeCreate.
+type BridgeCreate struct {
+	// AcceptFirewall Go on although rules of the firewall of the node name the card, or cannot be
+	// read. With a bridge, they no longer see what comes in. The dry run gives them
+	// in `warnings`.
+	AcceptFirewall bool `json:"accept_firewall,omitempty"`
+
+	// Card The network card of the node. The only one by default.
+	Card string `json:"card,omitempty"`
+}
+
+// BridgeList defines model for BridgeList.
+type BridgeList struct {
+	Items []Bridge     `json:"items"`
+	Trial *BridgeTrial `json:"trial,omitempty"`
+}
+
+// BridgeTrial The last change of the network, unless it was kept.
+type BridgeTrial struct {
+	Action BridgeTrialAction `json:"action"`
+	Bridge string            `json:"bridge"`
+	Card   string            `json:"card"`
+
+	// Cause Why it was undone: nobody kept it in time, someone canceled it, or the network did not answer.
+	Cause BridgeTrialCause `json:"cause,omitempty"`
+
+	// Phase `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+	// `undone`, or `broken` when the node only has its address back until it
+	// starts again.
+	Phase BridgeTrialPhase `json:"phase"`
+
+	// Reason The same in words.
+	Reason string `json:"reason,omitempty"`
+
+	// Remaining Seconds left to keep it, while it waits.
+	Remaining int `json:"remaining,omitempty"`
+}
+
+// BridgeTrialAction defines model for BridgeTrial.Action.
+type BridgeTrialAction string
+
+// BridgeTrialCause Why it was undone: nobody kept it in time, someone canceled it, or the network did not answer.
+type BridgeTrialCause string
+
+// BridgeTrialPhase `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+// `undone`, or `broken` when the node only has its address back until it
+// starts again.
+type BridgeTrialPhase string
 
 // BuildCache defines model for BuildCache.
 type BuildCache struct {
@@ -4209,16 +4515,28 @@ type DnsAccess struct {
 	Type   DnsProvider `json:"type"`
 }
 
-// DnsAccessChange OVH needs the three keys of an application, and Cloudflare a token.
+// DnsAccessChange OVH needs the three keys of an application, IONOS `key_prefix` and
+// `key_secret`, Route 53 `access_key_id` and `secret_access_key`, Google Cloud
+// `service_account`, which is the JSON file of a key, and Azure `tenant_id`,
+// `client_id` and `client_secret`. The others need `token`, which is the secret
+// key at Scaleway.
 type DnsAccessChange struct {
+	AccessKeyId       string `json:"access_key_id,omitempty"`
 	ApplicationKey    string `json:"application_key,omitempty"`
 	ApplicationSecret string `json:"application_secret,omitempty"`
+	ClientId          string `json:"client_id,omitempty"`
+	ClientSecret      string `json:"client_secret,omitempty"`
 	ConsumerKey       string `json:"consumer_key,omitempty"`
+	KeyPrefix         string `json:"key_prefix,omitempty"`
+	KeySecret         string `json:"key_secret,omitempty"`
 
 	// Region The part of OVH that has the account. The other providers have none.
-	Region DnsRegion   `json:"region,omitempty"`
-	Token  string      `json:"token,omitempty"`
-	Type   DnsProvider `json:"type"`
+	Region          DnsRegion   `json:"region,omitempty"`
+	SecretAccessKey string      `json:"secret_access_key,omitempty"`
+	ServiceAccount  string      `json:"service_account,omitempty"`
+	TenantId        string      `json:"tenant_id,omitempty"`
+	Token           string      `json:"token,omitempty"`
+	Type            DnsProvider `json:"type"`
 }
 
 // DnsAccessList defines model for DnsAccessList.
@@ -4298,8 +4616,11 @@ type Entrypoint struct {
 	Address string `json:"address,omitempty"`
 
 	// Algorithm `sticky` keeps a client on the same instance, thanks to a cookie, or to
-	// its address in TCP.
-	Algorithm   BalancingAlgorithm     `json:"algorithm"`
+	// its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
+	Algorithm BalancingAlgorithm `json:"algorithm"`
+
+	// Allow The only addresses and networks that may use it. Absent for everybody.
+	Allow       []string               `json:"allow,omitempty"`
 	Certificate *EntrypointCertificate `json:"certificate,omitempty"`
 	Check       HealthCheck            `json:"check"`
 	CreatedAt   time.Time              `json:"created_at"`
@@ -4320,9 +4641,12 @@ type Entrypoint struct {
 	// Over What happens to the requests when every instance is full.
 	Over Overflow `json:"over"`
 
-	// Password Visitors must give a password, the one of the previews of the project.
+	// Password Visitors must give a password.
 	Password bool `json:"password,omitempty"`
 	Port     int  `json:"port"`
+
+	// Preview It leads to a preview: its password is the one of all the previews of the project.
+	Preview bool `json:"preview,omitempty"`
 
 	// Problem Why it is closed.
 	Problem  string             `json:"problem,omitempty"`
@@ -4347,7 +4671,9 @@ type Entrypoint struct {
 	Target     string          `json:"target"`
 	TargetPort int             `json:"target_port"`
 
-	// Traffic An average over the last seconds. In TCP, a request is a connection.
+	// Traffic An average over the last seconds. In TCP, a request is a connection. In UDP,
+	// it is a session: what an address and a port of a client exchange with an
+	// instance, until a silence.
 	Traffic Traffic `json:"traffic"`
 }
 
@@ -4388,8 +4714,14 @@ type EntrypointChange struct {
 	Address *string `json:"address,omitempty"`
 
 	// Algorithm `sticky` keeps a client on the same instance, thanks to a cookie, or to
-	// its address in TCP.
+	// its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
 	Algorithm *BalancingAlgorithm `json:"algorithm,omitempty"`
+
+	// Allow The IP addresses that may use it, such as `203.0.113.7`, or whole networks,
+	// such as `2001:db8:1::/48`, and nobody else. Others get the answer of a domain
+	// that does not exist. Everybody may when it is empty. With `from`, both the
+	// addresses and the groups may.
+	Allow *[]string `json:"allow,omitempty"`
 
 	// Certificate Automatic, or a certificate with its key.
 	Certificate *CertificateSource `json:"certificate,omitempty"`
@@ -4410,6 +4742,10 @@ type EntrypointChange struct {
 
 	// Over What happens to the requests when every instance is full.
 	Over *Overflow `json:"over,omitempty"`
+
+	// Password Visitors must give it before anything else, over HTTPS only. Nothing gives it
+	// back later. To change it closes what it had opened. Empty to ask for none.
+	Password *string `json:"password,omitempty"`
 
 	// Port 443 for HTTPS and 80 for HTTP by default.
 	Port     *int                `json:"port,omitempty"`
@@ -4450,7 +4786,9 @@ type EntrypointInstance struct {
 	Replica bool                    `json:"replica"`
 	State   EntrypointInstanceState `json:"state"`
 
-	// Traffic An average over the last seconds. In TCP, a request is a connection.
+	// Traffic An average over the last seconds. In TCP, a request is a connection. In UDP,
+	// it is a session: what an address and a port of a client exchange with an
+	// instance, until a silence.
 	Traffic Traffic `json:"traffic"`
 }
 
@@ -4531,12 +4869,45 @@ type Event struct {
 	Group      string       `json:"group,omitempty"`
 	Instance   string       `json:"instance,omitempty"`
 	Kind       EventKind    `json:"kind"`
+	Routine    string       `json:"routine,omitempty"`
 	Time       time.Time    `json:"time"`
 	Type       InstanceType `json:"type,omitempty"`
 }
 
 // EventKind defines model for Event.Kind.
 type EventKind string
+
+// Execution defines model for Execution.
+type Execution struct {
+	// About The instance, the app or the entrypoint of the event.
+	About string `json:"about,omitempty"`
+
+	// By Who asked for it.
+	By         string         `json:"by,omitempty"`
+	Cause      ExecutionCause `json:"cause"`
+	CreatedAt  time.Time      `json:"created_at"`
+	Error      string         `json:"error,omitempty"`
+	Event      RoutineEvent   `json:"event,omitempty"`
+	FinishedAt *time.Time     `json:"finished_at,omitempty"`
+
+	// Number From 1 for each routine.
+	Number    int        `json:"number"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+
+	// Status `missed`: the server was off at that time. `skipped`: another one was running, or events started too many.
+	Status ExecutionStatus `json:"status"`
+}
+
+// ExecutionCause defines model for Execution.Cause.
+type ExecutionCause string
+
+// ExecutionStatus `missed`: the server was off at that time. `skipped`: another one was running, or events started too many.
+type ExecutionStatus string
+
+// ExecutionList defines model for ExecutionList.
+type ExecutionList struct {
+	Items []Execution `json:"items"`
+}
 
 // Exit How the program of a container ended. Absent while it runs, and for a VM.
 type Exit struct {
@@ -4781,12 +5152,12 @@ type HealthCheck struct {
 	// Every Seconds between two checks.
 	Every int `json:"every,omitempty"`
 
-	// Kind `tcp` opens the port, `http` also expects an answer under 400.
+	// Kind `tcp` opens the port, `http` also expects an answer under 400. `udp`, for an entrypoint in UDP and its default, only makes sure that the port does not refuse: in UDP, silence is no failure.
 	Kind HealthCheckKind `json:"kind"`
 	Path string          `json:"path,omitempty"`
 }
 
-// HealthCheckKind `tcp` opens the port, `http` also expects an answer under 400.
+// HealthCheckKind `tcp` opens the port, `http` also expects an answer under 400. `udp`, for an entrypoint in UDP and its default, only makes sure that the port does not refuse: in UDP, silence is no failure.
 type HealthCheckKind string
 
 // History defines model for History.
@@ -5027,6 +5398,12 @@ type InstanceChange struct {
 	// group: it gives the name of the secret of each one. A variable is here or in
 	// `env`: the last choice counts.
 	EnvSecrets map[string]string `json:"env_secrets,omitempty"`
+
+	// FileSecrets Container only. The secrets of its group that it reads in files, which the
+	// variables of the container do not show. It gives the name of the secret of
+	// each path, such as `/run/secrets/db-password`. The files are read-only, and
+	// any account of the container can read them.
+	FileSecrets map[string]string `json:"file_secrets,omitempty"`
 
 	// Firewall VM only. Refuses what comes in, in IPv4 and in IPv6, except from the
 	// node and to the ports of `open`. For a new VM, on by default when others
@@ -5389,6 +5766,12 @@ type InstanceCreate struct {
 	// `env`: the last choice counts.
 	EnvSecrets map[string]string `json:"env_secrets,omitempty"`
 
+	// FileSecrets Container only. The secrets of its group that it reads in files, which the
+	// variables of the container do not show. It gives the name of the secret of
+	// each path, such as `/run/secrets/db-password`. The files are read-only, and
+	// any account of the container can read them.
+	FileSecrets map[string]string `json:"file_secrets,omitempty"`
+
 	// Firewall VM only. Refuses what comes in, in IPv4 and in IPv6, except from the
 	// node and to the ports of `open`. For a new VM, on by default when others
 	// than the node can reach it: on a bridge, or on a network with a public
@@ -5728,8 +6111,9 @@ type InstanceDetail struct {
 	// Parent The instance that this one runs in, if any. Its name then starts with the one of its parent, such as home/mqtt.
 	Parent string `json:"parent,omitempty"`
 
-	// PasswordLogin A VM whose account has a password: without one, its consoles let nobody in.
-	PasswordLogin bool `json:"password_login,omitempty"`
+	// PasswordLogin Whether the account of a VM has a password: without one, its consoles let nobody in. Absent when VirtualFleet
+	// did not make this account, as in a VM that was adopted or that started from an ISO.
+	PasswordLogin *bool `json:"password_login,omitempty"`
 
 	// Pending Some of its settings wait for its next start.
 	Pending bool   `json:"pending,omitempty"`
@@ -5904,6 +6288,12 @@ type InstanceSettings struct {
 	// group: it gives the name of the secret of each one. A variable is here or in
 	// `env`: the last choice counts.
 	EnvSecrets map[string]string `json:"env_secrets,omitempty"`
+
+	// FileSecrets Container only. The secrets of its group that it reads in files, which the
+	// variables of the container do not show. It gives the name of the secret of
+	// each path, such as `/run/secrets/db-password`. The files are read-only, and
+	// any account of the container can read them.
+	FileSecrets map[string]string `json:"file_secrets,omitempty"`
 
 	// Firewall VM only. Refuses what comes in, in IPv4 and in IPv6, except from the
 	// node and to the ports of `open`. For a new VM, on by default when others
@@ -7010,11 +7400,107 @@ type Rights = []Right
 // Role defines model for Role.
 type Role string
 
+// Routine defines model for Routine.
+type Routine struct {
+	About       []string       `json:"about"`
+	Alerts      []AlertKind    `json:"alerts"`
+	Description string         `json:"description,omitempty"`
+	Events      []RoutineEvent `json:"events"`
+
+	// Gone The instance that ran it no longer exists.
+	Gone      bool          `json:"gone,omitempty"`
+	Image     string        `json:"image,omitempty"`
+	Inputs    []ScriptInput `json:"inputs"`
+	Instance  string        `json:"instance,omitempty"`
+	Last      *Execution    `json:"last,omitempty"`
+	Name      string        `json:"name"`
+	NextRunAt *time.Time    `json:"next_run_at,omitempty"`
+	Paused    bool          `json:"paused"`
+
+	// Role What the script may do with `vfctl`, which it finds in its own container. `viewer`:
+	// read. `operator`: also start, stop, save and deploy, but neither create, nor
+	// delete, nor read a secret. Nothing at all when absent.
+	Role     RoutineRole      `json:"role,omitempty"`
+	Schedule *RoutineSchedule `json:"schedule,omitempty"`
+
+	// Text Only for an administrator.
+	Text    string `json:"text,omitempty"`
+	Timeout int    `json:"timeout"`
+
+	// Values Only for an administrator, and without the secrets.
+	Values map[string]string `json:"values,omitempty"`
+}
+
+// RoutineChange defines model for RoutineChange.
+type RoutineChange struct {
+	// About Only the events of these instances, apps or entrypoints.
+	About []string `json:"about,omitempty"`
+
+	// Alerts Only the alerts of these kinds.
+	Alerts      []AlertKind `json:"alerts,omitempty"`
+	Description string      `json:"description,omitempty"`
+
+	// Events What starts it. After 12 times in an hour, the next ones are skipped: it may start itself.
+	Events []RoutineEvent `json:"events,omitempty"`
+
+	// Image Of its own container, debian:stable-slim by default.
+	Image string `json:"image,omitempty"`
+
+	// Instance The one that runs the script, a VM as root. Without it, the script has a container of its own.
+	Instance string `json:"instance,omitempty"`
+
+	// Paused Neither the time nor an event starts it.
+	Paused bool `json:"paused,omitempty"`
+
+	// Role What the script may do with `vfctl`, which it finds in its own container. `viewer`:
+	// read. `operator`: also start, stop, save and deploy, but neither create, nor
+	// delete, nor read a secret. Nothing at all when absent.
+	Role     RoutineRole      `json:"role,omitempty"`
+	Schedule *RoutineSchedule `json:"schedule,omitempty"`
+
+	// Text Without a first line that begins with `#!`, sh runs it.
+	Text string `json:"text"`
+
+	// Timeout In minutes, 60 by default. The script is then stopped.
+	Timeout int `json:"timeout,omitempty"`
+
+	// Values What the script asks for.
+	Values map[string]string `json:"values,omitempty"`
+}
+
+// RoutineEvent defines model for RoutineEvent.
+type RoutineEvent string
+
+// RoutineList defines model for RoutineList.
+type RoutineList struct {
+	Items []Routine `json:"items"`
+}
+
+// RoutineRole What the script may do with `vfctl`, which it finds in its own container. `viewer`:
+// read. `operator`: also start, stop, save and deploy, but neither create, nor
+// delete, nor read a secret. Nothing at all when absent.
+type RoutineRole string
+
+// RoutineSchedule Fixed times, in the time of the node.
+type RoutineSchedule struct {
+	// Days Every day when empty.
+	Days []Weekday `json:"days,omitempty"`
+
+	// Every In minutes, at least 5, to run several times a day.
+	Every int `json:"every,omitempty"`
+
+	// Time Such as 02:00. With `every`, the first time of the day.
+	Time string `json:"time"`
+}
+
 // Scaling defines model for Scaling.
 type Scaling struct {
 	// Auto Adds a replica when a measure stays over its threshold, and removes one
 	// when they all stay low. Each measure is an average over the instances.
 	Auto *ScalingRule `json:"auto,omitempty"`
+
+	// Databases Each PostgreSQL of the catalog that these instances are connected to, without its PgBouncer.
+	Databases []ScalingDatabase `json:"databases,omitempty"`
 
 	// Instance The origin.
 	Instance string `json:"instance"`
@@ -7044,6 +7530,23 @@ type ScalingChange struct {
 
 	// Replicas Without the origin.
 	Replicas *int `json:"replicas,omitempty"`
+}
+
+// ScalingDatabase defines model for ScalingDatabase.
+type ScalingDatabase struct {
+	App string `json:"app"`
+
+	// Limit Those that it accepts.
+	Limit int `json:"limit"`
+
+	// Own Those of these instances, together.
+	Own int `json:"own"`
+
+	// Pooled Its PgBouncer is on.
+	Pooled bool `json:"pooled"`
+
+	// Used Its connections, counted every minute.
+	Used int `json:"used"`
 }
 
 // ScalingEvent defines model for ScalingEvent.
@@ -7239,6 +7742,9 @@ type SettingChangeEffect string
 type Settings struct {
 	Alerts AlertSettings `json:"alerts"`
 
+	// CheckUpdates Look for a new version of VirtualFleet every day.
+	CheckUpdates bool `json:"check_updates"`
+
 	// ConsoleIdleMinutes How long a console stays open when nobody uses it.
 	ConsoleIdleMinutes int `json:"console_idle_minutes"`
 
@@ -7258,6 +7764,9 @@ type AlertSettings struct {
 
 	// Certificate Tell when a certificate is refused or expires soon.
 	Certificate bool `json:"certificate"`
+
+	// ConnectionsPercent Of those that a PostgreSQL of the catalog accepts.
+	ConnectionsPercent int `json:"connections_percent"`
 
 	// Drift Tell when an instance is no longer as asked.
 	Drift bool `json:"drift"`
@@ -7285,6 +7794,7 @@ type AlertSettings struct {
 // SettingsChange What is absent does not change.
 type SettingsChange struct {
 	Alerts             *AlertSettingsChange `json:"alerts,omitempty"`
+	CheckUpdates       *bool                `json:"check_updates,omitempty"`
 	ConsoleIdleMinutes *int                 `json:"console_idle_minutes,omitempty"`
 	HistoryDays        *int                 `json:"history_days,omitempty"`
 
@@ -7294,16 +7804,17 @@ type SettingsChange struct {
 
 // AlertSettingsChange defines model for SettingsChange.alerts.
 type AlertSettingsChange struct {
-	Backup         *bool `json:"backup,omitempty"`
-	Certificate    *bool `json:"certificate,omitempty"`
-	Drift          *bool `json:"drift,omitempty"`
-	Entrypoint     *bool `json:"entrypoint,omitempty"`
-	Health         *bool `json:"health,omitempty"`
-	MemoryMinutes  *int  `json:"memory_minutes,omitempty"`
-	MemoryPercent  *int  `json:"memory_percent,omitempty"`
-	Operation      *bool `json:"operation,omitempty"`
-	Stopped        *bool `json:"stopped,omitempty"`
-	StoragePercent *int  `json:"storage_percent,omitempty"`
+	Backup             *bool `json:"backup,omitempty"`
+	Certificate        *bool `json:"certificate,omitempty"`
+	ConnectionsPercent *int  `json:"connections_percent,omitempty"`
+	Drift              *bool `json:"drift,omitempty"`
+	Entrypoint         *bool `json:"entrypoint,omitempty"`
+	Health             *bool `json:"health,omitempty"`
+	MemoryMinutes      *int  `json:"memory_minutes,omitempty"`
+	MemoryPercent      *int  `json:"memory_percent,omitempty"`
+	Operation          *bool `json:"operation,omitempty"`
+	Stopped            *bool `json:"stopped,omitempty"`
+	StoragePercent     *int  `json:"storage_percent,omitempty"`
 }
 
 // InterfaceChange An automatic certificate means accepting the terms of the authority.
@@ -7361,10 +7872,13 @@ type SharedSecretList struct {
 	Items []SharedSecret `json:"items"`
 }
 
-// SharedSecretUse A container, or an app, some of whose variables are the secret.
+// SharedSecretUse A container, or an app, some of whose variables or files are the secret.
 type SharedSecretUse struct {
-	App      string `json:"app,omitempty"`
-	Instance string `json:"instance,omitempty"`
+	App string `json:"app,omitempty"`
+
+	// Files Their paths in the container.
+	Files    []string `json:"files,omitempty"`
+	Instance string   `json:"instance,omitempty"`
 
 	// Stale It still has an earlier value: relaunch it.
 	Stale     bool     `json:"stale"`
@@ -7655,7 +8169,9 @@ type TotpKey struct {
 	Uri string `json:"uri"`
 }
 
-// Traffic An average over the last seconds. In TCP, a request is a connection.
+// Traffic An average over the last seconds. In TCP, a request is a connection. In UDP,
+// it is a session: what an address and a port of a client exchange with an
+// instance, until a silence.
 type Traffic struct {
 	// Active Requests in progress.
 	Active int `json:"active"`
@@ -7682,6 +8198,34 @@ type Traffic struct {
 // Trigger What makes a new version: a `commit` on the branch, a new `tag`, a `release`
 // published on the forge, or only a person with `manual`.
 type Trigger string
+
+// Updates defines model for Updates.
+type Updates struct {
+	// Automatic Whether the node looks for a new version every day.
+	Automatic bool `json:"automatic"`
+
+	// Available Whether the last one that was published is newer than the one that runs.
+	Available bool `json:"available"`
+
+	// CheckedAt When the last version was read.
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+	Commit    string     `json:"commit"`
+
+	// Error Why the last look failed.
+	Error string `json:"error,omitempty"`
+
+	// Latest The last one that was published, such as 1.0.1. Absent until a look succeeds.
+	Latest string `json:"latest,omitempty"`
+
+	// Published False for a version built by hand. It has the name of its commit, and cannot be compared with those that are published.
+	Published bool `json:"published"`
+
+	// Repository Whether apt follows the repository of VirtualFleet on this node.
+	Repository bool `json:"repository"`
+
+	// Version The one that runs, such as v1.0.1.
+	Version string `json:"version"`
+}
 
 // Usage defines model for Usage.
 type Usage struct {
@@ -7795,6 +8339,9 @@ type Until = time.Time
 // Accepted defines model for Accepted.
 type Accepted = Operation
 
+// Bridges defines model for Bridges.
+type Bridges = BridgeList
+
 // Operations defines model for Operations.
 type Operations = OperationList
 
@@ -7890,6 +8437,18 @@ type DeleteBackupParams struct {
 
 // RestoreBackupParams defines parameters for RestoreBackup.
 type RestoreBackupParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// CreateBridgeParams defines parameters for CreateBridge.
+type CreateBridgeParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// DeleteBridgeParams defines parameters for DeleteBridge.
+type DeleteBridgeParams struct {
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
@@ -8277,6 +8836,17 @@ type DeleteRegistryParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
 
+// DeleteRoutineParams defines parameters for DeleteRoutine.
+type DeleteRoutineParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// GetExecutionLogParams defines parameters for GetExecutionLog.
+type GetExecutionLogParams struct {
+	Follow bool `form:"follow,omitempty" json:"follow,omitempty"`
+}
+
 // DeleteScriptParams defines parameters for DeleteScript.
 type DeleteScriptParams struct {
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
@@ -8407,6 +8977,9 @@ type SetBackupScheduleJSONRequestBody = BackupScheduleChange
 // RestoreBackupJSONRequestBody defines body for RestoreBackup for application/json ContentType.
 type RestoreBackupJSONRequestBody = BackupRestore
 
+// CreateBridgeJSONRequestBody defines body for CreateBridge for application/json ContentType.
+type CreateBridgeJSONRequestBody = BridgeCreate
+
 // SetChannelJSONRequestBody defines body for SetChannel for application/json ContentType.
 type SetChannelJSONRequestBody = ChannelChange
 
@@ -8508,6 +9081,9 @@ type CheckRepositoryJSONRequestBody = RepositoryCheck
 
 // OutlineRepositoryJSONRequestBody defines body for OutlineRepository for application/json ContentType.
 type OutlineRepositoryJSONRequestBody = OutlineRequest
+
+// SetRoutineJSONRequestBody defines body for SetRoutine for application/json ContentType.
+type SetRoutineJSONRequestBody = RoutineChange
 
 // SetScriptJSONRequestBody defines body for SetScript for application/json ContentType.
 type SetScriptJSONRequestBody = ScriptChange
@@ -9278,6 +9854,54 @@ type ClientInterface interface {
 	// Corresponds with POST /backups/{id}/restore (the `RestoreBackup` operationId).
 	RestoreBackup(ctx context.Context, id BackupId, params *RestoreBackupParams, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBridges List the bridges that VirtualFleet made on the node
+	//
+	// Corresponds with GET /bridges (the `ListBridges` operationId).
+	ListBridges(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBridgeWithBody Put a network card of the node in a bridge
+	//
+	// The bridge takes the addresses of the card, so that the node and the VMs of the
+	// local network reach each other. The network of the node stops for a few
+	// seconds. The change is then a trial: it is undone after two minutes unless
+	// someone keeps it, and if the node starts again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /bridges (the `CreateBridge` operationId).
+	CreateBridgeWithBody(ctx context.Context, params *CreateBridgeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBridge Put a network card of the node in a bridge
+	//
+	// The bridge takes the addresses of the card, so that the node and the VMs of the
+	// local network reach each other. The network of the node stops for a few
+	// seconds. The change is then a trial: it is undone after two minutes unless
+	// someone keeps it, and if the node starts again.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /bridges (the `CreateBridge` operationId).
+	CreateBridge(ctx context.Context, params *CreateBridgeParams, body CreateBridgeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBridge Give the addresses of a bridge back to its card
+	//
+	// It is a trial too, as for `createBridge`.
+	//
+	// Corresponds with DELETE /bridges/{name} (the `DeleteBridge` operationId).
+	DeleteBridge(ctx context.Context, name Name, params *DeleteBridgeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepBridge Keep a change of the network
+	//
+	// The request proves that the node still answers. It must come from the network that has to reach it.
+	//
+	// Corresponds with POST /bridges/{name}/keep (the `KeepBridge` operationId).
+	KeepBridge(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UndoBridge Undo a change of the network without waiting
+	//
+	// Corresponds with POST /bridges/{name}/undo (the `UndoBridge` operationId).
+	UndoBridge(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClearBuildCache Clear the cache of the builds
 	//
 	// Only what the builds of VirtualFleet left, unless `all` is true. The next
@@ -9369,7 +9993,9 @@ type ClientInterface interface {
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
 	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-	// token with Zone Read and DNS Edit on each domain is.
+	// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+	// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+	// account.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9382,7 +10008,9 @@ type ClientInterface interface {
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
 	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-	// token with Zone Read and DNS Edit on each domain is.
+	// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+	// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+	// account.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9692,7 +10320,7 @@ type ClientInterface interface {
 
 	// CreateSecretWithBody Give a secret to a group
 	//
-	// Its containers use it with `env_secrets`, and the apps of its project with
+	// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 	// `shared_secrets`: they name the secret, instead of a value. The project `shop`
 	// has the secrets of the group `shop`.
 	//
@@ -9703,7 +10331,7 @@ type ClientInterface interface {
 
 	// CreateSecret Give a secret to a group
 	//
-	// Its containers use it with `env_secrets`, and the apps of its project with
+	// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 	// `shared_secrets`: they name the secret, instead of a value. The project `shop`
 	// has the secrets of the group `shop`.
 	//
@@ -10351,6 +10979,82 @@ type ClientInterface interface {
 	// Corresponds with POST /repositories/outline (the `OutlineRepository` operationId).
 	OutlineRepository(ctx context.Context, body OutlineRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListRoutines List the scripts that run by themselves
+	//
+	// Only an administrator sees their text and their values.
+	//
+	// Corresponds with GET /routines (the `ListRoutines` operationId).
+	ListRoutines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRoutine Delete a routine, with the logs of its executions
+	//
+	// Corresponds with DELETE /routines/{name} (the `DeleteRoutine` operationId).
+	DeleteRoutine(ctx context.Context, name Name, params *DeleteRoutineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRoutine Show a routine
+	//
+	// Only an administrator sees its text and its values.
+	//
+	// Corresponds with GET /routines/{name} (the `GetRoutine` operationId).
+	GetRoutine(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRoutineWithBody Add a routine, or replace the one of this name
+	//
+	// A routine is a script that runs at fixed times, when something happens or when
+	// someone asks. It never runs on the node itself: it has a container of its own, which
+	// goes away with it, or it runs in an instance. Its text asks for values as the
+	// scripts of the VMs do. A secret that is absent keeps its value.
+	//
+	// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+	// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+	// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+	// `VF_ERROR`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+	SetRoutineWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRoutine Add a routine, or replace the one of this name
+	//
+	// A routine is a script that runs at fixed times, when something happens or when
+	// someone asks. It never runs on the node itself: it has a container of its own, which
+	// goes away with it, or it runs in an instance. Its text asks for values as the
+	// scripts of the VMs do. A secret that is absent keeps its value.
+	//
+	// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+	// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+	// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+	// `VF_ERROR`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+	SetRoutine(ctx context.Context, name Name, body SetRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExecutions List the last 100 executions of a routine
+	//
+	// Corresponds with GET /routines/{name}/executions (the `ListExecutions` operationId).
+	ListExecutions(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelExecution Stop an execution, or take it out of the queue
+	//
+	// Corresponds with POST /routines/{name}/executions/{number}/cancel (the `CancelExecution` operationId).
+	CancelExecution(ctx context.Context, name Name, number Number, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExecutionLog Read what a routine printed
+	//
+	// The secrets that it was given are hidden. `follow` works as it does for the log
+	// of a version.
+	//
+	// Corresponds with GET /routines/{name}/executions/{number}/log (the `GetExecutionLog` operationId).
+	GetExecutionLog(ctx context.Context, name Name, number Number, params *GetExecutionLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunRoutine Run a routine now, even a paused one
+	//
+	// Corresponds with POST /routines/{name}/run (the `RunRoutine` operationId).
+	RunRoutine(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListScripts List the scripts that a new VM can run
 	//
 	// Corresponds with GET /scripts (the `ListScripts` operationId).
@@ -10697,6 +11401,22 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{name} (the `DeleteToken` operationId).
 	DeleteToken(ctx context.Context, name Name, params *DeleteTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpdates Tell which version runs, and whether a newer one was published
+	//
+	// It says what the last look found, and asks nobody.
+	//
+	// Corresponds with GET /updates (the `GetUpdates` operationId).
+	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckUpdates Look for a new version now
+	//
+	// The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+	// sends nothing about itself. It works even without the daily look. When the list
+	// cannot be read, `error` says why. Nothing is installed.
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListVolumes List container volumes and VM disks
 	//
@@ -11803,6 +12523,114 @@ func (c *Client) RestoreBackup(ctx context.Context, id BackupId, params *Restore
 	return c.Client.Do(req)
 }
 
+// ListBridges List the bridges that VirtualFleet made on the node
+//
+// Corresponds with GET /bridges (the `ListBridges` operationId).
+func (c *Client) ListBridges(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBridgesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBridgeWithBody Put a network card of the node in a bridge
+//
+// The bridge takes the addresses of the card, so that the node and the VMs of the
+// local network reach each other. The network of the node stops for a few
+// seconds. The change is then a trial: it is undone after two minutes unless
+// someone keeps it, and if the node starts again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /bridges (the `CreateBridge` operationId).
+func (c *Client) CreateBridgeWithBody(ctx context.Context, params *CreateBridgeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBridgeRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBridge Put a network card of the node in a bridge
+//
+// The bridge takes the addresses of the card, so that the node and the VMs of the
+// local network reach each other. The network of the node stops for a few
+// seconds. The change is then a trial: it is undone after two minutes unless
+// someone keeps it, and if the node starts again.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /bridges (the `CreateBridge` operationId).
+func (c *Client) CreateBridge(ctx context.Context, params *CreateBridgeParams, body CreateBridgeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBridgeRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBridge Give the addresses of a bridge back to its card
+//
+// It is a trial too, as for `createBridge`.
+//
+// Corresponds with DELETE /bridges/{name} (the `DeleteBridge` operationId).
+func (c *Client) DeleteBridge(ctx context.Context, name Name, params *DeleteBridgeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBridgeRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepBridge Keep a change of the network
+//
+// The request proves that the node still answers. It must come from the network that has to reach it.
+//
+// Corresponds with POST /bridges/{name}/keep (the `KeepBridge` operationId).
+func (c *Client) KeepBridge(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepBridgeRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UndoBridge Undo a change of the network without waiting
+//
+// Corresponds with POST /bridges/{name}/undo (the `UndoBridge` operationId).
+func (c *Client) UndoBridge(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUndoBridgeRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClearBuildCache Clear the cache of the builds
 //
 // Only what the builds of VirtualFleet left, unless `all` is true. The next
@@ -11994,7 +12822,9 @@ func (c *Client) DeleteDNSAccess(ctx context.Context, name Name, params *DeleteD
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
 // `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-// token with Zone Read and DNS Edit on each domain is.
+// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+// account.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12017,7 +12847,9 @@ func (c *Client) SetDNSAccessWithBody(ctx context.Context, name Name, contentTyp
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
 // `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-// token with Zone Read and DNS Edit on each domain is.
+// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+// account.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12717,7 +13549,7 @@ func (c *Client) RestartGroup(ctx context.Context, name Name, params *RestartGro
 
 // CreateSecretWithBody Give a secret to a group
 //
-// Its containers use it with `env_secrets`, and the apps of its project with
+// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 // `shared_secrets`: they name the secret, instead of a value. The project `shop`
 // has the secrets of the group `shop`.
 //
@@ -12738,7 +13570,7 @@ func (c *Client) CreateSecretWithBody(ctx context.Context, name Name, contentTyp
 
 // CreateSecret Give a secret to a group
 //
-// Its containers use it with `env_secrets`, and the apps of its project with
+// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 // `shared_secrets`: they name the secret, instead of a value. The project `shop`
 // has the secrets of the group `shop`.
 //
@@ -14166,6 +14998,172 @@ func (c *Client) OutlineRepository(ctx context.Context, body OutlineRepositoryJS
 	return c.Client.Do(req)
 }
 
+// ListRoutines List the scripts that run by themselves
+//
+// Only an administrator sees their text and their values.
+//
+// Corresponds with GET /routines (the `ListRoutines` operationId).
+func (c *Client) ListRoutines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRoutinesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRoutine Delete a routine, with the logs of its executions
+//
+// Corresponds with DELETE /routines/{name} (the `DeleteRoutine` operationId).
+func (c *Client) DeleteRoutine(ctx context.Context, name Name, params *DeleteRoutineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRoutineRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRoutine Show a routine
+//
+// Only an administrator sees its text and its values.
+//
+// Corresponds with GET /routines/{name} (the `GetRoutine` operationId).
+func (c *Client) GetRoutine(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoutineRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRoutineWithBody Add a routine, or replace the one of this name
+//
+// A routine is a script that runs at fixed times, when something happens or when
+// someone asks. It never runs on the node itself: it has a container of its own, which
+// goes away with it, or it runs in an instance. Its text asks for values as the
+// scripts of the VMs do. A secret that is absent keeps its value.
+//
+// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+// `VF_ERROR`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+func (c *Client) SetRoutineWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRoutineRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRoutine Add a routine, or replace the one of this name
+//
+// A routine is a script that runs at fixed times, when something happens or when
+// someone asks. It never runs on the node itself: it has a container of its own, which
+// goes away with it, or it runs in an instance. Its text asks for values as the
+// scripts of the VMs do. A secret that is absent keeps its value.
+//
+// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+// `VF_ERROR`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+func (c *Client) SetRoutine(ctx context.Context, name Name, body SetRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRoutineRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExecutions List the last 100 executions of a routine
+//
+// Corresponds with GET /routines/{name}/executions (the `ListExecutions` operationId).
+func (c *Client) ListExecutions(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExecutionsRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelExecution Stop an execution, or take it out of the queue
+//
+// Corresponds with POST /routines/{name}/executions/{number}/cancel (the `CancelExecution` operationId).
+func (c *Client) CancelExecution(ctx context.Context, name Name, number Number, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelExecutionRequest(c.Server, name, number)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExecutionLog Read what a routine printed
+//
+// The secrets that it was given are hidden. `follow` works as it does for the log
+// of a version.
+//
+// Corresponds with GET /routines/{name}/executions/{number}/log (the `GetExecutionLog` operationId).
+func (c *Client) GetExecutionLog(ctx context.Context, name Name, number Number, params *GetExecutionLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExecutionLogRequest(c.Server, name, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunRoutine Run a routine now, even a paused one
+//
+// Corresponds with POST /routines/{name}/run (the `RunRoutine` operationId).
+func (c *Client) RunRoutine(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunRoutineRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListScripts List the scripts that a new VM can run
 //
 // Corresponds with GET /scripts (the `ListScripts` operationId).
@@ -14933,6 +15931,42 @@ func (c *Client) CreateToken(ctx context.Context, params *CreateTokenParams, bod
 // Corresponds with DELETE /tokens/{name} (the `DeleteToken` operationId).
 func (c *Client) DeleteToken(ctx context.Context, name Name, params *DeleteTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteTokenRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpdates Tell which version runs, and whether a newer one was published
+//
+// It says what the last look found, and asks nobody.
+//
+// Corresponds with GET /updates (the `GetUpdates` operationId).
+func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckUpdates Look for a new version now
+//
+// The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+// sends nothing about itself. It works even without the daily look. When the list
+// cannot be read, `error` says why. Nothing is installed.
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckUpdatesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -17107,6 +18141,221 @@ func NewRestoreBackupRequestWithBody(server string, id BackupId, params *Restore
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListBridgesRequest constructs an http.Request for the ListBridges method
+func NewListBridgesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bridges"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBridgeRequest calls the generic CreateBridge builder with application/json body
+func NewCreateBridgeRequest(server string, params *CreateBridgeParams, body CreateBridgeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBridgeRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateBridgeRequestWithBody constructs an http.Request for the CreateBridge method, with any body, and a specified content type
+func NewCreateBridgeRequestWithBody(server string, params *CreateBridgeParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bridges"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteBridgeRequest constructs an http.Request for the DeleteBridge method
+func NewDeleteBridgeRequest(server string, name Name, params *DeleteBridgeParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bridges/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewKeepBridgeRequest constructs an http.Request for the KeepBridge method
+func NewKeepBridgeRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bridges/" + pathParam0 + "/keep"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUndoBridgeRequest constructs an http.Request for the UndoBridge method
+func NewUndoBridgeRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bridges/" + pathParam0 + "/undo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -21955,6 +23204,344 @@ func NewOutlineRepositoryRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewListRoutinesRequest constructs an http.Request for the ListRoutines method
+func NewListRoutinesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteRoutineRequest constructs an http.Request for the DeleteRoutine method
+func NewDeleteRoutineRequest(server string, name Name, params *DeleteRoutineParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRoutineRequest constructs an http.Request for the GetRoutine method
+func NewGetRoutineRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetRoutineRequest calls the generic SetRoutine builder with application/json body
+func NewSetRoutineRequest(server string, name Name, body SetRoutineJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetRoutineRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewSetRoutineRequestWithBody constructs an http.Request for the SetRoutine method, with any body, and a specified content type
+func NewSetRoutineRequestWithBody(server string, name Name, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListExecutionsRequest constructs an http.Request for the ListExecutions method
+func NewListExecutionsRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0 + "/executions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelExecutionRequest constructs an http.Request for the CancelExecution method
+func NewCancelExecutionRequest(server string, name Name, number Number) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0 + "/executions/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExecutionLogRequest constructs an http.Request for the GetExecutionLog method
+func NewGetExecutionLogRequest(server string, name Name, number Number, params *GetExecutionLogParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0 + "/executions/" + pathParam1 + "/log"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "follow", params.Follow, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRunRoutineRequest constructs an http.Request for the RunRoutine method
+func NewRunRoutineRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/routines/" + pathParam0 + "/run"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListScriptsRequest constructs an http.Request for the ListScripts method
 func NewListScriptsRequest(server string) (*http.Request, error) {
 	var err error
@@ -23256,6 +24843,60 @@ func NewDeleteTokenRequest(server string, name Name, params *DeleteTokenParams) 
 	return req, nil
 }
 
+// NewGetUpdatesRequest constructs an http.Request for the GetUpdates method
+func NewGetUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckUpdatesRequest constructs an http.Request for the CheckUpdates method
+func NewCheckUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListVolumesRequest constructs an http.Request for the ListVolumes method
 func NewListVolumesRequest(server string) (*http.Request, error) {
 	var err error
@@ -23995,6 +25636,62 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /backups/{id}/restore (the `RestoreBackup` operationId).
 	RestoreBackupWithResponse(ctx context.Context, id BackupId, params *RestoreBackupParams, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error)
 
+	// ListBridgesWithResponse List the bridges that VirtualFleet made on the node
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bridges (the `ListBridges` operationId).
+	ListBridgesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBridgesResponse, error)
+
+	// CreateBridgeWithBodyWithResponse Put a network card of the node in a bridge
+	//
+	// The bridge takes the addresses of the card, so that the node and the VMs of the
+	// local network reach each other. The network of the node stops for a few
+	// seconds. The change is then a trial: it is undone after two minutes unless
+	// someone keeps it, and if the node starts again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bridges (the `CreateBridge` operationId).
+	CreateBridgeWithBodyWithResponse(ctx context.Context, params *CreateBridgeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBridgeResponse, error)
+
+	// CreateBridgeWithResponse Put a network card of the node in a bridge
+	//
+	// The bridge takes the addresses of the card, so that the node and the VMs of the
+	// local network reach each other. The network of the node stops for a few
+	// seconds. The change is then a trial: it is undone after two minutes unless
+	// someone keeps it, and if the node starts again.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bridges (the `CreateBridge` operationId).
+	CreateBridgeWithResponse(ctx context.Context, params *CreateBridgeParams, body CreateBridgeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBridgeResponse, error)
+
+	// DeleteBridgeWithResponse Give the addresses of a bridge back to its card
+	//
+	// It is a trial too, as for `createBridge`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /bridges/{name} (the `DeleteBridge` operationId).
+	DeleteBridgeWithResponse(ctx context.Context, name Name, params *DeleteBridgeParams, reqEditors ...RequestEditorFn) (*DeleteBridgeResponse, error)
+
+	// KeepBridgeWithResponse Keep a change of the network
+	//
+	// The request proves that the node still answers. It must come from the network that has to reach it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bridges/{name}/keep (the `KeepBridge` operationId).
+	KeepBridgeWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*KeepBridgeResponse, error)
+
+	// UndoBridgeWithResponse Undo a change of the network without waiting
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bridges/{name}/undo (the `UndoBridge` operationId).
+	UndoBridgeWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*UndoBridgeResponse, error)
+
 	// ClearBuildCacheWithResponse Clear the cache of the builds
 	//
 	// Only what the builds of VirtualFleet left, unless `all` is true. The next
@@ -24102,7 +25799,9 @@ type ClientWithResponsesInterface interface {
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
 	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-	// token with Zone Read and DNS Edit on each domain is.
+	// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+	// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+	// account.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24115,7 +25814,9 @@ type ClientWithResponsesInterface interface {
 	// those of the access that has this name, and must then open the domains that
 	// it already manages. At OVH, GET, POST, PUT and DELETE on
 	// `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-	// token with Zone Read and DNS Edit on each domain is.
+	// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+	// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+	// account.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24461,7 +26162,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSecretWithBodyWithResponse Give a secret to a group
 	//
-	// Its containers use it with `env_secrets`, and the apps of its project with
+	// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 	// `shared_secrets`: they name the secret, instead of a value. The project `shop`
 	// has the secrets of the group `shop`.
 	//
@@ -24472,7 +26173,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSecretWithResponse Give a secret to a group
 	//
-	// Its containers use it with `env_secrets`, and the apps of its project with
+	// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 	// `shared_secrets`: they name the secret, instead of a value. The project `shop`
 	// has the secrets of the group `shop`.
 	//
@@ -25190,6 +26891,96 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /repositories/outline (the `OutlineRepository` operationId).
 	OutlineRepositoryWithResponse(ctx context.Context, body OutlineRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*OutlineRepositoryResponse, error)
 
+	// ListRoutinesWithResponse List the scripts that run by themselves
+	//
+	// Only an administrator sees their text and their values.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /routines (the `ListRoutines` operationId).
+	ListRoutinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRoutinesResponse, error)
+
+	// DeleteRoutineWithResponse Delete a routine, with the logs of its executions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /routines/{name} (the `DeleteRoutine` operationId).
+	DeleteRoutineWithResponse(ctx context.Context, name Name, params *DeleteRoutineParams, reqEditors ...RequestEditorFn) (*DeleteRoutineResponse, error)
+
+	// GetRoutineWithResponse Show a routine
+	//
+	// Only an administrator sees its text and its values.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /routines/{name} (the `GetRoutine` operationId).
+	GetRoutineWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*GetRoutineResponse, error)
+
+	// SetRoutineWithBodyWithResponse Add a routine, or replace the one of this name
+	//
+	// A routine is a script that runs at fixed times, when something happens or when
+	// someone asks. It never runs on the node itself: it has a container of its own, which
+	// goes away with it, or it runs in an instance. Its text asks for values as the
+	// scripts of the VMs do. A secret that is absent keeps its value.
+	//
+	// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+	// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+	// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+	// `VF_ERROR`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+	SetRoutineWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRoutineResponse, error)
+
+	// SetRoutineWithResponse Add a routine, or replace the one of this name
+	//
+	// A routine is a script that runs at fixed times, when something happens or when
+	// someone asks. It never runs on the node itself: it has a container of its own, which
+	// goes away with it, or it runs in an instance. Its text asks for values as the
+	// scripts of the VMs do. A secret that is absent keeps its value.
+	//
+	// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+	// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+	// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+	// `VF_ERROR`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+	SetRoutineWithResponse(ctx context.Context, name Name, body SetRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRoutineResponse, error)
+
+	// ListExecutionsWithResponse List the last 100 executions of a routine
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /routines/{name}/executions (the `ListExecutions` operationId).
+	ListExecutionsWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*ListExecutionsResponse, error)
+
+	// CancelExecutionWithResponse Stop an execution, or take it out of the queue
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /routines/{name}/executions/{number}/cancel (the `CancelExecution` operationId).
+	CancelExecutionWithResponse(ctx context.Context, name Name, number Number, reqEditors ...RequestEditorFn) (*CancelExecutionResponse, error)
+
+	// GetExecutionLogWithResponse Read what a routine printed
+	//
+	// The secrets that it was given are hidden. `follow` works as it does for the log
+	// of a version.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /routines/{name}/executions/{number}/log (the `GetExecutionLog` operationId).
+	GetExecutionLogWithResponse(ctx context.Context, name Name, number Number, params *GetExecutionLogParams, reqEditors ...RequestEditorFn) (*GetExecutionLogResponse, error)
+
+	// RunRoutineWithResponse Run a routine now, even a paused one
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /routines/{name}/run (the `RunRoutine` operationId).
+	RunRoutineWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*RunRoutineResponse, error)
+
 	// ListScriptsWithResponse List the scripts that a new VM can run
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -25574,6 +27365,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{name} (the `DeleteToken` operationId).
 	DeleteTokenWithResponse(ctx context.Context, name Name, params *DeleteTokenParams, reqEditors ...RequestEditorFn) (*DeleteTokenResponse, error)
+
+	// GetUpdatesWithResponse Tell which version runs, and whether a newer one was published
+	//
+	// It says what the last look found, and asks nobody.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates (the `GetUpdates` operationId).
+	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
+	// CheckUpdatesWithResponse Look for a new version now
+	//
+	// The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+	// sends nothing about itself. It works even without the daily look. When the list
+	// cannot be read, `error` says why. Nothing is installed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+	CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error)
 
 	// ListVolumesWithResponse List container volumes and VM disks
 	//
@@ -27916,6 +29727,260 @@ func (r RestoreBackupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RestoreBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBridgesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Bridges
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBridgesResponse) GetJSON200() *Bridges {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBridgesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBridgesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBridgesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBridgesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBridgesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBridgeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Bridges
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateBridgeResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CreateBridgeResponse) GetJSON202() *Bridges {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBridgeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBridgeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBridgeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBridgeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBridgeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBridgeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Bridges
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteBridgeResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r DeleteBridgeResponse) GetJSON202() *Bridges {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBridgeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBridgeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBridgeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBridgeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBridgeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type KeepBridgeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Bridges
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r KeepBridgeResponse) GetJSON200() *Bridges {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r KeepBridgeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r KeepBridgeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r KeepBridgeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r KeepBridgeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r KeepBridgeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UndoBridgeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Bridges
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UndoBridgeResponse) GetJSON200() *Bridges {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UndoBridgeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UndoBridgeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UndoBridgeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UndoBridgeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UndoBridgeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32566,6 +34631,383 @@ func (r OutlineRepositoryResponse) ContentType() string {
 	return ""
 }
 
+type ListRoutinesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RoutineList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRoutinesResponse) GetJSON200() *RoutineList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRoutinesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRoutinesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRoutinesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRoutinesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRoutinesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteRoutineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteRoutineResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteRoutineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRoutineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRoutineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRoutineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRoutineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRoutineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Routine
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRoutineResponse) GetJSON200() *Routine {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRoutineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRoutineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRoutineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRoutineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRoutineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetRoutineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Routine
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetRoutineResponse) GetJSON200() *Routine {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetRoutineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetRoutineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetRoutineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetRoutineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetRoutineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExecutionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExecutionList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExecutionsResponse) GetJSON200() *ExecutionList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExecutionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExecutionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExecutionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExecutionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExecutionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelExecutionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelExecutionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelExecutionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelExecutionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelExecutionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelExecutionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExecutionLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LogList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExecutionLogResponse) GetJSON200() *LogList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetExecutionLogResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExecutionLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExecutionLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExecutionLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExecutionLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunRoutineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Execution
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RunRoutineResponse) GetJSON202() *Execution {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RunRoutineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RunRoutineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunRoutineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunRoutineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunRoutineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListScriptsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34026,6 +36468,102 @@ func (r DeleteTokenResponse) ContentType() string {
 	return ""
 }
 
+type GetUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Updates
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdatesResponse) GetJSON200() *Updates {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Updates
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckUpdatesResponse) GetJSON200() *Updates {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVolumesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35083,6 +37621,98 @@ func (c *ClientWithResponses) RestoreBackupWithResponse(ctx context.Context, id 
 	return ParseRestoreBackupResponse(rsp)
 }
 
+// ListBridgesWithResponse List the bridges that VirtualFleet made on the node
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bridges (the `ListBridges` operationId).
+func (c *ClientWithResponses) ListBridgesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBridgesResponse, error) {
+	rsp, err := c.ListBridges(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBridgesResponse(rsp)
+}
+
+// CreateBridgeWithBodyWithResponse Put a network card of the node in a bridge
+//
+// The bridge takes the addresses of the card, so that the node and the VMs of the
+// local network reach each other. The network of the node stops for a few
+// seconds. The change is then a trial: it is undone after two minutes unless
+// someone keeps it, and if the node starts again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bridges (the `CreateBridge` operationId).
+func (c *ClientWithResponses) CreateBridgeWithBodyWithResponse(ctx context.Context, params *CreateBridgeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBridgeResponse, error) {
+	rsp, err := c.CreateBridgeWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBridgeResponse(rsp)
+}
+
+// CreateBridgeWithResponse Put a network card of the node in a bridge
+//
+// The bridge takes the addresses of the card, so that the node and the VMs of the
+// local network reach each other. The network of the node stops for a few
+// seconds. The change is then a trial: it is undone after two minutes unless
+// someone keeps it, and if the node starts again.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bridges (the `CreateBridge` operationId).
+func (c *ClientWithResponses) CreateBridgeWithResponse(ctx context.Context, params *CreateBridgeParams, body CreateBridgeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBridgeResponse, error) {
+	rsp, err := c.CreateBridge(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBridgeResponse(rsp)
+}
+
+// DeleteBridgeWithResponse Give the addresses of a bridge back to its card
+//
+// It is a trial too, as for `createBridge`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /bridges/{name} (the `DeleteBridge` operationId).
+func (c *ClientWithResponses) DeleteBridgeWithResponse(ctx context.Context, name Name, params *DeleteBridgeParams, reqEditors ...RequestEditorFn) (*DeleteBridgeResponse, error) {
+	rsp, err := c.DeleteBridge(ctx, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBridgeResponse(rsp)
+}
+
+// KeepBridgeWithResponse Keep a change of the network
+//
+// The request proves that the node still answers. It must come from the network that has to reach it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bridges/{name}/keep (the `KeepBridge` operationId).
+func (c *ClientWithResponses) KeepBridgeWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*KeepBridgeResponse, error) {
+	rsp, err := c.KeepBridge(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepBridgeResponse(rsp)
+}
+
+// UndoBridgeWithResponse Undo a change of the network without waiting
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bridges/{name}/undo (the `UndoBridge` operationId).
+func (c *ClientWithResponses) UndoBridgeWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*UndoBridgeResponse, error) {
+	rsp, err := c.UndoBridge(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUndoBridgeResponse(rsp)
+}
+
 // ClearBuildCacheWithResponse Clear the cache of the builds
 //
 // Only what the builds of VirtualFleet left, unless `all` is true. The next
@@ -35250,7 +37880,9 @@ func (c *ClientWithResponses) DeleteDNSAccessWithResponse(ctx context.Context, n
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
 // `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-// token with Zone Read and DNS Edit on each domain is.
+// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+// account.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35269,7 +37901,9 @@ func (c *ClientWithResponses) SetDNSAccessWithBodyWithResponse(ctx context.Conte
 // those of the access that has this name, and must then open the domains that
 // it already manages. At OVH, GET, POST, PUT and DELETE on
 // `/domain/zone/example.org/*` are enough, for each domain. At Cloudflare, a
-// token with Zone Read and DNS Edit on each domain is.
+// token with Zone Read and DNS Edit on each domain is. The keys of GoDaddy,
+// Hostinger, IONOS, Infomaniak and DigitalOcean open every domain of the
+// account.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -35849,7 +38483,7 @@ func (c *ClientWithResponses) RestartGroupWithResponse(ctx context.Context, name
 
 // CreateSecretWithBodyWithResponse Give a secret to a group
 //
-// Its containers use it with `env_secrets`, and the apps of its project with
+// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 // `shared_secrets`: they name the secret, instead of a value. The project `shop`
 // has the secrets of the group `shop`.
 //
@@ -35866,7 +38500,7 @@ func (c *ClientWithResponses) CreateSecretWithBodyWithResponse(ctx context.Conte
 
 // CreateSecretWithResponse Give a secret to a group
 //
-// Its containers use it with `env_secrets`, and the apps of its project with
+// Its containers use it with `env_secrets` or `file_secrets`, and the apps of its project with
 // `shared_secrets`: they name the secret, instead of a value. The project `shop`
 // has the secrets of the group `shop`.
 //
@@ -37052,6 +39686,150 @@ func (c *ClientWithResponses) OutlineRepositoryWithResponse(ctx context.Context,
 	return ParseOutlineRepositoryResponse(rsp)
 }
 
+// ListRoutinesWithResponse List the scripts that run by themselves
+//
+// Only an administrator sees their text and their values.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /routines (the `ListRoutines` operationId).
+func (c *ClientWithResponses) ListRoutinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRoutinesResponse, error) {
+	rsp, err := c.ListRoutines(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRoutinesResponse(rsp)
+}
+
+// DeleteRoutineWithResponse Delete a routine, with the logs of its executions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /routines/{name} (the `DeleteRoutine` operationId).
+func (c *ClientWithResponses) DeleteRoutineWithResponse(ctx context.Context, name Name, params *DeleteRoutineParams, reqEditors ...RequestEditorFn) (*DeleteRoutineResponse, error) {
+	rsp, err := c.DeleteRoutine(ctx, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRoutineResponse(rsp)
+}
+
+// GetRoutineWithResponse Show a routine
+//
+// Only an administrator sees its text and its values.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /routines/{name} (the `GetRoutine` operationId).
+func (c *ClientWithResponses) GetRoutineWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*GetRoutineResponse, error) {
+	rsp, err := c.GetRoutine(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoutineResponse(rsp)
+}
+
+// SetRoutineWithBodyWithResponse Add a routine, or replace the one of this name
+//
+// A routine is a script that runs at fixed times, when something happens or when
+// someone asks. It never runs on the node itself: it has a container of its own, which
+// goes away with it, or it runs in an instance. Its text asks for values as the
+// scripts of the VMs do. A secret that is absent keeps its value.
+//
+// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+// `VF_ERROR`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+func (c *ClientWithResponses) SetRoutineWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRoutineResponse, error) {
+	rsp, err := c.SetRoutineWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRoutineResponse(rsp)
+}
+
+// SetRoutineWithResponse Add a routine, or replace the one of this name
+//
+// A routine is a script that runs at fixed times, when something happens or when
+// someone asks. It never runs on the node itself: it has a container of its own, which
+// goes away with it, or it runs in an instance. Its text asks for values as the
+// scripts of the VMs do. A secret that is absent keeps its value.
+//
+// Its environment also has `VF_ROUTINE`, `VF_CAUSE` and, for an event, `VF_EVENT`
+// with what suits it: `VF_MESSAGE`, `VF_ALERT`, `VF_INSTANCE`, `VF_APP`,
+// `VF_PROJECT`, `VF_VERSION`, `VF_COMMIT`, `VF_ENTRYPOINT`, `VF_BACKUP` and
+// `VF_ERROR`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /routines/{name} (the `SetRoutine` operationId).
+func (c *ClientWithResponses) SetRoutineWithResponse(ctx context.Context, name Name, body SetRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRoutineResponse, error) {
+	rsp, err := c.SetRoutine(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRoutineResponse(rsp)
+}
+
+// ListExecutionsWithResponse List the last 100 executions of a routine
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /routines/{name}/executions (the `ListExecutions` operationId).
+func (c *ClientWithResponses) ListExecutionsWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*ListExecutionsResponse, error) {
+	rsp, err := c.ListExecutions(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExecutionsResponse(rsp)
+}
+
+// CancelExecutionWithResponse Stop an execution, or take it out of the queue
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /routines/{name}/executions/{number}/cancel (the `CancelExecution` operationId).
+func (c *ClientWithResponses) CancelExecutionWithResponse(ctx context.Context, name Name, number Number, reqEditors ...RequestEditorFn) (*CancelExecutionResponse, error) {
+	rsp, err := c.CancelExecution(ctx, name, number, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelExecutionResponse(rsp)
+}
+
+// GetExecutionLogWithResponse Read what a routine printed
+//
+// The secrets that it was given are hidden. `follow` works as it does for the log
+// of a version.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /routines/{name}/executions/{number}/log (the `GetExecutionLog` operationId).
+func (c *ClientWithResponses) GetExecutionLogWithResponse(ctx context.Context, name Name, number Number, params *GetExecutionLogParams, reqEditors ...RequestEditorFn) (*GetExecutionLogResponse, error) {
+	rsp, err := c.GetExecutionLog(ctx, name, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExecutionLogResponse(rsp)
+}
+
+// RunRoutineWithResponse Run a routine now, even a paused one
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /routines/{name}/run (the `RunRoutine` operationId).
+func (c *ClientWithResponses) RunRoutineWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*RunRoutineResponse, error) {
+	rsp, err := c.RunRoutine(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunRoutineResponse(rsp)
+}
+
 // ListScriptsWithResponse List the scripts that a new VM can run
 //
 // Returns a wrapper object for the known response body format(s).
@@ -37693,6 +40471,38 @@ func (c *ClientWithResponses) DeleteTokenWithResponse(ctx context.Context, name 
 		return nil, err
 	}
 	return ParseDeleteTokenResponse(rsp)
+}
+
+// GetUpdatesWithResponse Tell which version runs, and whether a newer one was published
+//
+// It says what the last look found, and asks nobody.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates (the `GetUpdates` operationId).
+func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error) {
+	rsp, err := c.GetUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdatesResponse(rsp)
+}
+
+// CheckUpdatesWithResponse Look for a new version now
+//
+// The node reads the public list of the versions on `apt.virtualfleet.fr`, and
+// sends nothing about itself. It works even without the daily look. When the list
+// cannot be read, `error` says why. Nothing is installed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
+func (c *ClientWithResponses) CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error) {
+	rsp, err := c.CheckUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckUpdatesResponse(rsp)
 }
 
 // ListVolumesWithResponse List container volumes and VM disks
@@ -39356,6 +42166,185 @@ func ParseRestoreBackupResponse(rsp *http.Response) (*RestoreBackupResponse, err
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBridgesResponse parses an HTTP response from a ListBridgesWithResponse call
+func ParseListBridgesResponse(rsp *http.Response) (*ListBridgesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBridgesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Bridges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBridgeResponse parses an HTTP response from a CreateBridgeWithResponse call
+func ParseCreateBridgeResponse(rsp *http.Response) (*CreateBridgeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBridgeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Bridges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBridgeResponse parses an HTTP response from a DeleteBridgeWithResponse call
+func ParseDeleteBridgeResponse(rsp *http.Response) (*DeleteBridgeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBridgeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Bridges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseKeepBridgeResponse parses an HTTP response from a KeepBridgeWithResponse call
+func ParseKeepBridgeResponse(rsp *http.Response) (*KeepBridgeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &KeepBridgeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Bridges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUndoBridgeResponse parses an HTTP response from a UndoBridgeWithResponse call
+func ParseUndoBridgeResponse(rsp *http.Response) (*UndoBridgeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UndoBridgeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Bridges
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -42642,6 +45631,272 @@ func ParseOutlineRepositoryResponse(rsp *http.Response) (*OutlineRepositoryRespo
 	return response, nil
 }
 
+// ParseListRoutinesResponse parses an HTTP response from a ListRoutinesWithResponse call
+func ParseListRoutinesResponse(rsp *http.Response) (*ListRoutinesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRoutinesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRoutineResponse parses an HTTP response from a DeleteRoutineWithResponse call
+func ParseDeleteRoutineResponse(rsp *http.Response) (*DeleteRoutineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRoutineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRoutineResponse parses an HTTP response from a GetRoutineWithResponse call
+func ParseGetRoutineResponse(rsp *http.Response) (*GetRoutineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRoutineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Routine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetRoutineResponse parses an HTTP response from a SetRoutineWithResponse call
+func ParseSetRoutineResponse(rsp *http.Response) (*SetRoutineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetRoutineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Routine
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListExecutionsResponse parses an HTTP response from a ListExecutionsWithResponse call
+func ParseListExecutionsResponse(rsp *http.Response) (*ListExecutionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExecutionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExecutionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelExecutionResponse parses an HTTP response from a CancelExecutionWithResponse call
+func ParseCancelExecutionResponse(rsp *http.Response) (*CancelExecutionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelExecutionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExecutionLogResponse parses an HTTP response from a GetExecutionLogWithResponse call
+func ParseGetExecutionLogResponse(rsp *http.Response) (*GetExecutionLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExecutionLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LogList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/event-stream) unsupported
+
+	}
+
+	return response, nil
+}
+
+// ParseRunRoutineResponse parses an HTTP response from a RunRoutineWithResponse call
+func ParseRunRoutineResponse(rsp *http.Response) (*RunRoutineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunRoutineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Execution
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListScriptsResponse parses an HTTP response from a ListScriptsWithResponse call
 func ParseListScriptsResponse(rsp *http.Response) (*ListScriptsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43664,6 +46919,72 @@ func ParseDeleteTokenResponse(rsp *http.Response) (*DeleteTokenResponse, error) 
 	return response, nil
 }
 
+// ParseGetUpdatesResponse parses an HTTP response from a GetUpdatesWithResponse call
+func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Updates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckUpdatesResponse parses an HTTP response from a CheckUpdatesWithResponse call
+func ParseCheckUpdatesResponse(rsp *http.Response) (*CheckUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Updates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListVolumesResponse parses an HTTP response from a ListVolumesWithResponse call
 func ParseListVolumesResponse(rsp *http.Response) (*ListVolumesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43919,6 +47240,21 @@ type ServerInterface interface {
 	// RestoreBackup Give the data of a backup back
 	// (POST /backups/{id}/restore)
 	RestoreBackup(w http.ResponseWriter, r *http.Request, id BackupId, params RestoreBackupParams)
+	// ListBridges List the bridges that VirtualFleet made on the node
+	// (GET /bridges)
+	ListBridges(w http.ResponseWriter, r *http.Request)
+	// CreateBridge Put a network card of the node in a bridge
+	// (POST /bridges)
+	CreateBridge(w http.ResponseWriter, r *http.Request, params CreateBridgeParams)
+	// DeleteBridge Give the addresses of a bridge back to its card
+	// (DELETE /bridges/{name})
+	DeleteBridge(w http.ResponseWriter, r *http.Request, name Name, params DeleteBridgeParams)
+	// KeepBridge Keep a change of the network
+	// (POST /bridges/{name}/keep)
+	KeepBridge(w http.ResponseWriter, r *http.Request, name Name)
+	// UndoBridge Undo a change of the network without waiting
+	// (POST /bridges/{name}/undo)
+	UndoBridge(w http.ResponseWriter, r *http.Request, name Name)
 	// ClearBuildCache Clear the cache of the builds
 	// (DELETE /build-cache)
 	ClearBuildCache(w http.ResponseWriter, r *http.Request, params ClearBuildCacheParams)
@@ -44204,6 +47540,30 @@ type ServerInterface interface {
 	// OutlineRepository Read what a repository offers to deploy
 	// (POST /repositories/outline)
 	OutlineRepository(w http.ResponseWriter, r *http.Request)
+	// ListRoutines List the scripts that run by themselves
+	// (GET /routines)
+	ListRoutines(w http.ResponseWriter, r *http.Request)
+	// DeleteRoutine Delete a routine, with the logs of its executions
+	// (DELETE /routines/{name})
+	DeleteRoutine(w http.ResponseWriter, r *http.Request, name Name, params DeleteRoutineParams)
+	// GetRoutine Show a routine
+	// (GET /routines/{name})
+	GetRoutine(w http.ResponseWriter, r *http.Request, name Name)
+	// SetRoutine Add a routine, or replace the one of this name
+	// (PUT /routines/{name})
+	SetRoutine(w http.ResponseWriter, r *http.Request, name Name)
+	// ListExecutions List the last 100 executions of a routine
+	// (GET /routines/{name}/executions)
+	ListExecutions(w http.ResponseWriter, r *http.Request, name Name)
+	// CancelExecution Stop an execution, or take it out of the queue
+	// (POST /routines/{name}/executions/{number}/cancel)
+	CancelExecution(w http.ResponseWriter, r *http.Request, name Name, number Number)
+	// GetExecutionLog Read what a routine printed
+	// (GET /routines/{name}/executions/{number}/log)
+	GetExecutionLog(w http.ResponseWriter, r *http.Request, name Name, number Number, params GetExecutionLogParams)
+	// RunRoutine Run a routine now, even a paused one
+	// (POST /routines/{name}/run)
+	RunRoutine(w http.ResponseWriter, r *http.Request, name Name)
 	// ListScripts List the scripts that a new VM can run
 	// (GET /scripts)
 	ListScripts(w http.ResponseWriter, r *http.Request)
@@ -44297,6 +47657,12 @@ type ServerInterface interface {
 	// DeleteToken Revoke an API token
 	// (DELETE /tokens/{name})
 	DeleteToken(w http.ResponseWriter, r *http.Request, name Name, params DeleteTokenParams)
+	// GetUpdates Tell which version runs, and whether a newer one was published
+	// (GET /updates)
+	GetUpdates(w http.ResponseWriter, r *http.Request)
+	// CheckUpdates Look for a new version now
+	// (POST /updates/check)
+	CheckUpdates(w http.ResponseWriter, r *http.Request)
 	// ListVolumes List container volumes and VM disks
 	// (GET /volumes)
 	ListVolumes(w http.ResponseWriter, r *http.Request)
@@ -45775,6 +49141,147 @@ func (siw *ServerInterfaceWrapper) RestoreBackup(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreBackup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBridges operation middleware
+func (siw *ServerInterfaceWrapper) ListBridges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBridges(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBridge operation middleware
+func (siw *ServerInterfaceWrapper) CreateBridge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateBridgeParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBridge(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBridge operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBridge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteBridgeParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBridge(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepBridge operation middleware
+func (siw *ServerInterfaceWrapper) KeepBridge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepBridge(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoBridge operation middleware
+func (siw *ServerInterfaceWrapper) UndoBridge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoBridge(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49160,6 +52667,252 @@ func (siw *ServerInterfaceWrapper) OutlineRepository(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListRoutines operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutines(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoutine operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRoutineParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoutine(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoutine operation middleware
+func (siw *ServerInterfaceWrapper) GetRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoutine(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRoutine operation middleware
+func (siw *ServerInterfaceWrapper) SetRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRoutine(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExecutions operation middleware
+func (siw *ServerInterfaceWrapper) ListExecutions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExecutions(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelExecution operation middleware
+func (siw *ServerInterfaceWrapper) CancelExecution(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelExecution(w, r, name, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExecutionLog operation middleware
+func (siw *ServerInterfaceWrapper) GetExecutionLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetExecutionLogParams
+
+	// ------------- Optional query parameter "follow" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "follow", r.URL.Query(), &params.Follow, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "follow"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExecutionLog(w, r, name, number, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunRoutine operation middleware
+func (siw *ServerInterfaceWrapper) RunRoutine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunRoutine(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListScripts operation middleware
 func (siw *ServerInterfaceWrapper) ListScripts(w http.ResponseWriter, r *http.Request) {
 
@@ -49896,6 +53649,34 @@ func (siw *ServerInterfaceWrapper) DeleteToken(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckUpdates operation middleware
+func (siw *ServerInterfaceWrapper) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVolumes operation middleware
 func (siw *ServerInterfaceWrapper) ListVolumes(w http.ResponseWriter, r *http.Request) {
 
@@ -50180,6 +53961,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/networks", wrapper.ListNetworks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/networks", wrapper.CreateNetwork)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/networks/{name}", wrapper.DeleteNetwork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bridges", wrapper.ListBridges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bridges", wrapper.CreateBridge)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bridges/{name}", wrapper.DeleteBridge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bridges/{name}/keep", wrapper.KeepBridge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bridges/{name}/undo", wrapper.UndoBridge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/volumes", wrapper.ListVolumes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/volumes", wrapper.CreateVolume)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/volumes/{name}", wrapper.DeleteVolume)
@@ -50216,6 +54002,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/scripts/{name}", wrapper.SetScript)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instances/{name}/scripts/retry", wrapper.RetryScripts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instances/{name}/scripts/{number}/log", wrapper.GetScriptLog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/routines", wrapper.ListRoutines)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/routines/{name}", wrapper.DeleteRoutine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/routines/{name}", wrapper.GetRoutine)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/routines/{name}", wrapper.SetRoutine)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/routines/{name}/run", wrapper.RunRoutine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/routines/{name}/executions", wrapper.ListExecutions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/routines/{name}/executions/{number}/cancel", wrapper.CancelExecution)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/routines/{name}/executions/{number}/log", wrapper.GetExecutionLog)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instances/{name}/backups", wrapper.BackUpInstance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/snapshots", wrapper.ListSnapshots)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instances/{name}/snapshots", wrapper.AddSnapshot)
@@ -50294,6 +54088,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/alerts/{id}/seen", wrapper.HideAlert)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.ChangeSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.StreamEvents)
 
 	return m

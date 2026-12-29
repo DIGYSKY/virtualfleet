@@ -62,6 +62,7 @@ jobs:
       name: release
       url: ${{ steps.pages.outputs.page_url }}
     permissions:
+      attestations: read
       contents: write
       pages: write
       id-token: write
@@ -73,6 +74,39 @@ jobs:
         with:
           name: release
           path: dist/release
+      # A version to try, such as v1.2.0-rc.1, stays out of apt.
+      # apt keeps the last ten: one can go back to them. A site of GitHub Pages holds 1 GB.
+      - name: Gather the last versions
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          mkdir debs
+          cp dist/release/*.deb debs/
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 10 --json tagName --jq '[.[].tagName | select(. != env.TAG)][:9][]' |
+            while read -r tag; do
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir "from/$tag"
+              # Someone may have changed the file since. Only what this workflow built from this tag is signed.
+              for deb in "from/$tag"/*.deb; do
+                gh attestation verify "$deb" --repo "$GITHUB_REPOSITORY" --source-ref "refs/tags/$tag" \
+                  --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yaml" </dev/null
+              done
+              mv "from/$tag"/*.deb debs/
+            done
+          ls -l debs
+      - name: Sign the apt repository
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq --yes apt-utils gpgv
+          GNUPGHOME=$(mktemp -d); export GNUPGHOME
+          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          packaging/apt/build debs site
+      # Only once the repository is signed: a wrong key stops everything before anyone sees the version.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,28 +114,8 @@ jobs:
         run: |
           (cd dist/release && sha256sum -- * >../SHA256SUMS && mv ../SHA256SUMS .)
           case "$TAG" in *-*) early=--prerelease ;; *) early= ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $early dist/release/*
-      # A version to try, such as v1.2.0-rc.1, stays out of apt.
-      # apt keeps the last ten: one can go back to them. A site of GitHub Pages holds 1 GB.
-      - name: Gather the last versions
-        if: ${{ !contains(github.ref_name, '-') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir debs
-          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 10 --json tagName --jq '.[].tagName' |
-            while read -r tag; do gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir debs; done
-          ls -l debs
-      - name: Sign the apt repository
-        if: ${{ !contains(github.ref_name, '-') }}
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -qq --yes apt-utils
-          GNUPGHOME=$(mktemp -d); export GNUPGHOME
-          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
-          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
-          packaging/apt/build debs site
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || # when this runs again
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $early dist/release/*
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: ${{ !contains(github.ref_name, '-') }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -50,7 +50,7 @@ func TestPortsOfContainers(t *testing.T) {
 	if op := n.wait(ports("web", local(18431), local(18433))); op.Status != store.Succeeded {
 		t.Errorf("change = %+v", op)
 	}
-	if n.agent.PortUse(t.Context(), held.HostIP, held.Host, true).Holder != "" { // not told on every system
+	if n.agent.PortUse(t.Context(), "tcp", held.HostIP, held.Host, true).Holder != "" { // not told on every system
 		_, err = ports("any", held)
 		n.refuses(instance.CodePortInUse, "already used", err)
 	}

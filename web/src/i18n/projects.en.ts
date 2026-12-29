@@ -326,6 +326,15 @@ export const projectsEn: typeof projectsFr = {
     noAddress: "None",
     later: (domain) => `${domain}, once a version is online`,
 
+    entrypoints: {
+      none: "No entrypoint leads to this app",
+      noneHint: "Create one to open it under a domain, or on a port of the node.",
+      noVersion: "A version must be online first.",
+      preview: "VirtualFleet looks after the address of a preview: it goes away with it.",
+      more: "Its measures, its replicas and the live traffic are on",
+      page: "the page of the entrypoint",
+    },
+
     remove: "Delete",
     removeTitle: (name) => `Delete the app ${name}?`,
     removeBody:

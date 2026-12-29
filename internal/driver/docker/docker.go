@@ -32,6 +32,9 @@ const (
 	labelGroup    = "virtualfleet.group"
 	labelRevision = "virtualfleet.revision" // the settings that a replacement was made for
 	labelVolumes  = "virtualfleet.volumes"  // those that have no name, from a container that was replaced
+	// labelSecrets gives to a container the volume of its secrets, and to this volume the
+	// ID of its instance.
+	labelSecrets = "virtualfleet.secrets"
 
 	labelProject = "com.docker.compose.project"
 )
@@ -41,12 +44,14 @@ var Programs = []string{"/usr/bin/dockerd", "/usr/sbin/dockerd", "/usr/local/bin
 
 const (
 	defaultSocket  = "/var/run/docker.sock"
-	defaultHost    = "unix://" + defaultSocket
 	defaultNetwork = "bridge" // Docker's own NAT network (EF-70)
 	defaultRestart = "unless-stopped"
 	inspectWorkers = 16
 	statsTimeout   = 3 * time.Second
 )
+
+// A variable, so that the tests of the SDKs can build a server without Docker.
+var defaultHost = "unix://" + defaultSocket
 
 // Driver pilots a Docker Engine.
 type Driver struct {
@@ -113,6 +118,7 @@ func (d *Driver) List(ctx context.Context) ([]instance.Observed, error) {
 	if err != nil {
 		return nil, translate(err)
 	}
+	list.Items = slices.DeleteFunc(list.Items, func(s container.Summary) bool { return s.Labels[labelWork] != "" })
 	out := make([]instance.Observed, len(list.Items))
 	gone := make([]bool, len(list.Items))
 	errs := make([]error, len(list.Items))
@@ -205,6 +211,12 @@ func complete(o *instance.Observed, full container.InspectResponse) {
 	if full.State == nil {
 		return
 	}
+	if at, err := time.Parse(time.RFC3339Nano, full.State.StartedAt); err == nil && at.Year() > 1 {
+		o.StartedAt = at
+	}
+	// Docker has no code for this, and its words changed: "cannot join network of a non
+	// running container", then "cannot join network namespace of a non running container".
+	o.NoNetwork = o.NetworkOf != "" && !full.State.Running && strings.Contains(full.State.Error, "of a non running container")
 	// Between two runs, Docker says both running and restarting.
 	ended := !full.State.Running || full.State.Restarting
 	if at, err := time.Parse(time.RFC3339Nano, full.State.FinishedAt); err == nil && at.Year() > 1 && ended {
@@ -305,11 +317,6 @@ func (d *Driver) Describe(ctx context.Context, engineID string) (instance.Detail
 	if full.HostConfig != nil {
 		out.Restart = string(full.HostConfig.RestartPolicy.Name)
 	}
-	if full.State != nil {
-		if at, err := time.Parse(time.RFC3339Nano, full.State.StartedAt); err == nil && at.Year() > 1 {
-			out.StartedAt = at
-		}
-	}
 	if full.NetworkSettings != nil {
 		for name, endpoint := range full.NetworkSettings.Networks {
 			a := instance.Attachment{Network: name}
@@ -321,7 +328,7 @@ func (d *Driver) Describe(ctx context.Context, engineID string) (instance.Detail
 		}
 		slices.SortFunc(out.Networks, func(a, b instance.Attachment) int { return strings.Compare(a.Network, b.Network) })
 	}
-	for _, m := range full.Mounts {
+	for _, m := range withoutSecrets(full) {
 		source := m.Name
 		if source == "" {
 			source = m.Source
@@ -409,7 +416,12 @@ func (d *Driver) Create(ctx context.Context, m instance.Managed, spec instance.S
 		return err
 	}
 	b.mark(m)
-	_, err = d.create(ctx, m.Name(), b)
+	if err := d.giveSecrets(ctx, m, b, spec); err != nil {
+		return err
+	}
+	if _, err = d.create(ctx, m.Name(), b); err != nil {
+		_ = d.sweepSecrets(ctx, m)
+	}
 	return err
 }
 
@@ -566,6 +578,9 @@ func (d *Driver) Delete(ctx context.Context, m instance.Managed, keepVolumes boo
 			return translate(err)
 		}
 	}
+	if err := d.sweepSecrets(ctx, m); err != nil { // they are never kept
+		return err
+	}
 	if keepVolumes {
 		return nil
 	}
@@ -670,6 +685,9 @@ func (d *Driver) Watch(ctx context.Context, ready func(), handle func(instance.E
 	for {
 		select {
 		case msg := <-stream.Messages:
+			if msg.Actor.Attributes[labelWork] != "" {
+				continue
+			}
 			handle(instance.Event{
 				Time: time.Unix(0, msg.TimeNano).UTC(), Kind: instance.Container,
 				Name: msg.Actor.Attributes["name"], Action: string(msg.Action),

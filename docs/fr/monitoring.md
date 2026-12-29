@@ -11,6 +11,18 @@ sudo vfctl settings storage-alert=80 history=2y
 
 La charge est relevée toutes les 15 secondes. L'historique d'un an est dans `/var/lib/virtualfleet/metrics.db`, qu'on peut effacer sans rien perdre d'autre ([ADR-0014](../adr/0014-mesures-de-charge.md)).
 
+## Les connexions d'une base
+
+PostgreSQL refuse les connexions au-delà d'une limite, 100 par défaut. VirtualFleet compte chaque minute celles de chaque PostgreSQL du catalogue, et ouvre une alerte à partir de 80 % :
+
+```sh
+sudo vfctl settings connections-alert=70            # un autre seuil, en pourcentage
+sudo vfctl set app base var.POOL=true               # partager les connexions avec PgBouncer
+sudo vfctl deploy base && sudo vfctl deploy vitrine # la base, puis chaque application qui l'utilise
+```
+
+L'alerte se ferme une fois redescendu dix points sous le seuil. Avant d'ajouter des réplicas, VirtualFleet prévient aussi s'ils risquent de remplir la base, d'après les connexions que chaque instance a en ce moment : dans la fenêtre du point d'entrée, et avec `vfctl scale … --dry-run`. Rien n'est refusé ([ADR-0052](../adr/0052-connexions-postgresql.md)).
+
 ## Être prévenu
 
 Un **canal** répète les alertes ailleurs : Discord, e-mail ou webhook ([ADR-0037](../adr/0037-notifications.md)). Un déploiement ou une sauvegarde qui échoue ouvre une alerte, donc prévient aussi.

@@ -34,6 +34,7 @@ import { Changes } from "@/app/ChangeDialog";
 import { nextStop } from "@/app/draft";
 import {
   actionsFor,
+  addressesOf,
   byName,
   instanceHref,
   isReachable,
@@ -690,7 +691,7 @@ function Connections({ i }: { i: InstanceDetail }) {
             label: t.detail.addresses,
             value: (
               <>
-                {list(i.addresses)}
+                {list(addressesOf(i))}
                 <KeptAddress i={i} />
               </>
             ),

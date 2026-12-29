@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,8 +26,19 @@ import (
 // Fakes starts each provider with these domains. A new one passes the same tests
 // as the others once it is here.
 var Fakes = map[dns.Kind]func(t testing.TB, domains ...string) *Host{
-	dns.OVH:        func(t testing.TB, domains ...string) *Host { return &NewOVH(t, domains...).Host },
-	dns.Cloudflare: func(t testing.TB, domains ...string) *Host { return &NewCloudflare(t, domains...).Host },
+	dns.OVH:          func(t testing.TB, domains ...string) *Host { return &NewOVH(t, domains...).Host },
+	dns.Cloudflare:   func(t testing.TB, domains ...string) *Host { return &NewCloudflare(t, domains...).Host },
+	dns.IONOS:        func(t testing.TB, domains ...string) *Host { return &NewIONOS(t, domains...).Host },
+	dns.GoDaddy:      func(t testing.TB, domains ...string) *Host { return &NewGoDaddy(t, domains...).Host },
+	dns.Hostinger:    func(t testing.TB, domains ...string) *Host { return &NewHostinger(t, domains...).Host },
+	dns.Hetzner:      func(t testing.TB, domains ...string) *Host { return &NewHetzner(t, domains...).Host },
+	dns.Gandi:        func(t testing.TB, domains ...string) *Host { return &NewGandi(t, domains...).Host },
+	dns.Infomaniak:   func(t testing.TB, domains ...string) *Host { return &NewInfomaniak(t, domains...).Host },
+	dns.Scaleway:     func(t testing.TB, domains ...string) *Host { return &NewScaleway(t, domains...).Host },
+	dns.Route53:      func(t testing.TB, domains ...string) *Host { return &NewRoute53(t, domains...).Host },
+	dns.Google:       func(t testing.TB, domains ...string) *Host { return &NewGoogle(t, domains...).Host },
+	dns.Azure:        func(t testing.TB, domains ...string) *Host { return &NewAzure(t, domains...).Host },
+	dns.DigitalOcean: func(t testing.TB, domains ...string) *Host { return &NewDigitalOcean(t, domains...).Host },
 }
 
 // Call is a request that a provider received.
@@ -38,19 +50,23 @@ type Host struct {
 	DNS     string // address of the DNS server
 	Account dns.Account
 
-	mu      sync.Mutex
-	broken  bool // it refuses to change anything
-	next    int
-	format  string // of its IDs
-	domains map[string]map[string]dns.Record
-	online  map[string][]dns.Record // since the last refresh
-	calls   []Call
+	mu     sync.Mutex
+	broken bool // it refuses to change anything
+	next   int
+	format string // of its IDs, empty when they are what the records say
+	// readOnly is for keys without the right to change the records.
+	readOnly bool
+	hidden   map[string]bool // domains that the keys no longer open
+	domains  map[string]map[string]dns.Record
+	online   map[string][]dns.Record // since the last refresh
+	calls    []Call
 }
 
 // start opens the API and the DNS server. The keys of the account open these domains.
 func (h *Host) start(t testing.TB, api http.Handler, account dns.Account, format string, domains []string) {
 	t.Helper()
 	h.Account, h.format, h.next = account, format, 1000
+	h.hidden = map[string]bool{}
 	h.domains, h.online = map[string]map[string]dns.Record{}, map[string][]dns.Record{}
 	for _, d := range domains {
 		h.domains[d] = map[string]dns.Record{}
@@ -68,7 +84,9 @@ func (h *Host) Provider(a dns.Account) dns.Provider { return dns.NewAt(a, h.URL)
 // add keeps a record under a new ID.
 func (h *Host) add(domain string, r dns.Record) dns.Record {
 	h.next++
-	r.ID = fmt.Sprintf(h.format, h.next)
+	if r.ID = dns.ValueID(r); h.format != "" {
+		r.ID = fmt.Sprintf(h.format, h.next)
+	}
 	h.domains[domain][r.ID] = r
 	return r
 }
@@ -89,6 +107,80 @@ func (h *Host) Break(broken bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.broken = broken
+}
+
+// SetReadOnly takes the right to change the records away from the keys.
+func (h *Host) SetReadOnly() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.readOnly = true
+}
+
+// Hide closes a domain to the keys.
+func (h *Host) Hide(domain string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.hidden[domain] = true
+}
+
+// opens says whether the keys open a domain.
+func (h *Host) opens(domain string) bool {
+	_, ok := h.domains[domain]
+	return ok && !h.hidden[domain]
+}
+
+// opened lists the domains that the keys open.
+func (h *Host) opened() []string {
+	out := []string{}
+	for _, d := range slices.Sorted(maps.Keys(h.domains)) {
+		if !h.hidden[d] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// named lists the records of a name, of any type when it is empty.
+func (h *Host) named(domain, name string, t dns.Type) []dns.Record {
+	return slices.DeleteFunc(h.sorted(domain), func(r dns.Record) bool {
+		return !strings.EqualFold(r.Name, name) || t != "" && r.Type != t
+	})
+}
+
+// remove takes a value out of a domain.
+func (h *Host) remove(domain string, r dns.Record) bool {
+	_, ok := h.domains[domain][dns.ValueID(r)]
+	delete(h.domains[domain], dns.ValueID(r))
+	return ok
+}
+
+// changed remembers a change, and puts it online at once.
+func (h *Host) changed(r *http.Request, domain string) {
+	h.calls = append(h.calls, Call{r.Method, r.URL.Path})
+	h.refresh(domain)
+}
+
+// page returns a part of a list, as the query asks for it.
+func page[T any](r *http.Request, list []T, size string, usual int) []T {
+	number := func(name string, usual int) int {
+		if n, err := strconv.Atoi(r.URL.Query().Get(name)); err == nil && n > 0 {
+			return n
+		}
+		return usual
+	}
+	many := number(size, usual)
+	from := min((number("page", 1)-1)*many, len(list))
+	return list[from:min(from+many, len(list))]
+}
+
+// apex is how a provider writes the domain itself, and name does the contrary.
+func apex(name string) string { return cmp.Or(name, "@") }
+
+func name(text string) string {
+	if text == "@" {
+		return ""
+	}
+	return text
 }
 
 // Put adds a record as its owner would do on the site of the provider.
@@ -112,7 +204,11 @@ func (h *Host) Edit(domain, id, value string) {
 	if r.Value = value; value == "" {
 		delete(h.domains[domain], id)
 	} else {
-		h.domains[domain][id] = r
+		if h.format == "" {
+			delete(h.domains[domain], id)
+			r.ID = dns.ValueID(r)
+		}
+		h.domains[domain][r.ID] = r
 	}
 	h.refresh(domain)
 }
@@ -145,6 +241,12 @@ func (h *Host) refresh(domain string) {
 	for _, r := range h.domains[domain] {
 		h.online[domain] = append(h.online[domain], r)
 	}
+}
+
+func fail(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func answer(w http.ResponseWriter, body any) {

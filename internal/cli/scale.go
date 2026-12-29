@@ -254,6 +254,10 @@ func scalingStatus(w io.Writer, s apiv1.Scaling) {
 		}
 		rows = append(rows, []string{"last change", fmt.Sprintf("%s, %s (%s)", moment(&e.Time), verb, e.Cause)})
 	}
+	for _, d := range s.Databases {
+		text := fmt.Sprintf("%d connections to %s, which has %d of the %d that it accepts", d.Own, d.App, d.Used, d.Limit)
+		rows = append(rows, []string{"database", text})
+	}
 	if s.Problem != "" {
 		rows = append(rows, []string{"problem", s.Problem})
 	}

@@ -62,7 +62,21 @@ func TestTrafficFromTheCommandLine(t *testing.T) {
 			t.Errorf("status = %s, want %s", out, want)
 		}
 	}
-	h.ok("set entrypoint api-in resume=api-replica-1")
+	h.ok("set entrypoint api-in resume=api-replica-1 allow=2001:db8:1::/48,203.0.113.7")
+	if out := h.ok("status entrypoint api-in"); !strings.Contains(out, "only from     2001:db8:1::/48, 203.0.113.7") {
+		t.Errorf("status = %s", out)
+	}
+	h.ok("set entrypoint api-in allow=none")
+	if out := h.ok("status entrypoint api-in"); strings.Contains(out, "only from") {
+		t.Errorf("status = %s", out)
+	}
+	secret := filepath.Join(t.TempDir(), "password")
+	if err := os.WriteFile(secret, []byte("open sesame\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := h.ok("set entrypoint api-in listen=:443 tls=auto host=api.example.net password-file=" + secret + " --dry-run"); !strings.Contains(out, "ask visitors for a password") {
+		t.Errorf("dry run = %s", out)
+	}
 	h.ok("history entrypoint api-in --period 1h")
 
 	if out := h.ok("scale api max=4 for=30s"); !strings.Contains(out, "api keeps between 1 and 4 instances") {
@@ -116,6 +130,8 @@ func TestWrongTrafficCommands(t *testing.T) {
 		{"add entrypoint in target=db:80 algo=", ExitUsage, "algo has no value"},
 		{"add entrypoint in target=db:80 algo=sticky algo=sticky", ExitUsage, "twice"},
 		{"add entrypoint in target=db:http", ExitUsage, "not a whole number"},
+		{"add entrypoint in target=db:80 allow=here", ExitUsage, "neither an IP address"},
+		{"add entrypoint in target=db:80 password-file=" + os.DevNull, ExitUsage, "is empty"},
 		{"add entrypoint in target=db:80 tls=maybe", ExitUsage, "auto or off"},
 		{"add entrypoint in target=db:80 redirect=maybe", ExitUsage, "on or off"},
 		{"add entrypoint in target=db:80 redirect=on", ExitUsage, "only an HTTPS entrypoint"},
@@ -125,6 +141,9 @@ func TestWrongTrafficCommands(t *testing.T) {
 		{"add entrypoint in target=db:80 rule=minconn=3", ExitUsage, "maxconn"},
 		{"add entrypoint in target=db:80 listen=:443", ExitUsage, "needs a domain"}, // HTTPS is meant
 		{"add entrypoint in target=movies:80 listen=:" + port, ExitForbidden, "not created by VirtualFleet"},
+		{"add entrypoint in target=db:53 proto=udp listen=:" + port + " host=a.org", ExitUsage, "a UDP entrypoint cannot be sorted by domain"},
+		{"add entrypoint in target=db:53 proto=udp listen=:" + port + " health=/ok", ExitUsage, "not a page"},
+		{"add entrypoint in target=db:53 proto=tcp listen=:" + port + " health=udp", ExitUsage, "only a UDP entrypoint"},
 		{"add entrypoint in target=db:80 -- run", ExitUsage, "no command"},
 		{"set in host=a.org", ExitNotFound, `"in"`},
 		{"set in", ExitUsage, ""},
@@ -174,6 +193,13 @@ func TestWhatAnEntrypointMeans(t *testing.T) {
 	if *e.Protocol != apiv1.EntrypointProtocolHttps || e.Certificate.Chain != "the cert" || e.Certificate.Key != "the key" ||
 		*e.OriginWeight != 3 || *e.ReplicaWeight != 2 || *e.MaxActive != 5 || *e.Over != apiv1.Reject || *e.Queue != 7 {
 		t.Errorf("with a certificate: %+v", e)
+	}
+	if e := read(nil, "proto=udp", "listen=192.0.2.4:53", "every=5s"); *e.Protocol != apiv1.EntrypointProtocolUdp || *e.Address != "192.0.2.4" ||
+		*e.Check != (apiv1.HealthCheck{Kind: apiv1.HealthCheckKindUdp, Every: 5}) {
+		t.Errorf("in UDP: %+v", e)
+	}
+	if e := read(nil, "proto=udp", "health=tcp"); e.Check.Kind != apiv1.HealthCheckKindTcp {
+		t.Errorf("in UDP, checked in TCP: %+v", e.Check)
 	}
 	existing := &apiv1.Entrypoint{Check: apiv1.HealthCheck{Kind: apiv1.HealthCheckKindHttp, Path: "/ok", Every: 5}}
 	if e := read(existing, "every=9s"); *e.Check != (apiv1.HealthCheck{Kind: apiv1.HealthCheckKindHttp, Path: "/ok", Every: 9}) || e.Protocol != nil {

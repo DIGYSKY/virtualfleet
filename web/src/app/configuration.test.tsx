@@ -45,6 +45,7 @@ test("shows the settings of a container, and the values of its variables once as
     nics: ["labo"],
     env: { TZ: "Europe/Paris", CLE: "tres-secret", RIEN: "" },
     env_secrets: { DB_PASSWORD: "db-password" },
+    file_secrets: { "/run/secrets/api-key": "api-key" },
     command: ["nginx", "-g", "daemon off;"],
     volumes: [{ source: "pages", target: "/pages", read_only: true }],
     stop_timeout: 90,
@@ -59,6 +60,8 @@ test("shows the settings of a container, and the values of its variables once as
   await expect.element(text("nofile=1024:4096")).toBeVisible();
   await expect.element(text("90")).toBeVisible();
   await expect.element(text("Secret partagé db-password")).toBeVisible();
+  await expect.element(text("/run/secrets/api-key")).toBeVisible();
+  await expect.element(text("Fichier, secret partagé api-key")).toBeVisible();
   await expect.element(text("tres-secret")).not.toBeInTheDocument();
   await expect.element(text("Europe/Paris")).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Afficher CLE" }).click();

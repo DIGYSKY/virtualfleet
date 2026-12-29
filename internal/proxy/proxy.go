@@ -1,5 +1,5 @@
-// Package proxy is the entrypoint of a node: it receives the traffic of HTTP and
-// TCP clients and shares it between instances (ADR-0016).
+// Package proxy is the entrypoint of a node: it receives the traffic of HTTP, TCP
+// and UDP clients and shares it between instances (ADR-0016, ADR-0053).
 package proxy
 
 import (
@@ -49,10 +49,11 @@ type Proxy struct {
 	log   *slog.Logger
 	tries *tries
 	crowd crowd
+	room  room
 
 	mu     sync.Mutex
-	set    bool             // once
-	ports  map[string]*port // by address
+	set    bool // once
+	ports  map[spot]*port
 	routes map[string]*route
 	closed bool
 	ending sync.WaitGroup // the ports that finish their requests
@@ -63,11 +64,12 @@ type Interface struct {
 	Handler     http.Handler    // for the local network
 	Open        http.Handler    // for everyone, once the route is open
 	Certificate tls.Certificate // for want of another one
+	Networks    []netip.Prefix  // the local ones, or none to recognize them
 }
 
 // New returns a proxy that listens to nothing yet.
 func New(log *slog.Logger) *Proxy {
-	return &Proxy{log: log, tries: newTries(), ports: map[string]*port{}, routes: map[string]*route{}}
+	return &Proxy{log: log, tries: newTries(), room: room{places: map[netip.Prefix]int{}}, ports: map[spot]*port{}, routes: map[string]*route{}}
 }
 
 // route is an entrypoint being served.
@@ -89,8 +91,9 @@ type route struct {
 // port is a listener, which several entrypoints may share by domain.
 type port struct {
 	protocol traffic.Protocol
-	listener *lobby
-	server   *http.Server  // nil in TCP
+	listener *lobby        // nil in UDP
+	desk     *desk         // nil but in UDP
+	server   *http.Server  // nil in TCP and UDP
 	served   chan struct{} // closed once no visitor is accepted any more
 	hall     hall
 
@@ -147,21 +150,28 @@ func addressOf(host string, port uint16) string {
 	return net.JoinHostPort(host, strconv.Itoa(int(port)))
 }
 
+// spot is where a port listens. TCP and UDP have their own.
+type spot struct{ network, address string }
+
+func spotOf(network, host string, port uint16) spot {
+	return spot{network, addressOf(host, port)}
+}
+
 // addRedirects adds the redirects to what the addresses serve. They give way to
 // the entrypoints.
-func addRedirects(wanted map[string]*wish, routes []*route) {
+func addRedirects(wanted map[spot]*wish, routes []*route) {
 	// The usual port of HTTPS comes first when a domain has several.
 	slices.SortStableFunc(routes, func(a, b *route) int { return int(a.spec.Port) - int(b.spec.Port) })
 	for _, r := range routes {
 		if r.spec.Redirect == 0 || r.spec.Protocol != traffic.HTTPS {
 			continue
 		}
-		address := addressOf(r.spec.Address, r.spec.Redirect)
-		to := wanted[address]
+		at := spotOf("tcp", r.spec.Address, r.spec.Redirect)
+		to := wanted[at]
 		if to == nil {
 			for other := range wanted {
-				host, port, _ := net.SplitHostPort(other)
-				if port == strconv.Itoa(int(r.spec.Redirect)) && (host == "" || r.spec.Address == "") {
+				host, port, _ := net.SplitHostPort(other.address)
+				if other.network == at.network && port == strconv.Itoa(int(r.spec.Redirect)) && (host == "" || r.spec.Address == "") {
 					r.redirect = "another entrypoint has the port"
 				}
 			}
@@ -169,7 +179,7 @@ func addRedirects(wanted map[string]*wish, routes []*route) {
 				continue
 			}
 			to = &wish{protocol: traffic.HTTP}
-			wanted[address] = to
+			wanted[at] = to
 		}
 		same := func(o *route) bool { return o.spec.Host == r.spec.Host }
 		switch {
@@ -192,7 +202,7 @@ func (p *Proxy) Set(routes []traffic.Route) {
 		return
 	}
 	current := map[string]*route{}
-	wanted := map[string]*wish{} // by address
+	wanted := map[spot]*wish{}
 	var all []*route
 	for _, spec := range routes {
 		r := p.routes[spec.ID]
@@ -215,11 +225,11 @@ func (p *Proxy) Set(routes []traffic.Route) {
 		r.spec = spec
 		p.setBackends(r)
 		current[spec.ID] = r
-		address := addressOf(spec.Address, spec.Port)
-		if wanted[address] == nil {
-			wanted[address] = &wish{protocol: spec.Protocol}
+		at := spotOf(spec.Protocol.Network(), spec.Address, spec.Port)
+		if wanted[at] == nil {
+			wanted[at] = &wish{protocol: spec.Protocol}
 		}
-		wanted[address].routes = append(wanted[address].routes, r)
+		wanted[at].routes = append(wanted[at].routes, r)
 		all = append(all, r)
 	}
 	addRedirects(wanted, all)
@@ -235,18 +245,18 @@ func (p *Proxy) Set(routes []traffic.Route) {
 		defer p.Kept.Release()
 	}
 
-	for address, open := range p.ports {
-		if to := wanted[address]; to == nil || to.protocol != open.protocol {
-			delete(p.ports, address)
-			p.Kept.Forget(address)
+	for at, open := range p.ports {
+		if to := wanted[at]; to == nil || to.protocol != open.protocol {
+			delete(p.ports, at)
+			p.Kept.Forget(at.network, at.address)
 			p.end(open)
 		}
 	}
-	for address, to := range wanted {
-		open := p.ports[address]
+	for at, to := range wanted {
+		open := p.ports[at]
 		if open == nil {
 			var err error
-			if open, err = p.listen(address, to); err != nil {
+			if open, err = p.listen(at.address, to); err != nil {
 				for _, r := range to.routes {
 					r.problem = explain(err)
 				}
@@ -255,7 +265,7 @@ func (p *Proxy) Set(routes []traffic.Route) {
 				}
 				continue
 			}
-			p.ports[address] = open
+			p.ports[at] = open
 			continue
 		}
 		open.share(to)
@@ -382,6 +392,9 @@ func (p *Proxy) setBackends(r *route) {
 
 func (p *Proxy) listen(address string, to *wish) (*port, error) {
 	protocol := to.protocol
+	if protocol == traffic.UDP {
+		return p.listenPackets(address, to)
+	}
 	opened := p.Kept.Take(address)
 	if opened == nil {
 		var lc net.ListenConfig
@@ -389,7 +402,7 @@ func (p *Proxy) listen(address string, to *wish) (*port, error) {
 		if opened, err = lc.Listen(context.Background(), "tcp", address); err != nil {
 			return nil, err
 		}
-		if err := p.Kept.Keep(address, opened); err != nil {
+		if err := p.Kept.Keep("tcp", address, opened); err != nil {
 			p.log.Warn("a restart will refuse the visitors of this entrypoint for a moment", "address", address, "error", err)
 		}
 	}
@@ -428,6 +441,10 @@ func (p *Proxy) listen(address string, to *wish) (*port, error) {
 
 // end stops listening at once, then leaves some time to the requests in progress.
 func (p *Proxy) end(open *port) {
+	if open.desk != nil {
+		open.desk.close()
+		return
+	}
 	_ = open.listener.Close()
 	if open.server == nil {
 		return
@@ -472,7 +489,7 @@ func (p *Proxy) Read() []traffic.Reading {
 	for id, r := range p.routes {
 		reading := r.pool.reading(now)
 		reading.ID, reading.Problem, reading.RedirectProblem = id, r.problem, r.redirect
-		if open := p.ports[addressOf(r.spec.Address, r.spec.Port)]; open != nil {
+		if open := p.ports[spotOf(r.spec.Protocol.Network(), r.spec.Address, r.spec.Port)]; open != nil && open.listener != nil {
 			reading.Visited4, reading.Visited6 = open.listener.visits()
 		}
 		out = append(out, reading)
@@ -538,11 +555,11 @@ func (p *Proxy) each(id string, do func(*backend)) {
 	}
 }
 
-// Holds says whether an entrypoint listens on a port.
-func (p *Proxy) Holds(address string) bool {
+// Holds says whether an entrypoint listens on a port of a network, tcp or udp.
+func (p *Proxy) Holds(network, address string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.ports[address] != nil
+	return p.ports[spot{network, address}] != nil
 }
 
 // Close stops listening and waits for the requests in progress, at most until
@@ -556,7 +573,7 @@ func (p *Proxy) Close(ctx context.Context) {
 	for _, open := range p.ports {
 		p.end(open)
 	}
-	p.ports = map[string]*port{}
+	p.ports = map[spot]*port{}
 	routes := p.routes
 	p.mu.Unlock()
 

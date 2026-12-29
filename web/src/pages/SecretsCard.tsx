@@ -107,7 +107,7 @@ export function SecretsCard({ group }: { group?: string }) {
                 </Link>
                 {u.stale && <Tag tone="warning">{t.secrets.late}</Tag>}
                 <span className="w-full break-all font-mono text-muted text-xs">
-                  {u.variables.join(", ")}
+                  {[...u.variables, ...(u.files ?? [])].join(", ")}
                 </span>
               </li>
             ))}

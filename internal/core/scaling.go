@@ -50,7 +50,8 @@ type Scaling struct {
 	// measured is missing.
 	Measures   map[store.Measure]float64
 	LocalState []string // volumes that replicas would share
-	Problem    string   // why the automatic scaling does not work
+	Databases  []DatabaseUse
+	Problem    string // why the automatic scaling does not work
 	Last       *ScaleEvent
 }
 
@@ -97,8 +98,9 @@ func (e ScaleEvent) String() string {
 
 // scalePlan is a request that was checked.
 type scalePlan struct {
-	origin Instance
-	change store.ScaleChange
+	origin   Instance
+	change   store.ScaleChange
+	warnings []string
 }
 
 func (p scalePlan) created() []store.Instance {
@@ -205,6 +207,9 @@ func (s *Service) planScale(ctx context.Context, req ScaleRequest, v view) (scal
 			return out, err
 		}
 	}
+	if out.warnings, err = s.connectionWarnings(ctx, append([]Instance{origin}, replicas...), most+1); err != nil {
+		return out, err
+	}
 	s.resize(ctx, &out, replicas, count, v)
 	return out, s.checkRoom(ctx, out.created())
 }
@@ -286,7 +291,7 @@ func (s *Service) PlanScale(ctx context.Context, req ScaleRequest) (Plan, error)
 		return Plan{}, err
 	}
 	p, err := s.planScale(ctx, req, v)
-	return Plan{Actions: p.actions()}, err
+	return Plan{Actions: p.actions(), Warnings: p.warnings}, err
 }
 
 // Scale changes the number of replicas of a container.
@@ -338,6 +343,9 @@ func (s *Service) Scaling(ctx context.Context, name string) (Scaling, error) {
 	out := Scaling{Origin: origin.Name, LocalState: s.localState(ctx, origin)}
 	for _, i := range group {
 		out.Instances = append(out.Instances, i.Name)
+	}
+	if out.Databases, err = s.databasesOf(ctx, group); err != nil {
+		return Scaling{}, err
 	}
 	out.Measures, _ = s.weigh(group, entrypoints, s.router.measure(ctx))
 	if auto, ok := all[origin.ID]; ok {

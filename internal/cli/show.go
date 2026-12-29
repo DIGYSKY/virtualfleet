@@ -23,13 +23,13 @@ func newListCommand() *cobra.Command {
 	var kind, group, ownership string
 	var check bool
 	cmd := &cobra.Command{
-		Use:     "list [entrypoint|network|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|channel]",
+		Use:     "list [entrypoint|network|bridge|volume|pool|image|build-cache|registry|group|secret|script|project|forge|app|dns|domain|subdomain|alert|account|token|snapshot|backup|destination|schedule|routine|channel]",
 		Aliases: []string{"ls"},
 		Short:   "List the instances of this node, managed or not, or something else",
 		Example: "  vfctl list --type vm --group lab\n  vfctl list -o json\n  vfctl list network\n  vfctl list alert\n  vfctl list entrypoint",
 		Args:    usageArgs(cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)),
 		ValidArgs: []string{
-			entrypointWord, networkWord, volumeWord, poolWord, imageWord, buildCacheWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, "alert", accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, channelWord,
+			entrypointWord, networkWord, bridgeWord, volumeWord, poolWord, imageWord, buildCacheWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, "alert", accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, routineWord, channelWord,
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := conn.open()
@@ -50,6 +50,8 @@ func newListCommand() *cobra.Command {
 					return listEntrypoints(cmd, c, &out)
 				case networkWord:
 					return listNetworks(cmd, c, &out)
+				case bridgeWord:
+					return listBridges(cmd, c, &out)
 				case poolWord:
 					return listPools(cmd, c, &out)
 				case imageWord:
@@ -88,6 +90,8 @@ func newListCommand() *cobra.Command {
 					return listDestinations(cmd, c, &out)
 				case scheduleWord:
 					return listSchedules(cmd, c, &out)
+				case routineWord:
+					return listRoutines(cmd, c, &out)
 				case channelWord:
 					return listChannels(cmd, c, &out)
 				case tokenWord:
@@ -190,8 +194,8 @@ func newStatusCommand() *cobra.Command {
 	var conn connection
 	var out output
 	cmd := &cobra.Command{
-		Use:     "status [[vm|ctr|entrypoint|app|script|secret] NAME]",
-		Short:   "Show an instance, an entrypoint, an app, a script or a secret in detail, or the node without a name",
+		Use:     "status [[vm|ctr|entrypoint|app|script|routine|secret] NAME]",
+		Short:   "Show an instance, an entrypoint, an app, a script, a routine or a secret in detail, or the node without a name",
 		Example: "  vfctl status web\n  vfctl status entrypoint site-in\n  vfctl status app front\n  vfctl status",
 		Args:    usageArgs(cobra.MaximumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -211,6 +215,9 @@ func newStatusCommand() *cobra.Command {
 			if len(args) == 2 && args[0] == scriptWord {
 				return showScript(cmd, c, &out, args[1])
 			}
+			if len(args) == 2 && args[0] == routineWord {
+				return showRoutine(cmd, c, &out, args[1])
+			}
 			if len(args) == 2 && args[0] == secretWord {
 				return showSecret(cmd, c, &out, args[1])
 			}
@@ -227,7 +234,7 @@ func newStatusCommand() *cobra.Command {
 			}
 			return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) { instanceStatus(w, *resp.JSON200) })
 		},
-		ValidArgsFunction: completeAny(&conn, "", entrypointWord, appWord, scriptWord, secretWord),
+		ValidArgsFunction: completeAny(&conn, "", entrypointWord, appWord, scriptWord, routineWord, secretWord),
 	}
 	conn.addFlags(cmd)
 	out.addFlag(cmd)

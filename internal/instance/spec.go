@@ -45,7 +45,12 @@ type Spec struct {
 	Env map[string]string `json:"env,omitempty"`
 	// EnvSecrets says which of the variables of Env are secrets of the group, with the
 	// names of these. Env holds the values that the container has.
-	EnvSecrets      map[string]string `json:"env_secrets,omitempty"`
+	EnvSecrets map[string]string `json:"env_secrets,omitempty"`
+	// FileSecrets gives the secrets of the group that are files of the container, by
+	// their paths, and FileValues what these files have. A path that only the latter has
+	// follows no secret.
+	FileSecrets     map[string]string `json:"file_secrets,omitempty"`
+	FileValues      map[string]string `json:"file_values,omitempty"`
 	Mounts          []Mount           `json:"mounts,omitempty"`
 	Command         []string          `json:"command,omitempty"`
 	Restart         string            `json:"restart,omitempty"`
@@ -206,7 +211,7 @@ type Changed struct {
 }
 
 // known holds the settings that only VirtualFleet cares about.
-var known = []string{"description", "tags", "protected", "stop_timeout", "pull", "env_secrets"}
+var known = []string{"description", "tags", "protected", "stop_timeout", "pull", "env_secrets", "file_secrets"}
 
 // Docker lets a limit change while the container runs, but not go away.
 var limits = []string{"vcpu", "memory", "cpuset", "swap"}
@@ -236,8 +241,9 @@ func (s Spec) HasVariable(name string) bool {
 	return there || secret
 }
 
-// Shown is a spec without the values of the variables that are secrets of a group.
+// Shown is a spec without the values of the secrets of a group.
 func (s Spec) Shown() Spec {
+	s.FileValues = nil
 	if len(s.EnvSecrets) == 0 {
 		return s
 	}

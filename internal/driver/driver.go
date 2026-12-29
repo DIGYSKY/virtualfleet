@@ -81,6 +81,9 @@ type Driver interface {
 	Images(ctx context.Context, query string) ([]instance.Image, error)
 	Networks(ctx context.Context) ([]instance.Network, error)
 	AddNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error
+	// MoveNetwork puts a network that it made on another interface of the node. Its
+	// instances must be stopped. Doing it twice is harmless.
+	MoveNetwork(ctx context.Context, m instance.Managed, spec instance.NetworkSpec) error
 	// DeleteNetwork refuses while an instance is on the network.
 	DeleteNetwork(ctx context.Context, m instance.Managed) error
 	Volumes(ctx context.Context) ([]instance.Volume, error)
@@ -144,6 +147,38 @@ type Guest interface {
 	// Port opens a virtual serial port of a running instance, and takes it from
 	// whoever had it. ctx only limits the opening.
 	Port(ctx context.Context, m instance.Managed, name string) (io.ReadWriteCloser, error)
+}
+
+// Prober is a driver that can ask a program of a running instance for something.
+type Prober interface {
+	// Output runs a program without any input, and gives what it writes. Its errors
+	// have what it says of its failure.
+	Output(ctx context.Context, m instance.Managed, command []string) (string, error)
+}
+
+// Worker is a driver that can run a script, beside its instances or in one of them.
+type Worker interface {
+	// Work runs a script in a container of its own, once: asking again follows it, from
+	// its first line. It returns the code that the script ended with. The container
+	// stays until DropWork, which stops it if it runs.
+	Work(ctx context.Context, w Work, log func(line string)) (int, error)
+	DropWork(ctx context.Context, id string) error
+	// Works gives the IDs of those that are there.
+	Works(ctx context.Context) ([]string, error)
+	// Exec runs a command in a running instance, and returns its code. The end of ctx
+	// does not stop the command.
+	Exec(ctx context.Context, m instance.Managed, command []string, env map[string]string, log func(line string)) (int, error)
+}
+
+// Work is a script that gets a container for itself.
+type Work struct {
+	ID     string
+	Image  string
+	Script string
+	Env    map[string]string
+	// Door is the directory of the node that has the socket of the server, and Program
+	// is vfctl. Without them, the script knows nothing of VirtualFleet.
+	Door, Program string
 }
 
 // Carded is a driver whose instances have network cards that the node sees.

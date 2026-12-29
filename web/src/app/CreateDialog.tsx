@@ -152,6 +152,9 @@ export function CreateDialog({
           {type === "vm" && usesImage(draft) && !draft.keys.trim() && !draft.password && (
             <Notice tone="warning" title={t.create.noKey} />
           )}
+          {type === "vm" && usesImage(draft) && !!draft.keys.trim() && !draft.password && (
+            <Notice title={t.create.noConsole}>{t.create.noConsoleHint}</Notice>
+          )}
           {(docker || privileged) && (
             <Notice
               tone="warning"

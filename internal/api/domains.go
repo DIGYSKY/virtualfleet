@@ -49,7 +49,10 @@ func (h *handler) SetDNSAccess(w http.ResponseWriter, r *http.Request, name stri
 	note(w).details("type", string(body.Type)) // the rest is secret
 	a, err := h.service.SetDNSAccess(r.Context(), name, dns.Account{
 		Kind: dns.Kind(body.Type), Region: string(body.Region),
-		ApplicationKey: body.ApplicationKey, ApplicationSecret: body.ApplicationSecret, ConsumerKey: body.ConsumerKey, Token: body.Token,
+		ApplicationKey: body.ApplicationKey, ApplicationSecret: body.ApplicationSecret, ConsumerKey: body.ConsumerKey,
+		Token: body.Token, KeyPrefix: body.KeyPrefix, KeySecret: body.KeySecret,
+		AccessKeyID: body.AccessKeyId, SecretAccessKey: body.SecretAccessKey, ServiceAccount: body.ServiceAccount,
+		TenantID: body.TenantId, ClientID: body.ClientId, ClientSecret: body.ClientSecret,
 	})
 	answer(h, w, http.StatusOK, a, err, toDNSAccess)
 }

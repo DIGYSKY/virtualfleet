@@ -107,6 +107,10 @@ type Observed struct {
 	Pending   bool      `json:"pending,omitempty"`   // some of its settings wait for the next start
 	// NetworkOf is the engine ID of the container whose network it uses.
 	NetworkOf string `json:"network_of,omitempty"`
+	// NoNetwork says that it could not start, since that container did not run.
+	NoNetwork bool `json:"no_network,omitempty"`
+	// StartedAt is when a container last started, by the clock of its engine.
+	StartedAt time.Time `json:"started_at,omitzero"`
 	// Settings is nil when VirtualFleet does not manage it. It holds secrets: the values
 	// of the variables.
 	Settings *Actual `json:"settings,omitempty"`
@@ -125,11 +129,10 @@ const (
 // Details is everything an engine knows about one instance.
 type Details struct {
 	Observed
-	StartedAt time.Time    `json:"started_at,omitzero"`
-	Restart   string       `json:"restart,omitempty"`
-	Networks  []Attachment `json:"networks,omitempty"`
-	Mounts    []Mount      `json:"mounts,omitempty"`
-	Usage     *Usage       `json:"usage,omitempty"` // nil unless running
+	Restart  string       `json:"restart,omitempty"`
+	Networks []Attachment `json:"networks,omitempty"`
+	Mounts   []Mount      `json:"mounts,omitempty"`
+	Usage    *Usage       `json:"usage,omitempty"` // nil unless running
 	// User is the account of the image, when it is known. For a container, empty
 	// means root.
 	User string `json:"user,omitempty"`
@@ -208,11 +211,12 @@ type Attachment struct {
 }
 
 // SortAddresses puts the IPv4 addresses first: every node has one, and what leads
-// to an instance uses the first. It leaves out what is not an address of a network.
+// to an instance uses the first. It leaves out what is not an address of a network,
+// and zones: they hold any text, that a VM may choose.
 func SortAddresses(list []string) []string {
 	var found []netip.Addr
 	for _, text := range list {
-		if ip, err := netip.ParseAddr(text); err == nil && ip.IsGlobalUnicast() && !slices.Contains(found, ip) {
+		if ip, err := netip.ParseAddr(text); err == nil && ip.Zone() == "" && ip.IsGlobalUnicast() && !slices.Contains(found, ip) {
 			found = append(found, ip)
 		}
 	}

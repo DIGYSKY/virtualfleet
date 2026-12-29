@@ -78,6 +78,8 @@ func (a AlertData) english() (string, string) {
 		return "The repository of " + a.App + " asks for new settings", "Nothing changes unless you agree."
 	case ScriptAlert:
 		return fmt.Sprintf("The script %s failed in %s", a.Script, a.Instance), ""
+	case RoutineAlert:
+		return "The routine " + a.Routine + " failed", a.Error
 	case SubdomainAlert:
 		if a.Error == "" {
 			return "The records of " + a.Host + " were changed at the provider", ""
@@ -95,6 +97,12 @@ func (a AlertData) english() (string, string) {
 		return "The backup of " + a.Instance + " failed, or is damaged", a.Error
 	case ChannelAlert:
 		return "The notifications no longer go through " + a.Channel, a.Error
+	case ConnectionsAlert:
+		text := "Beyond that, it refuses the next ones."
+		if !a.Pooled {
+			text += " PgBouncer, in the settings of this app, shares them between your apps."
+		}
+		return fmt.Sprintf("The database %s has %d of its %d connections", a.App, a.Used, a.Limit), text
 	}
 	return string(a.Kind), a.Error
 }
@@ -161,6 +169,8 @@ func (a AlertData) french() (string, string) {
 		return "Le dépôt de " + a.App + " demande de nouveaux réglages", "Rien ne change sans votre accord."
 	case ScriptAlert:
 		return fmt.Sprintf("Le script %s a échoué dans %s", a.Script, a.Instance), ""
+	case RoutineAlert:
+		return "La routine " + a.Routine + " a échoué", a.Error
 	case SubdomainAlert:
 		if a.Error == "" {
 			return a.Host + " a été modifié chez le fournisseur DNS", ""
@@ -178,6 +188,12 @@ func (a AlertData) french() (string, string) {
 		return "La sauvegarde de " + a.Instance + " a échoué, ou est abîmée", a.Error
 	case ChannelAlert:
 		return "Les notifications ne passent plus par " + a.Channel, a.Error
+	case ConnectionsAlert:
+		text := "Au-delà, elle refuse les suivantes."
+		if !a.Pooled {
+			text += " PgBouncer, dans les réglages de cette application, les partage entre vos applications."
+		}
+		return fmt.Sprintf("La base %s a %d connexions sur %d", a.App, a.Used, a.Limit), text
 	}
 	return string(a.Kind), a.Error
 }

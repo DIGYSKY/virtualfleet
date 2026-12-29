@@ -1,7 +1,8 @@
 #!/bin/sh
 # Makes the signed apt repository, as files that any web site can serve:
 #   packaging/apt/build DIRECTORY-OF-PACKAGES SITE
-# The key is the one of GNUPGHOME. Needs apt-utils and gpg.
+# GNUPGHOME holds the key that signs: a subkey of packaging/apt/virtualfleet.asc, which the
+# machines trust. Needs apt-utils, gpg and gpgv.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 packages=$(cd "$1" && pwd)
@@ -29,6 +30,19 @@ apt-ftparchive \
 mv Release dists/stable/Release
 gpg --batch --yes --digest-algo SHA512 --clearsign --output dists/stable/InRelease dists/stable/Release
 gpg --batch --yes --digest-algo SHA512 --armor --detach-sign --output dists/stable/Release.gpg dists/stable/Release
-gpg --batch --armor --export >virtualfleet.asc
-cp "$here/install.sh" "$here/index.html" .
+cp "$here/virtualfleet.asc" "$here/install.sh" "$here/index.html" .
+# Signed with another key, or with one that is revoked, every machine would refuse the
+# updates. gpgv only says the latter in its status.
+trusted=$(mktemp)
+trap 'rm -f "$trusted"' EXIT
+gpg --batch --yes --dearmor --output "$trusted" virtualfleet.asc
+for signed in "InRelease" "Release.gpg dists/stable/Release"; do
+	# shellcheck disable=SC2086
+	status=$(gpgv --quiet --status-fd 3 --keyring "$trusted" dists/stable/$signed 3>&1 >/dev/null)
+	case "$status" in
+	*REVKEYSIG* | *EXPKEYSIG*) echo "the key that signs is revoked or has expired" >&2; exit 1 ;;
+	*GOODSIG*) ;;
+	*) echo "the signature is not good" >&2; exit 1 ;;
+	esac
+done
 touch .nojekyll # GitHub Pages serves the files as they are

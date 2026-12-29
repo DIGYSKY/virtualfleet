@@ -38,4 +38,5 @@ Un mot de passe utilisé par trois applications s'écrivait trois fois, et se ch
 - Le premier déploiement après la mise à jour refait les étapes `RUN` des applications qui ont un secret de construction.
 - `docker inspect` montre les variables d'un conteneur en clair : qui a accès au Docker du nœud lit ses secrets.
 - Un fichier Compose peut composer une variable avec un secret, comme `postgres://app:${PASSWORD}@db`. Cette valeur calculée se lit dans les réglages du conteneur, par un administrateur, sans trace dans l'audit. C'était déjà le cas des variables confidentielles.
-- Restent à faire : remettre un secret dans un fichier plutôt que dans une variable, et partager les mots de passe tirés au hasard par le catalogue ([ADR-0040](0040-catalogue-d-applications.md)).
+- Un secret peut aussi être remis dans un fichier, hors des variables ([ADR-0050](0050-secrets-en-fichier.md)).
+- Reste à faire : partager les mots de passe tirés au hasard par le catalogue ([ADR-0040](0040-catalogue-d-applications.md)).

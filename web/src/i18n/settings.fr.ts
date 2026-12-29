@@ -262,6 +262,7 @@ export const settingsFr = {
       volumes: "Volumes",
       env: "Variables d'environnement",
       env_secrets: "Variables prises dans un secret",
+      file_secrets: "Secrets remis dans un fichier",
       restart: "Redémarrage",
       user: "Utilisateur",
       pool: "Pool",

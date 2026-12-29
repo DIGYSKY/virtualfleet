@@ -15,7 +15,7 @@ func withPeer(ctx context.Context, conn net.Conn) context.Context {
 	if !ok {
 		return ctx
 	}
-	uid, ok := peerID(socket)
+	uid, ok := PeerID(socket)
 	if !ok {
 		return ctx
 	}

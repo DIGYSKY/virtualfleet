@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// Listener finds the program that listens on a TCP port. Its name is empty when
+// Listener finds the program that listens on a port, in tcp or udp. Its name is empty when
 // this one is not allowed to know it.
-func (Machine) Listener(port uint16) (name string, found bool) {
+func (Machine) Listener(network string, port uint16) (name string, found bool) {
 	inodes := map[string]bool{}
-	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		data, err := os.ReadFile(table) //nolint:gosec // one of the two above
+	for _, table := range []string{"/proc/net/" + network, "/proc/net/" + network + "6"} {
+		data, err := os.ReadFile(table) //nolint:gosec // a table of the kernel
 		if err == nil {
-			for _, inode := range listening(string(data), port) {
+			for _, inode := range listening(string(data), network, port) {
 				inodes["socket:["+inode+"]"] = true
 			}
 		}

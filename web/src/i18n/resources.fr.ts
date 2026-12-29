@@ -74,6 +74,7 @@ export const resourcesFr = {
     apart: "Le nœud et ces instances ne se joindront pas",
     apartHint:
       "C'est une limite de Linux avec ce type de réseau : aucun point d'entrée ne pourra mener à elles. Le reste du réseau local les atteint.",
+    bridgeFirst: "Pour des VM que le nœud joint aussi, créez d'abord un pont, en bas de la page des réseaux.",
     untouched: "La configuration réseau du nœud ne change pas.",
     onCard: (card: string) => `sur ${card}`,
     byCompose: (project: string) => `créé par Docker Compose, projet ${project}`,
@@ -104,6 +105,62 @@ export const resourcesFr = {
     publishedOutside: (project: string): string => (project ? "Docker Compose, externe" : "Externe"),
     everywhere: "Toutes les adresses du nœud",
     nodeOnly: "Le nœud seulement",
+  },
+  bridges: {
+    title: "Pont vers le réseau local",
+    why: "Sans pont, le nœud et ses VM du réseau local ne se joignent pas. Avec un pont, ils se joignent, et un point d'entrée peut mener à ces VM.",
+    create: "Créer un pont",
+    submit: "Créer le pont",
+    cut: "Le réseau du nœud sera coupé quelques secondes",
+    cutBody:
+      "Vous devrez ensuite confirmer que le nœud répond toujours. Sans confirmation au bout de 2 minutes, ou si le nœud redémarre avant, tout revient comme avant.",
+    follow: (networks: string[]) =>
+      `Arrêtez d'abord les VM ${networks.length > 1 ? "des réseaux" : "du réseau"} ${networks.join(", ")}. Elles passeront ensuite sur le pont, avec la même adresse MAC.`,
+    blind: "Le pare-feu du nœud nomme cette carte",
+    blindBody: (card: string) =>
+      `Avec le pont, ce qui arrive ne passera plus par ${card} aux yeux de ces règles : un service qu'elles cachent peut s'ouvrir. Écrivez d'abord les mêmes règles pour le pont.`,
+    blindBridge: "Le pare-feu du nœud nomme ce pont",
+    blindRemoval: (bridge: string, card: string) =>
+      `Sans le pont, ce qui arrive ne passera plus par ${bridge} aux yeux de ces règles : un service qu'elles cachent peut s'ouvrir. Écrivez d'abord les mêmes règles pour ${card}.`,
+    blindAccept: "J'ai vérifié mon pare-feu, créer le pont quand même",
+    createFailed: "Le pont n'a pas été créé",
+    list: "Ponts créés par VirtualFleet",
+    holds: (card: string) => `carte ${card}`,
+    usedBy: (networks: string[]) =>
+      networks.length
+        ? `${networks.length > 1 ? "réseaux" : "réseau"} ${networks.join(", ")}`
+        : "aucun réseau dessus",
+    next: "Pour y mettre des VM, créez un réseau de type « Pont, sur le réseau local ».",
+    remove: "Supprimer",
+    removeOf: (name: string) => `Supprimer le pont ${name}`,
+    removeTitle: (name: string) => `Supprimer le pont ${name} ?`,
+    removeBody: (card: string) => `Le nœud reprend son adresse directement sur la carte ${card}.`,
+    stillUsed: "Supprimez d'abord les réseaux qui l'utilisent",
+    removeFailed: (name: string) => `Le pont ${name} n'a pas été supprimé`,
+    changing: { create: "Création du pont en cours", remove: "Suppression du pont en cours" },
+    changingBody:
+      "Le réseau du nœud est coupé un instant : cette page peut mettre quelques secondes à répondre.",
+    undoing: "Retour à l'état d'avant",
+    waiting: { create: "Garder ce pont ?", remove: "Garder cette suppression ?" },
+    waitingBody:
+      "Le nœud répond toujours depuis cette page. Vérifiez aussi ce qui compte pour vous, puis confirmez.",
+    left: (seconds: number) =>
+      seconds > 0
+        ? `Sans réponse, retour en arrière dans ${plural(seconds, "seconde", "secondes")}.`
+        : "Retour en arrière…",
+    keep: "Garder",
+    undo: "Annuler le changement",
+    kept: { create: "Le pont est en place", remove: "Le pont est supprimé" },
+    settleFailed: "La réponse n'est pas passée",
+    undone: { create: "Le pont n'a pas été gardé", remove: "Le pont est toujours là" },
+    causes: {
+      expired: "Personne n'a confirmé à temps. Le réseau du nœud est comme avant.",
+      canceled: "Le changement a été annulé. Le réseau du nœud est comme avant.",
+      failed: "Le changement n'a pas marché. Le réseau du nœud est comme avant.",
+    },
+    broken: "Le réseau du nœud n'est pas revenu tout à fait comme avant",
+    brokenBody:
+      "Le nœud a retrouvé son adresse, mais redémarrez-le pour qu'il retrouve ses propres réglages.",
   },
   storage: {
     title: "Stockage",

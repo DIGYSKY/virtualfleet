@@ -27,3 +27,4 @@ sudo curl --unix-socket /run/virtualfleet/virtualfleet.sock http://virtualfleet/
 - Une erreur a un `code` stable, fait pour les programmes, et un `message` en anglais.
 - Un jeton ne gère ni les comptes ni les jetons ([ADR-0019](../adr/0019-un-jeton-n-admet-personne.md)).
 - Pour un script, `vfctl … --output json` donne les mêmes données que l'API.
+- Pour JavaScript, Python, Rust, Java et PHP, un [SDK](sdk.md) évite d'écrire les requêtes.

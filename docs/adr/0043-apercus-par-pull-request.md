@@ -51,7 +51,7 @@ Relire une pull request demandait de la fusionner, ou de la lancer sur son poste
 - Les aperçus d'un même projet se partagent un réseau : ils peuvent se joindre entre eux.
 - Un webhook ou une API d'un aperçu demande aussi le mot de passe : un service extérieur ne peut pas l'appeler.
 - Changer le domaine des aperçus supprime ceux qui sont en ligne et les refait.
-- Aucun mot de passe n'est proposé pour les points d'entrée ordinaires, même si le proxy sait maintenant le faire.
+- Aucun mot de passe n'était proposé pour les points d'entrée ordinaires : l'[ADR-0056](0056-proteger-un-point-d-entree.md) l'ajoute.
 
 ## Alternatives écartées
 

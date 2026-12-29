@@ -14,6 +14,7 @@ import type {
   Domain,
   Entrypoint,
   EntrypointChange,
+  Execution,
   Forge,
   Group,
   History,
@@ -32,6 +33,7 @@ import type {
   Release,
   Repository,
   Role,
+  Routine,
   Scaling,
   ScalingChange,
   Schemas,
@@ -42,8 +44,10 @@ import type {
   StoredImage,
   Subdomain,
   Token,
+  Updates,
   Volume,
 } from "@/api/client";
+import { inputsIn } from "@/app/routines";
 
 const at = "2026-12-22T12:00:00Z";
 const GiB = 1024 ** 3;
@@ -129,6 +133,17 @@ export const subdomain = (over: Partial<Subdomain> & Pick<Subdomain, "host">): S
     { type: "A", value: "192.0.2.10" },
     { type: "AAAA", value: "2001:db8::10" },
   ],
+  ...over,
+});
+
+export const routine = (over: Partial<Routine> & Pick<Routine, "name">): Routine => ({
+  inputs: [],
+  image: "debian:stable-slim",
+  events: [],
+  about: [],
+  alerts: [],
+  timeout: 60,
+  paused: false,
   ...over,
 });
 
@@ -564,6 +579,7 @@ export function startServer() {
         storage_percent: 85,
         memory_percent: 90,
         memory_minutes: 5,
+        connections_percent: 80,
         stopped: true,
         health: true,
         drift: true,
@@ -574,8 +590,21 @@ export function startServer() {
       },
       history_days: 365,
       console_idle_minutes: 30,
+      check_updates: true,
       interface: { host: "", source: "virtualfleet", authority: "Let's Encrypt", open: false },
     } as Settings,
+    updates: {
+      version: "v1.0.1",
+      commit: "91280a2",
+      published: true,
+      latest: "1.0.1",
+      available: false,
+      repository: true,
+      automatic: true,
+      checked_at: at,
+    } as Updates,
+    /** What the next look for a new version finds. */
+    found: {} as Partial<Updates>,
     entrypoints: [] as Entrypoint[],
     busyPorts: [] as { port: number; holder?: string }[],
     scalings: {} as Record<string, Scaling>,
@@ -587,6 +616,7 @@ export function startServer() {
     /** The bodies of the changes of settings. */
     changes: [] as unknown[],
     groups: [group({ name: "default" }), group({ name: "maison", description: "Domotique" })],
+    bridges: { items: [] } as Schemas["BridgeList"],
     networks: [
       {
         engine: "docker",
@@ -699,6 +729,9 @@ export function startServer() {
     keySaved: false,
     registries: [] as Registry[],
     scripts: [] as Script[],
+    routines: [] as Routine[],
+    /** By routine: the times that it ran, newest first. */
+    executions: {} as Record<string, Execution[]>,
     secrets: [] as (SharedSecret & { value: string })[],
     forges: [] as Forge[],
     dnsAccesses: [] as DnsAccess[],
@@ -750,6 +783,7 @@ export function startServer() {
         | "storage"
         | "adoption"
         | "project"
+        | "routine"
         | "end",
     ) {
       for (const s of FakeEventSource.open) s.dispatchEvent(new MessageEvent(kind, { data: "{}" }));
@@ -996,6 +1030,9 @@ export function startServer() {
     }
     if (path === "/load") return json(server.load);
     if (path === "/alerts") return json({ items: server.alerts });
+    if (path === "/updates/check") server.updates = { ...server.updates, ...server.found };
+    if (path.startsWith("/updates"))
+      return json({ ...server.updates, automatic: server.settings.check_updates });
     if (path === "/settings") {
       if (request.method === "PATCH") {
         const body = await request.json();
@@ -1016,6 +1053,7 @@ export function startServer() {
           },
           history_days: body.history_days ?? server.settings.history_days,
           console_idle_minutes: body.console_idle_minutes ?? server.settings.console_idle_minutes,
+          check_updates: body.check_updates ?? server.settings.check_updates,
           alerts: { ...server.settings.alerts, ...body.alerts },
         };
       }
@@ -1043,6 +1081,33 @@ export function startServer() {
       return json({ from: at, step: 300, series });
     }
     if (path === "/operations") return json({ items: server.operations });
+    if (path.startsWith("/bridges")) {
+      const [name = "", settle] = path.split("/").slice(2);
+      const { trial } = server.bridges;
+      if (request.method === "GET") return json(server.bridges);
+      if (server.refusal) return fail(409, server.refusal, "refused");
+      const waits = { phase: "waiting", remaining: 90 } as const;
+      if (settle === "undo" && trial) server.bridges.trial = { ...trial, phase: "undone", cause: "canceled" };
+      else if (settle && trial)
+        server.bridges = {
+          items:
+            trial.action === "create"
+              ? [{ name, card: trial.card, manager: "ifupdown", files: [], networks: [], created_at: at }]
+              : [],
+        };
+      else if (request.method === "DELETE" && new URL(request.url).searchParams.has("dry_run"))
+        return json({ actions: [], warnings: server.warnings });
+      else if (request.method === "DELETE")
+        server.bridges.trial = { bridge: String(name), card: "enp3s0", action: "remove", ...waits };
+      else {
+        const { card = "enp3s0", accept_firewall } = (await request.json()) as Schemas["BridgeCreate"];
+        const { warnings } = server;
+        if (new URL(request.url).searchParams.has("dry_run")) return json({ actions: [], warnings });
+        if (warnings.length && !accept_firewall) return fail(400, "rules name the card", "invalid");
+        server.bridges.trial = { bridge: "vfbr0", card, action: "create", ...waits };
+      }
+      return json(server.bridges, settle ? 200 : 202);
+    }
     if (path === "/networks") {
       if (request.method === "POST") {
         const body = (await request.json()) as Schemas["NetworkCreate"];
@@ -1253,6 +1318,56 @@ export function startServer() {
       const kept: Script = { name, inputs: [], changed_at: at, ...body };
       server.scripts = [...others, kept];
       return json(kept);
+    }
+    if (path === "/routines") {
+      const last = (r: Routine) => ({ ...r, last: server.executions[r.name]?.[0] });
+      return json({ items: server.routines.map(last) });
+    }
+    if (path.startsWith("/routines/")) {
+      const [name = "", list, number, action] = path
+        .slice("/routines/".length)
+        .split("/")
+        .map(decodeURIComponent);
+      const others = server.routines.filter((r) => r.name !== name);
+      const known = server.routines.find((r) => r.name === name);
+      if (request.method === "PUT") {
+        const body = (await request.json()) as Schemas["RoutineChange"];
+        server.asked.push({ path, body });
+        if (server.refusal) return fail(400, "invalid_request", server.refusal);
+        // As the server does, it never gives a secret back.
+        const inputs = inputsIn(body.text);
+        const values = { ...body.values };
+        for (const i of inputs) if (i.secret) delete values[i.name];
+        const kept = routine({ ...known, ...body, name, inputs, values });
+        server.routines = [...others, kept];
+        return json(kept);
+      }
+      if (!known) return fail(404, "not_found");
+      server.executions[name] ??= [];
+      const executions = server.executions[name];
+      if (action === "cancel") {
+        const one = executions.find((e) => e.number === Number(number));
+        if (one) one.status = "canceled";
+        return new Response(null, { status: 202 });
+      }
+      if (list === "run") {
+        const made: Execution = {
+          number: executions.length + 1,
+          cause: "demand",
+          by: "lea",
+          status: "running",
+          created_at: at,
+          started_at: at,
+        };
+        executions.unshift(made);
+        return json(made, 202);
+      }
+      if (list === "executions") return json({ items: executions });
+      if (request.method === "DELETE") {
+        server.routines = others;
+        return nothing();
+      }
+      return json({ ...known, last: executions[0] });
     }
     if (path === "/dns-accesses") return json({ items: server.dnsAccesses });
     if (path.startsWith("/dns-accesses/")) {
@@ -1560,10 +1675,11 @@ export function startServer() {
       if (Object.keys(body).length) server.changes.push(body);
       if (server.refusal && request.method !== "GET") return fail(409, "local_state", server.refusal);
       const merge = (e: Entrypoint, change: EntrypointChange) => {
-        const { certificate, ...rest } = change;
+        const { certificate, password, ...rest } = change;
         Object.assign(
           e,
           rest,
+          password !== undefined && { password: !!password },
           certificate && { certificate: { auto: !!certificate.auto, state: "pending" } },
         );
         return e;

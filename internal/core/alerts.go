@@ -48,6 +48,8 @@ const (
 	DeploymentAlert AlertKind = "deployment"
 	// ScriptAlert says that a script failed in a new VM.
 	ScriptAlert AlertKind = "script"
+	// RoutineAlert says that the last execution of a routine failed.
+	RoutineAlert AlertKind = "routine"
 	// RepositoryAlert says that the repository of an app cannot be read, and
 	// VersionAlert that a new version waits for someone.
 	RepositoryAlert AlertKind = "repository"
@@ -66,6 +68,9 @@ const (
 	BackupAlert AlertKind = "backup"
 	// ChannelAlert says that the notifications no longer go through one.
 	ChannelAlert AlertKind = "channel"
+	// ConnectionsAlert says that a PostgreSQL of the catalog has almost all the
+	// connections that it accepts.
+	ConnectionsAlert AlertKind = "connections"
 )
 
 // StopReason says why an instance stopped, when it is known.
@@ -102,6 +107,8 @@ type AlertData struct {
 
 	App        string          `json:"app,omitempty"`
 	Script     string          `json:"script,omitempty"`
+	Routine    string          `json:"routine,omitempty"`
+	Execution  int             `json:"execution,omitempty"` // its number
 	Release    int             `json:"release,omitempty"`
 	Entrypoint string          `json:"entrypoint,omitempty"`
 	Host       string          `json:"host,omitempty"`      // of a subdomain
@@ -118,6 +125,11 @@ type AlertData struct {
 	Percent   int  `json:"percent,omitempty"`
 	Threshold int  `json:"threshold,omitempty"`
 	Critical  bool `json:"critical,omitempty"`
+
+	// The connections of a database, and whether something shares them.
+	Used   int  `json:"used,omitempty"`
+	Limit  int  `json:"limit,omitempty"`
+	Pooled bool `json:"pooled,omitempty"`
 }
 
 // sentinel compares each reading with what is expected.
@@ -126,6 +138,8 @@ type sentinel struct {
 	hub   *hub
 	log   *slog.Logger
 	told  chan struct{} // something waits to be sent
+	// happened starts the routines that wait for an alert. It must not come back here.
+	happened func(context.Context, happening)
 
 	// Only used by check, from one reading to the next.
 	running  map[string]bool      // subjects
@@ -217,7 +231,7 @@ func (w *sentinel) check(ctx context.Context, v view, r agent.Reading, other fac
 	w.running, w.restarts = running, restarts
 	w.judgeStorage(&f, r.Storage, settings.StoragePercent)
 	w.judgeMemory(&f, r.Node, settings, now)
-	if err := errors.Join(w.judgeReleases(ctx, &f, v), w.judgeScripts(ctx, &f, v)); err != nil {
+	if err := errors.Join(w.judgeReleases(ctx, &f, v), w.judgeScripts(ctx, &f, v), w.judgeRoutines(ctx, &f)); err != nil {
 		if ctx.Err() == nil {
 			w.log.Error("cannot read the releases and the scripts", "error", err)
 		}
@@ -231,6 +245,7 @@ func (w *sentinel) check(ctx context.Context, v view, r agent.Reading, other fac
 		judgeBackups(&f, other)
 	}
 	judgeChannels(&f, other.channels)
+	w.judgeConnections(&f, other.databases, settings.ConnectionsPercent)
 	w.judgeEntrypoints(&f, other.entrypoints, v, settings, now)
 
 	for key, data := range f.found {
@@ -260,6 +275,7 @@ func (w *sentinel) check(ctx context.Context, v view, r agent.Reading, other fac
 		}
 		delete(w.open, key)
 		w.publish("closed", a)
+		w.happened(ctx, ofAlert(store.AlertEnded, a.AlertData))
 	}
 }
 
@@ -271,12 +287,13 @@ func (w *sentinel) record(ctx context.Context, key string, data AlertData, since
 		w.open[key] = a
 		w.save(ctx, key, a, w.notices(ctx, a, false)...)
 		w.publish("opened", a)
+		w.happened(ctx, ofAlert(store.AlertOpened, a.AlertData))
 		return
 	}
 	before := a.AlertData
 	a.AlertData = data
-	before.Percent, before.Threshold = data.Percent, data.Threshold
-	if before == data { // the percentage alone is not worth a write
+	before.Percent, before.Threshold, before.Used = data.Percent, data.Threshold, data.Used
+	if before == data { // a measure alone is not worth a write
 		return
 	}
 	news := data.Drift != before.Drift || data.Release != before.Release || data.Critical && !before.Critical ||
@@ -479,6 +496,30 @@ func (w *sentinel) judgeScripts(ctx context.Context, f *findings, v view) error 
 		key := alertSubject(ScriptAlert, r.ID)
 		f.found[key] = AlertData{Kind: ScriptAlert, Instance: v.instances[n].Name, Type: v.instances[n].Kind, Script: r.Script}
 		f.since[key] = r.FinishedAt
+	}
+	return nil
+}
+
+// judgeRoutines reports the routines whose last execution failed, until one succeeds.
+func (w *sentinel) judgeRoutines(ctx context.Context, f *findings) error {
+	list, err := w.store.Routines(ctx)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	executions, err := w.store.Executions(ctx, "")
+	if err != nil {
+		return err
+	}
+	for _, r := range list {
+		n := slices.IndexFunc(executions, func(e store.Execution) bool { // newest first
+			return e.RoutineID == r.ID && (e.Status == store.RunSucceeded || e.Status == store.RunFailed)
+		})
+		if n < 0 || executions[n].Status != store.RunFailed {
+			continue
+		}
+		key := alertSubject(RoutineAlert, r.ID)
+		f.found[key] = AlertData{Kind: RoutineAlert, Routine: r.Name, Execution: executions[n].Number, Error: executions[n].Error}
+		f.since[key] = executions[n].FinishedAt
 	}
 	return nil
 }

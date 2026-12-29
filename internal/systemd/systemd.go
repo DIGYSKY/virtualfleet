@@ -74,43 +74,53 @@ func (s *Store) Active() bool {
 	return s != nil && n > 0 && os.Getenv("NOTIFY_SOCKET") != ""
 }
 
-// nameOf turns an address into a name, where systemd accepts no colon.
-func nameOf(address string) string { return "tcp=" + strings.ReplaceAll(address, ":", ",") }
+// nameOf turns an address of a network, tcp or udp, into a name, where systemd
+// accepts no colon.
+func nameOf(network, address string) string {
+	return network + "=" + strings.ReplaceAll(address, ":", ",")
+}
 
 // Take returns the listener that the last run had on this address, or nil.
-func (s *Store) Take(address string) net.Listener {
+func (s *Store) Take(address string) net.Listener { return take(s, "tcp", address, net.FileListener) }
+
+// TakePackets is Take for UDP. What came in between is still there to read.
+func (s *Store) TakePackets(address string) net.PacketConn {
+	return take(s, "udp", address, net.FilePacketConn)
+}
+
+func take[T any](s *Store, network, address string, open func(*os.File) (T, error)) (none T) {
 	if s == nil {
-		return nil
+		return none
 	}
-	name := nameOf(address)
+	name := nameOf(network, address)
 	file := s.inherited[name]
 	if file == nil {
-		return nil
+		return none
 	}
 	delete(s.inherited, name)
 	defer func() { _ = file.Close() }()
-	listener, err := net.FileListener(file)
+	socket, err := open(file)
 	if err != nil {
 		s.forget(name)
-		return nil
+		return none
 	}
-	return listener
+	return socket
 }
 
-// Keep leaves a listener to systemd until Forget.
-func (s *Store) Keep(address string, listener net.Listener) error {
+// Keep leaves a listening socket to systemd until Forget.
+func (s *Store) Keep(network, address string, socket any) error {
 	if !s.Active() {
 		return nil
 	}
-	tcp, ok := listener.(*net.TCPListener)
+	own, ok := socket.(syscall.Conn)
 	if !ok {
 		return nil
 	}
-	raw, err := tcp.SyscallConn()
+	raw, err := own.SyscallConn()
 	if err != nil {
 		return err
 	}
-	name := nameOf(address)
+	name := nameOf(network, address)
 	s.forget(name) // or the same socket would be there twice after a restart
 	var sent error
 	if err := raw.Control(func(fd uintptr) {
@@ -122,9 +132,9 @@ func (s *Store) Keep(address string, listener net.Listener) error {
 }
 
 // Forget lets go of an address.
-func (s *Store) Forget(address string) {
+func (s *Store) Forget(network, address string) {
 	if s.Active() {
-		s.forget(nameOf(address))
+		s.forget(nameOf(network, address))
 	}
 }
 

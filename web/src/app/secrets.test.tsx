@@ -189,6 +189,32 @@ test("a variable of a container takes a secret, made on the spot", async () => {
     .toEqual({ path: "/instances/web?restart=true", body: { env_secrets: { DB_PASSWORD: "db-password" } } });
 });
 
+test("a container takes a secret in a file", async () => {
+  server.secrets = [secret({ name: "db-password" })];
+  visit("/instances/web");
+  await button("Modifier").click();
+  await inside("Ajouter une variable").click();
+  await inside("Prendre un secret partagé").last().click();
+  await dialog().getByRole("combobox", { name: "Secret partagé" }).click();
+  await page.getByRole("option", { name: /db-password/ }).click();
+  await dialog().getByRole("checkbox", { name: "Remettre dans un fichier" }).click();
+  await expect
+    .element(dialog().getByRole("textbox", { name: "Chemin du fichier" }))
+    .toHaveValue("/run/secrets/db-password");
+  await expect
+    .element(dialog().getByText(/POSTGRES_PASSWORD_FILE=\/run\/secrets\/db-password/))
+    .toBeVisible();
+  await accessible();
+  await page.screenshot({ path: "../../.vitest/shots/secret-file.png" });
+  await inside("Enregistrer et recréer").click();
+  await expect
+    .poll(() => server.asked.at(-1))
+    .toEqual({
+      path: "/instances/web?restart=true",
+      body: { file_secrets: { "/run/secrets/db-password": "db-password" } },
+    });
+});
+
 test("an app takes the secrets of its project", async () => {
   server.secrets = [
     secret({ name: "api-key", group: "boutique", description: "Clé de paiement" }),

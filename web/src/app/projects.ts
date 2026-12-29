@@ -22,6 +22,7 @@ import {
   toRequest,
   type VolumeRow,
 } from "./draft";
+import type { Choice } from "./EntrypointFields";
 import { type EnvEntry, type EnvText, envMistake, rowsOf, writeEnv } from "./envText";
 import { shortName } from "./instances";
 
@@ -36,6 +37,26 @@ export function projectMistake(name: string, known: readonly Pick<Project, "name
 export const projectHref = (name: string) => `/projects/${encodeURIComponent(name)}`;
 export const appHref = (name: string, version?: number) =>
   `/apps/${encodeURIComponent(name)}${version ? `?version=${version}` : ""}`;
+
+/** The instances of an app that an entrypoint can lead to, the published one first. */
+export function targetsOf(a: App): Choice[] {
+  const services = (a.services ?? []).flatMap((s) =>
+    s.instance
+      ? [
+          {
+            name: s.instance,
+            label: `${s.name} (${s.instance})`,
+            ...(s.instance === a.instance && a.port && { port: a.port }),
+          },
+        ]
+      : [],
+  );
+  const main = services.find((s) => s.name === a.instance);
+  if (main) return [main, ...services.filter((s) => s !== main)];
+  return a.instance
+    ? [{ name: a.instance, label: a.instance, ...(a.port && { port: a.port }) }, ...services]
+    : services;
+}
 
 /**
  * What is in the group of a project without coming from one of its apps: made by hand,

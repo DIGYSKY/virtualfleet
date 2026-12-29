@@ -30,7 +30,7 @@ sudo vfctl console web              # la console série d'une VM, un terminal da
 sudo vfctl logs api -f              # les journaux
 ```
 
-`vfctl console` se quitte avec Ctrl + ]. Dans l'interface web, l'onglet « Console » montre aussi l'écran des VM. Une console ne s'ouvre que sur une instance créée par VirtualFleet et se ferme après 30 minutes sans saisie (`vfctl settings console-idle=2h`). La console d'une VM demande un mot de passe, à donner à la création, ou plus tard, avec `password-file=` ([ADR-0015](../adr/0015-console.md)).
+`vfctl console` se quitte avec Ctrl + ]. Dans l'interface web, l'onglet « Console » montre aussi l'écran des VM. Une console ne s'ouvre que sur une instance créée par VirtualFleet et se ferme après 30 minutes sans saisie (`vfctl settings console-idle=2h`). La console d'une VM demande un mot de passe, à donner à la création, ou plus tard, avec `password-file=` ou depuis l'onglet « Console » ([ADR-0015](../adr/0015-console.md)).
 
 ## Des groupes
 
@@ -60,7 +60,18 @@ sudo vfctl relaunch labo/db-password               # donne la nouvelle valeur, a
 sudo vfctl reveal labo/db-password                 # l'affiche, avec une trace dans l'audit
 ```
 
-Un secret appartient à un groupe ou à un projet, et sert à toutes ses instances et applications. Il est chiffré, et seul un administrateur peut le relire. Un programme ne lit ses variables qu'à son démarrage : après un changement, VirtualFleet propose de relancer ce qui a encore l'ancienne valeur. Pour une base de données, changez d'abord le mot de passe dans la base elle-même. Dans l'interface web : « Réglages », « Secrets », et la page de chaque projet ([ADR-0042](../adr/0042-secrets-partages.md)).
+Un secret appartient à un groupe ou à un projet, et sert à toutes ses instances et applications. Il est chiffré, et seul un administrateur peut le relire. Un programme reçoit ses secrets à son démarrage : après un changement, VirtualFleet propose de relancer ce qui a encore l'ancienne valeur. Pour une base de données, changez d'abord le mot de passe dans la base elle-même. Dans l'interface web : « Réglages », « Secrets », et la page de chaque projet ([ADR-0042](../adr/0042-secrets-partages.md)).
+
+Une variable se lit dans `docker inspect`, et souvent dans les journaux d'un programme qui plante. Un secret peut être remis **dans un fichier** à la place :
+
+```sh
+sudo vfctl set labo-pg env-secret.POSTGRES_PASSWORD-= file-secret.db-password=db-password \
+  env.POSTGRES_PASSWORD_FILE=/run/secrets/db-password
+sudo vfctl set labo-web file-secret./etc/site/cle.pem=cle-tls            # à un autre endroit
+sudo vfctl set labo-web file-secret./etc/site/cle.pem-=                  # le retirer
+```
+
+Sans dossier, le fichier va dans `/run/secrets`. Il est en lecture seule, et tout programme du conteneur peut le lire, quel que soit son utilisateur. Le programme doit savoir lire un fichier : beaucoup d'images le font avec une variable en `_FILE`. Cela vaut aussi pour les applications. Dans un fichier Compose, écrivez plutôt la partie `secrets:` avec `environment:`, et donnez la variable avec `shared-secret.`. L'administrateur du nœud, lui, peut toujours lire ces fichiers ([ADR-0050](../adr/0050-secrets-en-fichier.md)).
 
 ## Adopter ce qui existe déjà
 
@@ -73,7 +84,7 @@ sudo vfctl adopt                                  # les dernières adoptions
 sudo vfctl adopt --undo ID                         # tout remettre, après un échec
 ```
 
-Une VM est marquée sans s'arrêter, sauf pour changer de nom. Un conteneur est recréé à l'identique, avec les mêmes volumes ; l'ancien reste, arrêté, jusqu'à ce que toutes les copies fonctionnent. Les conteneurs qui partagent un réseau s'adoptent ensemble. Après l'adoption d'un projet Compose, ne lancez plus `docker compose up` : il créerait les conteneurs une seconde fois ([ADR-0022](../adr/0022-adopter-une-instance.md)).
+Une VM est marquée sans s'arrêter, sauf pour changer de nom. Un conteneur est recréé à l'identique, avec les mêmes volumes ; l'ancien reste, arrêté, jusqu'à ce que toutes les copies fonctionnent. Les conteneurs qui partagent un réseau s'adoptent ensemble. Si celui qui le prête (un VPN, par exemple) redémarre ensuite de lui-même, VirtualFleet relance les autres, qui perdraient sinon leur accès ; un conteneur arrêté exprès reste arrêté. Après l'adoption d'un projet Compose, ne lancez plus `docker compose up` : il créerait les conteneurs une seconde fois ([ADR-0022](../adr/0022-adopter-une-instance.md)).
 
 ## Des scripts pour préparer les VM
 

@@ -30,9 +30,10 @@ VirtualFleet Core adds itself to a Linux machine that you already use. It shows 
 ## What it does
 
 - **See everything.** What VirtualFleet Core created and what was there before, on the same page. Adopt the rest when you want to.
-- **Put online.** Entrypoints with HTTPS certificates, load balancing, replicas, automatic scaling, domains and subdomains.
+- **Put online.** Entrypoints in HTTP, HTTPS, TCP and UDP, with certificates, load balancing, replicas, automatic scaling, domains and subdomains.
 - **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and a preview for each pull request.
 - **Protect.** Encrypted backups, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
+- **Automate.** Scripts that run at fixed times, when something happens or on demand, and SDKs for the API in five languages.
 - **Understand.** Load over a year, logs, consoles, and alerts by e-mail, Discord or webhook.
 
 <table>
@@ -78,8 +79,8 @@ sudo vfctl doctor                   # what is missing, and how to add it
 - **One node.** VirtualFleet Core manages the machine on which it is installed. It neither joins several machines, nor moves an instance from one to another.
 - **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
 - **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
-- Entrypoints carry HTTP, HTTPS and TCP, not UDP.
-- **Subdomains are created with OVH and Cloudflare for now.** Other DNS providers will follow, as many as possible. With another one, create the record yourself in the meantime.
+- **Subdomains are created with thirteen DNS providers**: OVH, Cloudflare, GoDaddy, Hostinger, IONOS, Hetzner, Gandi, Infomaniak, Scaleway, AWS Route 53, Google Cloud DNS, Azure DNS and DigitalOcean. Only OVH was tried with a real account so far. With another provider, create the record yourself.
+- **Two novelties of the 1.1 have not been used for real yet**: entrypoints in UDP with visitors from the Internet, and the Linux bridge on a real network card.
 - Folders of the node that are mounted in a container are not backed up: the backup names them.
 - It drives Docker and KVM, and neither Podman, LXC nor Kubernetes.
 
@@ -99,4 +100,4 @@ Enterprise will be made of separate programs, which talk to Core through its pub
 
 ## Licence
 
-[AGPL v3](LICENSE): use it, study it, change it and share it. Whoever offers a changed version as a service also publishes its source. What VirtualFleet Core embeds keeps its own licence: the list comes with the package, in `/usr/share/doc/virtualfleet/third-party.txt.gz`.
+[AGPL v3](LICENSE), except the SDKs, under [MIT](sdk/LICENSE): use it, study it, change it and share it. Whoever offers a changed version as a service also publishes its source. What VirtualFleet Core embeds keeps its own licence: the list comes with the package, in `/usr/share/doc/virtualfleet/third-party.txt.gz`.

@@ -72,7 +72,11 @@ export function previewsCommand(app: string, c: PreviewsChange) {
     c.max && `max=${c.max}`,
     c.days && `days=${c.days}`,
     ...Object.entries(c.variables ?? {}).map(([name, value]) =>
-      value === null ? `var.${name}-=` : value ? `secret-file.${name}=${name}.txt` : `var.${name}=`,
+      value === null
+        ? `var.${name}-=`
+        : value
+          ? `secret-file.${name}=${name.split("/").at(-1)}.txt`
+          : `var.${name}=`,
     ),
   ].filter((w) => !!w) as string[];
   return ["vfctl", "previews", app, c.enabled ? "on" : "set", ...words].map(quote).join(" ");

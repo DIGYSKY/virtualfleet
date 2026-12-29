@@ -73,6 +73,23 @@ test("creates a VM with advanced settings", async () => {
   await expect.poll(() => server.created[0]?.disks).toEqual([expect.objectContaining({ size: 5 * GiB })]);
 });
 
+test("warns that no firewall protects a VM on a card of the node", async () => {
+  server.networks.push({
+    engine: "libvirt",
+    name: "maison",
+    kind: "bridge",
+    interface: "enp3s0",
+    ownership: "managed",
+    members: [],
+  });
+  visit("/");
+  await button("Créer une VM").click();
+  await dialog().getByRole("combobox", { name: "Réseau" }).click();
+  await page.getByRole("option", { name: /maison/ }).click();
+  await expect.element(dialog().getByText("Aucun pare-feu ne protège cette VM")).toBeVisible();
+  await expect.element(dialog().getByText(/où VirtualFleet ne peut rien filtrer/)).toBeVisible();
+});
+
 test("opens ports in the firewall of a VM", async () => {
   visit("/");
   await button("Créer une VM").click();

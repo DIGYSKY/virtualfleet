@@ -562,6 +562,17 @@ func TestNetworkOfARunningBridge(t *testing.T) {
 	}
 }
 
+// On a card of the node, a VM must say which IPv6 addresses it listens to. A bridge
+// lets everything through already.
+func TestBridgesLetIPv6In(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		text, err := networkXML(target(), instance.NetworkSpec{Kind: instance.Bridge, Interface: "eth0", OnBridge: on})
+		if err != nil || strings.Contains(text, `trustGuestRxFilters="yes"`) == on {
+			t.Errorf("on a bridge = %t: %s %v", on, text, err)
+		}
+	}
+}
+
 func TestNetworksThatHideTheirVMs(t *testing.T) {
 	for xml, want := range map[string]bool{
 		`<network><name>n</name><forward mode='bridge'><interface dev='eth0'/></forward></network>`: true,
@@ -649,6 +660,7 @@ func TestAddressesThatTheVMTells(t *testing.T) {
 		{nil, []string{"192.168.1.9", "2001:db8::9", "2001:db8::a"}, "192.168.1.9, 2001:db8::9"},
 		{[]string{"10.0.0.9"}, []string{"10.6.6.6", "2001:db8::9"}, "10.0.0.9, 2001:db8::9"}, // what the node knows wins
 		{[]string{"10.0.0.9"}, nil, "10.0.0.9"},
+		{nil, []string{"2001:db8::9%$(reboot)", "fe80::9", "2001:db8::a"}, "2001:db8::a"}, // a zone may hold a command
 		{nil, nil, ""},
 	} {
 		if got := complete(c.known, c.told); got != c.want {

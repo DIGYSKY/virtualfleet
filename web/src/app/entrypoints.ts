@@ -21,7 +21,23 @@ export const listening = (e: { host?: string; address?: string; port: number | s
   return `${e.host || address || ""}:${e.port}`;
 };
 
-export const isWeb = (e: { protocol: Entrypoint["protocol"] }) => e.protocol !== "tcp";
+/** What a browser opens from anywhere. Nothing without a domain. */
+export function webAddress(e: Pick<Entrypoint, "protocol" | "address" | "host" | "port">) {
+  if (!isWeb(e) || !e.host || isPrivate(e)) return;
+  const shown = `${e.host}${String(e.port) === usualPorts[e.protocol] ? "" : `:${e.port}`}`;
+  return { shown, href: `${e.protocol}://${shown}` };
+}
+
+/** Only the programs of the node reach it there. */
+export const isPrivate = (e: { address?: string }) => /^127\.|^::1$/.test(e.address ?? "");
+
+type Protocol = Entrypoint["protocol"];
+
+export const isWeb = (e: { protocol: Protocol }) => e.protocol === "https" || e.protocol === "http";
+
+/** What is said of the traffic without requests: connections in TCP, sessions in UDP. */
+export const flowOf = (protocol: Protocol, t: Messages) =>
+  t.traffic.flows[protocol === "udp" ? "udp" : "tcp"];
 
 /** Percent of the requests that failed. */
 export const errorShare = (t: { requests: number; errors: number }) =>
@@ -68,7 +84,7 @@ export function healthOf(e: Entrypoint, t: Messages, locale: Locale): Health {
     return {
       look: starting ? "creating" : "attention",
       text: starting ? t.traffic.starting : t.traffic.unavailable,
-      why: isWeb(e) ? t.traffic.error503 : t.traffic.refused,
+      why: isWeb(e) ? t.traffic.error503 : flowOf(e.protocol, t).refused,
       ...(origin?.state === "down" && { fix: "start" as const }),
     };
   }
@@ -94,7 +110,9 @@ export function healthOf(e: Entrypoint, t: Messages, locale: Locale): Health {
   return {
     look: "running",
     text: t.traffic.serving,
-    why: e.max_active ? t.traffic.atMost(formatNumber(e.max_active, locale), isWeb(e)) : "",
+    why: e.max_active
+      ? (isWeb(e) ? t.traffic : flowOf(e.protocol, t)).atMost(formatNumber(e.max_active, locale))
+      : "",
   };
 }
 
@@ -103,7 +121,9 @@ export const needsAttention = (h: Health) => h.look === "attention" || h.look ==
 // The numbers stay as they were typed, right or wrong.
 
 export type Listen = {
-  protocol: Entrypoint["protocol"];
+  protocol: Protocol;
+  /** The only address of the node to listen on. Empty for all. */
+  address: string;
   host: string;
   /** The DNS record of the host. By default, the server knows what suits it. */
   dns?: boolean;
@@ -117,6 +137,14 @@ export type Listen = {
   redirect: boolean;
   /** The isolated groups that may use it. Empty for everybody. */
   from: readonly string[];
+  /** Visitors must give a password. */
+  locked: boolean;
+  /** Empty for the one in place, which nothing gives back. */
+  password: string;
+  /** Only the addresses of `allow` may use it. */
+  limited: boolean;
+  /** One for each line, as typed. */
+  allow: string;
 };
 
 export type Balancing = {
@@ -127,7 +155,7 @@ export type Balancing = {
   maxActive: string;
   over: Entrypoint["over"];
   queue: string;
-  check: "http" | "tcp";
+  check: "http" | "tcp" | "udp";
   path: string;
   every: string;
 };
@@ -148,10 +176,13 @@ export type Capacity = {
 
 export type Wrong = Record<string, string>;
 
-export const usualPorts = { https: "443", http: "80", tcp: "" };
+export const usualPorts = { https: "443", http: "80", tcp: "", udp: "" };
+
+const unprotected = { locked: false, password: "", limited: false, allow: "" };
 
 export const newListen = (target = ""): Listen => ({
   protocol: "https",
+  address: "",
   host: "",
   port: "443",
   target,
@@ -161,6 +192,7 @@ export const newListen = (target = ""): Listen => ({
   key: "",
   redirect: true,
   from: [],
+  ...unprotected,
 });
 
 export const newBalancing = (): Balancing => ({
@@ -174,6 +206,30 @@ export const newBalancing = (): Balancing => ({
   path: "/",
   every: "10",
 });
+
+/** The same rules for another protocol: what only suited the previous one goes. */
+export function suit(b: Balancing, from: Protocol, to: Protocol): Balancing {
+  if (from === to) return b;
+  const usual = newBalancing();
+  // The sessions of UDP end with a silence: a limit made for requests would soon be reached.
+  if (to === "udp") {
+    return {
+      ...b,
+      check: "udp",
+      algorithm: b.algorithm === usual.algorithm ? "sticky" : b.algorithm,
+      maxActive: b.maxActive === usual.maxActive ? "" : b.maxActive,
+    };
+  }
+  if (from === "udp") {
+    return {
+      ...b,
+      check: "tcp",
+      algorithm: b.algorithm === "sticky" ? usual.algorithm : b.algorithm,
+      maxActive: b.maxActive || usual.maxActive,
+    };
+  }
+  return to === "tcp" ? { ...b, check: "tcp" } : b;
+}
 
 export const newCapacity = (): Capacity => ({
   mode: "auto",
@@ -199,6 +255,7 @@ export const measures = ["conn", "cpu", "mem", "out", "in", "lat"] as const sati
 
 export const listenOf = (e: Entrypoint): Listen => ({
   protocol: e.protocol,
+  address: e.address ?? "",
   host: e.host ?? "",
   port: String(e.port),
   target: e.target,
@@ -208,6 +265,10 @@ export const listenOf = (e: Entrypoint): Listen => ({
   key: "",
   redirect: !!e.redirect,
   from: e.from ?? [],
+  locked: !!e.password,
+  password: "",
+  limited: !!e.allow?.length,
+  allow: (e.allow ?? []).join("\n"),
 });
 
 export const balancingOf = (e: Entrypoint): Balancing => ({
@@ -221,6 +282,45 @@ export const balancingOf = (e: Entrypoint): Balancing => ({
   path: e.check.path ?? "/",
   every: String(e.check.every ?? 10),
 });
+
+/** A name for an entrypoint of this instance, that no other has. */
+export function freeName(target: string, others: readonly Pick<Entrypoint, "name">[] = []) {
+  if (!target) return "";
+  // « / » follows the name of the VM that a container runs in.
+  const base = target.slice(target.lastIndexOf("/") + 1);
+  for (let n = 1; ; n++) {
+    const end = n > 1 ? `-in-${n}` : "-in";
+    const name = base.slice(0, 50 - end.length) + end;
+    if (!others.some((e) => e.name === name)) return name;
+  }
+}
+
+/** What only the node, or one of its networks, reached is about to be for everybody. */
+export const opens = (l: Listen, before?: Listen) => !!before?.address && !l.address;
+
+/**
+ * What changes in where it listens, to open it to everybody or to keep it for the node.
+ * A domain leads to the node from outside only: it has no use in private.
+ */
+export function moveTo(
+  access: "private" | "public",
+  l: Listen,
+  others: readonly Pick<Entrypoint, "port">[] = [],
+): Partial<Listen> {
+  if (access === "public") {
+    return {
+      address: "",
+      ...(isWeb(l) && { protocol: "https", port: usualPorts.https, redirect: true }),
+    };
+  }
+  let port = 8080;
+  while (others.some((e) => e.port === port)) port++;
+  return {
+    address: "127.0.0.1",
+    ...unprotected, // from the node itself, there is no one to keep out
+    ...(isWeb(l) && { protocol: "http", port: String(port), host: "", dns: undefined }),
+  };
+}
 
 /** What is in place. The rules that are not used yet have their usual values. */
 export function capacityOf(s: Scaling): Capacity {
@@ -246,6 +346,14 @@ export function capacityOf(s: Scaling): Capacity {
     force: false,
   };
 }
+
+/** The databases that this number of instances could fill, with the connections that they would have. */
+export const crowded = (s: Scaling | undefined, count: number, threshold: number) =>
+  (s?.databases ?? []).flatMap((d) => {
+    const now = s?.instances.length || 1;
+    const would = d.used - d.own + Math.ceil(d.own / now) * count;
+    return count > now && would * 100 >= threshold * d.limit ? [{ ...d, would }] : [];
+  });
 
 /** For a new entrypoint: what the container has already, else what suits it. */
 export function firstCapacity(s: Scaling | undefined): Capacity {
@@ -276,11 +384,42 @@ export function checkListen(l: Listen, t: Messages, own?: boolean, portless?: bo
   if (!l.targetPort && portless) wrong.targetPort = t.traffic.noTargetPort;
   if (!whole(l.port, 1, 65535)) wrong.port = t.create.badPort;
   const needed = l.protocol === "https" && l.certificate === "auto";
-  if (l.protocol !== "tcp" && (l.host ? !isDomain(l.host, true) : needed)) {
+  if (isWeb(l) && (l.host ? !isDomain(l.host, true) : needed)) {
     wrong.host = t.traffic.badHost;
   }
   if (l.protocol === "https" && l.certificate === "own" && !(own && !l.chain && !l.key)) {
     Object.assign(wrong, checkFiles(l, t));
+  }
+  return wrong;
+}
+
+const minPassword = 8;
+const maxPassword = 72; // bytes: what is after does not count
+
+/** The addresses that were typed, one for each line, or between commas. */
+export const addressesOf = (l: Pick<Listen, "allow">) => l.allow.split(/[\s,;]+/).filter(Boolean);
+
+/** Only HTTPS keeps a password secret on its way. */
+export const asksPassword = (l: Listen) => l.locked && l.protocol === "https";
+
+/** Whether something keeps strangers out before the program. */
+export const isProtected = (l: Listen) => asksPassword(l) || l.limited;
+
+/** An address or a network, in short: the server reads them for good. */
+const looksLikeAddress = (text: string) =>
+  /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]*)(\/\d{1,3})?$/i.test(text) && !/\/0+$/.test(text);
+
+/** `kept`: a password is in place already. */
+export function checkProtection(l: Listen, t: Messages, kept?: boolean): Wrong {
+  const wrong: Wrong = {};
+  const bytes = new TextEncoder().encode(l.password).length;
+  if (asksPassword(l) && !(kept && !l.password) && (bytes < minPassword || bytes > maxPassword)) {
+    wrong.password = t.traffic.protection.badPassword;
+  }
+  if (l.limited) {
+    const bad = addressesOf(l).filter((a) => !looksLikeAddress(a));
+    if (bad.length) wrong.allow = t.traffic.protection.badAddresses(bad);
+    else if (!addressesOf(l).length) wrong.allow = t.traffic.protection.noAddress;
   }
   return wrong;
 }
@@ -336,9 +475,10 @@ export function toListenChange(l: Listen): EntrypointChange {
   return {
     protocol: l.protocol,
     port: Number(l.port),
-    host: l.protocol === "tcp" ? "" : l.host,
+    address: l.address,
+    host: isWeb(l) ? l.host : "",
     target: l.target,
-    ...(l.dns !== undefined && l.host && l.protocol !== "tcp" && { dns: l.dns }),
+    ...(l.dns !== undefined && l.host && isWeb(l) && { dns: l.dns }),
     ...(l.targetPort && { target_port: Number(l.targetPort) }),
     ...(l.protocol === "https" &&
       (l.certificate === "auto"
@@ -346,6 +486,8 @@ export function toListenChange(l: Listen): EntrypointChange {
         : l.chain && { certificate: { chain: l.chain, key: l.key } })),
     ...(l.protocol === "https" && { redirect: redirects(l) }),
     ...(l.from.length && { from: [...l.from] }),
+    ...(asksPassword(l) && l.password && { password: l.password }),
+    ...(l.limited && { allow: addressesOf(l) }),
   };
 }
 
@@ -389,10 +531,10 @@ export const sameBalancing = (a: Balancing, b: Balancing) =>
 // The same things in a terminal: see internal/cli/traffic.go and internal/cli/scale.go.
 
 const listenWords = (l: Listen, fresh = false) => [
-  `proto=${l.protocol === "tcp" ? "tcp" : "http"}`,
-  `listen=:${l.port || "PORT"}`,
-  ...(l.protocol !== "tcp" && l.host ? [quote(`host=${l.host}`)] : []),
-  ...(l.dns !== undefined && l.host && l.protocol !== "tcp" ? [`dns=${l.dns ? "on" : "off"}`] : []),
+  `proto=${isWeb(l) ? "http" : l.protocol}`,
+  `listen=${listening({ address: l.address, port: l.port || "PORT" })}`,
+  ...(isWeb(l) && l.host ? [quote(`host=${l.host}`)] : []),
+  ...(l.dns !== undefined && l.host && isWeb(l) ? [`dns=${l.dns ? "on" : "off"}`] : []),
   quote(`target=${l.target || "NAME"}${l.targetPort ? `:${l.targetPort}` : ""}`),
   ...(l.protocol === "https" ? [l.certificate === "auto" ? "tls=auto" : "cert=CERT.pem key=KEY.pem"] : []),
   ...(l.protocol === "http" && l.port === "443" ? ["tls=off"] : []),
@@ -401,6 +543,9 @@ const listenWords = (l: Listen, fresh = false) => [
     ? [`redirect=${redirects(l) ? "on" : "off"}`]
     : []),
   ...(l.from.length ? [`from=${l.from.join(",")}`] : []),
+  ...(l.limited ? [quote(`allow=${addressesOf(l).join(",") || "ADDRESSES"}`)] : []),
+  // Never the password itself: a command stays in the history of the terminal.
+  ...(asksPassword(l) && l.password ? ["password-file=PASSWORD.txt"] : []),
 ];
 
 const balancingWords = (b: Balancing) => [
@@ -409,7 +554,7 @@ const balancingWords = (b: Balancing) => [
   b.maxActive
     ? `rule="maxconn=${b.maxActive} over=${b.over}${b.over === "queue" && b.queue !== "100" ? ` queue=${b.queue}` : ""}"`
     : "rule=maxconn=0",
-  quote(`health=${b.check === "tcp" ? "tcp" : b.path}`),
+  quote(`health=${b.check === "http" ? b.path : b.check}`),
   ...(b.every !== "10" ? [`every=${b.every}s`] : []),
 ];
 
@@ -437,14 +582,16 @@ export const addCommand = (name: string, l: Listen, b: Balancing) =>
 export const setCommand = (name: string, b: Balancing) =>
   ["vfctl set", quote(name), ...balancingWords(b)].join(" ");
 
-/** `before`: what is in place, whose groups may have to go. */
+/** `before`: what is in place, whose groups and protections may have to go. */
 export const listenCommand = (name: string, l: Listen, before = l) =>
   [
     "vfctl set",
     quote(name),
     ...listenWords(l),
-    ...(l.protocol === "tcp" || !l.host ? ["host="] : []),
+    ...(!isWeb(l) || !l.host ? ["host="] : []),
     ...(before.from.length && !l.from.length ? ["from=none"] : []),
+    ...(before.limited && !l.limited ? ["allow=none"] : []),
+    ...(before.locked && !asksPassword(l) ? ["password-file=none"] : []),
   ].join(" ");
 
 export const sameGroups = (a: Listen, b: Listen) => [...a.from].sort().join() === [...b.from].sort().join();

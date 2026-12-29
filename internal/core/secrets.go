@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,15 +29,19 @@ type Secret struct {
 	Uses        []SecretUse
 }
 
-// SecretUse is an instance, or an app, some of whose variables are a secret.
+// SecretUse is an instance, or an app, some of whose variables or files are a secret.
 type SecretUse struct {
 	Instance  string // or
 	App       string
 	Variables []string
+	Files     []string // their paths in the container
 	// Stale says that it still has an earlier value: it takes the new one when it is
 	// relaunched.
 	Stale bool
 }
+
+// places names the variables and the files that are the secret.
+func (u SecretUse) places() string { return strings.Join(slices.Concat(u.Variables, u.Files), ", ") }
 
 func (u SecretUse) String() string {
 	if u.App != "" {
@@ -119,20 +124,32 @@ func (s *Service) checkSecrets(ctx context.Context, group string, wanted map[str
 	return nil
 }
 
-func missingSecret(variable, group, name string) error {
-	return invalid("the variable %s is the secret %q, and the group %q has none of that name: create it first", variable, name, group)
+// missingSecret tells the variables from the files by their names: only a path has a
+// slash first.
+func missingSecret(place, group, name string) error {
+	what := "variable"
+	if path.IsAbs(place) {
+		what = "file"
+	}
+	return invalid("the %s %s is the secret %q, and the group %q has none of that name: create it first", what, place, name, group)
 }
 
-// giveSecrets puts their values in the variables that are secrets of a group. Those
-// that an instance has already stay, unless it is about to be relaunched anyway: a
-// change of its description must not replace it.
+// giveSecrets puts their values in the variables and the files that are secrets of a
+// group. Those that an instance has already stay, unless it is about to be relaunched
+// anyway: a change of its description must not replace it.
 func (s *Service) giveSecrets(ctx context.Context, group string, before instance.Spec, after *instance.Spec, refresh bool) error {
-	if len(after.EnvSecrets) == 0 {
+	if len(after.EnvSecrets)+len(after.FileSecrets)+len(before.FileValues) == 0 {
 		return nil
 	}
 	there, err := s.secretsOf(ctx, group)
 	if err != nil {
 		return err
+	}
+	if err := giveFiles(there, group, before, after, refresh); err != nil {
+		return err
+	}
+	if len(after.EnvSecrets) == 0 {
+		return nil
 	}
 	links := maps.Clone(after.EnvSecrets)
 	for _, variable := range slices.Sorted(maps.Keys(links)) {
@@ -162,11 +179,39 @@ func (s *Service) giveSecrets(ctx context.Context, group string, before instance
 	return nil
 }
 
+// giveFiles does it for the files. Nobody sees the values, so a change comes without
+// them: the files that follow no secret stay too.
+func giveFiles(there map[string]store.SharedSecret, group string, before instance.Spec, after *instance.Spec, refresh bool) error {
+	values := map[string]string{}
+	for _, spec := range []instance.Spec{before, *after} {
+		for name, value := range spec.FileValues {
+			if spec.FileSecrets[name] == "" {
+				values[name] = value
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(after.FileSecrets)) {
+		if old, had := before.FileValues[name]; had && !refresh && before.FileSecrets[name] == after.FileSecrets[name] {
+			values[name] = old
+			continue
+		}
+		one, ok := there[after.FileSecrets[name]]
+		if !ok {
+			return missingSecret(name, group, after.FileSecrets[name])
+		}
+		values[name] = one.Value
+	}
+	if after.FileValues = values; len(values) == 0 {
+		after.FileValues = nil
+	}
+	return nil
+}
+
 // currentSecrets gives to an instance that comes back the secrets of today: a backup
 // brings no earlier value back. It says which ones changed since, as the data may still
 // expect the former value, and which ones its group no longer has.
 func (s *Service) currentSecrets(ctx context.Context, group string, spec *instance.Spec) ([]string, error) {
-	if len(spec.EnvSecrets) == 0 {
+	if len(spec.EnvSecrets)+len(spec.FileSecrets) == 0 {
 		return nil, nil
 	}
 	there, err := s.secretsOf(ctx, group)
@@ -174,6 +219,19 @@ func (s *Service) currentSecrets(ctx context.Context, group string, spec *instan
 		return nil, err
 	}
 	var warnings []string
+	for _, name := range slices.Sorted(maps.Keys(spec.FileSecrets)) {
+		one, ok := there[spec.FileSecrets[name]]
+		if !ok { // nobody would see that the file has a value of its own
+			return nil, missingSecret(name, group, spec.FileSecrets[name])
+		}
+		if spec.FileValues[name] != one.Value {
+			warnings = append(warnings, fmt.Sprintf("the secret %s has another value than in the backup: the file %s takes the one of today, but the restored data may still expect the former one, such as the password of a database", one.Name, name))
+			if spec.FileValues == nil {
+				spec.FileValues = map[string]string{}
+			}
+			spec.FileValues[name] = one.Value
+		}
+	}
 	links := maps.Clone(spec.EnvSecrets)
 	for _, variable := range slices.Sorted(maps.Keys(links)) {
 		one, ok := there[links[variable]]
@@ -195,13 +253,21 @@ func (s *Service) currentSecrets(ctx context.Context, group string, spec *instan
 	return warnings, nil
 }
 
-// hideSecrets keeps the values of secrets out of what is said of a change.
-func hideSecrets(changes []instance.Changed, before, after instance.Spec) {
+// hideSecrets keeps the values of secrets out of what is said of a change. That of a
+// file is told as one of the setting that names its secret.
+func hideSecrets(changes []instance.Changed, before, after instance.Spec) []instance.Changed {
+	const names, values = "file_secrets", "file_values"
+	if i := slices.IndexFunc(changes, func(c instance.Changed) bool { return c.Setting == values }); i >= 0 {
+		changes[i].Setting = names
+		changes[i].Before, changes[i].After = before.Fields()[names], after.Fields()[names]
+		changes = slices.DeleteFunc(changes, func(c instance.Changed) bool { return c.Setting == names && c.Effect == instance.Live })
+	}
 	for i, c := range changes {
 		if c.Setting == "env" {
 			changes[i].Before, changes[i].After = before.Shown().Fields()["env"], after.Shown().Fields()["env"]
 		}
 	}
+	return changes
 }
 
 // secretVariables gives what an app has as secrets, with the values of those that it
@@ -297,10 +363,12 @@ func (s *Service) describeSecrets(ctx context.Context, list []store.SharedSecret
 			if i.Group != one.Group || i.OriginID != "" { // a replica follows its original
 				continue
 			}
-			if variables := variablesOf(one.Name, i.Spec.EnvSecrets); len(variables) > 0 {
+			variables, files := variablesOf(one.Name, i.Spec.EnvSecrets), variablesOf(one.Name, i.Spec.FileSecrets)
+			if len(variables)+len(files) > 0 {
 				secret.Uses = append(secret.Uses, SecretUse{
-					Instance: i.Name, Variables: variables,
-					Stale: slices.ContainsFunc(variables, func(v string) bool { return i.Spec.Env[v] != one.Value }),
+					Instance: i.Name, Variables: variables, Files: files,
+					Stale: slices.ContainsFunc(variables, func(v string) bool { return i.Spec.Env[v] != one.Value }) ||
+						slices.ContainsFunc(files, func(f string) bool { return i.Spec.FileValues[f] != one.Value }),
 				})
 			}
 		}
@@ -309,11 +377,13 @@ func (s *Service) describeSecrets(ctx context.Context, list []store.SharedSecret
 				continue
 			}
 			waiting := []map[string]string{a.Config.Shared, a.Config.Next.EnvSecrets}
+			var files []string
 			if !slices.ContainsFunc(instances, func(i store.Instance) bool { return i.ID == a.InstanceID }) {
 				waiting = append(waiting, a.Config.Spec.EnvSecrets) // what its container will be made with
+				files = variablesOf(one.Name, a.Config.Spec.FileSecrets)
 			}
 			variables := variablesOf(one.Name, waiting...)
-			if len(variables) == 0 {
+			if len(variables)+len(files) == 0 {
 				continue
 			}
 			stale := false
@@ -326,7 +396,7 @@ func (s *Service) describeSecrets(ctx context.Context, list []store.SharedSecret
 				}
 				stale = at.Before(one.ChangedAt)
 			}
-			secret.Uses = append(secret.Uses, SecretUse{App: a.Name, Variables: variables, Stale: stale})
+			secret.Uses = append(secret.Uses, SecretUse{App: a.Name, Variables: variables, Files: files, Stale: stale})
 		}
 		out = append(out, secret)
 	}
@@ -512,7 +582,7 @@ func (s *Service) planRelaunch(ctx context.Context, req RelaunchRequest) (p chan
 				return p, nil, invalid("%q has no version online: it takes the value with the next one", a.Name)
 			}
 			again = append(again, relaunched{a, *live})
-			p.actions = append(p.actions, fmt.Sprintf("deploy the app %s again, as it is online, with the new value of %s", a.Name, strings.Join(u.Variables, ", ")))
+			p.actions = append(p.actions, fmt.Sprintf("deploy the app %s again, as it is online, with the new value of %s", a.Name, u.places()))
 			continue
 		}
 		change := ChangeRequest{
@@ -533,7 +603,7 @@ func (s *Service) planRelaunch(ctx context.Context, req RelaunchRequest) (p chan
 		if len(one.steps) == 0 {
 			continue // it has the value already
 		}
-		p.actions = append(p.actions, fmt.Sprintf("give %s the new value of %s, in a new container: the files outside its volumes are lost", u.Instance, strings.Join(u.Variables, ", ")))
+		p.actions = append(p.actions, fmt.Sprintf("give %s the new value of %s, in a new container: the files outside its volumes are lost", u.Instance, u.places()))
 		p.actions = append(p.actions, one.actions[len(one.changes):]...)
 		p.join(one)
 	}

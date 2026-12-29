@@ -16,7 +16,7 @@ func toSecret(s core.Secret) apiv1.SharedSecret {
 	return apiv1.SharedSecret{
 		Group: s.Group, Name: s.Name, Description: s.Description, CreatedAt: s.CreatedAt, ChangedAt: s.ChangedAt,
 		Uses: mapSlice(s.Uses, func(u core.SecretUse) apiv1.SharedSecretUse {
-			return apiv1.SharedSecretUse{Instance: u.Instance, App: u.App, Variables: u.Variables, Stale: u.Stale}
+			return apiv1.SharedSecretUse{Instance: u.Instance, App: u.App, Variables: list(u.Variables), Files: u.Files, Stale: u.Stale}
 		}),
 	}
 }

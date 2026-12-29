@@ -78,7 +78,13 @@ sudo vfctl setup --listen=100.64.0.10:7443    # the address of the node in this 
 sudo vfctl settings domain=virtualfleet.example.org tls=auto
 ```
 
-The interface then shares the port 443 with your entrypoints, and only answers the local network. The previous address still works ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). If the domain does not open at home, your router may refuse that a public name leads to a private address: add an exception for this domain.
+The interface then shares the port 443 with your entrypoints, and only answers the local network, not the containers nor the VMs of the node. The previous address still works ([ADR-0028](../adr/0028-domaine-de-l-interface.md)). If the domain does not open at home, your router may refuse that a public name leads to a private address: add an exception for this domain.
+
+To choose the networks that may enter, for instance when a relay of the local network passes on visits from the Internet, add them to `/etc/virtualfleet/environment`, then run `sudo systemctl restart virtualfleet`. The node itself always enters:
+
+```sh
+VF_INTERFACE_NETWORKS=192.168.1.0/24,10.8.0.0/24
+```
 
 **From the Internet.** "Open to the Internet" in the same place, or on the command line:
 
@@ -105,9 +111,19 @@ To drive the node from another computer, see [the remote command line](accounts.
 
 ## Update
 
+The tab "Update" of the settings tells which version is installed, and whether a newer one is published. It then gives the command to run on the node; VirtualFleet never updates itself. The same on the command line: `vfctl version --check`.
+
 ```sh
 sudo apt update && sudo apt upgrade
 ```
+
+**From 1.0 to 1.1, first run the installation command again**, once: the key that signs the packages changes, and `apt` refuses the new version as long as it does not know it ("Missing key" or "NO_PUBKEY"). Your settings and your instances do not change. The next keys will come with the updates.
+
+```sh
+curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
+```
+
+The node looks for a new version once a day: it reads the public list of `apt.virtualfleet.fr`, hosted by GitHub, and sends nothing about your installation. GitHub only sees the IP address of the node. To stop looking: `vfctl settings update-check=off` ([ADR-0058](../adr/0058-savoir-qu-une-mise-a-jour-existe.md)).
 
 Your instances keep running. The visitors of your entrypoints wait for a few seconds, while VirtualFleet restarts. A connection that lasts, such as a console or a big download, has 20 seconds to end before it is cut.
 
@@ -146,7 +162,7 @@ The command looks at the system, the service, Docker, libvirt, the virtualizatio
 | ! | A part will not work |
 | ✗ | VirtualFleet cannot work |
 
-Read the log of the service with `sudo journalctl -u virtualfleet -n 100`. The installation code is in it at each start, as long as there is no account.
+Read the log of the service with `sudo journalctl -u virtualfleet -n 100`. The installation code is not in it: `sudo vfctl setup --show` gives it, as long as there is no account.
 
 ## Uninstall
 
@@ -168,7 +184,9 @@ The virtual machines and the containers stay and keep running. Two things stop:
 | `/usr/bin/vfctl` | The program: the server, the web interface and the command line |
 | `virtualfleet.service` | The server. It runs as the account `virtualfleet`, not as `root` |
 | `virtualfleet-firewall.service` | Puts back the firewall of the virtual machines at startup, before them |
-| `/etc/virtualfleet/environment` | The address of the interface, written by `vfctl setup` |
+| `virtualfleet-network.service` | Creates or deletes [a bridge of the node](network.md#a-bridge-between-the-node-and-its-vms), only on demand. It runs as `root`, for the time of the change |
+| `virtualfleet-network-recover.service` | At startup, puts the network of the node back as it was if the power went out while a bridge was being kept |
+| `/etc/virtualfleet/environment` | The address of the interface, written by `vfctl setup`, and the networks that may open it |
 | `/var/lib/virtualfleet` | The state: database, keys, certificate, history |
 | `/run/virtualfleet/virtualfleet.sock` | The door of the command line |
 

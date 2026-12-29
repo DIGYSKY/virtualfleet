@@ -117,10 +117,25 @@ export const domainsFr = {
     note: "Les clés sont chiffrées sur le nœud et ne sont plus jamais affichées.",
     add: "Ajouter un accès",
     empty: "Aucun accès",
-    emptyHint: "Il permet à VirtualFleet de créer vos sous-domaines, chez OVH ou chez Cloudflare.",
+    emptyHint:
+      "Il permet à VirtualFleet de créer vos sous-domaines chez votre fournisseur DNS : OVH, Cloudflare, GoDaddy, AWS et neuf autres.",
     name: "Nom",
     provider: "Fournisseur",
-    kinds: { ovh: "OVH", cloudflare: "Cloudflare" },
+    kinds: {
+      ovh: "OVH",
+      cloudflare: "Cloudflare",
+      godaddy: "GoDaddy",
+      hostinger: "Hostinger",
+      ionos: "IONOS",
+      hetzner: "Hetzner",
+      gandi: "Gandi",
+      infomaniak: "Infomaniak",
+      scaleway: "Scaleway",
+      route53: "AWS Route 53",
+      google: "Google Cloud DNS",
+      azure: "Azure DNS",
+      digitalocean: "DigitalOcean",
+    },
     regions: { eu: "OVH Europe", ca: "OVH Canada" },
     domains: "Domaines gérés",
     expires: (day: string) => `Expire le ${day}`,
@@ -129,11 +144,47 @@ export const domainsFr = {
     scope: "Domaines à ouvrir",
     scopeHint: "Séparés par des espaces. Les clés ne donneront accès à rien d'autre.",
     badScope: "Donnez un domaine complet, par exemple exemple.fr.",
-    create: { ovh: "Créer les clés chez OVH", cloudflare: "Créer le jeton chez Cloudflare" },
+    create: {
+      ovh: "Créer les clés chez OVH",
+      cloudflare: "Créer le jeton chez Cloudflare",
+      godaddy: "Créer le jeton chez GoDaddy",
+      hostinger: "Créer le jeton chez Hostinger",
+      ionos: "Créer la clé chez IONOS",
+      hetzner: "Ouvrir les projets chez Hetzner",
+      gandi: "Créer le jeton chez Gandi",
+      infomaniak: "Créer le jeton chez Infomaniak",
+      scaleway: "Créer la clé chez Scaleway",
+      route53: "Créer un utilisateur chez AWS",
+      google: "Créer un compte de service chez Google",
+      azure: "Inscrire une application chez Azure",
+      digitalocean: "Créer le jeton chez DigitalOcean",
+    },
     createHint: {
       ovh: "La page d'OVH s'ouvre avec les droits déjà remplis. Choisissez une validité illimitée, puis copiez ici les trois clés.",
       cloudflare:
         "La page de Cloudflare s'ouvre avec les deux droits déjà remplis. Sous « Zone Resources », choisissez « Specific zone » et vos domaines : sinon, le jeton les ouvrira tous. Copiez ensuite le jeton ici.",
+      godaddy:
+        "Ne cochez que les droits « domains.domain:read » et « domains.dns:update ». Attention : ce jeton ouvre tous les domaines du compte, GoDaddy ne permet pas de le limiter. Il expire au bout d'un an au plus.",
+      hostinger:
+        "Attention : ce jeton ouvre tout le compte, serveurs et achats compris. Hostinger ne permet pas de le limiter à un domaine. Donnez-lui une date de fin.",
+      ionos:
+        "Attention : cette clé ouvre tout le compte, IONOS ne permet pas de la limiter à un domaine. Copiez ici ses deux parties.",
+      hetzner:
+        "Ouvrez le projet qui contient vos domaines, puis « Security » et « API Tokens », et créez un jeton « Read & Write ». Il ouvre tout ce projet, serveurs compris : mieux vaut un projet réservé au DNS.",
+      gandi:
+        "Limitez le jeton à vos domaines, avec le droit de gérer leur configuration technique. Il expire toujours : notez la date.",
+      infomaniak:
+        "Ne cochez que « domain:read », « dns:read » et « dns:write ». Attention : ce jeton ouvre tous les domaines que vous gérez, Infomaniak ne permet pas de le limiter.",
+      scaleway:
+        "Créez une application qui n'a que l'autorisation « DomainsDNSFullAccess », sur le projet de vos domaines, puis une clé d'API pour elle. Copiez ici sa clé secrète, pas sa clé d'accès.",
+      route53:
+        "N'utilisez jamais les clés du compte racine. L'utilisateur n'a besoin que de route53:ListHostedZones, et de route53:ListResourceRecordSets et route53:ChangeResourceRecordSets sur les zones de vos domaines.",
+      google:
+        "Donnez-lui seulement le rôle « Administrateur DNS », créez une clé de type JSON, puis collez ici tout le contenu du fichier. Elle ouvre toutes les zones DNS du projet, où l'API « Cloud DNS » doit être activée.",
+      azure:
+        "Sa page donne les deux identifiants. Créez-lui un secret, dont vous copiez la valeur et non l'identifiant. Donnez-lui ensuite le rôle « DNS Zone Contributor » sur la zone de vos domaines. Le secret expire : notez la date.",
+      digitalocean:
+        "Choisissez « Custom Scopes », et seulement les quatre droits de « domain ». Attention : ce jeton ouvre tous les domaines de l'équipe, DigitalOcean ne permet pas de le limiter.",
     },
     newTab: "nouvel onglet",
     keys: {
@@ -141,7 +192,17 @@ export const domainsFr = {
       application_secret: "Application Secret",
       consumer_key: "Consumer Key",
       token: "Jeton d'API",
+      key_prefix: "Préfixe public",
+      key_secret: "Secret",
+      access_key_id: "ID de clé d'accès (Access key ID)",
+      secret_access_key: "Clé d'accès secrète (Secret access key)",
+      service_account: "Contenu du fichier JSON",
+      tenant_id: "ID de l'annuaire (tenant)",
+      client_id: "ID de l'application (client)",
+      client_secret: "Valeur du secret",
     },
+    /** At Scaleway, the token has another name. */
+    secretKey: "Clé secrète",
     noKey: "Copiez cette clé depuis la page du fournisseur.",
     noToken: "Copiez ce jeton depuis la page du fournisseur.",
     checked: "VirtualFleet essaie les clés avant de les garder.",

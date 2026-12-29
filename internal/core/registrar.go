@@ -573,6 +573,15 @@ func (r *registrar) remove(ctx context.Context, p dns.Provider, rec store.DNSRec
 		return err
 	}
 	now, err := p.Get(ctx, rec.Domain, rec.Record.ID)
+	if errors.Is(err, dns.ErrNoRecord) {
+		var others []dns.Record
+		if others, err = r.renamed(ctx, p, rec, nil); err == nil {
+			err = dns.ErrNoRecord
+		}
+		if at := slices.IndexFunc(others, rec.Same); at >= 0 {
+			now, rec.Record.ID, err = others[at], others[at].ID, nil
+		}
+	}
 	switch {
 	case err != nil && !errors.Is(err, dns.ErrNoRecord):
 		return err
@@ -635,7 +644,7 @@ func (r *registrar) apply(ctx context.Context, w *wish, mine []store.DNSRecord, 
 	}
 	if len(want)+len(spare) == 0 && len(mine) > 0 && r.known(w.host).failures > 0 {
 		// The provider has these records, but may not have put them online.
-		return SubdomainOnline, nil, p.Update(ctx, w.domain.Name, mine[0].Record)
+		return SubdomainOnline, nil, r.replace(ctx, p, mine[0], mine[0].Record)
 	}
 	for address := range want {
 		one := dns.Record{Name: name, Type: typeOf(address), Value: address, TTL: addressTTL}
@@ -680,8 +689,28 @@ func (r *registrar) mine(ctx context.Context, p dns.Provider, list []store.DNSRe
 func (r *registrar) verify(ctx context.Context, p dns.Provider, list []store.DNSRecord, want map[string]bool, force bool) (mine []store.DNSRecord, now []dns.Record, err error) {
 	changed := false
 	now = []dns.Record{}
+	var taken []string // the IDs of ours
+	for _, rec := range list {
+		taken = append(taken, rec.Record.ID)
+	}
 	for _, rec := range list {
 		current, err := p.Get(ctx, rec.Domain, rec.Record.ID)
+		if errors.Is(err, dns.ErrNoRecord) {
+			var others []dns.Record
+			if others, err = r.renamed(ctx, p, rec, taken); err == nil {
+				err = dns.ErrNoRecord
+			}
+			if len(others) > 0 {
+				current, err = others[max(0, slices.IndexFunc(others, rec.Same))], nil
+				rec.Record.ID = current.ID
+				if current.Same(rec.Record) {
+					if rec, err = r.service.store.PutDNSRecord(ctx, rec); err != nil {
+						return nil, nil, err
+					}
+				}
+			}
+		}
+		taken = append(taken, rec.Record.ID)
 		switch {
 		case errors.Is(err, dns.ErrNoRecord):
 			changed = true
@@ -694,15 +723,14 @@ func (r *registrar) verify(ctx context.Context, p dns.Provider, list []store.DNS
 		case err != nil:
 			return nil, nil, err
 		case !current.Same(rec.Record) && current.Type == rec.Type && want[current.Value]: // the answer to a change was lost
-			if err := r.replace(ctx, p, rec, current); err != nil {
+			if rec, err = r.replaced(ctx, p, rec, current); err != nil {
 				return nil, nil, err
 			}
-			rec.Value = current.Value
 		case !current.Same(rec.Record):
 			changed = true
 			now = append(now, current)
 			if force {
-				if err := r.replace(ctx, p, rec, rec.Record); err != nil {
+				if rec, err = r.replaced(ctx, p, rec, rec.Record); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -715,6 +743,16 @@ func (r *registrar) verify(ctx context.Context, p dns.Provider, list []store.DNS
 		return mine, now, nil
 	}
 	return mine, nil, nil
+}
+
+// renamed lists what may be a record that is gone, at a provider where a change
+// gives it another ID: those of the same name and type that are not ours.
+func (r *registrar) renamed(ctx context.Context, p dns.Provider, rec store.DNSRecord, ours []string) ([]dns.Record, error) {
+	if _, ok := p.(dns.Renaming); !ok {
+		return nil, nil
+	}
+	found, err := p.Find(ctx, rec.Domain, rec.Name, rec.Type)
+	return slices.DeleteFunc(found, func(f dns.Record) bool { return slices.Contains(ours, f.ID) }), err
 }
 
 // make creates a record. It is written first, so that one that was made is never
@@ -735,13 +773,19 @@ func (r *registrar) make(ctx context.Context, p dns.Provider, domain string, one
 
 // replace gives another value to a record.
 func (r *registrar) replace(ctx context.Context, p dns.Provider, rec store.DNSRecord, one dns.Record) error {
-	one.ID, one.TTL = rec.Record.ID, addressTTL
-	if err := p.Update(ctx, rec.Domain, one); err != nil {
-		return err
-	}
-	rec.Record = one
-	_, err := r.service.store.PutDNSRecord(context.WithoutCancel(ctx), rec)
+	_, err := r.replaced(ctx, p, rec, one)
 	return err
+}
+
+// replaced does the same, and returns the record as it is now.
+func (r *registrar) replaced(ctx context.Context, p dns.Provider, rec store.DNSRecord, one dns.Record) (store.DNSRecord, error) {
+	one.ID, one.TTL = rec.Record.ID, addressTTL
+	now, err := p.Update(ctx, rec.Domain, one)
+	if err != nil {
+		return rec, err
+	}
+	rec.Record = now
+	return r.service.store.PutDNSRecord(context.WithoutCancel(ctx), rec)
 }
 
 // prove publishes a proof that a host is ours, and waits until it is online. undo

@@ -87,6 +87,8 @@ func describeAlert(a apiv1.Alert) string {
 		return fmt.Sprintf("the Dockerfile of %s asks for other settings: see \"vfctl suggestions %s\"", a.App, a.App)
 	case apiv1.AlertScript:
 		return fmt.Sprintf("the script %s failed in %s: see \"vfctl script-log %s %s\"", a.Script, a.Instance, a.Instance, a.Script)
+	case apiv1.AlertRoutine:
+		return fmt.Sprintf("the routine %s failed: see \"vfctl routine-log %s %d\"", a.Routine, a.Routine, a.Execution)
 	case apiv1.AlertSubdomain:
 		if a.Error == "" {
 			return fmt.Sprintf("the records of %s were changed at the provider: \"vfctl repair %s\" puts them back", a.Host, a.Host)
@@ -101,6 +103,12 @@ func describeAlert(a apiv1.Alert) string {
 		return fmt.Sprintf("the last backup of %s failed, or is damaged: %s", a.Instance, a.Error)
 	case apiv1.AlertChannel:
 		return fmt.Sprintf("the notifications no longer go through %s: %s", a.Channel, a.Error)
+	case apiv1.AlertConnections:
+		text := fmt.Sprintf("the database %s has %d of its %d connections", a.App, a.Used, a.Limit)
+		if !a.Pooled {
+			text += fmt.Sprintf(": \"vfctl set app %s var.POOL=true\", then \"vfctl deploy %s\", share them with PgBouncer", a.App, a.App)
+		}
+		return text
 	default: // from a newer server
 		return strings.TrimSpace(string(a.Kind) + " " + a.Instance + a.Storage)
 	}
@@ -183,6 +191,11 @@ var settings = []setting{
 		func(c *apiv1.SettingsChange, v string) error { return setMinutes(&c.Alerts.MemoryMinutes, v) },
 	},
 	{
+		"connections-alert", "80%, of those that a PostgreSQL of the catalog accepts",
+		func(s apiv1.Settings) string { return strconv.Itoa(s.Alerts.ConnectionsPercent) + "%" },
+		func(c *apiv1.SettingsChange, v string) error { return setPercent(&c.Alerts.ConnectionsPercent, v) },
+	},
+	{
 		"stop-alert", "on or off",
 		func(s apiv1.Settings) string { return onOff(s.Alerts.Stopped) },
 		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.Alerts.Stopped, v) },
@@ -233,6 +246,11 @@ var settings = []setting{
 		"console-idle", "30m, before a console that nobody uses is closed",
 		func(s apiv1.Settings) string { return strconv.Itoa(s.ConsoleIdleMinutes) + "m" },
 		func(c *apiv1.SettingsChange, v string) error { return setMinutes(&c.ConsoleIdleMinutes, v) },
+	},
+	{
+		"update-check", "on to look for a new version of VirtualFleet every day, or off",
+		func(s apiv1.Settings) string { return onOff(s.CheckUpdates) },
+		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.CheckUpdates, v) },
 	},
 	{
 		"domain", "of the web interface, on port 443; nothing after = to have none",

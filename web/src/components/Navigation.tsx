@@ -6,9 +6,15 @@ import { Link } from "@/lib/link";
 
 const list = "flex flex-wrap border-line border-b";
 const tab =
-  "-mb-px flex min-h-11 items-center border-transparent border-b-3 px-2 pt-0.75 text-ink no-underline hover:bg-hover";
+  "-mb-px flex min-h-11 items-center border-transparent border-b-3 px-1.5 pt-0.75 text-ink no-underline hover:bg-hover";
 
-export type NavTab = { label: string; href: string; current?: boolean };
+export type NavTab = {
+  label: string;
+  href: string;
+  current?: boolean;
+  /** Something new behind this tab, in words. A dot shows it. */
+  waiting?: string;
+};
 
 /** Tabs that change the address. Each one is a page that can be shared. */
 export function NavTabs({ label, tabs }: { label: string; tabs: readonly NavTab[] }) {
@@ -22,6 +28,12 @@ export function NavTabs({ label, tabs }: { label: string; tabs: readonly NavTab[
           className={clsx(tab, t.current && "border-b-accent! font-semibold text-accent!")}
         >
           {t.label}
+          {t.waiting && (
+            <>
+              <span aria-hidden title={t.waiting} className="ml-1.5 size-2 rounded-full bg-accent" />
+              <span className="sr-only">({t.waiting})</span>
+            </>
+          )}
         </Link>
       ))}
     </nav>

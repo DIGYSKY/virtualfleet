@@ -136,10 +136,13 @@ func TestAuditOfSecrets(t *testing.T) {
 }
 
 func TestVariablesThatAreSecrets(t *testing.T) {
-	spec := instance.Spec{Image: "x", Env: map[string]string{"A": "1", "P": "hunter2"}, EnvSecrets: map[string]string{"P": "db"}}
+	spec := instance.Spec{Image: "x", Env: map[string]string{"A": "1", "P": "hunter2"}, EnvSecrets: map[string]string{"P": "db"}, FileSecrets: map[string]string{"/a": "db"}, FileValues: map[string]string{"/a": "hunter2"}}
 	f := &fakeService{spec: &spec}
 	h := newAPI(t, f)
 	if rec := do(t, h, "GET", "/instances/web", ""); strings.Contains(rec.Body.String(), "hunter2") || !strings.Contains(rec.Body.String(), `"env_secrets":{"P":"db"}`) {
+		t.Errorf("shown: %s", rec.Body)
+	}
+	if rec := do(t, h, "GET", "/instances/web", ""); !strings.Contains(rec.Body.String(), `"file_secrets":{"/a":"db"}`) || strings.Contains(rec.Body.String(), "file_values") {
 		t.Errorf("shown: %s", rec.Body)
 	}
 	for _, c := range []struct {
@@ -159,7 +162,7 @@ func TestVariablesThatAreSecrets(t *testing.T) {
 			t.Errorf("%s: env = %v, secrets = %v", c.body, got.Env, got.EnvSecrets)
 		}
 	}
-	for _, bad := range []string{`{"env":{"X":"1"},"env_secrets":{"X":"db"}}`, `{"env_secrets":{"X":""}}`} {
+	for _, bad := range []string{`{"env":{"X":"1"},"env_secrets":{"X":"db"}}`, `{"env_secrets":{"X":""}}`, `{"file_secrets":{"/x":""}}`, `{"file_values":{"/x":"y"}}`} {
 		if rec := do(t, h, "PATCH", "/instances/web", bad); rec.Code != 400 {
 			t.Errorf("%s: %d %s", bad, rec.Code, rec.Body)
 		}

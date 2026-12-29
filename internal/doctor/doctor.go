@@ -52,7 +52,7 @@ type Node struct {
 	Docker, Libvirt func(ctx context.Context) instance.EngineStatus
 	CheckBuild      func(ctx context.Context) error
 	CheckFirewall   func(ctx context.Context) error
-	Listener        func(port uint16) (name string, found bool)
+	Listener        func(network string, port uint16) (name string, found bool)
 	GroupsOf        func(account string) ([]string, error)
 	FreeSpace       func(path string) (int64, error)
 }
@@ -342,7 +342,7 @@ func (n Node) ports(ctx context.Context, o Options) []Check {
 	case host == "" || ip != nil && ip.IsUnspecified():
 		c.Detail = "open to the network, on the port " + text
 	}
-	if name, found := n.Listener(uint16(port)); found && name != "" && name != "vfctl" {
+	if name, found := n.Listener("tcp", uint16(port)); found && name != "" && name != "vfctl" {
 		c.Status, c.Detail = Problem, fmt.Sprintf("the program %s already uses the port %d", name, port)
 		c.Fix = []string{"sudo vfctl setup --listen=ADDRESS:PORT"}
 	} else if !local && n.Root && n.Has("/usr/sbin/ufw") {
@@ -353,7 +353,7 @@ func (n Node) ports(ctx context.Context, o Options) []Check {
 	}
 	out := []Check{c}
 	for _, port := range []uint16{80, 443} {
-		if name, found := n.Listener(port); found && name != "" && name != "vfctl" {
+		if name, found := n.Listener("tcp", port); found && name != "" && name != "vfctl" {
 			out = append(out, Check{
 				ID: "port-" + strconv.Itoa(int(port)), Status: Warning, Title: "Port " + strconv.Itoa(int(port)),
 				Detail: name + " uses it: an entrypoint of VirtualFleet cannot",

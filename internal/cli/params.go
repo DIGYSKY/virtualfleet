@@ -265,7 +265,7 @@ func items(v any) []any {
 // applyParams reads every "key=value" of a creation.
 func applyParams(req *apiv1.InstanceCreate, args []string) error {
 	seen, to := map[string]bool{}, fields{}
-	env, secrets, values := map[string]any{}, map[string]any{}, map[string]any{}
+	env, secrets, paths, values := map[string]any{}, map[string]any{}, map[string]any{}, map[string]any{}
 	var files []string
 	attached := slices.Contains(args, "source=disk") // its main disk exists already
 	for _, arg := range args {
@@ -291,6 +291,13 @@ func applyParams(req *apiv1.InstanceCreate, args []string) error {
 				return fmt.Errorf("%s: give the name of one secret", key)
 			}
 			secrets[name] = value
+			continue
+		}
+		if name, ok := strings.CutPrefix(key, fileSecretPrefix); ok && req.Type == apiv1.TypeContainer {
+			if _, twice := paths[secretFile(name)]; twice || name == "" || value == "" {
+				return fmt.Errorf("%s: give the name of one secret", key)
+			}
+			paths[secretFile(name)] = value
 			continue
 		}
 		if name, ok, err := scriptValue(key, &value); ok && req.Type == apiv1.TypeVM {
@@ -333,6 +340,9 @@ func applyParams(req *apiv1.InstanceCreate, args []string) error {
 	}
 	if len(secrets) > 0 {
 		to["env_secrets"] = secrets
+	}
+	if len(paths) > 0 {
+		to["file_secrets"] = paths
 	}
 	if len(values) > 0 {
 		to["values"] = values

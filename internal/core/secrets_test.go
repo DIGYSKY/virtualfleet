@@ -39,7 +39,7 @@ func (n *node) uses(group, name string) string {
 	}
 	var out []string
 	for _, u := range s.Uses {
-		text := u.String() + ":" + strings.Join(u.Variables, ",")
+		text := u.String() + ":" + strings.Join(slices.Concat(u.Variables, u.Files), ",")
 		if u.Stale {
 			text += "*"
 		}
@@ -177,6 +177,83 @@ func TestContainersUseSecrets(t *testing.T) {
 	if err != nil || strings.Contains(string(said), "two") || !strings.Contains(string(said), "MODE") {
 		t.Errorf("a plan shows a secret: %s %v", said, err)
 	}
+}
+
+func TestFilesAreSecrets(t *testing.T) {
+	const file = "/run/secrets/db"
+	n := newNode(t)
+	n.refuses(instance.CodeInvalid, "the file "+file+" is the secret", n.put("web", "house", instance.Spec{FileSecrets: map[string]string{file: "db"}}))
+	n.secret("house", "db", "one")
+	for _, c := range []struct {
+		words string
+		spec  instance.Spec
+	}{
+		{"invalid path", instance.Spec{FileSecrets: map[string]string{"db": "db"}}},
+		{"invalid path", instance.Spec{FileSecrets: map[string]string{"/run/../db": "db"}}},
+		{"invalid path", instance.Spec{FileSecrets: map[string]string{"/": "db"}}},
+		{"a volume is mounted", instance.Spec{FileSecrets: map[string]string{file: "db"}, Mounts: []instance.Mount{{Source: "data", Target: file}}}},
+		{"two volumes", instance.Spec{FileSecrets: map[string]string{file: "db"}, Tmpfs: []string{file}}},
+	} {
+		n.refuses(instance.CodeInvalid, c.words, n.put("web", "house", c.spec))
+	}
+	if err := n.put("web", "house", instance.Spec{Env: map[string]string{"MODE": "live"}, FileSecrets: map[string]string{file: "db"}}); err != nil {
+		t.Fatal(err)
+	}
+	has := func(value, uses string) {
+		t.Helper()
+		if spec := n.get("web").Spec; spec.FileValues[file] != value || n.uses("house", "db") != uses || spec.Env["DB"] != "" {
+			t.Errorf("uses = %q, spec = %+v", n.uses("house", "db"), spec)
+		}
+	}
+	has("one", "web:"+file)
+	n.refuses(instance.CodeInUse, "still used by web", n.DeleteSecret(t.Context(), "house", "db"))
+
+	// Another value waits for a relaunch. The changes never have the values, as nobody
+	// sees them.
+	n.renew("house", "db", "two")
+	if err := n.alter("web", func(s *instance.Spec) { s.Description, s.FileValues = "the site", nil }); err != nil {
+		t.Fatal(err)
+	}
+	has("one", "web:"+file+"*")
+	req := RelaunchRequest{Group: "house", Name: "db"}
+	plan, err := n.PlanRelaunch(t.Context(), req)
+	if said, _ := json.Marshal(plan); err != nil || !strings.Contains(string(said), "give web the new value of "+file) || strings.Contains(string(said), "two") {
+		t.Errorf("plan = %s %v", said, err)
+	}
+	n.relaunch(req)
+	has("two", "web:"+file)
+
+	plan, err = n.PlanChange(t.Context(), ChangeRequest{Name: "web", Edit: edit(func(s *instance.Spec) {
+		s.FileSecrets, s.FileValues = map[string]string{"/etc/key": "db"}, nil
+	})})
+	said, _ := json.Marshal(plan)
+	if err != nil || len(plan.Changes) != 1 || plan.Changes[0].Setting != "file_secrets" || plan.Changes[0].Effect != instance.Recreate || strings.Contains(string(said), "two") ||
+		strings.Contains(string(said), "file_values") {
+		t.Errorf("plan = %s %v", said, err)
+	}
+	if err := n.alter("web", func(s *instance.Spec) { s.FileSecrets, s.FileValues = nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	has("", "")
+}
+
+func TestBackupsAndSecretFiles(t *testing.T) {
+	const file = "/run/secrets/db"
+	n := newNode(t)
+	n.destinationAt("nas")
+	n.secret("house", "db", "one")
+	if err := n.put("web", "house", instance.Spec{FileSecrets: map[string]string{file: "db"}}); err != nil {
+		t.Fatal(err)
+	}
+	b := n.backup("web")
+	n.renew("house", "db", "two")
+	op, warnings, err := n.back(RestoreRequest{ID: b.ID, As: "again"})
+	n.done(op, err)
+	if got := n.get("again").Spec.FileValues[file]; got != "two" || len(warnings) != 1 || !strings.Contains(warnings[0], "the secret db has another value") {
+		t.Errorf("value = %q, warnings = %q", got, warnings)
+	}
+	_, _, err = n.back(RestoreRequest{ID: b.ID, As: "away", Group: "home"})
+	n.refuses(instance.CodeInvalid, "create it first", err)
 }
 
 func TestSecretsFollowTheGroup(t *testing.T) {

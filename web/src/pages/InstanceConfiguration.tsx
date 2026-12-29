@@ -124,6 +124,11 @@ export function InstanceConfiguration({ i, settings }: { i: InstanceDetail; sett
           usual: false,
           value: t.secrets.from(secret),
         })),
+        ...Object.entries(settings.file_secrets ?? {}).map(([path, secret]) => ({
+          label: path,
+          usual: false,
+          value: t.secrets.fileFrom(secret),
+        })),
       ];
     }
     return [

@@ -91,7 +91,7 @@ func TestOVHRefusals(t *testing.T) {
 func TestOVHKeysPage(t *testing.T) {
 	want := "https://www.ovh.com/auth/api/createToken?GET=/auth/currentCredential" +
 		"&GET=/domain/zone/a.example/*&POST=/domain/zone/a.example/*&PUT=/domain/zone/a.example/*&DELETE=/domain/zone/a.example/*"
-	if got, scoped, err := dns.KeysPage(dns.OVH, "", "a.example"); err != nil || got != want || !scoped {
-		t.Errorf("url = %s %v %v", got, scoped, err)
+	if got, advice, err := dns.KeysPage(dns.OVH, "", "a.example"); err != nil || got != want || advice != "" {
+		t.Errorf("url = %s %q %v", got, advice, err)
 	}
 }

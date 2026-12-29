@@ -53,3 +53,13 @@ Format et règles : voir [ADR-0001](0001-consigner-les-decisions.md). Un ADR acc
 | [0047](0047-plusieurs-fournisseurs-dns.md) | Plusieurs fournisseurs DNS | Accepté, complète 0033 |
 | [0048](0048-langue-par-defaut.md) | Langue par défaut de l'interface | Accepté |
 | [0049](0049-reseau-commun.md) | Un réseau commun pour les nouveaux conteneurs | Accepté, complète 0021 |
+| [0050](0050-secrets-en-fichier.md) | Secrets remis dans un fichier | Proposé, complète 0042 |
+| [0051](0051-routines.md) | Routines | Accepté, complète 0018 et 0032 |
+| [0052](0052-connexions-postgresql.md) | Connexions des bases PostgreSQL | Proposé, complète 0014 et 0040 |
+| [0053](0053-points-d-entree-udp.md) | Points d'entrée UDP | Accepté, complète 0016 et 0056 |
+| [0054](0054-onze-fournisseurs-dns-de-plus.md) | Onze fournisseurs DNS de plus | Accepté, complète 0047 |
+| [0055](0055-sdk-de-l-api.md) | SDK de l'API | Proposé, complète 0004 |
+| [0056](0056-proteger-un-point-d-entree.md) | Protéger un point d'entrée : mot de passe et adresses IP | Accepté, complète 0016 et 0043 |
+| [0057](0057-cle-des-paquets.md) | Clé qui signe les paquets | Accepté, complète 0044 |
+| [0058](0058-savoir-qu-une-mise-a-jour-existe.md) | Savoir qu'une mise à jour existe | Proposé, complète 0044 |
+| [0059](0059-pont-du-noeud.md) | Pont du nœud créé par VirtualFleet | Accepté, à confirmer par Lilyan, modifie 0021 |

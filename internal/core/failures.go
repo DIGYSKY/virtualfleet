@@ -31,12 +31,13 @@ type facts struct {
 	backups     []Backup // newest first
 	schedules   []Schedule
 	channels    []store.Channel
+	databases   map[string]Database // by ID of their apps
 }
 
 func (s *Service) facts(ctx context.Context, v view) (facts, error) {
 	var out facts
 	var err error
-	out.unguarded = s.router.firewallProblem()
+	out.unguarded, out.databases = s.router.firewallProblem(), s.census.all()
 	if out.failed, err = s.store.FailedOperations(ctx, time.Now().Add(-failureKept)); err != nil {
 		return out, err
 	}

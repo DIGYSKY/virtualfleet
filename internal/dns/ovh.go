@@ -30,13 +30,12 @@ var ovhNeeds = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.Me
 var ovhDriver = driver{
 	name: "OVH",
 	keys: []key{
-		{"application key", func(a *Account) *string { return &a.ApplicationKey }},
-		{"application secret", func(a *Account) *string { return &a.ApplicationSecret }},
-		{"consumer key", func(a *Account) *string { return &a.ConsumerKey }},
+		{name: "application key", of: func(a *Account) *string { return &a.ApplicationKey }},
+		{name: "application secret", of: func(a *Account) *string { return &a.ApplicationSecret }},
+		{name: "consumer key", of: func(a *Account) *string { return &a.ConsumerKey }},
 	},
 	regions: []string{"eu", "ca"},
 	page:    ovhPage,
-	scoped:  true,
 	open: func(a Account, server string) Provider {
 		return &ovh{caller: newCaller("OVH", cmp.Or(server, "https://"+ovhHosts[a.Region])+"/1.0", explainOVH), account: a}
 	},
@@ -245,12 +244,7 @@ func zone(domain string) string { return "/domain/zone/" + url.PathEscape(domain
 
 // Servers implements Provider.
 func (o *ovh) Servers(ctx context.Context, domain string) ([]string, error) {
-	found, err := o.Find(ctx, domain, "", NS)
-	var out []string
-	for _, r := range found {
-		out = append(out, strings.ToLower(strings.TrimSuffix(r.Value, ".")))
-	}
-	return out, err
+	return published(ctx, o, domain)
 }
 
 // line is a record, as OVH describes it.
@@ -313,15 +307,15 @@ func (o *ovh) Create(ctx context.Context, domain string, r Record) (Record, erro
 }
 
 // Update implements Provider.
-func (o *ovh) Update(ctx context.Context, domain string, r Record) error {
+func (o *ovh) Update(ctx context.Context, domain string, r Record) (Record, error) {
 	err := o.call(ctx, http.MethodPut, zone(domain)+"/record/"+url.PathEscape(r.ID), line{Name: r.Name, Target: r.Value, TTL: r.TTL}, nil)
 	if statusOf(err) == http.StatusNotFound {
-		return ErrNoRecord
+		return r, ErrNoRecord
 	}
 	if err != nil {
-		return err
+		return r, err
 	}
-	return o.publish(ctx, domain)
+	return r, o.publish(ctx, domain)
 }
 
 // Delete implements Provider.

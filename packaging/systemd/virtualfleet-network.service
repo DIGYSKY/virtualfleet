@@ -1,0 +1,48 @@
+[Unit]
+Description=Changes of VirtualFleet to the network of this node
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Only runs for the time of a change: the socket starts it.
+Requires=virtualfleet-network.socket
+# When it repairs a change after a power cut, these must run.
+After=NetworkManager.service systemd-networkd.service
+
+[Service]
+# Its sandbox needs directories that someone may have deleted since the node started.
+ExecStartPre=+/usr/bin/systemd-tmpfiles --create virtualfleet.conf
+ExecStart=/usr/bin/vfctl network-helper
+# If it dies during a trial, the network goes back to what it was.
+ExecStopPost=/usr/bin/vfctl network-helper --recover
+# Longer than two tries to put the network back.
+TimeoutStopSec=600
+KillMode=mixed
+
+# The trial is here, and the node forgets it when it starts again.
+RuntimeDirectory=virtualfleet-network
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+StateDirectory=virtualfleet-network
+StateDirectoryMode=0755
+UMask=0022
+
+# Root, to write the settings of the network and to ask the program that reads them.
+# CAP_CHOWN only gives a file to the group that could read the one it comes from.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/run/systemd/network -/etc/systemd/network -/etc/systemd/system/systemd-networkd-wait-online.service.d -/etc/network
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

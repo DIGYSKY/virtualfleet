@@ -51,7 +51,7 @@ export const secretsEn: typeof secretsFr = {
 
     relaunch: "Relaunch",
     relaunchTitle: (name) => `Give the new value of ${name}`,
-    relaunchHint: "A program only reads its variables when it starts: these still have the earlier value.",
+    relaunchHint: "A program gets its secrets when it starts: these still have the earlier value.",
     relaunchInstance: "The container is created again with its volumes: it stops for a while if it runs.",
     relaunchApp: "The same version is deployed again.",
     relaunchSubmit: (n) => `Relaunch (${n})`,
@@ -65,7 +65,7 @@ export const secretsEn: typeof secretsFr = {
     removeBody: "Its value is lost. No instance and no app uses it.",
     removed: (name) => `The secret ${name} is deleted`,
     removeFailed: (name) => `The secret ${name} was not deleted`,
-    used: "Some variables still use it: give them another value first.",
+    used: "Some variables or files still use it: give them another value first.",
 
     of: (n) => `It holds ${plural(n, "secret", "secrets")}: delete them first.`,
     stayWithGroup: (n, group) => `The group ${group} stays, with ${plural(n, "secret", "secrets")}.`,
@@ -79,5 +79,14 @@ export const secretsEn: typeof secretsFr = {
     none: (group) => `The group ${group} has no secret yet.`,
     missing: (name, group) => `The group ${group} has no secret ${name}.`,
     shared: "Shared secrets",
+
+    inFile: "Give it in a file",
+    inFileHint: "Safer than a variable, if the program can read a file.",
+    inFileUse: (path) =>
+      `Read-only in the container. Many images take this path in a variable that ends with _FILE, such as POSTGRES_PASSWORD_FILE=${path || "/run/secrets/…"}.`,
+    path: "Path of the file",
+    badPath: "A full path, such as /run/secrets/db-password.",
+    samePath: "This path is already taken.",
+    fileFrom: (name) => `File, shared secret ${name}`,
   },
 };

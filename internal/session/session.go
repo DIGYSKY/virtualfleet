@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"slices"
 	"sync"
@@ -20,7 +21,18 @@ const CookieName = "__Host-virtualfleet"
 
 const (
 	lifetime    = 12 * time.Hour
+	idle        = 2 * time.Hour // without any request, nor one in progress such as the events
 	maxSessions = 1000
+	// maxBound is how many requests an account or a token can have in progress. An open
+	// tab holds a few.
+	maxBound = 200
+)
+
+var (
+	// ErrChanged means that the rights of someone may have changed: see Bind.
+	ErrChanged = errors.New("the rights have changed")
+	// ErrTooMany means that an account has too many requests in progress.
+	ErrTooMany = errors.New("too many requests in progress")
 )
 
 // Store keeps the sessions across a restart, without what is in their cookies.
@@ -55,6 +67,8 @@ type Session struct {
 	Expires time.Time
 
 	hash  string
+	used  time.Time       // the last time
+	busy  int             // requests in progress
 	ended context.Context // canceled when the session is closed or expires
 	end   context.CancelFunc
 }
@@ -78,7 +92,7 @@ func New(ctx context.Context, from Store) (*Sessions, error) {
 }
 
 func begin(hash string, who Who, expires time.Time) *Session {
-	s := &Session{Who: who, Expires: expires, hash: hash}
+	s := &Session{Who: who, Expires: expires, hash: hash, used: time.Now()}
 	s.ended, s.end = context.WithDeadline(context.Background(), expires)
 	return s
 }
@@ -137,12 +151,22 @@ func (s *Sessions) Of(r *http.Request) (Session, bool) {
 		return Session{}, false
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	found := s.open[hashOf(c.Value)]
 	if found == nil || found.ended.Err() != nil {
+		s.mu.Unlock()
 		return Session{}, false
 	}
-	return *found, true
+	if found.busy == 0 && time.Since(found.used) > idle {
+		s.forget(r)
+		s.mu.Unlock()
+		// Without this, it would come back with a restart. It is closed either way.
+		_ = s.store.DeleteSession(context.WithoutCancel(r.Context()), found.hash)
+		return Session{}, false
+	}
+	found.used = time.Now()
+	out := *found
+	s.mu.Unlock()
+	return out, true
 }
 
 // Renew keeps a session open although the epoch of its account has changed.
@@ -195,27 +219,47 @@ func (s *Sessions) Cuts() int {
 // Bind returns a context that also ends when Cut is called for one of the ids,
 // and with the session, if there is one. An event stream or a console thus never
 // outlives the rights it was opened with. The caller must read Cuts before these
-// rights: Bind fails when they may have changed since.
-func (s *Sessions) Bind(ctx context.Context, cuts int, current *Session, ids ...string) (context.Context, context.CancelFunc, bool) {
+// rights: Bind answers ErrChanged when they may have changed since. The first id is the
+// one whose requests are limited.
+func (s *Sessions) Bind(ctx context.Context, cuts int, current *Session, ids ...string) (context.Context, context.CancelFunc, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cuts != cuts {
-		return nil, nil, false
+		return nil, nil, ErrChanged
+	}
+	if len(ids) > 0 {
+		bound := 0
+		for b := range s.bound {
+			if slices.Contains(b.ids, ids[0]) {
+				bound++
+			}
+		}
+		if bound >= maxBound {
+			return nil, nil, ErrTooMany
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	b := &binding{ids: ids, cancel: cancel}
 	s.bound[b] = struct{}{}
 	stop := func() bool { return true }
+	var kept *Session
 	if current != nil {
 		stop = context.AfterFunc(current.ended, cancel)
+		if kept = s.open[current.hash]; kept != nil {
+			kept.busy++
+		}
 	}
 	return ctx, func() {
 		stop()
 		cancel()
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		if _, still := s.bound[b]; still && kept != nil {
+			kept.busy--
+			kept.used = time.Now()
+		}
 		delete(s.bound, b)
-	}, true
+	}, nil
 }
 
 // Cut ends the requests in progress that are bound to an account or a token.

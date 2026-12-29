@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import {
   Box,
   Boxes,
+  CalendarClock,
   Database,
   FileText,
   GitBranch,
@@ -24,6 +25,7 @@ import {
   operationsQuery,
   poolsQuery,
   projectsQuery,
+  routinesQuery,
   volumesQuery,
 } from "@/api/queries";
 import { Button } from "@/components/Button";
@@ -36,6 +38,7 @@ import { entrypointHref, listening } from "./entrypoints";
 import { actionsFor, instanceHref, instanceKey, viewHref } from "./instances";
 import { appHref, projectHref } from "./projects";
 import { useRights } from "./rights";
+import { routineHref } from "./routines";
 import { type Searchable, search } from "./search";
 
 type Entry = Searchable & PaletteItem;
@@ -137,6 +140,7 @@ function useEntries(open: boolean): (Entry & { first?: boolean })[] {
   const { data: groups } = useQuery({ ...groupsQuery, enabled });
   const { data: entrypoints } = useQuery({ ...entrypointsQuery, enabled });
   const { data: networks } = useQuery({ ...networksQuery, enabled });
+  const { data: routines } = useQuery({ ...routinesQuery, enabled });
   const { data: volumes } = useQuery({ ...volumesQuery, enabled });
   const { data: pools } = useQuery({ ...poolsQuery, enabled });
   const busy = useBusy(operations?.items);
@@ -267,6 +271,15 @@ function useEntries(open: boolean): (Entry & { first?: boolean })[] {
       icon: <Database {...small} />,
       ...go("/storage?view=pools"),
     })),
+    ...(routines?.items ?? []).map((r) => ({
+      kind: "routines" as const,
+      id: `routine ${r.name}`,
+      label: r.name,
+      words: [r.description, r.instance],
+      note: r.description,
+      icon: <CalendarClock {...small} />,
+      ...go(routineHref(r.name)),
+    })),
     ...(can("admin")
       ? (["vm", "ctr"] as const).map((type) => ({
           kind: "actions" as const,
@@ -287,6 +300,7 @@ function useEntries(open: boolean): (Entry & { first?: boolean })[] {
     ...page(t.domains.title, "/domains"),
     ...page(t.nav.storage, "/storage"),
     ...page(t.backups.title, "/backups"),
+    ...page(t.routines.title, "/routines"),
     ...page(t.nav.networks, "/networks"),
     ...page(t.activity.title, "/activity"),
     ...page(t.alerts.title, "/alerts"),

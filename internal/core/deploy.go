@@ -427,6 +427,7 @@ func (d *deployer) carryOut(ctx context.Context, r Release) error {
 	switch cause := context.Cause(working); {
 	case err == nil:
 		log.Info("version online", "commit", r.Commit.Hash)
+		d.happened(ctx, store.DeploymentSucceeded, a, r)
 		return nil
 	case ctx.Err() != nil: // the server stops: the next one will go on
 		return ctx.Err()
@@ -451,11 +452,21 @@ func (d *deployer) carryOut(ctx context.Context, r Release) error {
 	}
 	r.FinishedAt = now
 	err = d.update(ctx, a, r)
+	if err == nil && r.Status == store.ReleaseFailed {
+		d.happened(ctx, store.DeploymentFailed, a, r)
+	}
 	d.service.monitor.wake() // for the alerts
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
 	return err
+}
+
+// happened tells the routines. The previews come and go: nothing waits for them.
+func (d *deployer) happened(ctx context.Context, event store.RoutineEvent, a store.App, r store.Release) {
+	if a.Config.Preview == nil {
+		d.service.routines.happened(ctx, ofRelease(event, a, r))
+	}
 }
 
 func kindOf(a store.App) instance.Kind {
@@ -908,6 +919,13 @@ func (d *deployer) collectLogs(ctx context.Context, logs map[string]bool) error 
 	}
 	for _, r := range runs {
 		logs[r.ID] = true
+	}
+	executions, err := d.service.store.Executions(ctx, "")
+	if err != nil {
+		return err
+	}
+	for _, e := range executions {
+		logs[e.ID] = true
 	}
 	for _, f := range files {
 		if id, ok := strings.CutSuffix(f.Name(), logSuffix); ok && !logs[id] {

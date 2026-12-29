@@ -33,6 +33,7 @@ const (
 	healthPatience = time.Minute
 	maxPatience    = 10 * time.Minute
 	shownLost      = 5
+	shownCheck     = 300 // characters
 )
 
 // Examine implements driver.Driver.
@@ -78,7 +79,7 @@ func (d *Driver) Examine(ctx context.Context, engineID string) (instance.Adoptab
 		}
 	}
 	out.Networks = slices.Sorted(maps.Keys(b.networks))
-	for _, m := range from.Mounts {
+	for _, m := range withoutSecrets(from) {
 		if m.Type != mount.TypeVolume && m.Type != mount.TypeBind {
 			continue
 		}
@@ -258,7 +259,7 @@ func (b *blueprint) spec() instance.Spec {
 	out.Health = healthOf(c.Healthcheck)
 	out.LogSize, out.LogFiles = rotation(h.LogConfig)
 	b.readRights(&out)
-	out.Mounts = b.readMounts()
+	out.Mounts = slices.DeleteFunc(b.readMounts(), func(m instance.Mount) bool { return m.Source == c.Labels[labelSecrets] && m.Source != "" })
 	b.readNetwork(&out)
 	return out
 }
@@ -557,12 +558,10 @@ func (d *Driver) prove(ctx context.Context, id string, origin instance.Origin) e
 			if ready && time.Since(began) >= settle {
 				return nil
 			}
-			if !ready && s.Health.Status == container.Unhealthy {
-				return instance.Errorf(instance.CodeInvalid, "%q does not pass its health check", name)
-			}
 		}
+		// An unhealthy one still runs, and may recover: a VPN tries another server.
 		if limit := patience(c); time.Since(began) > limit {
-			return instance.Errorf(instance.CodeInvalid, "%q did not answer within %d seconds", name, int(limit.Seconds()))
+			return instance.Errorf(instance.CodeInvalid, "%q did not pass its health check within %d seconds%s", name, int(limit.Seconds()), lastCheck(c.State))
 		}
 		select {
 		case <-ctx.Done():
@@ -570,6 +569,25 @@ func (d *Driver) prove(ctx context.Context, id string, origin instance.Origin) e
 		case <-time.After(settlePoll):
 		}
 	}
+}
+
+// lastCheck quotes what the last health check of a container said, if it said anything.
+func lastCheck(s *container.State) string {
+	if s == nil || s.Health == nil || len(s.Health.Log) == 0 {
+		return ""
+	}
+	last := s.Health.Log[len(s.Health.Log)-1]
+	if last == nil {
+		return ""
+	}
+	text := []rune(strings.Join(strings.Fields(last.Output), " "))
+	if len(text) == 0 {
+		return fmt.Sprintf(": it ends with the code %d", last.ExitCode)
+	}
+	if len(text) > shownCheck {
+		text = append(text[:shownCheck], '…')
+	}
+	return ": " + string(text)
 }
 
 // patience is how long a container may take to pass its health check.

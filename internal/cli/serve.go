@@ -8,8 +8,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,6 +30,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
+	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
@@ -73,6 +76,7 @@ func newServeCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&o.socket, "socket", defaultSocket, "path of the Unix socket to listen on")
 	cmd.Flags().StringVar(&o.listen, "listen", defaultListen, "HTTPS address, empty to serve the socket only")
+	cmd.Flags().StringVar(&o.networks, "interface-networks", "", "networks that may open the domain of the interface while it is closed to the Internet, such as 192.168.1.0/24,10.8.0.0/24 (default: the local ones, without those of the instances)")
 	cmd.Flags().StringVar(&o.stateDir, "state-dir", defaultStateDir, "directory of the state, the keys, the token and the certificate")
 	cmd.Flags().StringVar(&o.acmeDirectory, "acme-directory", acme.LetsEncryptURL, "address of the authority that issues the certificates of the entrypoints")
 	cmd.Flags().StringVar(&o.acmeRoots, "acme-ca", "", "PEM file with the certificates that authenticate this authority, if the system does not know it")
@@ -84,6 +88,27 @@ func newServeCommand() *cobra.Command {
 type serveOptions struct {
 	socket, listen, stateDir string
 	acmeDirectory, acmeRoots string
+	networks                 string
+}
+
+// near reads the networks of --interface-networks.
+func (o serveOptions) near() ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for one := range strings.SplitSeq(o.networks, ",") {
+		if one = strings.TrimSpace(one); one == "" {
+			continue
+		}
+		network, err := netip.ParsePrefix(one)
+		if err != nil {
+			address, failed := netip.ParseAddr(one)
+			if failed != nil {
+				return nil, usageError{fmt.Errorf("invalid network %q: use an address or a range, such as 192.168.1.0/24", one)}
+			}
+			network = netip.PrefixFrom(address, address.BitLen())
+		}
+		out = append(out, network.Masked())
+	}
+	return out, nil
 }
 
 func (o serveOptions) authority() (certs.Authority, error) {
@@ -105,6 +130,10 @@ func (o serveOptions) authority() (certs.Authority, error) {
 func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	stateDir, listen := o.stateDir, o.listen
 	kept := systemd.Open()
+	networks, err := o.near()
+	if err != nil {
+		return err
+	}
 	authority, err := o.authority()
 	if err != nil {
 		return err
@@ -165,7 +194,7 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	local.Firewall.File = filepath.Join(stateDir, firewallFile)
 	local.KeepPorts(kept)
 	service := core.New(state, history, local, authority, version.Version(), logger)
-	service.StateDir = stateDir
+	service.StateDir, service.ReleaseSite = stateDir, release.Site
 	destinations, err := state.Destinations(ctx)
 	if err != nil {
 		return err
@@ -180,13 +209,19 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	}
 	keeper := accounts.New(state, token, logger)
 	handler := api.New(service, keeper, sessions, logger)
+	service.OpenDoor = api.Doors(handler)
 	needed, err := keeper.NeedsSetup(ctx)
 	if err != nil {
 		return err
 	}
 	if needed && listen != "" {
-		// Whoever reads these logs could read the state directory as well.
-		logger.Warn("there is no account yet: open the web interface to create the first one", "installation_code", keeper.SetupCode())
+		// More people read the logs of the service than the state directory.
+		const first = "there is no account yet: open the web interface to create the first one"
+		if o.socket == defaultSocket {
+			logger.Warn(first + ", with the code that \"sudo vfctl setup --show\" gives")
+		} else { // that command would not find this server
+			logger.Warn(first, "installation_code", keeper.SetupCode())
+		}
 	}
 	pages, err := web.New()
 	if err != nil {
@@ -195,7 +230,8 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	remote := http.NewServeMux()
 	remote.Handle(api.BasePath+"/", api.Protect(keeper, sessions, handler))
 	remote.Handle("/", pages)
-	local.SetInterface(proxy.Interface{Handler: remote, Open: api.Outside(remote), Certificate: certificate})
+	quick := server.Hurry(remote) // the proxy leaves its time to each program
+	local.SetInterface(proxy.Interface{Handler: quick, Open: api.Outside(quick), Certificate: certificate, Networks: networks})
 	daemon := server.New(server.Config{
 		Socket:      o.socket,
 		Local:       api.Local(server.PeerUser, keeper, sessions, handler),

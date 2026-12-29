@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: VirtualFleet <125515445+DIGYSKY@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: ca-certificates, nftables, passwd, systemd (>= 254)
+Depends: ca-certificates, iproute2, nftables, passwd, systemd (>= 254)
 Suggests: docker-ce, libvirt-daemon-system
 Section: admin
 Priority: optional

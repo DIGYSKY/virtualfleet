@@ -1,4 +1,4 @@
-import type { Instance, InstanceType, OperationAction } from "@/api/client";
+import type { Instance, InstanceDetail, InstanceType, OperationAction } from "@/api/client";
 
 export type Action = Extract<
   OperationAction,
@@ -78,3 +78,12 @@ export function byGroup(items: readonly Instance[]) {
     .map(([name, instances]) => ({ name, instances }))
     .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 }
+
+/**
+ * The addresses to show. The node does not see those of a VM on the local network:
+ * its guest agent gives them, for each card. A VM may lie: never send traffic there.
+ */
+export const addressesOf = (i: Pick<InstanceDetail, "addresses" | "networks">) => {
+  const told = (i.networks ?? []).flatMap((n) => n.address?.split(", ") ?? []);
+  return [...new Set([...(i.addresses ?? []), ...told])].filter(Boolean);
+};

@@ -576,6 +576,12 @@ func TestPasswords(t *testing.T) {
 	for password, ok := range map[string]bool{
 		good: true, "éàüöñçéàüöñç": true, "elevenchars": false, "aaaaaaaaaaaaaaaa": false, "abababababababab": false,
 		strings.Repeat("abcdef", 200): false, "administrateur": false, "\xff" + good: false,
+		"Password2026!": false, "P@ssw0rd-2026": false, "motdepasse123": false, "azertyuiop12": false, "123456789012": false, "0987654321ab": false,
+		"1qaz2wsx3edc": false, "Welcome12345!": false, "virtualfleet1": false, "Administrateur-2026": false, "adminadmin123": false,
+		"1q2w3e4r5t6y": false, "a1z2e3r4t5y6": false, "112233445566": false, "147258369000": false, "aabbccddeeff": false, "qazwsxedcrfv": false,
+		"mot-de-passe": false, "mot de passe 1": false, "Summer2026!!": false, "Printemps2026!": false,
+		"8391-2345-1937-4820-5512": true, "2f9#4567$81!x%Q": true, "Passerelle et tournevis": true,
+		"vF7#kq2!Lm9x": true, "8391-2847-1937": true, "le chat du voisin": true, "test de montgolfière": true, "x9T-abcd-kWq2u": true,
 	} {
 		if err := checkPassword(password, "administrateur"); (err == nil) != ok {
 			t.Errorf("%q: %v", password, err)

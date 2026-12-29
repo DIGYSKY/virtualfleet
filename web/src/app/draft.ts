@@ -27,8 +27,12 @@ export type PortRow = Row & { host: string; container: string; ip: string; proto
 /** `from` is the file of the repository that asks for it. */
 type Found = { from?: string };
 export type VolumeRow = Row & Found & { source: string; target: string; readOnly: boolean };
-/** `shared` is the secret of its group that gives the value, empty until it is chosen. */
-export type EnvRow = Row & Found & { name: string; value: string; secret?: boolean; shared?: string };
+/**
+ * `shared` is the secret of its group that gives the value, empty until it is chosen. With the
+ * path of a `file`, the program gets it there: no variable has it, and the name waits.
+ */
+export type EnvRow = Row &
+  Found & { name: string; value: string; secret?: boolean; shared?: string; file?: string };
 /** `name` is empty for a disk that does not exist yet. */
 export type DiskRow = Row & { name: string; size: string; pool: string };
 export type NicRow = Row & { network: string };
@@ -180,11 +184,34 @@ export function draftOf(i: InstanceDetail): Draft {
     env: numbered([
       ...Object.entries(s.env ?? {}).map(([name, value]) => ({ name, value })),
       ...Object.entries(s.env_secrets ?? {}).map(([name, shared]) => ({ name, value: "", shared })),
+      ...Object.entries(s.file_secrets ?? {}).map(([file, shared]) => ({
+        name: "",
+        value: "",
+        shared,
+        file,
+      })),
     ]),
     settings: fromSettings(s, i.type),
     changing: true,
   };
 }
+
+// Where Docker and many images expect them.
+const secretFile = (secret = "") => `/run/secrets/${secret}`;
+
+/** Another secret for a row, or a value for `undefined`. A usual path follows the secret. */
+export const pickSecret = (e: EnvRow, shared?: string): Partial<EnvRow> => ({
+  shared,
+  ...(shared === undefined
+    ? { file: undefined }
+    : e.file === secretFile(e.shared) && { file: secretFile(shared) }),
+});
+
+/** Gives the secret of a row in a file, or in a variable again. */
+export const putInFile = (e: EnvRow, on: boolean): Partial<EnvRow> =>
+  on
+    ? { file: secretFile(e.shared) }
+    : { file: undefined, name: e.name || (e.shared ?? "").toUpperCase().replace(/[^A-Z0-9]+/g, "_") };
 
 const lines = (text: string) =>
   text
@@ -198,6 +225,13 @@ const usedPorts = (d: Draft) =>
     : d.ports.filter((p) => p.host || p.container || p.ip);
 const usedVolumes = (d: Draft) => d.volumes.filter((v) => v.source || v.target);
 const usedEnv = (d: Draft) => d.env.filter((e) => e.name || e.value || e.shared !== undefined);
+const isPath = (text: string) =>
+  /^\/./.test(text) &&
+  !/\p{Cc}/u.test(text) &&
+  text
+    .slice(1)
+    .split("/")
+    .every((part) => !["", ".", ".."].includes(part));
 const usedNics = (d: Draft) =>
   d.type === "ctr" && (sharesNetwork(d) || alone(d.network)) ? [] : d.nics.filter((n) => n.network);
 /** Docker connects a container on one of these to nothing else. */
@@ -326,9 +360,14 @@ function checkNewVM(d: Draft, say: Say, t: Messages) {
 
 export const isKey = (key: string) => /^(ssh-|ecdsa-|sk-)[a-z0-9@.-]+ [A-Za-z0-9+/]+=*( .*)?$/.test(key);
 
+/** The same limits as the server. */
+export const badPassword = (password: string) => {
+  const bytes = new TextEncoder().encode(password).length;
+  return bytes < 8 || bytes > 72;
+};
+
 function checkAccess(d: Draft, say: Say, t: Messages) {
-  const bytes = new TextEncoder().encode(d.password).length;
-  say("password", !!d.password && (bytes < 8 || bytes > 72) && t.create.badPassword);
+  say("password", !!d.password && badPassword(d.password) && t.create.badPassword);
   say("keys", !lines(d.keys).every(isKey) && t.create.badKey);
 }
 
@@ -356,11 +395,17 @@ function checkContainer(d: Draft, say: Say, t: Messages) {
   say("env.text", envMistake(d.envText, t) ?? false);
   const names = new Set<string>();
   for (const e of usedEnv(d)) {
+    say(`env.${e.id}.value`, e.shared === "" && t.secrets.choose);
+    if (e.file !== undefined) {
+      const twice = targets.has(e.file) && t.secrets.samePath;
+      say(`env.${e.id}.name`, isPath(e.file) ? twice : t.secrets.badPath);
+      targets.add(e.file);
+      continue;
+    }
     say(
       `env.${e.id}.name`,
       !e.name || e.name.includes("=") ? t.create.badEnv : names.has(e.name) && t.create.sameEnv,
     );
-    say(`env.${e.id}.value`, e.shared === "" && t.secrets.choose);
     names.add(e.name);
   }
 }
@@ -409,7 +454,9 @@ function settingsOf(d: Draft): InstanceSettings {
     ...(v.readOnly && { read_only: true }),
   }));
   const env = usedEnv(d).filter((e) => e.shared === undefined);
-  const shared = usedEnv(d).flatMap((e) => (e.shared === undefined ? [] : [[e.name, e.shared] as const]));
+  const secrets = usedEnv(d).filter((e) => e.shared !== undefined);
+  const shared = secrets.flatMap((e) => (e.file === undefined ? [[e.name, e.shared ?? ""] as const] : []));
+  const files = secrets.flatMap((e) => (e.file === undefined ? [] : [[e.file, e.shared ?? ""] as const]));
   return {
     ...common,
     ...((image || !runsDocker(d)) && { image }),
@@ -417,6 +464,7 @@ function settingsOf(d: Draft): InstanceSettings {
     ...(volumes.length && { volumes }),
     ...(env.length && { env: Object.fromEntries(env.map((e) => [e.name, e.value])) }),
     ...(shared.length && { env_secrets: Object.fromEntries(shared) }),
+    ...(files.length && { file_secrets: Object.fromEntries(files) }),
   };
 }
 
@@ -449,7 +497,7 @@ function scriptsOf(d: Draft): Pick<InstanceCreate, "scripts" | "values"> {
 export type InstanceChange = Record<string, unknown>;
 
 // The parts of these change one by one.
-const nested = new Set(["env", "env_secrets", "health_check"]);
+const nested = new Set(["env", "env_secrets", "file_secrets", "health_check"]);
 
 function difference(before: Record<string, unknown>, after: Record<string, unknown>): InstanceChange {
   const out: InstanceChange = {};
@@ -534,6 +582,8 @@ export function settingWords({ command, ...r }: InstanceCreate) {
   add("env-file", Object.keys(r.env ?? {}).length && "ENV_FILE");
   for (const [name, secret] of Object.entries(r.env_secrets ?? {}))
     words.push(`env-secret.${name}=${secret}`);
+  for (const [path, secret] of Object.entries(r.file_secrets ?? {}))
+    words.push(`file-secret.${path}=${secret}`);
   add("restart", r.restart);
   for (const [key, value] of toWords(r, r.type)) words.push(`${key}=${value}`);
   return words;
@@ -594,6 +644,8 @@ export function toSetCommand(before: Draft, change: InstanceChange) {
     if (secret !== null) words.push(`env-secret.${name}=${secret}`);
     else if (!given.has(name)) words.push(`env-secret.${name}-=`);
   }
+  for (const [path, secret] of Object.entries(gone(c.file_secrets, had.file_secrets)))
+    words.push(secret === null ? `file-secret.${path}-=` : `file-secret.${path}=${secret}`);
   put("restart", c.restart, String);
   if ((c.health_check as unknown) === null) words.push("hc=");
   // One word says both.

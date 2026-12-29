@@ -30,25 +30,17 @@ type access struct {
 }
 
 var dnsSettings = []keyed[access]{
-	{"type", dnsKinds(), func(a *access, v string) error {
+	{"type", dns.KindList(), func(a *access, v string) error {
 		if a.Type = apiv1.DnsProvider(v); !a.Type.Valid() {
-			return errors.New("use " + dnsKinds())
+			return errors.New("use " + dns.KindList())
 		}
 		return nil
 	}},
 	{"region", "of an account at OVH: eu by default, or ca", func(a *access, v string) error { a.Region = apiv1.DnsRegion(v); return nil }},
-	{"keys-file", "a file with the keys of the provider, one per line, or /dev/stdin. For OVH: the application key, the application secret and the consumer key. For Cloudflare: the token", func(a *access, v string) (err error) {
+	{"keys-file", "a file with the keys of the provider, one per line, or /dev/stdin. " + dns.KeyList(), func(a *access, v string) (err error) {
 		a.keys, err = readSecret(v)
 		return err
 	}},
-}
-
-func dnsKinds() string {
-	var out []string
-	for _, kind := range dns.Kinds() {
-		out = append(out, string(kind))
-	}
-	return strings.Join(out, " or ")
 }
 
 const dnsHelp = "  \"vfctl dns-keys DOMAIN --type=PROVIDER\" gives the page of the provider that creates keys."
@@ -87,7 +79,10 @@ func addDNS(cmd *cobra.Command, c *change, args []string) error {
 	if err != nil {
 		return usageError{err}
 	}
-	body.ApplicationKey, body.ApplicationSecret, body.ConsumerKey, body.Token = keys.ApplicationKey, keys.ApplicationSecret, keys.ConsumerKey, keys.Token
+	body.ApplicationKey, body.ApplicationSecret, body.ConsumerKey = keys.ApplicationKey, keys.ApplicationSecret, keys.ConsumerKey
+	body.Token, body.KeyPrefix, body.KeySecret = keys.Token, keys.KeyPrefix, keys.KeySecret
+	body.AccessKeyId, body.SecretAccessKey, body.ServiceAccount = keys.AccessKeyID, keys.SecretAccessKey, keys.ServiceAccount
+	body.TenantId, body.ClientId, body.ClientSecret = keys.TenantID, keys.ClientID, keys.ClientSecret
 	if c.dryRun {
 		return usageError{errors.New("an access has no plan: --dry-run does not apply")}
 	}
@@ -370,28 +365,28 @@ func newDNSKeysCommand() *cobra.Command {
 	var kind, region string
 	cmd := &cobra.Command{
 		Use:   "dns-keys DOMAIN...",
-		Short: "Tell where to create keys that only open some domains",
-		Long: "Tell where to create keys at a DNS provider that only open some domains: nothing else of the account can be read or changed with them.\n" +
-			"The page of OVH knows the domains, and shows three keys. On that of Cloudflare, choose the domains under \"Zone Resources\": it shows one token.\n" +
-			"Put the keys in a file, one per line, for \"vfctl add dns\".",
+		Short: "Tell where to create the keys that open some domains",
+		Long: "Tell where to create keys at a DNS provider that open some domains, and nothing else of the account when the provider allows it.\n" +
+			"The page of OVH knows the domains. For the others, the command also says what to choose there, or that the keys open the whole account.\n" +
+			"Put the keys in a file, one per line, for \"vfctl add dns\". At Google Cloud, it is the JSON file itself.",
 		Example: "  vfctl dns-keys example.org\n  vfctl dns-keys example.org --type=cloudflare",
 		Args:    usageArgs(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			page, scoped, err := dns.KeysPage(dns.Kind(kind), region, args...)
+			page, advice, err := dns.KeysPage(dns.Kind(kind), region, args...)
 			if err != nil {
 				return usageError{err}
 			}
 			if _, err := fmt.Fprintln(cmd.OutOrStdout(), page); err != nil {
 				return err
 			}
-			if !scoped {
-				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "This page proposes all the domains of the account: choose only %s there\n", strings.Join(args, ", "))
+			if advice != "" {
+				_, err = fmt.Fprintln(cmd.ErrOrStderr(), advice)
 			}
 			return err
 		},
 		ValidArgsFunction: cobra.NoFileCompletions,
 	}
-	cmd.Flags().StringVar(&kind, "type", string(dns.OVH), "the provider: "+dnsKinds())
+	cmd.Flags().StringVar(&kind, "type", string(dns.OVH), "the provider: "+dns.KindList())
 	cmd.Flags().StringVar(&region, "region", "", "the part of OVH that has the account: eu (by default) or ca")
 	return cmd
 }

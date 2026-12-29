@@ -56,24 +56,29 @@ func (s *Service) PutScript(ctx context.Context, script store.Script) (Script, e
 	if err := checkName("script", script.Name); err != nil {
 		return Script{}, err
 	}
-	script.Description = strings.TrimSpace(script.Description)
-	script.Body = strings.ReplaceAll(script.Body, "\r\n", "\n") // from Windows: sh would not read it
-	switch {
-	case len(script.Description) > maxAbout:
-		return Script{}, invalid("the description is too long: %d characters at most", maxAbout)
-	case strings.TrimSpace(script.Body) == "":
-		return Script{}, invalid("the script is empty")
-	case len(script.Body) > maxScript:
-		return Script{}, invalid("the script is too long: %d KiB at most", maxScript>>10)
-	case strings.ContainsRune(script.Body, 0):
-		return Script{}, invalid("this is a program, not the text of a script")
-	}
-	inputs, err := recipe.Inputs(script.Body)
+	inputs, err := cleanScript(&script.Description, &script.Body)
 	if err != nil {
 		return Script{}, err
 	}
 	script.ChangedAt = time.Now().UTC().Truncate(time.Millisecond)
 	return Script{Script: script, Inputs: inputs}, s.store.PutScript(ctx, script)
+}
+
+// cleanScript checks the text of a script, and tells which values it asks for.
+func cleanScript(description, body *string) ([]recipe.Input, error) {
+	*description = strings.TrimSpace(*description)
+	*body = strings.ReplaceAll(*body, "\r\n", "\n") // from Windows: sh would not read it
+	switch {
+	case len(*description) > maxAbout:
+		return nil, invalid("the description is too long: %d characters at most", maxAbout)
+	case strings.TrimSpace(*body) == "":
+		return nil, invalid("the script is empty")
+	case len(*body) > maxScript:
+		return nil, invalid("the script is too long: %d KiB at most", maxScript>>10)
+	case strings.ContainsRune(*body, 0):
+		return nil, invalid("this is a program, not the text of a script")
+	}
+	return recipe.Inputs(*body)
 }
 
 // PlanDeleteScript says what DeleteScript would do (C-05).

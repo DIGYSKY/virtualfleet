@@ -74,6 +74,8 @@ export const resourcesEn: typeof resourcesFr = {
     apart: "The node and these instances will not reach each other",
     apartHint:
       "Linux works this way with this type of network: no entrypoint will be able to lead to them. The rest of the local network reaches them.",
+    bridgeFirst:
+      "For VMs that the node reaches too, first create a bridge, at the bottom of the page of the networks.",
     untouched: "The network configuration of the node does not change.",
     onCard: (card) => `on ${card}`,
     byCompose: (project) => `created by Docker Compose, project ${project}`,
@@ -103,6 +105,59 @@ export const resourcesEn: typeof resourcesFr = {
     publishedOutside: (project) => (project ? "Docker Compose, external" : "External"),
     everywhere: "Every address of the node",
     nodeOnly: "The node only",
+  },
+  bridges: {
+    title: "Bridge to the local network",
+    why: "Without a bridge, the node and its VMs of the local network do not reach each other. With one, they do, and an entrypoint can lead to these VMs.",
+    create: "Create a bridge",
+    submit: "Create the bridge",
+    cut: "The network of the node will be cut for a few seconds",
+    cutBody:
+      "You will then have to confirm that the node still answers. Without a confirmation after 2 minutes, or if the node restarts before, everything goes back to what it was.",
+    follow: (networks) =>
+      `First stop the VMs of the ${networks.length > 1 ? "networks" : "network"} ${networks.join(", ")}. They will then move to the bridge, with the same MAC address.`,
+    blind: "The firewall of the node names this card",
+    blindBody: (card) =>
+      `With the bridge, these rules no longer see what comes in as coming through ${card}: a service that they hide may open. First write the same rules for the bridge.`,
+    blindBridge: "The firewall of the node names this bridge",
+    blindRemoval: (bridge, card) =>
+      `Without the bridge, these rules no longer see what comes in as coming through ${bridge}: a service that they hide may open. First write the same rules for ${card}.`,
+    blindAccept: "I checked my firewall, create the bridge anyway",
+    createFailed: "The bridge was not created",
+    list: "Bridges created by VirtualFleet",
+    holds: (card) => `card ${card}`,
+    usedBy: (networks) =>
+      networks.length
+        ? `${networks.length > 1 ? "networks" : "network"} ${networks.join(", ")}`
+        : "no network on it",
+    next: "To put VMs on it, create a network of the type “Bridge, on the local network”.",
+    remove: "Delete",
+    removeOf: (name) => `Delete the bridge ${name}`,
+    removeTitle: (name) => `Delete the bridge ${name}?`,
+    removeBody: (card) => `The node takes its address back directly on the card ${card}.`,
+    stillUsed: "First delete the networks that use it",
+    removeFailed: (name) => `The bridge ${name} was not deleted`,
+    changing: { create: "The bridge is being created", remove: "The bridge is being deleted" },
+    changingBody: "The network of the node is cut for a moment: this page may take a few seconds to answer.",
+    undoing: "Going back to what it was",
+    waiting: { create: "Keep this bridge?", remove: "Keep this deletion?" },
+    waitingBody: "The node still answers from this page. Check what else matters to you, then confirm.",
+    left: (seconds) =>
+      seconds > 0
+        ? `Without an answer, it goes back in ${plural(seconds, "second", "seconds")}.`
+        : "Going back…",
+    keep: "Keep",
+    undo: "Undo the change",
+    kept: { create: "The bridge is in place", remove: "The bridge has been deleted" },
+    settleFailed: "The answer did not go through",
+    undone: { create: "The bridge was not kept", remove: "The bridge is still there" },
+    causes: {
+      expired: "Nobody confirmed in time. The network of the node is as it was.",
+      canceled: "The change was canceled. The network of the node is as it was.",
+      failed: "The change did not work. The network of the node is as it was.",
+    },
+    broken: "The network of the node did not go back to exactly what it was",
+    brokenBody: "The node has its address back, but restart it so that it gets its own settings again.",
   },
   storage: {
     title: "Storage",

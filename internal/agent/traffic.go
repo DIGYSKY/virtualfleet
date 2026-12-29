@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"slices"
 	"strconv"
@@ -35,6 +36,16 @@ func (l *Local) Protect(ctx context.Context, guards []firewall.Guard) error {
 	return l.Firewall.Set(ctx, guards)
 }
 
+// Pass implements Agent.
+func (l *Local) Pass(ctx context.Context, bridges []string) error {
+	return l.Firewall.Pass(ctx, bridges)
+}
+
+// Naming implements Agent.
+func (l *Local) Naming(ctx context.Context, link string) ([]string, int, error) {
+	return l.Firewall.Naming(ctx, link)
+}
+
 // CheckFirewall implements Agent.
 func (l *Local) CheckFirewall(ctx context.Context) error { return l.Firewall.Check(ctx) }
 
@@ -46,17 +57,23 @@ func (l *Local) Traffic(context.Context) []traffic.Reading { return l.proxy.Read
 func (l *Local) Close(ctx context.Context) { l.proxy.Close(ctx) }
 
 // PortUse implements Agent.
-func (l *Local) PortUse(ctx context.Context, address string, port uint16, try bool) traffic.PortUse {
+func (l *Local) PortUse(ctx context.Context, network, address string, port uint16, try bool) traffic.PortUse {
 	at := net.JoinHostPort(address, strconv.Itoa(int(port)))
-	if l.proxy.Holds(at) {
+	if l.proxy.Holds(network, at) {
 		return traffic.PortUse{Free: true}
 	}
-	holder, found := l.Machine.Listener(port)
+	holder, found := l.Machine.Listener(network, port)
 	if !try {
 		return traffic.PortUse{Free: !found, Holder: holder}
 	}
 	var lc net.ListenConfig
-	listener, err := lc.Listen(ctx, "tcp", at)
+	var listener io.Closer
+	var err error
+	if network == "udp" {
+		listener, err = lc.ListenPacket(ctx, network, at)
+	} else {
+		listener, err = lc.Listen(ctx, network, at)
+	}
 	if err == nil {
 		_ = listener.Close()
 		return traffic.PortUse{Free: true}
