@@ -410,6 +410,21 @@ export const updatesQuery = queryOptions({
   refetchInterval: 3600_000,
 });
 
+/** The settings of the sharing are for administrators. */
+export const sharingQuery = queryOptions({
+  queryKey: ["settings", "sharing"],
+  queryFn: () => ask(api.GET("/sharing")),
+  staleTime: 60_000,
+});
+
+/** Read once: the person then changes it. */
+export const reportQuery = queryOptions({
+  queryKey: ["report"],
+  queryFn: () => ask(api.GET("/report")),
+  staleTime: Number.POSITIVE_INFINITY,
+  gcTime: 0,
+});
+
 /** The server measures every 15 seconds: no event tells it. A hidden page asks for nothing. */
 const measured = 15_000;
 

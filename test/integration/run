@@ -12,6 +12,8 @@ status=0
 # The time limits add up to less than that of the job in ci.yaml, so that the durations show.
 # -parallel: they all come at once, and together_test.go chooses who starts.
 go test -tags integration -count=1 -timeout 30m -parallel 100 -skip '^TestFirewallOnARealKernel$' ./test/integration/... || status=1
+# Those that need the inside of the server.
+go test -tags integration -count=1 -timeout 8m -run 'OnRealDocker$' ./internal/agent ./internal/core || status=1
 if [ $status = 0 ]; then
 	go test -tags integration -count=1 -timeout 5m -v -run '^TestFirewallOnARealKernel$' ./test/integration || status=1
 fi

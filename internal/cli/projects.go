@@ -761,7 +761,7 @@ func showApp(cmd *cobra.Command, api *client.Client, out *output, name string) e
 		add("used by", strings.Join(a.UsedBy, ", "))
 		add("access", a.Forge)
 		if p := a.Preview; p != nil {
-			add("preview", fmt.Sprintf("of the pull request %d of %s: %s", p.Number, p.App, clean(p.Title)))
+			add("preview", describePreview(*p))
 			add("address", p.Address)
 		}
 		if a.Previews {

@@ -1269,16 +1269,20 @@ public final class VirtualFleet extends Core {
         return json("POST", "/backups/" + segment(id) + "/check", new Query(), null, new TypeReference<Backup>() {});
     }
 
-    /** List the directories of the node that receive the backups. */
+    /** List where the backups go. */
     public BackupDestinationList listBackupDestinations() {
         return json("GET", "/backup-destinations", new Query(), null, new TypeReference<BackupDestinationList>() {});
     }
 
     /**
-     * Make a directory of the node ready for the backups.
-     * <p>It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-     * saves nothing if it does not find it later: the disk is then not mounted. The
-     * backups that the directory already has come back in the list.
+     * Make a directory of the node or an S3 storage ready for the backups.
+     * <p>A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+     * VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+     * refused. It then leaves a file in either, and saves nothing if it does not find it
+     * later: the disk is then not mounted. The backups that are already there come back in
+     * the list.
+     * <p>On a name that is already an S3 storage, this changes its address, its keys and its
+     * limit. The new address must have the same backups.
      */
     public BackupDestination addBackupDestination(String name, BackupDestinationCreate body) {
         return json("PUT", "/backup-destinations/" + segment(name), new Query(), body, new TypeReference<BackupDestination>() {});
@@ -1704,25 +1708,42 @@ public final class VirtualFleet extends Core {
     /**
      * Change how an app shows its pull requests.
      * <p>Each open pull request then has a copy of the app at an address of its own,
-     * which follows its commits and goes away with it. It has none of the variables,
-     * the secrets or the data of the app. To turn the previews off, or to change
+     * which follows its commits and goes away with it. `triggers` says what else has one:
+     * the branches or the newest tag that match a pattern. A preview has none of the variables or
+     * the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
      * their domain, deletes those that exist, with their volumes.
      */
     public Previews changePreviews(String name, PreviewsChange body) {
         return json("PATCH", "/apps/" + segment(name) + "/previews", new Query(), body, new TypeReference<Previews>() {});
     }
 
-    /** Deploy the preview of a pull request again, or make it. */
-    public Previews startPreview(String name, long number) {
-        return json("POST", "/apps/" + segment(name) + "/previews/" + segment(number), new Query(), null, new TypeReference<Previews>() {});
+    /**
+     * Make the preview of a branch, of a tag or of a commit.
+     * <p>Whatever the triggers say. It follows its branch, if it is one, and stays until
+     * someone deletes it, or for `days` without a commit. An operator can only ask for
+     * a commit that a branch, a tag or the app has: the forges also give those of the
+     * strangers.
+     */
+    public Previews createPreview(String name, PreviewStart body) {
+        return json("POST", "/apps/" + segment(name) + "/previews", new Query(), body, new TypeReference<Previews>() {});
+    }
+
+    /** Deploy a preview again, or make the one of a pull request. */
+    public Previews startPreview(String name, String preview) {
+        return startPreview(name, preview, new StartPreviewOptions());
+    }
+
+    /** Deploy a preview again, or make the one of a pull request. */
+    public Previews startPreview(String name, String preview, StartPreviewOptions options) {
+        return json("POST", "/apps/" + segment(name) + "/previews/" + segment(preview), new Query().add("fresh", options.fresh), null, new TypeReference<Previews>() {});
     }
 
     /**
-     * Delete the preview of a pull request, with its volumes.
-     * <p>The next commit of the pull request brings it back.
+     * Delete a preview, with its volumes.
+     * <p>The next commit brings it back, unless someone had asked for it by hand.
      */
-    public void deletePreview(String name, long number) {
-        nothing("DELETE", "/apps/" + segment(name) + "/previews/" + segment(number), new Query(), null);
+    public void deletePreview(String name, String preview) {
+        nothing("DELETE", "/apps/" + segment(name) + "/previews/" + segment(preview), new Query(), null);
     }
 
     /**
@@ -1865,6 +1886,35 @@ public final class VirtualFleet extends Core {
      */
     public Updates checkUpdates() {
         return json("POST", "/updates/check", new Query(), null, new TypeReference<Updates>() {});
+    }
+
+    /**
+     * Tell what this node sends to the project.
+     * <p>Nothing leaves without the agreement of an administrator. `report` is exactly what
+     * the weekly statistics would hold now, and `problem` shows what an error looks like.
+     */
+    public Sharing getSharing() {
+        return json("GET", "/sharing", new Query(), null, new TypeReference<Sharing>() {});
+    }
+
+    /** Agree to send the statistics or the errors, or stop. */
+    public Sharing changeSharing(SharingChange body) {
+        return json("PATCH", "/sharing", new Query(), body, new TypeReference<Sharing>() {});
+    }
+
+    /**
+     * Prepare a report about a problem.
+     * <p>It holds the last lines of the log of VirtualFleet, and its last crash. The
+     * addresses, the names and the secrets that are recognized are hidden. Read it before
+     * you send it: nothing can find them all. Nothing leaves the node.
+     */
+    public ReportDraft draftReport() {
+        return json("GET", "/report", new Query(), null, new TypeReference<ReportDraft>() {});
+    }
+
+    /** Send a report about a problem to the project. */
+    public void sendReport(Report body) {
+        nothing("POST", "/report", new Query(), body);
     }
 
     /**

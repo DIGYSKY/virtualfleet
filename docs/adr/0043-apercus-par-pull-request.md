@@ -2,6 +2,7 @@
 
 - **Statut** : Accepté ; les détails sont à confirmer
 - **Date** : 2026-12-24
+- **Complété par** : [ADR-0062](0062-bases-des-apercus.md), pour les bases de données et les autres services liés, et [ADR-0063](0063-declencheurs-des-apercus.md), pour les branches, les tags et la création à la main
 - **Décideur** : Lilyan pour les forks, le mot de passe et le cadrage du ticket 208, Claude par délégation pour le reste
 
 ## Contexte

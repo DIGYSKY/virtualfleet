@@ -93,7 +93,7 @@ export const composeFr = {
     service: "Service",
     container: "Conteneur",
     state: "État",
-    health: { starting: "Démarre", healthy: "En bonne santé", unhealthy: "Ne répond pas bien" },
+    health: { starting: "Démarre", healthy: "En bonne santé" },
     main: "Publié",
     noContainer: "Aucun pour l'instant",
     removeBody:

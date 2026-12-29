@@ -21,6 +21,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/vault"
 )
@@ -51,6 +52,10 @@ type fakeService struct {
 	routine *core.RoutineRequest
 
 	consoles bool
+
+	shared   *core.SharingChange
+	report   *sharing.Report
+	problems []string
 }
 
 var someTime = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
@@ -202,6 +207,28 @@ func (f *fakeService) Settings(context.Context) (core.Settings, error) {
 
 func (f *fakeService) Updates(context.Context) (core.Updates, error) {
 	return core.Updates{Version: "v1.0.0", Published: true, Latest: "1.0.1", Available: true}, f.err
+}
+
+func (f *fakeService) Sharing(context.Context) (core.Sharing, error) {
+	return core.Sharing{Stats: core.Undecided}, f.err
+}
+
+func (f *fakeService) ChangeSharing(_ context.Context, change core.SharingChange) (core.Sharing, error) {
+	f.shared = &change
+	return core.Sharing{Stats: core.Agreed}, f.err
+}
+
+func (f *fakeService) DraftReport(context.Context) (core.ReportDraft, error) {
+	return core.ReportDraft{Details: "a line of the log"}, f.err
+}
+
+func (f *fakeService) SendReport(_ context.Context, r sharing.Report) error {
+	f.report = &r
+	return f.err
+}
+
+func (f *fakeService) NoteProblem(kind string, where ...string) {
+	f.problems = append(f.problems, kind+" "+strings.Join(where, ","))
 }
 
 func (f *fakeService) CheckUpdates(ctx context.Context) (core.Updates, error) { return f.Updates(ctx) }

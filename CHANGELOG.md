@@ -2,7 +2,58 @@
 
 What changes for those who use VirtualFleet Core. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- Backups to an S3 storage, at a hosting company or on another machine, such as Garage: a copy that survives a theft or a fire. The files are encrypted on the node before they leave, and the keys of the storage are never shown again.
+- A schedule of backups can send to two destinations, such as a NAS and an S3 storage. When one fails, the other still gets its backup.
+- An upload limit for each S3 destination, without any by default.
+- `vfctl fetch-state` takes the last state of VirtualFleet out of a destination when the node is lost, without any server.
+- The SDKs for JavaScript, Python and Rust are installed like any other package: `npm install @virtualfleet/sdk`, `pip install virtualfleet-sdk`, `cargo add virtualfleet-sdk`.
+- Anonymous statistics, only if an administrator agrees: once a week, the version, the system, how much runs in ranges, and the features in use. No name, no address, no identifier. The interface asks once, a week after the installation, and shows what would leave. `vfctl stats` does the same.
+- "Report a problem", in the interface and with `vfctl report`: VirtualFleet prepares the report and hides what it recognizes, you read it, change it, then send it or keep the file.
+- The errors of VirtualFleet itself can leave without asking each time. It is off until you turn it on, and only sends the kind of error and its place in the code.
+- The preview of a pull request has its own databases, for what its app is linked to: empty, a copy of production, a staging database that all share, a copy of it, or filled by an SQL script of the repository. Each database has its setting, with a cleaning script and a size limit for the copies. "Start over" fills the databases of one preview again.
+- Previews are no longer only for pull requests: also for the branches that match a pattern, such as `feat/*`, for the newest tag that matches one, such as `v*-rc*`, and for any branch, tag or commit that you ask for. The pull requests can be limited to those that are ready, or that have a label. New commits can wait until someone redeploys the preview.
+
+### Changed
+
+- In a preview, a database written in a Compose file now starts over with each new version. Turn "Start over with each new version" off to keep its data between commits, as before.
+- The seven sections of the interface stay on the side of every page: Home, Instances, Apps, Network, Data, Monitoring and Settings. The list next to them only shows the open section, can be filtered, and starts with what needs attention.
+- With the keyboard, that list is one stop, then the arrows go through it.
+- The task log takes one line at the bottom: the last task, and how many failed. One click opens it, on the failures if there are any.
+- The instances are in one table, with a line for each group and its menu. What needs attention comes first, with its cause. On a small laptop, ten instances are visible instead of one.
+- The home page starts with what needs attention and the last tasks. Each line offers what helps: start the instance again, see its logs, see the storage.
+- One number says how much needs attention, the same in the header, on the home page and on a phone. The sections show their part of it.
+- The usual causes of a failure are told in the language of the interface: a full disk, a port already taken, an image that does not exist. The words of the engine stay in the activity.
+- On a node where VirtualFleet runs nothing yet, the home page says where to begin: install an app, link a repository, or adopt what is already there.
+- One Create button, on every page, for everything that can be made: VM, container, group, app from Git or of the catalog, entrypoint, domain, network, volume, scheduled backup and routine.
+- The advanced settings of a VM or a container are in sections that open one by one, each with its summary. A section says when it was changed, and opens by itself when something in it is to be corrected.
+- Every page of an instance, an app or an entrypoint has the same shape: its name and state, two or three buttons and a menu, then tabs that start with a summary. The page of an app has a tab for its versions, its previews, its entrypoints, its log and its settings, each with its own address. The links given before still work.
+- The summary of an instance shows its use, its health and its last backup first, says which app uses it, and gathers its tasks and its events.
+- On a phone: the bar at the bottom leads to Home, Instances, what needs attention, and More, which holds the rest by section, the theme and the account. The instances are a list with their button and their menu, and the menus and questions come from the bottom, under the thumb.
+- On a phone, each row of a table is a small block that shows everything, headers included, instead of a table to scroll sideways.
+- On the page of an instance, cloning and deleting are in the menu next to the daily actions.
+- Every stop and restart asks first, and names the entrypoints that will stop answering and the apps that use what stops.
+
+### Fixed
+
+- On a version installed by hand, the tab "Update" warns, before the command, that going back to an older version can stop the database from opening.
+- Where a domain is asked for, an administrator with a DNS access and no managed domain is told why there is no list, with a link to add one.
+- The window that sets the password of a VM says that it does not open SSH, and leads to the SSH keys.
+- An instance that runs but fails its health check says so in the tree, the list, the search and its page, instead of a green "Running".
+- While the server does not answer, the filters and the task log no longer show 0, as if everything were gone.
+- On a phone, the key figures of the home page are larger than their unit again.
+
+### Not tried in real conditions yet
+
+The automatic tests pass for all of this, but nobody has used it for real. Tell us what you see, [in the issues](https://github.com/DIGYSKY/virtualfleet/issues).
+
+- Backups to the S3 storage of a hosting company: only tried with Garage, SeaweedFS and Versity, on our own machines. Restore one before you count on it.
+- What starts a preview, with GitHub and GitLab: only tried with a real Gitea.
+- In a preview, the copy of a database of several gigabytes.
+- The new interface on a real phone, in Safari itself and with a screen reader: only tried in Chrome, Firefox and the engine of Safari, at the size of a phone too.
 
 ## [1.1.0] - 2026-12-29
 

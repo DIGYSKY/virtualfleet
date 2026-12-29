@@ -2,9 +2,12 @@ package forge
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
@@ -19,6 +22,8 @@ type PullRequest struct {
 	Branch    string // that it wants to merge
 	Commit    string // the last one of this branch
 	Fork      bool   // it comes from another repository, or from one that is gone
+	Draft     bool
+	Labels    string // one per line
 	UpdatedAt time.Time
 }
 
@@ -31,6 +36,9 @@ type proposed struct {
 	User      struct {
 		Login string `json:"login"`
 	} `json:"user"`
+	Draft  bool    `json:"draft"`
+	Labels []label `json:"labels"`
+
 	Head side `json:"head"`
 	Base side `json:"base"`
 
@@ -44,6 +52,26 @@ type proposed struct {
 	Branch string `json:"source_branch"`
 	From   int64  `json:"source_project_id"`
 	To     int64  `json:"target_project_id"`
+}
+
+// label is a name for GitLab, and an object for the others.
+type label string
+
+func (l *label) UnmarshalJSON(data []byte) error {
+	var one struct {
+		Name string `json:"name"`
+	}
+	if len(data) > 0 && data[0] == '"' {
+		return json.Unmarshal(data, (*string)(l))
+	}
+	err := json.Unmarshal(data, &one)
+	*l = label(one.Name)
+	return err
+}
+
+// HasLabel ignores the case, as the forges do.
+func (r PullRequest) HasLabel(name string) bool {
+	return slices.ContainsFunc(strings.Split(r.Labels, "\n"), func(l string) bool { return strings.EqualFold(l, name) })
 }
 
 type side struct {
@@ -64,8 +92,13 @@ func (s side) repository() int64 {
 
 func (p proposed) read() PullRequest {
 	out := PullRequest{
-		Number: p.Number, Title: p.Title, Author: p.User.Login, URL: p.URL, Branch: p.Head.Branch, Commit: p.Head.Commit, UpdatedAt: p.UpdatedAt.UTC(),
+		Number: p.Number, Title: p.Title, Author: p.User.Login, URL: p.URL, Branch: p.Head.Branch, Commit: p.Head.Commit, UpdatedAt: p.UpdatedAt.UTC(), Draft: p.Draft,
 	}
+	var labels []string
+	for _, l := range p.Labels {
+		labels = append(labels, string(l))
+	}
+	out.Labels = strings.Join(labels, "\n")
 	from, to := p.Head.repository(), p.Base.repository()
 	if p.IID != 0 {
 		out.Number, out.Author, out.URL, out.Branch, out.Commit = p.IID, p.Author.Name, p.Address, p.Branch, p.Commit
@@ -117,4 +150,40 @@ func (c *Client) PullRequests(ctx context.Context, address string) ([]PullReques
 		}
 	}
 	return out, nil
+}
+
+// CommitTime says when a commit was made.
+func (c *Client) CommitTime(ctx context.Context, address, hash string) (time.Time, error) {
+	path, err := c.path(address)
+	if err != nil {
+		return time.Time{}, err
+	}
+	token := c.account.Token
+	if c.account.App != nil {
+		if token, err = c.pass(ctx, path, false); err != nil {
+			return time.Time{}, err
+		}
+	}
+	where := "/repos/" + (&url.URL{Path: path}).EscapedPath() + "/commits/" + hash
+	switch c.account.Kind {
+	case Gitea:
+		where = "/repos/" + (&url.URL{Path: path}).EscapedPath() + "/git/commits/" + hash
+	case GitLab:
+		where = "/projects/" + url.PathEscape(path) + "/repository/commits/" + hash
+	}
+	var out struct {
+		At     time.Time `json:"committed_date"` // of GitLab
+		Commit struct {
+			Committer struct {
+				Date time.Time `json:"date"`
+			} `json:"committer"`
+		} `json:"commit"`
+	}
+	if _, err := c.call(ctx, http.MethodGet, where, token, nil, &out); err != nil {
+		return time.Time{}, err
+	}
+	if out.At.IsZero() {
+		out.At = out.Commit.Committer.Date
+	}
+	return out.At.UTC(), nil
 }

@@ -22,9 +22,16 @@ export function useLive() {
         // Neither the session nor Docker Hub changes with the instances, and the past stays.
         client.invalidateQueries({
           predicate: (q) =>
-            !["session", "access", "images", "history", "check", "repository", "opened-domains"].includes(
-              String(q.queryKey[0]),
-            ),
+            ![
+              "session",
+              "access",
+              "images",
+              "history",
+              "check",
+              "repository",
+              "opened-domains",
+              "report",
+            ].includes(String(q.queryKey[0])),
         });
       }, burst);
     };

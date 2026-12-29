@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, ask, type InstanceDetail, type ScriptRun } from "@/api/client";
 import { instancesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
+import { causeText } from "@/app/causes";
 import { runLooks } from "@/app/library";
 import { useScriptLog } from "@/app/logs";
 import { useRights } from "@/app/rights";
@@ -107,7 +108,7 @@ export function ScriptFailure({ i, busy }: { i: InstanceDetail; busy: boolean })
         </Button>
       }
     >
-      <span className="break-words">{failed.error}</span>
+      <span className="break-words">{causeText(t, failed.error ?? "")}</span>
       <p className="m-0 mt-1">{t.library.failedHint}</p>
     </Notice>
   );

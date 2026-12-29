@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Ellipsis } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { api, ask, type Group, type Operation, type Schemas } from "@/api/client";
 import { groupsQuery, instancesQuery, operationsQuery, secretsQuery } from "@/api/queries";
@@ -20,7 +20,7 @@ import { useRights } from "./rights";
 type Verb = "start" | "stop" | "restart";
 
 /** Everything that can be asked of a group, on its card and above its instances. */
-export function GroupMenu({ group: g }: { group: Group }) {
+export function GroupMenu({ group: g, compact }: { group: Group; compact?: boolean }) {
   const { t } = useI18n();
   const { can, denied } = useRights();
   const { data: secrets } = useQuery({ ...secretsQuery, enabled: can("admin") });
@@ -121,9 +121,19 @@ export function GroupMenu({ group: g }: { group: Group }) {
     <>
       <Menu
         trigger={
-          <Button size="sm" aria-label={t.groups.menuOf(g.name)} icon={<ChevronDown aria-hidden size={14} />}>
-            {t.groups.menu}
-          </Button>
+          compact ? (
+            <Button size="xs" variant="quiet" aria-label={t.groups.menuOf(g.name)} className="-mr-3">
+              <Ellipsis aria-hidden size={16} />
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              aria-label={t.groups.menuOf(g.name)}
+              icon={<ChevronDown aria-hidden size={14} />}
+            >
+              {t.groups.menu}
+            </Button>
+          )
         }
         actions={actions}
       />

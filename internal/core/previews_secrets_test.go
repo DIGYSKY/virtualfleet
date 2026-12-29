@@ -105,7 +105,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 		n.leaks("web-pr-7", built)
 		return a
 	}
-	if _, err := n.StartPreview(ctx, "web", 7); err != nil {
+	if _, err := n.StartPreview(ctx, "web", "7", false); err != nil {
 		t.Fatal(err)
 	}
 	online(2)
@@ -151,7 +151,7 @@ func TestAPreviewNeverGetsASecretOfProduction(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := n.StartPreview(ctx, "web", 7); err != nil {
+	if _, err := n.StartPreview(ctx, "web", "7", false); err != nil {
 		t.Fatal(err)
 	}
 	online(4)
@@ -195,7 +195,7 @@ func TestAPreviewOfAStackNeverGetsASecretOfProduction(t *testing.T) {
 		t.Fatalf("release = %+v", a.Latest)
 	}
 	n.previews(PreviewsRequest{Values: map[string]*string{"KEY": new("fake")}})
-	if _, err := n.StartPreview(t.Context(), "web", 5); err != nil {
+	if _, err := n.StartPreview(t.Context(), "web", "5", false); err != nil {
 		t.Fatal(err)
 	}
 	if a := n.settled("web-pr-5", 2); a.Live == nil || n.variable("web-pr-5-web", "KEY") != "fake" {

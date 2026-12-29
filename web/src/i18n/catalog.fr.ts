@@ -4,6 +4,7 @@ export const catalogFr = {
     title: "Catalogue",
     hint: "Des applications prêtes à installer. VirtualFleet les configure et crée leurs mots de passe.",
     install: "Installer une application",
+    installShort: "Installer",
     see: "Voir le catalogue",
     project: "Projet",
     projectHint: "Les applications d'un même projet se joignent par leur nom.",

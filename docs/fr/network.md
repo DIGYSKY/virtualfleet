@@ -81,7 +81,7 @@ Un point d'entrée partage le trafic d'un port du nœud entre un conteneur et se
 
 VirtualFleet vérifie aussi si Internet arrive jusqu'à un point d'entrée. « Non confirmé » n'est pas une panne : certaines box refusent qu'on revienne par leur adresse publique. Il donne alors les ports à rediriger dans la box, et l'adresse du nœud ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)).
 
-Dans l'interface web, la page d'une application montre ses points d'entrée : on les crée, les modifie et les supprime sans passer par la page « Trafic ». Un point d'entrée est **public**, ou **privé** : il n'écoute alors que sur `127.0.0.1`, pour les programmes du serveur et les tunnels SSH. En ligne de commande :
+Dans l'interface web, la page d'une application a un onglet « Points d'entrée » : on les crée, les modifie et les supprime là, sans passer par la rubrique « Réseau ». Un point d'entrée est **public**, ou **privé** : il n'écoute alors que sur `127.0.0.1`, pour les programmes du serveur et les tunnels SSH. En ligne de commande :
 
 ```sh
 sudo vfctl set web-in listen=127.0.0.1:8080 proto=http host=    # privé

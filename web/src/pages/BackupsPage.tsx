@@ -7,7 +7,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { BackupsView } from "./BackupsView";
 import { DestinationsView, TakeKey } from "./DestinationsView";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 import { SchedulesView } from "./SchedulesView";
 
 const views = ["list", "schedules", "destinations"] as const;
@@ -29,7 +29,7 @@ export function BackupsPage() {
   useTitle(t.backups.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.backups.title} />
       {!!destinations?.items.length && !destinations.key_saved && (
         <Notice tone="warning" title={t.backupKey.unsaved} actions={<TakeKey />}>

@@ -18,7 +18,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatAt, formatDay, formatMoment } from "@/lib/format";
 import { Allowed } from "./Forbidden";
 import { LoadFailure } from "./LoadFailure";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 type Created = Schemas["TokenCreated"];
 
@@ -29,7 +29,8 @@ export function TokensPage() {
   useTitle(t.tokens.title, t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       <Allowed need="admin" title={t.tokens.title}>
         <Tokens />
       </Allowed>

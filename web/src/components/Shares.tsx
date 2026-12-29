@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { Link } from "@/lib/link";
+import { usePhone } from "@/lib/phone";
 
 export type Share = {
   id: string;
@@ -21,6 +22,35 @@ const looks = {
 /** A whole and its parts, side by side, as wide as what they take. */
 export function Shares({ label, items }: { label: string; items: readonly Share[] }) {
   const shown = items.filter((i) => i.value > 0);
+  const phone = usePhone();
+  if (phone) {
+    const most = Math.max(...shown.map((i) => i.value));
+    return (
+      <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
+        {shown.map((i) => (
+          <li key={i.id} className="relative flex min-h-11 flex-col justify-center gap-1">
+            <span className="flex justify-between gap-3">
+              {i.href ? (
+                <Link
+                  href={i.href}
+                  className="min-w-0 truncate font-mono text-ink text-sm no-underline after:absolute after:inset-0"
+                >
+                  {i.name}
+                </Link>
+              ) : (
+                <span className="min-w-0 truncate font-mono text-sm">{i.name}</span>
+              )}
+              <span className="flex-none font-semibold">{i.text}</span>
+            </span>
+            <span
+              className={clsx("block h-1.5 rounded-sm", looks[i.kind ?? "own"])}
+              style={{ width: `max(${(i.value / most) * 100}%, 2px)` }}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls must be reachable by keyboard
     <section aria-label={label} tabIndex={0} className="overflow-x-auto">

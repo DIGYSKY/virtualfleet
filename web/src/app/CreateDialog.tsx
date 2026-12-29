@@ -133,14 +133,7 @@ export function CreateDialog({
     >
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <form id={formId} ref={form} noValidate onSubmit={submit} className="min-w-0">
-          <InstanceForm
-            draft={draft}
-            edit={edit}
-            wrong={wrong}
-            advanced={advanced}
-            edited={new Set(changed)}
-            first={first}
-          />
+          <InstanceForm draft={draft} edit={edit} wrong={wrong} advanced={advanced} first={first} />
         </form>
         <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-0">
           {refusal !== undefined && (

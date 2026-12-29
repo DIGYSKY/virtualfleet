@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/Notice";
 import { useI18n } from "@/i18n/i18n";
 import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 export function AlertsPage() {
   const { t } = useI18n();
@@ -17,7 +17,7 @@ export function AlertsPage() {
   useTitle(t.alerts.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.alerts.title}>
         <Link href="/settings" className={buttonClass()}>
           {t.alerts.settings}

@@ -5,12 +5,19 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { IconButton } from "./Button";
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  internal,
+  children,
+}: {
+  /** What to offer after an error of VirtualFleet itself. */
+  internal?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <BaseToast.Provider>
       {children}
       <BaseToast.Portal>
-        <Stack />
+        <Stack internal={internal} />
       </BaseToast.Portal>
     </BaseToast.Provider>
   );
@@ -29,7 +36,7 @@ export function useToast() {
   };
 }
 
-function Stack() {
+function Stack({ internal }: { internal?: ReactNode }) {
   const { t } = useI18n();
   const { toasts } = BaseToast.useToastManager();
   return (
@@ -55,6 +62,9 @@ function Stack() {
               <div className="min-w-0 flex-1 py-px">
                 <BaseToast.Title className="m-0 font-semibold text-base" />
                 <BaseToast.Description className="m-0 break-words text-muted text-sm" />
+                {failed && String(toast.description ?? "").startsWith(t.errors.internal) && (
+                  <div className="mt-1 text-sm">{internal}</div>
+                )}
               </div>
               <BaseToast.Close
                 render={

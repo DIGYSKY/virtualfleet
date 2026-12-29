@@ -12,9 +12,9 @@ import {
 } from "@/api/client";
 import {
   alertsQuery,
+  backupsQuery,
   instanceQuery,
   instancesQuery,
-  nodeQuery,
   operationsQuery,
   projectsQuery,
 } from "@/api/queries";
@@ -26,13 +26,16 @@ import {
   useErrorText,
   useFollow,
   useForce,
+  useMenuActions,
   useStopping,
 } from "@/app/actions";
 import { useMarkAlert } from "@/app/alerts";
 import { canBeSaved } from "@/app/backups";
 import { Changes } from "@/app/ChangeDialog";
+import { causeText } from "@/app/causes";
 import { nextStop } from "@/app/draft";
 import {
+  type Action,
   actionsFor,
   addressesOf,
   byName,
@@ -51,14 +54,16 @@ import { useTitle } from "@/app/title";
 import { Button, buttonClass } from "@/components/Button";
 import { Card, Facts } from "@/components/Card";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Meter } from "@/components/Meter";
+import { MoreMenu } from "@/components/MoreMenu";
 import { Breadcrumbs, NavTabs } from "@/components/Navigation";
 import { Notice, Skeleton } from "@/components/Notice";
 import { StateBadge, Tag } from "@/components/State";
+import { Tile, Tiles } from "@/components/Tiles";
 import { useToast } from "@/components/Toast";
 import { type Messages, useI18n } from "@/i18n/i18n";
 import { formatAt, formatMoment, formatNumber, formatPercent, formatSize } from "@/lib/format";
 import { Link } from "@/lib/link";
+import { usePhone } from "@/lib/phone";
 import { BackupsView } from "./BackupsView";
 import { ConnectCard } from "./ConnectCard";
 import { InsideCard } from "./InsideCard";
@@ -82,7 +87,6 @@ export function InstancePage() {
   const { t } = useI18n();
   const { name } = useParams({ from: "/instances/$name" });
   const { type, view } = useSearch({ from: "/instances/$name" });
-  const node = useQuery(nodeQuery);
   const found = useQuery(instanceQuery(name, type));
   useTitle(name);
 
@@ -94,7 +98,6 @@ export function InstancePage() {
     <>
       <Breadcrumbs
         items={[
-          { label: node.data?.name ?? t.nav.node, href: "/" },
           { label: t.nav.instances, href: "/instances" },
           ...(i?.group ? [{ label: i.group, href: `/instances?group=${encodeURIComponent(i.group)}` }] : []),
           ...(i?.parent ? [{ label: i.parent, href: `/instances/${encodeURIComponent(i.parent)}` }] : []),
@@ -127,7 +130,7 @@ function Missing({ name }: { name: string }) {
         </Link>
       }
     >
-      <p className="m-0 break-words">{last.error}</p>
+      <p className="m-0 break-words">{causeText(t, last.error ?? "")}</p>
       <p className="m-0 mt-1">{t.create.retry}</p>
     </Notice>
   );
@@ -139,7 +142,13 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
   const denied = useDenied();
   const operations = useQuery(operationsQuery);
   const busy = useBusy(operations.data?.items)(i);
-  const actions = actionsFor(i);
+  // What is done every day has its button. The rest, and what deletes, is in the menu.
+  const phone = usePhone();
+  const daily: Action[] = ["start", "stop", "restart", "adopt", ...(phone ? [] : (["change"] as const))];
+  const main = actionsFor(i).filter((action) => daily.includes(action));
+  const others = useMenuActions()(i)
+    .filter((a) => !main.some((action) => t.actions[action] === a.label))
+    .sort((a, b) => Number(!!a.danger) - Number(!!b.danger));
   const { data: alerts } = useQuery(alertsQuery);
   const { data: instances } = useQuery(instancesQuery);
   const stop = alerts?.items.find((a) => a.kind === "stopped" && a.instance === i.name && a.type === i.type);
@@ -161,7 +170,7 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
             <p className="m-0 mt-1 max-w-[70ch] whitespace-pre-line break-words">{i.description}</p>
           )}
           <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted">
-            <StateBadge state={i.state} />
+            <StateBadge state={i.state} health={i.health} />
             <span>
               {[
                 t.detail.kind[i.type],
@@ -178,12 +187,12 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {actions.map((action, n) => (
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap">
+          {main.map((action) => (
             <Button
               key={action}
-              variant={n === 0 && action === "start" ? "primary" : "secondary"}
-              className={action === "delete" ? "text-danger!" : undefined}
+              variant={action === "start" ? "primary" : "secondary"}
+              className="max-sm:flex-1 max-sm:px-2"
               icon={actionIcons[action]}
               disabled={busy}
               focusableWhenDisabled
@@ -193,6 +202,7 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
               {t.actions[action]}
             </Button>
           ))}
+          <MoreMenu actions={others} disabled={busy} />
         </div>
       </header>
       <Alerts i={i} stop={stop} busy={busy} logs={logs} />
@@ -232,6 +242,7 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
         </>
       ) : (
         <>
+          {exists && <KeyFigures i={i} />}
           {stop?.reason === "out_of_memory" && <MemoryBeforeStop i={i} alert={stop} />}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(24rem,100%),1fr))] items-start gap-5">
             <div className="flex min-w-0 flex-col gap-5">
@@ -243,8 +254,8 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
             <div className="flex min-w-0 flex-col gap-5">
               {!!i.scripts?.length && <InstanceScripts i={i} />}
               {!!i.engines?.length && exists && <InsideCard i={i} />}
-              <Events i={i} />
-              <Operations i={i} />
+              <UsedBy i={i} />
+              <History i={i} />
             </div>
           </div>
         </>
@@ -341,7 +352,7 @@ function Alerts({ i, stop, busy, logs }: { i: InstanceDetail; stop?: Alert; busy
             )
           }
         >
-          <span className="break-words">{last.error}</span>
+          <span className="break-words">{causeText(t, last.error ?? "")}</span>
         </Notice>
       )}
       {i.health === "unhealthy" && (
@@ -614,30 +625,105 @@ const Mono = ({ lines }: { lines: string[] }) => (
   </span>
 );
 
-function Settings({ i }: { i: InstanceDetail }) {
+/** What it uses, how it is, and when it was saved. */
+function KeyFigures({ i }: { i: InstanceDetail }) {
   const { t, locale } = useI18n();
   const size = (n: number) => formatSize(n, locale);
   const loads = useInstanceLoads();
   const load = loads.of(i);
   const used = load?.memory ?? i.usage?.memory;
   const cores = i.vcpu || loads.cores;
+  const savable = i.ownership === "managed" && !i.parent;
+  const { data: backups } = useQuery({ ...backupsQuery(i.name), enabled: savable });
+  const over = backups?.items.filter((b) => b.status === "succeeded" || b.status === "failed") ?? [];
+  const saved = over.find((b) => b.status === "succeeded" && !b.error);
+  const cpu = load?.cpu !== undefined && cores ? load.cpu / cores : undefined;
+  const memory = used && i.memory ? used / i.memory : undefined;
+  if (cpu === undefined && !used && !i.health && !backups) return null;
+  return (
+    <Tiles label={t.detail.key}>
+      {cpu !== undefined && (
+        <Tile
+          label={t.detail.usedCpu}
+          part={cpu}
+          note={i.vcpu ? t.detail.ofOneCpu(formatNumber(i.vcpu, locale)) : t.detail.ofNode}
+        >
+          {formatPercent(cpu * 100, locale)}
+        </Tile>
+      )}
+      {!!used && (
+        <Tile
+          label={t.detail.usedMemory}
+          part={memory}
+          tone={memory && memory > 0.9 ? "warning" : undefined}
+          note={i.memory ? t.detail.of(size(used), size(i.memory)) : t.detail.noLimit}
+        >
+          {memory === undefined ? size(used) : formatPercent(memory * 100, locale)}
+        </Tile>
+      )}
+      {i.health && (
+        <Tile label={t.detail.health}>
+          <span
+            className={
+              i.health === "unhealthy" ? "text-danger" : i.health === "healthy" ? "text-success" : ""
+            }
+          >
+            {t.detail.healthState[i.health]}
+          </span>
+        </Tile>
+      )}
+      {backups && (
+        <Tile
+          label={t.detail.lastBackup}
+          note={over[0]?.status === "failed" && <span className="text-danger">{t.detail.backupFailed}</span>}
+        >
+          {saved ? formatMoment(saved.created_at, locale) : t.detail.noBackup}
+        </Tile>
+      )}
+    </Tiles>
+  );
+}
+
+/** The app that runs in it, and those that connect to that app. */
+function UsedBy({ i }: { i: InstanceDetail }) {
+  const { t } = useI18n();
   const { data: projects } = useQuery(projectsQuery);
-  const app = projects?.items.flatMap((p) => p.apps).find((a) => a.instance === i.name);
+  const apps = projects?.items.flatMap((p) => p.apps) ?? [];
+  const own =
+    i.ownership === "managed"
+      ? apps.find((a) => a.instance === i.name || a.services?.some((s) => s.instance === i.name))
+      : undefined;
+  if (!own) return null;
+  const lines = [
+    { name: own.name, how: t.detail.runsApp },
+    ...(own.used_by ?? []).map((name) => ({ name, how: t.detail.linkedApp })),
+  ];
+  return (
+    <Card title={t.detail.usedBy}>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {lines.map(({ name, how }) => (
+          <li key={name} className="flex flex-wrap items-baseline gap-x-2.5">
+            <Link
+              href={appHref(name)}
+              className="break-all font-semibold text-accent underline-offset-3 hover:underline"
+            >
+              {name}
+            </Link>
+            <span className="text-muted text-sm">{how}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function Settings({ i }: { i: InstanceDetail }) {
+  const { t, locale } = useI18n();
+  const size = (n: number) => formatSize(n, locale);
   const facts: (Fact | false | undefined | "" | 0)[] = [
-    i.ownership === "managed" &&
-      !!app && {
-        label: t.apps.app,
-        value: (
-          <Link href={appHref(app.name)} className="text-accent underline-offset-3 hover:underline">
-            {app.name}
-          </Link>
-        ),
-      },
     { label: t.detail.memory, value: i.memory ? t.detail.atMost(size(i.memory)) : t.detail.noLimit },
     { label: t.detail.cpu, value: i.vcpu ? t.detail.vcpu(formatNumber(i.vcpu, locale)) : t.detail.noLimit },
-    !!used && !i.memory && { label: t.detail.usedMemory, value: size(used) },
     !!i.usage?.disk && { label: t.detail.disk, value: size(i.usage.disk) },
-    !!i.health && { label: t.detail.health, value: t.detail.healthState[i.health] },
     !!i.restart && { label: t.detail.restart, value: t.detail.restartPolicy[i.restart] ?? i.restart },
     !!i.last_exit && {
       label: t.detail.lastExit,
@@ -654,25 +740,6 @@ function Settings({ i }: { i: InstanceDetail }) {
   ];
   return (
     <Card title={t.detail.settings}>
-      {load?.cpu !== undefined && !!cores && (
-        <div className="pt-1 pb-3">
-          <Meter
-            label={t.detail.usedCpu}
-            value={(load.cpu / cores) * 100}
-            text={formatPercent((load.cpu / cores) * 100, locale)}
-          />
-        </div>
-      )}
-      {!!used && !!i.memory && (
-        <div className="pt-1 pb-3">
-          <Meter
-            label={t.detail.usedMemory}
-            value={(used / i.memory) * 100}
-            text={t.detail.of(size(used), size(i.memory))}
-            tone={used / i.memory > 0.9 ? "warning" : "normal"}
-          />
-        </div>
-      )}
       <Facts items={facts.filter((f): f is Fact => !!f)} />
       {i.parent && <p className="m-0 pt-2 text-muted text-sm">{t.inside.counted(i.parent)}</p>}
     </Card>
@@ -747,53 +814,53 @@ const scriptEvent = (action: string, t: Messages) => {
   return name && word ? `${t.library.event(name)} : ${word.toLowerCase()}` : action;
 };
 
-function Events({ i }: { i: InstanceDetail }) {
+/** What was asked of it, and what happened to it, newest first. */
+function History({ i }: { i: InstanceDetail }) {
   const { t, locale } = useI18n();
+  const lines: { key: string; at: string; content: ReactNode }[] = [
+    ...(i.operations ?? []).map((operation) => {
+      const o = toTask(operation, t, locale);
+      return {
+        key: o.id,
+        at: operation.created_at,
+        content: (
+          <>
+            <span className="min-w-0 flex-1 basis-40 break-words">
+              {o.action} : {t.tasks[o.status]}
+              {o.detail && <span className="block text-muted text-sm">{o.detail}</span>}
+              {o.by && <span className="block text-muted text-sm">{o.by}</span>}
+            </span>
+            <span className="text-muted">{o.duration}</span>
+          </>
+        ),
+      };
+    }),
+    ...(i.events ?? []).map((e, n) => ({
+      key: `${e.time} ${n}`,
+      at: e.time,
+      content: (
+        <span className="min-w-0 flex-1 basis-40 break-words">
+          {t.event[e.action] ??
+            (e.action.startsWith("drift: ")
+              ? t.detail.driftEvent + driftText(e.action.slice(7), t, locale)
+              : scriptEvent(e.action, t))}
+        </span>
+      ),
+    })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (
-    <Card title={t.detail.events}>
-      {i.events?.length ? (
+    <Card title={t.detail.history}>
+      {lines.length ? (
         <ol className="m-0 list-none p-0">
-          {i.events.map((e, n) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two events may be identical
-            <li key={`${e.time} ${n}`} className={line}>
-              <span className="w-32 flex-none text-muted">{formatMoment(e.time, locale)}</span>
-              <span>
-                {t.event[e.action] ??
-                  (e.action.startsWith("drift: ")
-                    ? t.detail.driftEvent + driftText(e.action.slice(7), t, locale)
-                    : scriptEvent(e.action, t))}
-              </span>
+          {lines.map((l) => (
+            <li key={l.key} className={line}>
+              <span className="w-32 flex-none text-muted">{formatMoment(l.at, locale)}</span>
+              {l.content}
             </li>
           ))}
         </ol>
       ) : (
         <p className="m-0 text-muted">{t.detail.noEvents}</p>
-      )}
-    </Card>
-  );
-}
-
-function Operations({ i }: { i: InstanceDetail }) {
-  const { t, locale } = useI18n();
-  const tasks = (i.operations ?? []).map((o) => toTask(o, t, locale));
-  return (
-    <Card title={t.detail.operations}>
-      {tasks.length ? (
-        <ol className="m-0 list-none p-0">
-          {tasks.map((o) => (
-            <li key={o.id} className={line}>
-              <span className="w-32 flex-none text-muted">{o.start}</span>
-              <span className="min-w-0 flex-1 basis-40 break-words">
-                {o.action} : {t.tasks[o.status]}
-                {o.detail && <span className="block text-muted text-sm">{o.detail}</span>}
-                {o.by && <span className="block text-muted text-sm">{o.by}</span>}
-              </span>
-              <span className="text-muted">{o.duration}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="m-0 text-muted">{t.tasks.empty}</p>
       )}
     </Card>
   );

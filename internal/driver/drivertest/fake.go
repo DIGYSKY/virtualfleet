@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/driver"
@@ -69,12 +70,14 @@ type Fake struct {
 
 	adoptable map[string]func(*instance.Adoptable) // by name
 
-	data     map[string]string // what the instances hold, by name
-	badLoads int
-	outputs  map[string]func() (string, error) // by name, what their programs answer
-	kept     map[string][]keptState            // the snapshots, by the ID of the instance
-	now      map[string]string                 // the snapshot that each instance goes on from
-	damaged  bool
+	data      map[string]string // what the instances hold, by name
+	badLoads  int
+	outputs   map[string]func() (string, error) // by name, what their programs answer
+	streaming func(name string, command []string, in io.Reader, out io.Writer) error
+	kept      map[string][]keptState // the snapshots, by the ID of the instance
+	now       map[string]string      // the snapshot that each instance goes on from
+	damaged   bool
+	saving    atomic.Bool
 }
 
 var _ driver.Driver = (*Fake)(nil)

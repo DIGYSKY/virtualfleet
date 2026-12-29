@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { ApiError, api, ask, type InstanceDetail } from "@/api/client";
 import { instancesQuery } from "@/api/queries";
-import { useErrorText, useFollow } from "@/app/actions";
+import { useAct, useErrorText, useFollow } from "@/app/actions";
 import { badPassword } from "@/app/draft";
 import { Button } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
@@ -18,6 +18,7 @@ export function PasswordDialog({ i, onClose }: Props) {
   const client = useQueryClient();
   const follow = useFollow();
   const errorText = useErrorText();
+  const act = useAct();
   const [password, setPassword] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -77,6 +78,20 @@ export function PasswordDialog({ i, onClose }: Props) {
             value={password}
             onValueChange={setPassword}
           />
+          <Notice title={t.console.sshKeepsKey}>
+            <p className="m-0">{t.console.sshKeepsKeyHint}</p>
+            <Button
+              size="sm"
+              className="mt-2"
+              disabled={busy}
+              onClick={() => {
+                onClose();
+                act(i, "change");
+              }}
+            >
+              {t.console.addKey}
+            </Button>
+          </Notice>
           {refusal !== undefined && (
             <Notice tone="danger" announce title={t.change.refused}>
               {errorText(refusal)}

@@ -19,11 +19,11 @@ func newID() string { return uuid.NewV4().String() }
 func destination(t *testing.T) (Destination, string, Key) {
 	t.Helper()
 	dir := t.TempDir()
-	id, err := Prepare(dir, "here")
+	_, id, err := Prepare(t.Context(), Place{Path: dir}, "here", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := At(dir, id)
+	d, err := At(t.Context(), Place{Path: dir}, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func destination(t *testing.T) (Destination, string, Key) {
 
 func make2(t *testing.T, d Destination, key Key, owner, id, data string) Manifest {
 	t.Helper()
-	w, err := d.Begin(owner, id, key)
+	w, err := d.Begin(t.Context(), owner, id, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func make2(t *testing.T, d Destination, key Key, owner, id, data string) Manifes
 			t.Fatal(err)
 		}
 	}
-	m, err := w.Finish(Manifest{ID: id, InstanceID: owner, Name: "name-of-the-instance", Kind: instance.Container, Spec: instance.Spec{Env: map[string]string{"PASSWORD": "hidden"}}})
+	m, err := w.Finish(t.Context(), Manifest{ID: id, InstanceID: owner, Name: "name-of-the-instance", Kind: instance.Container, Spec: instance.Spec{Env: map[string]string{"PASSWORD": "hidden"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestBackupComesBack(t *testing.T) {
 	if made.Stored() == 0 || made.Stored() > int64(len(data)) {
 		t.Errorf("stored = %d", made.Stored())
 	}
-	a, err := d.Open(owner, id, key)
+	a, err := d.Open(t.Context(), owner, id, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,13 +102,13 @@ func TestBackupComesBack(t *testing.T) {
 	if err != nil || len(found) != 1 || unreadable != 0 {
 		t.Errorf("List() = %v %d %v", found, unreadable, err)
 	}
-	if err := d.Delete(owner, id); err != nil {
+	if err := d.Delete(t.Context(), owner, id); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 1 { // the witness
 		t.Errorf("left = %v", left)
 	}
-	if err := d.Delete(owner, id); err != nil {
+	if err := d.Delete(t.Context(), owner, id); err != nil {
 		t.Errorf("deleting again: %v", err)
 	}
 }
@@ -148,7 +148,7 @@ func TestDamagedBackupIsRefused(t *testing.T) {
 			owner, id := newID(), newID()
 			make2(t, d, key, owner, id, "data")
 			damage(t, filepath.Join(dir, owner, id))
-			a, err := d.Open(owner, id, key)
+			a, err := d.Open(t.Context(), owner, id, key)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -162,7 +162,7 @@ func TestDamagedBackupIsRefused(t *testing.T) {
 func TestInterruptedBackupDoesNotCount(t *testing.T) {
 	d, dir, key := destination(t)
 	owner, id := newID(), newID()
-	w, err := d.Begin(owner, id, key)
+	w, err := d.Begin(t.Context(), owner, id, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,14 +178,14 @@ func TestInterruptedBackupDoesNotCount(t *testing.T) {
 	if found, _, err := d.List(t.Context(), key); err != nil || len(found) != 0 {
 		t.Errorf("List() = %v %v", found, err)
 	}
-	if _, err := d.Open(owner, id, key); instance.CodeOf(err) != instance.CodeNotFound {
+	if _, err := d.Open(t.Context(), owner, id, key); instance.CodeOf(err) != instance.CodeNotFound {
 		t.Errorf("Open() = %v", err)
 	}
 	make2(t, d, key, owner, id, "again") // the same one, after a restart
-	if _, err := d.Begin(owner, id, key); err == nil {
+	if _, err := d.Begin(t.Context(), owner, id, key); err == nil {
 		t.Error("a backup was replaced")
 	}
-	if err := w.Abandon(); err != nil {
+	if err := w.Abandon(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 1 {
@@ -195,19 +195,19 @@ func TestInterruptedBackupDoesNotCount(t *testing.T) {
 
 func TestDestinationThatIsNotMounted(t *testing.T) {
 	_, dir, _ := destination(t)
-	if again, err := Prepare(dir, "other"); err != nil || again != "here" {
+	if _, again, err := Prepare(t.Context(), Place{Path: dir}, "other", false); err != nil || again != "here" {
 		t.Errorf("Prepare() = %q %v", again, err)
 	}
-	if _, err := At(dir, "other"); err == nil {
+	if _, err := At(t.Context(), Place{Path: dir}, "other"); err == nil {
 		t.Error("another disk was accepted")
 	}
 	if err := os.Remove(filepath.Join(dir, witness)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := At(dir, "here"); !errors.Is(err, ErrNotMounted) {
+	if _, err := At(t.Context(), Place{Path: dir}, "here"); !errors.Is(err, ErrNotMounted) {
 		t.Errorf("At() = %v", err)
 	}
-	if _, err := Prepare(filepath.Join(dir, "missing"), "x"); err == nil {
+	if _, _, err := Prepare(t.Context(), Place{Path: filepath.Join(dir, "missing")}, "x", false); err == nil {
 		t.Error("a directory that does not exist was accepted")
 	}
 }
@@ -220,7 +220,7 @@ func TestAnotherKeyOpensNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Open(owner, id, other); err == nil {
+	if _, err := d.Open(t.Context(), owner, id, other); err == nil {
 		t.Error("another key opened the backup")
 	}
 	if _, unreadable, err := d.List(t.Context(), other); err != nil || unreadable != 1 {
@@ -238,10 +238,10 @@ func TestAnotherKeyOpensNothing(t *testing.T) {
 func TestPathsStayInside(t *testing.T) {
 	d, _, key := destination(t)
 	for _, bad := range []string{"..", "../../etc", "", newID() + "/.."} {
-		if _, err := d.Begin(bad, newID(), key); err == nil {
+		if _, err := d.Begin(t.Context(), bad, newID(), key); err == nil {
 			t.Errorf("owner %q accepted", bad)
 		}
-		if err := d.Delete(newID(), bad); err == nil {
+		if err := d.Delete(t.Context(), newID(), bad); err == nil {
 			t.Errorf("id %q accepted", bad)
 		}
 	}

@@ -27,6 +27,9 @@ export const Etats: Story = {
           <StateBadge state={s} />
         </li>
       ))}
+      <li>
+        <StateBadge state="running" health="unhealthy" />
+      </li>
     </ul>
   ),
 };

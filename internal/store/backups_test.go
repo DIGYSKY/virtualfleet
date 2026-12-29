@@ -1,7 +1,9 @@
 package store
 
 import (
+	"bytes"
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 )
 
 func TestBackups(t *testing.T) {
@@ -49,6 +52,7 @@ func TestBackups(t *testing.T) {
 		t.Errorf("DeleteDestination() = %v", err)
 	}
 
+	b.CopyOf = "b0"
 	b.Status, b.Size, b.Consistency, b.Warnings = BackupSucceeded, 42, backup.Crash, []string{"something is missing"}
 	b.FinishedAt, b.ExpiresAt, b.VerifiedAt, b.OperationID = created.Add(time.Minute), created.Add(time.Hour), created.Add(2*time.Minute), "o1"
 	must(t, s.UpdateBackup(ctx, b))
@@ -67,6 +71,44 @@ func TestBackups(t *testing.T) {
 	must(t, s.DeleteDestination(ctx, "d1"))
 	if list, err := s.Backups(ctx); err != nil || len(list) != 0 {
 		t.Errorf("Backups() = %v %v", list, err)
+	}
+}
+
+func TestBucketKeysAreEncrypted(t *testing.T) {
+	s, path := temporary(t)
+	ctx := t.Context()
+	cloud := Destination{ID: "d1", Name: "cloud", Path: "s3://host/backups", CreatedAt: created, Bucket: &s3.Bucket{
+		Endpoint: "https://host", Region: "garage", Name: "backups", AccessKey: "the-access-key", SecretKey: "the-secret-key", UploadLimit: 20,
+	}}
+	must(t, s.AddDestination(ctx, cloud))
+	must(t, s.AddDestination(ctx, Destination{ID: "d2", Name: "nas", Path: "/mnt/nas", CreatedAt: created}))
+	if list, err := s.Destinations(ctx); err != nil || len(list) != 2 || !reflect.DeepEqual(list[0], cloud) || list[1].Bucket != nil {
+		t.Errorf("Destinations() = %v %v", list, err)
+	}
+	cloud.Path, cloud.Bucket.SecretKey = "s3://other/backups", "another-secret-key"
+	must(t, s.ChangeDestination(ctx, cloud))
+	if list, err := s.Destinations(ctx); err != nil || !reflect.DeepEqual(list[0], cloud) {
+		t.Errorf("Destinations() = %v %v", list, err)
+	}
+	both := Schedule{ID: "s1", Name: "nightly", DestinationID: "d2", CopyToID: "d1", CreatedAt: created}
+	must(t, s.PutSchedule(ctx, both))
+	if list, err := s.Schedules(ctx); err != nil || !reflect.DeepEqual(list, []Schedule{both}) {
+		t.Errorf("Schedules() = %v %v", list, err)
+	}
+	if err := s.DeleteDestination(ctx, "d1"); !errors.Is(err, ErrNotEmpty) {
+		t.Errorf("DeleteDestination() = %v", err)
+	}
+	both.CopyToID = ""
+	must(t, s.PutSchedule(ctx, both))
+	must(t, s.DeleteDestination(ctx, "d1"))
+	files, err := filepath.Glob(path + "*")
+	must(t, err)
+	for _, name := range files {
+		data, err := os.ReadFile(name)
+		must(t, err)
+		if bytes.Contains(data, []byte("the-access-key")) || bytes.Contains(data, []byte("secret-key")) {
+			t.Errorf("%s has a key in clear", name)
+		}
 	}
 }
 

@@ -21,7 +21,7 @@ import { quote } from "@/lib/commandLine";
 import { formatDay } from "@/lib/format";
 import { Allowed } from "./Forbidden";
 import { LoadFailure } from "./LoadFailure";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 const path = (name: string) => ({ params: { path: { name } } });
 
@@ -30,7 +30,8 @@ export function ScriptsPage() {
   useTitle(t.library.title, t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       <Allowed need="admin" title={t.library.title}>
         <Scripts />
       </Allowed>

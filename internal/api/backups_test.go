@@ -62,9 +62,12 @@ func (f *fakeService) Destinations(context.Context) ([]core.Destination, error) 
 	return []core.Destination{{Destination: store.Destination{Name: "nas", Path: "/mnt/nas"}, Problem: "not mounted"}}, f.err
 }
 
-func (f *fakeService) AddDestination(_ context.Context, name, path string) (core.Destination, []string, error) {
-	_, err := f.keep("add destination", name, path)
-	return core.Destination{Destination: store.Destination{Name: name, Path: path}}, []string{"careful"}, err
+func (f *fakeService) AddDestination(_ context.Context, req core.DestinationRequest) (core.Destination, []string, error) {
+	_, err := f.keep("add destination", req.Name, req.Path)
+	if b := req.Bucket; b != nil {
+		_, err = f.keep("add bucket", req.Name, b.Endpoint, b.Region, b.Name, b.Prefix, b.AccessKey, b.SecretKey, b.UploadLimit)
+	}
+	return core.Destination{Destination: store.Destination{Name: req.Name, Path: req.Path, Bucket: req.Bucket}}, []string{"careful"}, err
 }
 
 func (f *fakeService) PlanDeleteDestination(_ context.Context, name string) (core.Plan, error) {
@@ -85,8 +88,8 @@ func (f *fakeService) Schedules(context.Context) ([]core.Schedule, error) { retu
 
 func (f *fakeService) PutSchedule(_ context.Context, req core.ScheduleRequest) (core.Schedule, error) {
 	c := req.Config
-	_, err := f.keep("put schedule", req.Name, req.Destination, req.Instances, c.Groups, c.State, c.Minute, c.Days, c.Keep, c.KeepDays, c.Mode)
-	return core.Schedule{Schedule: store.Schedule{Name: req.Name, Config: c}}, err
+	_, err := f.keep("put schedule", req.Name, req.Destination, req.CopyTo, req.Instances, c.Groups, c.State, c.Minute, c.Days, c.Keep, c.KeepDays, c.Mode)
+	return core.Schedule{Schedule: store.Schedule{Name: req.Name, Config: c}, CopyTo: req.CopyTo}, err
 }
 
 func (f *fakeService) PlanDeleteSchedule(_ context.Context, name string) (core.Plan, error) {
@@ -141,7 +144,11 @@ func TestBackups(t *testing.T) {
 		{"GET", "/backup-schedules", "", 200, "", `{"items":[]}`},
 		{
 			"PUT", "/backup-schedules/nightly", `{"instances":["web"],"state":true,"time":"03:30","days":["sunday","monday"],"keep":7}`, 200,
-			"put schedule nightly  [web] [] true 210 [Sunday Monday] 7 0", `"time":"03:30"`,
+			"put schedule nightly   [web] [] true 210 [Sunday Monday] 7 0", `"time":"03:30"`,
+		},
+		{
+			"PUT", "/backup-schedules/nightly", `{"all":true,"time":"03:00","destination":"nas","copy_to":"cloud"}`, 200,
+			"put schedule nightly nas cloud [] [] false 180 [] 0 0", `"copy_to":"cloud"`,
 		},
 		{"PUT", "/backup-schedules/nightly", `{"all":true,"time":"3h"}`, 400, "", "3h"},
 		{"PUT", "/backup-schedules/nightly", `{"all":true,"time":"03:00","days":["someday"]}`, 400, "", "someday"},
@@ -161,6 +168,19 @@ func TestBackups(t *testing.T) {
 	rec := do(t, newAPI(t, &fakeService{err: errors.New("no room")}), "GET", "/state", "")
 	if rec.Code != http.StatusInternalServerError || rec.Header().Get("Content-Disposition") != "" {
 		t.Errorf("a state that cannot be read = %d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestKeysOfAStorageDoNotComeBack(t *testing.T) {
+	f := &fakeService{}
+	rec := do(t, newAPI(t, f), "PUT", "/backup-destinations/cloud",
+		`{"s3":{"endpoint":"https://host","region":"garage","bucket":"backups","prefix":"vf","access_key":"the-id","secret_key":"the-secret","upload_limit":20}}`)
+	if rec.Code != http.StatusCreated || f.request != "add bucket cloud https://host garage backups vf the-id the-secret 20" {
+		t.Errorf("%d %q", rec.Code, f.request)
+	}
+	const want = `"s3":{"bucket":"backups","endpoint":"https://host","prefix":"vf","region":"garage","upload_limit":20}`
+	if got := rec.Body.String(); !strings.Contains(got, want) || strings.Contains(got, "the-") {
+		t.Errorf("answer = %s", got)
 	}
 }
 

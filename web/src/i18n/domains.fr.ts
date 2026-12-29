@@ -65,6 +65,7 @@ export const domainsFr = {
     known: "VirtualFleet gère déjà ce sous-domaine.",
     domain: "Domaine",
     other: "Un autre domaine",
+    noneManaged: "Aucun domaine n'est encore géré par VirtualFleet.",
     records: "Adresse",
     whereTo: "Vers quelle machine ?",
     used: "Utilisé par",

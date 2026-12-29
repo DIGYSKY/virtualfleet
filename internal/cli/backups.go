@@ -17,6 +17,7 @@ import (
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/client"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 )
 
@@ -28,11 +29,58 @@ const (
 	shortID = 8 // the end of the ID of a backup
 )
 
-var destinationSettings = []keyed[apiv1.BackupDestinationCreate]{
-	{"path", "a directory of the node that exists, such as /mnt/backups, where a NAS may be mounted", func(d *apiv1.BackupDestinationCreate, v string) error {
-		d.Path = v
+// place is a destination being typed: a directory, or an S3 storage.
+type place struct {
+	apiv1.S3StorageChange
+
+	path string
+	keys string // the file of the keys, as it is
+}
+
+var destinationSettings = []keyed[place]{
+	{"path", "a directory of the node that exists, such as /mnt/backups, where a NAS may be mounted", func(p *place, v string) error { p.path = v; return nil }},
+	{"endpoint", "or the address of an S3 storage, such as https://s3.example.org, with the parameters below", func(p *place, v string) error { p.Endpoint = v; return nil }},
+	{"bucket", "a bucket of this storage, which exists", func(p *place, v string) error { p.Bucket = v; return nil }},
+	{"prefix", "a directory in the bucket, when it has other things", func(p *place, v string) error { p.Prefix = v; return nil }},
+	{"region", "not needed when the storage can tell it", func(p *place, v string) error { p.Region = v; return nil }},
+	{"keys-file", "a file with the access key on one line and the secret key on the next one, or /dev/stdin", func(p *place, v string) (err error) {
+		p.keys, err = readSecret(v)
+		return err
+	}},
+	{"limit", "what the backups may use of the network, in megabits per second; no limit by default", func(p *place, v string) error {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return fmt.Errorf("invalid number %q", v)
+		}
+		p.UploadLimit = n
 		return nil
 	}},
+}
+
+// body checks what was typed.
+func (p place) body() (apiv1.BackupDestinationCreate, error) {
+	var out apiv1.BackupDestinationCreate
+	storage := p.S3StorageChange != (apiv1.S3StorageChange{}) || p.keys != ""
+	switch {
+	case p.path == "" && !storage:
+		return out, errors.New("path= is missing: it is a directory of the node, such as /mnt/backups. For an S3 storage, use endpoint=, bucket= and keys-file=")
+	case p.path != "" && storage:
+		return out, errors.New("path= is for a directory of the node: an S3 storage has none")
+	case p.path != "":
+		out.Path = p.path
+		return out, nil
+	case p.Endpoint == "" || p.Bucket == "":
+		return out, errors.New("an S3 storage needs endpoint=, bucket= and keys-file=")
+	}
+	if p.keys != "" {
+		lines := strings.Fields(p.keys)
+		if len(lines) != 2 {
+			return out, errors.New("the file of the keys must have two lines: the access key, then the secret key")
+		}
+		p.AccessKey, p.SecretKey = lines[0], lines[1]
+	}
+	out.S3 = &p.S3StorageChange
+	return out, nil
 }
 
 var backupSettings = []keyed[apiv1.BackupCreate]{
@@ -85,8 +133,14 @@ var scheduleSettings = []keyed[apiv1.BackupScheduleChange]{
 		s.State = on != nil && *on
 		return err
 	}},
-	{"to", "the destination, not needed when there is only one", func(s *apiv1.BackupScheduleChange, v string) error {
-		s.Destination = v
+	{"to", "the destination, not needed when there is only one, or two of them: nas,cloud", func(s *apiv1.BackupScheduleChange, v string) error {
+		names := listed(v)
+		if len(names) == 0 || len(names) > 2 {
+			return errors.New("use one destination or two")
+		}
+		if s.Destination, s.CopyTo = names[0], ""; len(names) == 2 {
+			s.CopyTo = names[1]
+		}
 		return nil
 	}},
 	{"at", "02:00 (default), in the time of the node", func(s *apiv1.BackupScheduleChange, v string) error {
@@ -145,13 +199,26 @@ func yesOrNo(to **bool, v string) error {
 	return nil
 }
 
+// place is the same for this program, without a server.
+func (p place) place() (backup.Place, error) {
+	body, err := p.body()
+	if err != nil || body.S3 == nil {
+		return backup.Place{Path: body.Path}, err
+	}
+	b, err := s3.Check(s3.Bucket{
+		Endpoint: body.S3.Endpoint, Region: body.S3.Region, Name: body.S3.Bucket, Prefix: body.S3.Prefix, AccessKey: body.S3.AccessKey, SecretKey: body.S3.SecretKey,
+	})
+	return backup.Place{Path: b.String(), Bucket: &b}, err
+}
+
 func addDestination(cmd *cobra.Command, c *change, args []string) error {
-	var body apiv1.BackupDestinationCreate
-	if err := apply(destinationSettings, &body, args[1:]); err != nil {
+	var typed place
+	if err := apply(destinationSettings, &typed, args[1:]); err != nil {
 		return usageError{err}
 	}
-	if body.Path == "" {
-		return usageError{errors.New("path= is missing: it is a directory of the node, such as /mnt/backups")}
+	body, err := typed.body()
+	if err != nil {
+		return usageError{err}
 	}
 	if c.dryRun {
 		return usageError{errors.New("a destination has no plan: --dry-run does not apply")}
@@ -175,6 +242,10 @@ func addDestination(cmd *cobra.Command, c *change, args []string) error {
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "The backups are encrypted. Keep a copy of their key away from this node, or nothing will open them if it is lost: \"vfctl backup-key FILE\"")
 	}
 	return c.out.print(cmd.OutOrStdout(), resp.JSON201, func(w io.Writer) {
+		if resp.JSON201.S3 != nil {
+			_, _ = fmt.Fprintf(w, "backups can now go to %s: VirtualFleet could write, read and delete in %s\n", args[0], resp.JSON201.Path)
+			return
+		}
 		_, _ = fmt.Fprintf(w, "backups can now go to %s, which has %s free\n", args[0], size(resp.JSON201.Free))
 	})
 }
@@ -286,7 +357,11 @@ func listDestinations(cmd *cobra.Command, c *client.Client, out *output) error {
 			if d.Problem != "" {
 				state = d.Problem
 			}
-			rows = append(rows, []string{d.Name, d.Path, state, size(d.Free), strconv.Itoa(d.Backups), size(d.Size), few(d.Schedules)})
+			free := size(d.Free)
+			if d.S3 != nil {
+				free = "-"
+			}
+			rows = append(rows, []string{d.Name, d.Path, state, free, strconv.Itoa(d.Backups), size(d.Size), few(d.Schedules)})
 		}
 		table(w, rows)
 	})
@@ -311,7 +386,7 @@ func listSchedules(cmd *cobra.Command, c *client.Client, out *output) error {
 			if s.Problem != "" {
 				last = "cannot run: " + s.Problem
 			}
-			rows = append(rows, []string{s.Name, saves(s), s.Destination, runsAt(s), keeps(s), next, last})
+			rows = append(rows, []string{s.Name, saves(s), strings.TrimSuffix(s.Destination+","+s.CopyTo, ","), runsAt(s), keeps(s), next, last})
 		}
 		table(w, rows)
 	})
@@ -698,7 +773,7 @@ func newBackupStateCommand() *cobra.Command {
 				}
 				return c.ended(cmd, api, resp.JSON202)
 			}
-			n, err := downloadState(cmd.Context(), api, args[0])
+			n, err := saveNew(args[0], func(to io.Writer) (int64, error) { return api.DownloadState(cmd.Context(), to) })
 			if err != nil {
 				return err
 			}
@@ -710,8 +785,8 @@ func newBackupStateCommand() *cobra.Command {
 	return cmd
 }
 
-// downloadState leaves nothing under the name that was asked until it is whole.
-func downloadState(ctx context.Context, api *client.Client, path string) (int64, error) {
+// saveNew leaves nothing under the name that was asked until the file is whole.
+func saveNew(path string, download func(io.Writer) (int64, error)) (int64, error) {
 	if _, err := os.Lstat(path); err == nil {
 		return 0, fmt.Errorf("%s exists: choose another name", path)
 	}
@@ -720,11 +795,87 @@ func downloadState(ctx context.Context, api *client.Client, path string) (int64,
 		return 0, err
 	}
 	defer func() { _ = os.Remove(file.Name()) }()
-	n, err := api.DownloadState(ctx, file)
+	n, err := download(file)
 	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return 0, err
 	}
 	return n, os.Rename(file.Name(), path)
+}
+
+func newFetchStateCommand() *cobra.Command {
+	var keyFile, id string
+	cmd := &cobra.Command{
+		Use:   "fetch-state FILE KEY=VALUE...",
+		Short: "Copy the last state of VirtualFleet out of a destination, when the node that saved it is lost",
+		Long: "Copy the last state of VirtualFleet out of a destination into a new file, that \"vfctl restore-state\" reads. It needs no server: neither the lost one, nor a new one.\n" +
+			"The destination is described as for \"vfctl add destination\".",
+		Example: "  vfctl fetch-state virtualfleet.state endpoint=https://s3.example.org bucket=backups keys-file=s3.keys --key virtualfleet-backup.key\n" +
+			"  vfctl fetch-state virtualfleet.state path=/mnt/nas/virtualfleet --key virtualfleet-backup.key",
+		Args: usageArgs(cobra.MinimumNArgs(2)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var typed place
+			if err := apply(destinationSettings, &typed, args[1:]); err != nil {
+				return usageError{err}
+			}
+			at, err := typed.place()
+			if err != nil {
+				return usageError{err}
+			}
+			key, err := readBackupKey(keyFile)
+			if err != nil {
+				return err
+			}
+			from, err := backup.Browse(cmd.Context(), at)
+			if err != nil {
+				return err
+			}
+			list, unreadable, err := from.States(cmd.Context(), key)
+			if err != nil {
+				return err
+			}
+			list = slices.DeleteFunc(list, func(m backup.Manifest) bool { return !strings.HasSuffix(m.ID, id) })
+			if len(list) == 0 {
+				if unreadable > 0 {
+					return fmt.Errorf("none of the %d states that are there can be read: they are damaged, or another key encrypted them", unreadable)
+				}
+				return errors.New("there is no such state of VirtualFleet there")
+			}
+			last := slices.MaxFunc(list, func(a, b backup.Manifest) int { return a.CreatedAt.Compare(b.CreatedAt) })
+			a, err := from.Open(cmd.Context(), last.InstanceID, last.ID, key)
+			if err != nil {
+				return err
+			}
+			if len(a.Parts) != 1 {
+				return errors.New("this backup is not a state of VirtualFleet")
+			}
+			n, err := saveNew(args[0], func(to io.Writer) (int64, error) { return a.Parts[0].Stored, a.Raw(cmd.Context(), a.Parts[0], to) })
+			if err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the state saved on %s is in %s, %s: \"vfctl restore-state\" puts it back\n", moment(&last.CreatedAt), args[0], size(n))
+			return nil
+		},
+		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			if len(args) == 0 {
+				return nil, cobra.ShellCompDirectiveDefault
+			}
+			return completeSettings(destinationSettings), cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
+		},
+	}
+	cmd.Flags().StringVar(&keyFile, "key", "", "file that holds the key of the backups")
+	cmd.Flags().StringVar(&id, "backup", "", "the end of the ID of an older one, rather than the last one")
+	return cmd
+}
+
+func readBackupKey(file string) (backup.Key, error) {
+	if file == "" {
+		return backup.Key{}, usageError{errors.New("--key is missing: it is the file that \"vfctl backup-key\" wrote")}
+	}
+	text, err := os.ReadFile(file) //nolint:gosec // the user chose it
+	if err != nil {
+		return backup.Key{}, err
+	}
+	return backup.ParseKey(string(text))
 }
 
 func newRestoreStateCommand() *cobra.Command {
@@ -733,19 +884,13 @@ func newRestoreStateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "restore-state FILE",
 		Short: "Put back what VirtualFleet knew, while its server is stopped",
-		Long: "Put back what \"vfctl backup-state\" or a schedule saved. In a destination, it is the file virtualfleet-state/ID/1-state.zst.age.\n" +
+		Long: "Put back what \"vfctl backup-state\" or a schedule saved. In a destination, it is the file virtualfleet-state/ID/0-state.zst.age,\n" +
+			"which \"vfctl fetch-state\" copies out of an S3 storage.\n" +
 			"The server must be stopped. The files that are there move to a directory next to them: nothing is lost. The instances do not change.",
 		Example: "  systemctl stop virtualfleet\n  vfctl restore-state virtualfleet.state --key virtualfleet-backup.key\n  systemctl start virtualfleet",
 		Args:    usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if keyFile == "" {
-				return usageError{errors.New("--key is missing: it is the file that \"vfctl backup-key\" wrote")}
-			}
-			text, err := os.ReadFile(keyFile) //nolint:gosec // the user chose it
-			if err != nil {
-				return err
-			}
-			key, err := backup.ParseKey(string(text))
+			key, err := readBackupKey(keyFile)
 			if err != nil {
 				return err
 			}

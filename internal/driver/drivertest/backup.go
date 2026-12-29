@@ -41,6 +41,9 @@ func (f *Fake) part() backup.Part {
 	return backup.Part{Kind: backup.Volume, Name: "data", Path: "/data"}
 }
 
+// Saving says whether an instance is being read.
+func (f *Fake) Saving() bool { return f.saving.Load() }
+
 // Save implements driver.Saver.
 func (f *Fake) Save(ctx context.Context, m instance.Managed, s driver.Saving) (driver.Saved, error) {
 	if err := f.begin(ctx, instance.Backup, m); err != nil {
@@ -59,6 +62,8 @@ func (f *Fake) Save(ctx context.Context, m instance.Managed, s driver.Saving) (d
 	if s.Mode == instance.StopMode || o.State != instance.Running {
 		quality = backup.Clean
 	}
+	f.saving.Store(true)
+	defer f.saving.Store(false)
 	return driver.Saved{Consistency: quality}, s.Put(f.part(), func(to io.Writer) error {
 		_, err := io.WriteString(to, data)
 		return err

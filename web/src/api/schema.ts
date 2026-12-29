@@ -1911,7 +1911,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the directories of the node that receive the backups */
+        /** List where the backups go */
         get: operations["listBackupDestinations"];
         put?: never;
         post?: never;
@@ -1932,10 +1932,15 @@ export interface paths {
         };
         get?: never;
         /**
-         * Make a directory of the node ready for the backups
-         * @description It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-         *     saves nothing if it does not find it later: the disk is then not mounted. The
-         *     backups that the directory already has come back in the list.
+         * Make a directory of the node or an S3 storage ready for the backups
+         * @description A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+         *     VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+         *     refused. It then leaves a file in either, and saves nothing if it does not find it
+         *     later: the disk is then not mounted. The backups that are already there come back in
+         *     the list.
+         *
+         *     On a name that is already an S3 storage, this changes its address, its keys and its
+         *     limit. The new address must have the same backups.
          */
         put: operations["addBackupDestination"];
         post?: never;
@@ -2699,38 +2704,46 @@ export interface paths {
         /** Say how an app shows its pull requests, and which ones it shows */
         get: operations["getPreviews"];
         put?: never;
-        post?: never;
+        /**
+         * Make the preview of a branch, of a tag or of a commit
+         * @description Whatever the triggers say. It follows its branch, if it is one, and stays until
+         *     someone deletes it, or for `days` without a commit. An operator can only ask for
+         *     a commit that a branch, a tag or the app has: the forges also give those of the
+         *     strangers.
+         */
+        post: operations["createPreview"];
         delete?: never;
         options?: never;
         head?: never;
         /**
          * Change how an app shows its pull requests
          * @description Each open pull request then has a copy of the app at an address of its own,
-         *     which follows its commits and goes away with it. It has none of the variables,
-         *     the secrets or the data of the app. To turn the previews off, or to change
+         *     which follows its commits and goes away with it. `triggers` says what else has one:
+         *     the branches or the newest tag that match a pattern. A preview has none of the variables or
+         *     the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
          *     their domain, deletes those that exist, with their volumes.
          */
         patch: operations["changePreviews"];
         trace?: never;
     };
-    "/apps/{name}/previews/{number}": {
+    "/apps/{name}/previews/{preview}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 name: components["parameters"]["Name"];
-                /** @description The number of a pull request. */
-                number: components["parameters"]["PullNumber"];
+                /** @description The number of a pull request, or the `key` of a preview. */
+                preview: components["parameters"]["PreviewKey"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Deploy the preview of a pull request again, or make it */
+        /** Deploy a preview again, or make the one of a pull request */
         post: operations["startPreview"];
         /**
-         * Delete the preview of a pull request, with its volumes
-         * @description The next commit of the pull request brings it back.
+         * Delete a preview, with its volumes
+         * @description The next commit brings it back, unless someone had asked for it by hand.
          */
         delete: operations["deletePreview"];
         options?: never;
@@ -3047,6 +3060,51 @@ export interface paths {
          *     cannot be read, `error` says why. Nothing is installed.
          */
         post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell what this node sends to the project
+         * @description Nothing leaves without the agreement of an administrator. `report` is exactly what
+         *     the weekly statistics would hold now, and `problem` shows what an error looks like.
+         */
+        get: operations["getSharing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Agree to send the statistics or the errors, or stop */
+        patch: operations["changeSharing"];
+        trace?: never;
+    };
+    "/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prepare a report about a problem
+         * @description It holds the last lines of the log of VirtualFleet, and its last crash. The
+         *     addresses, the names and the secrets that are recognized are hidden. Read it before
+         *     you send it: nothing can find them all. Nothing leaves the node.
+         */
+        get: operations["draftReport"];
+        put?: never;
+        /** Send a report about a problem to the project */
+        post: operations["sendReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3561,6 +3619,8 @@ export interface components {
             execution?: number;
             /** @description Of the backups. Alone, it is the schedule that cannot run. */
             schedule?: string;
+            /** @description Where the backup was going. */
+            destination?: string;
             /** @description The version that failed. */
             release?: number;
             /** @description Of a subdomain. */
@@ -3630,6 +3690,79 @@ export interface components {
             checked_at?: string;
             /** @description Why the last look failed. */
             error?: string;
+        };
+        Sharing: {
+            /**
+             * @description Undecided until an administrator answers, and again if more is sent than what was agreed to.
+             * @enum {string}
+             */
+            statistics: "undecided" | "on" | "off";
+            /** @description Whether the errors of VirtualFleet itself are sent without asking. */
+            errors: boolean;
+            /** @description Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week. */
+            ask: boolean;
+            /** @description False for a version built by hand. It sends nothing. */
+            published: boolean;
+            /** @description Who receives them. */
+            site: string;
+            report: components["schemas"]["StatisticsReport"];
+            problem: components["schemas"]["ProblemReport"];
+            /**
+             * Format: date-time
+             * @description When the last statistics left.
+             */
+            sent_at?: string;
+            /** @description Why the last statistics did not leave. */
+            error?: string;
+            /** @description How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet. */
+            installations?: number;
+        };
+        SharingChange: {
+            statistics?: boolean;
+            errors?: boolean;
+        };
+        /** @description All that the weekly statistics hold. No identifier, no name, no address. */
+        StatisticsReport: {
+            format: number;
+            version: string;
+            /** @description Such as debian 13, or other for a rare one. */
+            system: string;
+            architecture: string;
+            /** @description A range: 0, 1-5, 6-20 or 20+. */
+            vms: string;
+            containers: string;
+            apps: string;
+            /** @description Those in use, among git, catalog, backups, groups, routines and internet. */
+            features: string[];
+            /** @description Whether this node never sent any. */
+            first: boolean;
+        };
+        /** @description All that an error holds when it is sent without anyone reading it. No message, no line of the log. */
+        ProblemReport: {
+            format: number;
+            version: string;
+            system: string;
+            architecture: string;
+            /** @description One of a fixed list, such as nil-pointer. */
+            kind: string;
+            /** @description Places in the code of VirtualFleet, or the operation that failed. */
+            where: string[];
+        };
+        ReportDraft: {
+            version: string;
+            system: string;
+            architecture: string;
+            details: string;
+        };
+        Report: {
+            /** @description What happened. */
+            message: string;
+            /** @description Those of the draft, as you changed them. */
+            details?: string;
+            /** @description To get an answer. The project uses it for nothing else. */
+            email?: string;
+            /** @enum {string} */
+            language?: "fr" | "en";
         };
         /**
          * @description The domain of the web interface and of this API, on port 443, next to the
@@ -5061,12 +5194,17 @@ export interface components {
         };
         BackupDestination: {
             name: string;
+            /** @description The directory, or the address of the bucket: `s3://host/bucket/directory`. */
             path: string;
+            s3?: components["schemas"]["S3Storage"];
             /** @description Why nothing can go there now. */
             problem?: string;
             /** @description Where its disk is mounted. `/` is the disk of the system. */
             mount?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description An S3 storage does not tell it.
+             */
             free?: number;
             /** Format: int64 */
             capacity?: number;
@@ -5088,9 +5226,34 @@ export interface components {
             /** @description Someone took a copy of the key. Until then, losing the node means losing the backups. */
             key_saved: boolean;
         };
+        /** @description Either `path` or `s3`. */
         BackupDestinationCreate: {
             /** @description The whole path of a directory of the node, such as /mnt/backups. */
-            path: string;
+            path?: string;
+            s3?: components["schemas"]["S3StorageChange"];
+        };
+        /** @description How to reach a bucket. Its keys are never given back. */
+        S3Storage: {
+            endpoint: string;
+            region: string;
+            bucket: string;
+            prefix?: string;
+            upload_limit?: number;
+        };
+        S3StorageChange: {
+            /** @description The address of the storage, such as https://s3.example.org. Without http:// it uses TLS. */
+            endpoint: string;
+            /** @description VirtualFleet asks the storage for it when it is absent. */
+            region?: string;
+            bucket: string;
+            /** @description A directory in the bucket, which it may share with other programs or other nodes. */
+            prefix?: string;
+            /** @description The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own. */
+            access_key?: string;
+            /** Format: password */
+            secret_key?: string;
+            /** @description In megabits per second. There is none when it is absent or zero. */
+            upload_limit?: number;
         };
         BackupScan: {
             /** @description The backups that came back in the list. */
@@ -5103,6 +5266,8 @@ export interface components {
         BackupScheduleChange: {
             /** @description Not needed when there is only one. */
             destination?: string;
+            /** @description A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other. */
+            copy_to?: string;
             /** @description Save every instance, even those to come. */
             all?: boolean;
             /** @description Instances to leave out of `all`. */
@@ -5125,6 +5290,8 @@ export interface components {
         BackupSchedule: {
             name: string;
             destination: string;
+            /** @description The second destination, if any. */
+            copy_to?: string;
             all: boolean;
             except: string[];
             groups: string[];
@@ -5945,11 +6112,16 @@ export interface components {
             /** @description The one that waits while another is on its way. */
             next?: components["schemas"]["Release"];
         };
-        /** @description The pull request that this app is the preview of. VirtualFleet looks after it. */
+        /** @description What this app is the preview of. VirtualFleet looks after it. */
         PreviewOf: {
-            /** @description The name of the app that shows its pull requests. */
+            /** @description The name of the app that has previews. */
             app: string;
+            /** @description What names it among the previews of the app. */
+            key: string;
+            kind: components["schemas"]["PreviewKind"];
+            /** @description Of the pull request, or 0. */
             number: number;
+            /** @description Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
             title: string;
             author?: string;
             /** @description Of its page at the forge. */
@@ -5965,6 +6137,7 @@ export interface components {
             max: number;
             /** @description How long a preview stays without a commit. */
             days: number;
+            triggers: components["schemas"]["PreviewTriggers"];
             /** @description The names of those of the previews. Their values never come out. */
             variables: string[];
             /** @description The variables that the app has and the previews do not. A preview fails until each has a value, even an empty one. */
@@ -5978,22 +6151,35 @@ export interface components {
              * @description The last time that VirtualFleet read the pull requests, since it started.
              */
             looked_at?: string;
+            /** @description The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each. */
+            databases: components["schemas"]["PreviewDatabase"][];
             subdomain?: components["schemas"]["Subdomain"];
             /** @description The one of all the addresses. Absent until the first preview is online. */
             certificate?: components["schemas"]["EntrypointCertificate"];
-            /** @description The open pull requests, the last changed first. */
+            /** @description The open pull requests, and what else has a preview or is about to, the last changed first. */
             items: components["schemas"]["PullRequest"][];
         };
+        /** @description An open pull request, or the branch, the tag or the commit of a preview. */
         PullRequest: {
+            /** @description What names it among the previews of the app: the number of a pull request, or such as `b-develop`. */
+            key: string;
+            kind: components["schemas"]["PreviewKind"];
+            /** @description Of the pull request, or 0. */
             number: number;
+            /** @description Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
             title: string;
             author?: string;
             /** @description Of its page at the forge. */
             url?: string;
+            /** @description Empty for a tag and for a commit. */
             branch: string;
             commit: string;
             /** @description It comes from another repository. */
             fork: boolean;
+            /** @description Someone asked for this preview, which no trigger would make. */
+            manual: boolean;
+            /** @description The preview has an older commit: this one waits for someone to deploy it. */
+            waiting: boolean;
             /** Format: date-time */
             updated_at: string;
             /** @description Its preview. */
@@ -6007,10 +6193,11 @@ export interface components {
             /**
              * @description Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
              *     something on this node. `limit`: there are enough of them. `idle`: no commit for
-             *     a while. `left`: it was deleted, or too old, until the next commit.
+             *     a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+             *     `label`: the triggers do not want it. `manual`: only by hand.
              * @enum {string}
              */
-            reason?: "soon" | "fork" | "limit" | "idle" | "left";
+            reason?: "soon" | "fork" | "limit" | "idle" | "left" | "draft" | "label" | "manual";
             /** @description Why the preview could not be made or changed. */
             problem?: string;
         };
@@ -6021,6 +6208,7 @@ export interface components {
             domain?: string;
             max?: number;
             days?: number;
+            triggers?: components["schemas"]["PreviewTriggersChange"];
             /**
              * @description For the program and for the build. A null value takes the variable away. The
              *     others stay.
@@ -6028,6 +6216,87 @@ export interface components {
             variables?: {
                 [key: string]: string | null;
             };
+            /** @description Those that change. The others stay as they are. */
+            databases?: components["schemas"]["PreviewDatabaseChange"][];
+        };
+        /** @enum {string} */
+        PreviewKind: "pull" | "branch" | "tag" | "commit";
+        /** @description What gets a preview by itself. */
+        PreviewTriggers: {
+            /** @description Each open pull request. */
+            pulls: boolean;
+            /** @description Even those that are drafts. */
+            drafts: boolean;
+            /** @description The one that a pull request must have, if any. */
+            label: string;
+            /** @description Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none. */
+            branches: string[];
+            /** @description A pattern such as `v*-rc*`. Only the newest version has a preview. */
+            tags: string;
+            /** @description Each new commit is deployed. If not, it waits for someone. */
+            follow: boolean;
+        };
+        /** @description Only what changes. */
+        PreviewTriggersChange: {
+            pulls?: boolean;
+            drafts?: boolean;
+            /** @description Empty for any pull request. */
+            label?: string;
+            /** @description Replaces the whole list. */
+            branches?: string[];
+            /** @description Empty for none. */
+            tags?: string;
+            follow?: boolean;
+        };
+        /** @description One of the three. */
+        PreviewStart: {
+            branch?: string;
+            tag?: string;
+            /** @description Its 40 characters. */
+            commit?: string;
+        };
+        /**
+         * @description What the database of a preview begins with. `empty`: nothing. `production`: a copy
+         *     of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+         *     previews share the data of another app, which stay. `staging-copy`: each one has a
+         *     copy of them. `script`: what an SQL script of the repository puts there.
+         * @enum {string}
+         */
+        PreviewDatabaseMode: "empty" | "production" | "staging" | "staging-copy" | "script";
+        PreviewDatabase: {
+            /** @description The app of the catalog that it is, or `compose/` and the name of a service. */
+            name: string;
+            /** @description `postgresql` or `mariadb`, which also stands for MySQL. */
+            engine: string;
+            mode: components["schemas"]["PreviewDatabaseMode"];
+            /** @description The app of the catalog that holds the staging data. */
+            from?: string;
+            /** @description It begins again with each version, instead of staying from one commit to the next. */
+            renew: boolean;
+            /** @description Where the SQL script is in the repository. */
+            script?: string;
+            /** @description The SQL that a copy goes through before the preview can read it. */
+            clean?: string;
+            /**
+             * Format: int64
+             * @description The largest database that is copied, in bytes.
+             */
+            limit: number;
+        };
+        /** @description Only what changes. Another mode also gives `renew` the value that is usual for it. */
+        PreviewDatabaseChange: {
+            name: string;
+            mode?: components["schemas"]["PreviewDatabaseMode"];
+            /** @description An app of the same project and of the same kind, that no other app uses. */
+            from?: string;
+            renew?: boolean;
+            script?: string;
+            clean?: string;
+            /**
+             * Format: int64
+             * @description 5 GiB when it is 0.
+             */
+            limit?: number;
         };
         PreviewsPassword: {
             /** @description A new one is made when it is empty. */
@@ -6558,6 +6827,15 @@ export interface components {
                 "application/json": components["schemas"]["Updates"];
             };
         };
+        /** @description What this node sends to the project */
+        Sharing: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Sharing"];
+            };
+        };
         /** @description The measures, at regular times */
         History: {
             headers: {
@@ -6696,8 +6974,8 @@ export interface components {
         BackupId: string;
         /** @description The number of a version, or of a script. */
         Number: number;
-        /** @description The number of a pull request. */
-        PullNumber: number;
+        /** @description The number of a pull request, or the `key` of a preview. */
+        PreviewKey: string;
         Name: string;
         SecretName: string;
         /** @description Needed only when an external VM and an external container share a name. */
@@ -10700,6 +10978,25 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    createPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewStart"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Previews"];
+            default: components["responses"]["Error"];
+        };
+    };
     changePreviews: {
         parameters: {
             query?: never;
@@ -10721,12 +11018,15 @@ export interface operations {
     };
     startPreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Fill its databases again, as for a new preview. */
+                fresh?: boolean;
+            };
             header?: never;
             path: {
                 name: components["parameters"]["Name"];
-                /** @description The number of a pull request. */
-                number: components["parameters"]["PullNumber"];
+                /** @description The number of a pull request, or the `key` of a preview. */
+                preview: components["parameters"]["PreviewKey"];
             };
             cookie?: never;
         };
@@ -10742,8 +11042,8 @@ export interface operations {
             header?: never;
             path: {
                 name: components["parameters"]["Name"];
-                /** @description The number of a pull request. */
-                number: components["parameters"]["PullNumber"];
+                /** @description The number of a pull request, or the `key` of a preview. */
+                preview: components["parameters"]["PreviewKey"];
             };
             cookie?: never;
         };
@@ -11070,6 +11370,80 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Updates"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Sharing"];
+            default: components["responses"]["Error"];
+        };
+    };
+    changeSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Sharing"];
+            default: components["responses"]["Error"];
+        };
+    };
+    draftReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDraft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Report"];
+            };
+        };
+        responses: {
+            /** @description It was received */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             default: components["responses"]["Error"];
         };
     };

@@ -8,7 +8,7 @@ import { useTitle } from "@/app/title";
 import { Notice, Skeleton } from "@/components/Notice";
 import { useI18n } from "@/i18n/i18n";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 /** The apps that come with VirtualFleet, for whoever has no project yet. */
 export function CatalogPage() {
@@ -21,7 +21,7 @@ export function CatalogPage() {
   useTitle(t.catalog.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.catalog.title} />
       <p className="m-0 text-muted">{t.catalog.hint}</p>
       {why && <Notice tone="info" title={why} />}

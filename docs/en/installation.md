@@ -117,7 +117,7 @@ The tab "Update" of the settings tells which version is installed, and whether a
 sudo apt update && sudo apt upgrade
 ```
 
-**From 1.0 to 1.1, first run the installation command again**, once: the key that signs the packages changes, and `apt` refuses the new version as long as it does not know it ("Missing key" or "NO_PUBKEY"). Your settings and your instances do not change. The next keys will come with the updates.
+**From 1.0 to a newer version, first run the installation command again**, once: the key that signs the packages changed with 1.1, and `apt` refuses the new version as long as it does not know it ("Missing key" or "NO_PUBKEY"). Your settings and your instances do not change. The next keys will come with the updates.
 
 ```sh
 curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
@@ -163,6 +163,24 @@ The command looks at the system, the service, Docker, libvirt, the virtualizatio
 | ✗ | VirtualFleet cannot work |
 
 Read the log of the service with `sudo journalctl -u virtualfleet -n 100`. The installation code is not in it: `sudo vfctl setup --show` gives it, as long as there is no account.
+
+## Help the project
+
+Nothing leaves your node unless you decide so, in the tab "Sharing" of the settings or on the command line. No feature depends on it.
+
+| What | When | What leaves |
+| --- | --- | --- |
+| Anonymous statistics | Once a week, if you agree. The interface asks once, a week after the installation | The version, the system, the number of VMs, containers and apps in ranges, the features in use |
+| Errors of VirtualFleet | When one happens, if you turn it on | The version, the system, the kind of error, its place in the code. No message, no line of the log |
+| A report | When you send it | What you wrote, and the details that you read and changed |
+
+```sh
+vfctl stats show                           # exactly what would leave
+vfctl stats on                             # or off
+vfctl report problem.txt                   # writes a file to read, then to send
+```
+
+Neither the statistics nor the errors hold any name, address or identifier: the site adds them to its [public totals](https://virtualfleet.fr/en/statistics). In a report, VirtualFleet hides the secrets, addresses and names that it recognizes. **It cannot find them all: read it before you send it.** Reports are deleted after six months ([ADR-0060](../adr/0060-statistiques-et-rapports.md)).
 
 ## Uninstall
 

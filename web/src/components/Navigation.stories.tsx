@@ -67,18 +67,27 @@ export const Arbre: Story = {
     <div className="w-64 rounded-lg border border-line bg-surface p-2">
       <ResourceTree
         current="#sauvegarde"
-        root={{ name: "noeud-1", href: "#noeud-1", icon: <Server aria-hidden size={14} /> }}
+        label="Contenu : Instances"
         branches={[
+          {
+            id: "all",
+            name: "Toutes les instances",
+            href: "#toutes",
+            icon: <Server aria-hidden size={16} />,
+            count: 6,
+          },
           {
             id: "default",
             name: "default",
             href: "#default",
+            count: 2,
             items: [instance("sauvegarde", "failed"), instance("tableur", "stopped")],
           },
           {
             id: "maison",
             name: "maison",
             href: "#maison",
+            count: 1,
             items: [
               {
                 ...instance("domotique", "running"),
@@ -93,6 +102,7 @@ export const Arbre: Story = {
             id: "external",
             name: "Externes",
             href: "#externes",
+            count: 1,
             items: [instance("media", "running", true)],
           },
           {
@@ -129,6 +139,25 @@ export const Arbre: Story = {
     await expect(await screen.findByRole("menuitem", { name: "Supprimer" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(more).toHaveFocus());
+
+    // One stop for Tab, then the arrows.
+    const link = canvas.getByRole("link", { name: "En échec sauvegarde" });
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(link).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(canvas.getByRole("link", { name: "Arrêtée tableur" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(canvas.getByRole("link", { name: "default 2" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}{ArrowDown}");
+    await expect(canvas.getByRole("link", { name: "maison 1" })).toHaveFocus();
+    const stops = [...canvas.getByRole("navigation").querySelectorAll("ul a, ul button")].filter(
+      (x) => (x as HTMLElement).tabIndex === 0,
+    );
+    await expect(stops).toEqual([document.activeElement]);
+
+    await userEvent.type(canvas.getByRole("searchbox"), "mqtt");
+    await expect(canvas.getByRole("link", { name: "En marche mqtt conteneur" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "default 2" })).not.toBeInTheDocument();
   },
 };
 

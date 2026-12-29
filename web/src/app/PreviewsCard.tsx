@@ -17,11 +17,21 @@ import { Link } from "@/lib/link";
 import { LoadFailure } from "@/pages/LoadFailure";
 import { useErrorText } from "./actions";
 import { Fields } from "./CreateEntrypoint";
+import { causeText } from "./causes";
 import { ReleaseBadge } from "./deployments";
 import { domainsHref, lookOf, needsRepair } from "./domains";
 import { HostField } from "./HostField";
+import { PreviewDatabases } from "./PreviewDatabases";
+import { PreviewTriggers, StartPreview } from "./PreviewTriggers";
 import { focusFirstError } from "./passwords";
-import { checkPreviews, draftOf, type PreviewsDraft, previewsCommand, toPreviewsChange } from "./previews";
+import {
+  checkPreviews,
+  draftOf,
+  type PreviewsDraft,
+  previewsCommand,
+  toPreviewsChange,
+  whose,
+} from "./previews";
 import { appHref, soundsSecret } from "./projects";
 import { useRemoval } from "./removal";
 import { useRights } from "./rights";
@@ -68,7 +78,7 @@ export function PreviewsOffer({ app }: { app: App }) {
   );
 }
 
-/** The open pull requests of an app, each with its preview. */
+/** The open pull requests of an app and what else has a preview, each with its own. */
 export function PreviewsCard({ app }: { app: App }) {
   const { t } = useI18n();
   const { denied } = useRights();
@@ -78,18 +88,19 @@ export function PreviewsCard({ app }: { app: App }) {
   const list = useQuery(previewsQuery(app.name));
   const p = list.data;
   const settings = useSettings(app, p);
-  const [asked, setAsked] = useState(0);
+  const [asked, setAsked] = useState("");
+  const [byHand, setByHand] = useState(false);
   const refresh = [projectsQuery.queryKey];
   const online = p?.items.filter((i) => i.app).length ?? 0;
-  const removal = useRemoval<number>({
-    call: (number) =>
+  const removal = useRemoval<PullRequest>({
+    call: ({ key }) =>
       ask(
-        api.DELETE("/apps/{name}/previews/{number}", {
-          params: { path: { name: app.name, number } },
+        api.DELETE("/apps/{name}/previews/{preview}", {
+          params: { path: { name: app.name, preview: key } },
         }),
       ),
-    done: t.previews.removed,
-    failed: t.previews.removeFailed,
+    done: (r) => t.previews.removed(whose(r, t)),
+    failed: (r) => t.previews.removeFailed(whose(r, t)),
     refresh,
   });
   const stop = useRemoval<string>({
@@ -98,16 +109,30 @@ export function PreviewsCard({ app }: { app: App }) {
     failed: () => t.previews.stopFailed,
     refresh,
   });
-  const deploy = async (number: number) => {
-    setAsked(number);
+  const renewal = useRemoval<PullRequest>({
+    call: ({ key }) =>
+      ask(
+        api.POST("/apps/{name}/previews/{preview}", {
+          params: { path: { name: app.name, preview: key }, query: { fresh: true } },
+        }),
+      ),
+    done: (r) => t.previews.asked(whose(r, t)),
+    failed: (r) => t.previews.deployFailed(whose(r, t)),
+    refresh,
+  });
+  const renewable = !!p?.databases.some((d) => d.mode !== "staging");
+  const deploy = async (r: PullRequest) => {
+    setAsked(r.key);
     try {
-      await ask(api.POST("/apps/{name}/previews/{number}", { params: { path: { name: app.name, number } } }));
-      toast.success(t.previews.asked(number));
+      await ask(
+        api.POST("/apps/{name}/previews/{preview}", { params: { path: { name: app.name, preview: r.key } } }),
+      );
+      toast.success(t.previews.asked(whose(r, t)));
       await client.invalidateQueries({ queryKey: projectsQuery.queryKey });
     } catch (failure) {
-      toast.failure(t.previews.deployFailed(number), errorText(failure));
+      toast.failure(t.previews.deployFailed(whose(r, t)), errorText(failure));
     } finally {
-      setAsked(0);
+      setAsked("");
     }
   };
   const columns: Column<PullRequest>[] = [
@@ -122,9 +147,12 @@ export function PreviewsCard({ app }: { app: App }) {
               {r.title || r.branch} <span className="whitespace-nowrap">{t.previews.number(r.number)}</span>
             </a>
           ) : (
-            `${r.title || r.branch} ${t.previews.number(r.number)}`
+            `${r.title || r.branch}${r.kind === "pull" ? ` ${t.previews.number(r.number)}` : ""}`
           )}
-          <span className="block break-all text-muted text-sm">{t.previews.from(r.branch, r.author)}</span>
+          <span className="block break-all text-muted text-sm">
+            {r.kind === "pull" ? t.previews.from(r.branch, r.author) : t.previews.kinds[r.kind]}
+            {r.manual && `, ${t.previews.manual}`}
+          </span>
         </span>
       ),
     },
@@ -139,19 +167,29 @@ export function PreviewsCard({ app }: { app: App }) {
           <div className="flex flex-wrap justify-end gap-1.5">
             <Button
               size="sm"
-              aria-label={(r.app ? t.previews.deployOf : t.previews.makeOf)(r.number)}
-              busy={asked === r.number}
+              aria-label={(r.app ? t.previews.deployOf : t.previews.makeOf)(whose(r, t))}
+              busy={asked === r.key}
               denied={denied("operator")}
-              onClick={() => deploy(r.number)}
+              onClick={() => deploy(r)}
             >
               {r.app ? t.previews.deploy : t.previews.make}
             </Button>
+            {r.app && renewable && (
+              <Button
+                size="sm"
+                aria-label={t.previews.renewOf(whose(r, t))}
+                denied={denied("operator")}
+                onClick={() => renewal.ask(r)}
+              >
+                {t.previews.renew}
+              </Button>
+            )}
             {r.app && (
               <Button
                 size="sm"
-                aria-label={t.previews.removeOf(r.number)}
+                aria-label={t.previews.removeOf(whose(r, t))}
                 denied={denied("operator")}
-                onClick={() => removal.ask(r.number)}
+                onClick={() => removal.ask(r)}
               >
                 {t.previews.remove}
               </Button>
@@ -171,6 +209,9 @@ export function PreviewsCard({ app }: { app: App }) {
         flush
         actions={
           <>
+            <Button size="sm" denied={denied("operator")} onClick={() => setByHand(true)}>
+              {t.previews.byHand}
+            </Button>
             <Button size="sm" denied={denied("admin")} disabled={!settings.ready} onClick={settings.edit}>
               {t.previews.edit}
             </Button>
@@ -183,7 +224,7 @@ export function PreviewsCard({ app }: { app: App }) {
         <div className="flex flex-col gap-3 px-5 pb-3 empty:hidden">
           {p?.error && (
             <Notice tone="danger" title={t.previews.failed}>
-              <span className="break-words">{p.error}</span> {t.previews.failedHint}
+              <span className="break-words">{causeText(t, p.error)}</span> {t.previews.failedHint}
             </Notice>
           )}
           {!!p?.missing.length && (
@@ -225,7 +266,7 @@ export function PreviewsCard({ app }: { app: App }) {
             label={t.previews.title}
             columns={columns}
             rows={p.items}
-            rowKey={(r) => String(r.number)}
+            rowKey={(r) => r.key}
             minWidth={480}
           />
         ) : (
@@ -238,17 +279,79 @@ export function PreviewsCard({ app }: { app: App }) {
         </div>
       </Card>
       {settings.dialog}
+      <StartPreview
+        app={app}
+        open={byHand}
+        onOpenChange={setByHand}
+        onDone={(kind, title) => {
+          toast.success(t.previews.asked(whose({ kind, title, number: 0 }, t)));
+          void client.invalidateQueries({ queryKey: projectsQuery.queryKey });
+        }}
+      />
       <ConfirmDialog
         {...removal.dialog}
-        title={t.previews.removeTitle(removal.target ?? 0)}
+        title={t.previews.removeTitle(removal.target ? whose(removal.target, t) : "")}
         action={t.previews.remove}
       >
         {t.previews.removeBody}
+      </ConfirmDialog>
+      <ConfirmDialog
+        {...renewal.dialog}
+        title={t.previews.renewTitle(renewal.target ? whose(renewal.target, t) : "")}
+        action={t.previews.renew}
+      >
+        {t.previews.renewBody}
       </ConfirmDialog>
       <ConfirmDialog {...stop.dialog} title={t.previews.stopTitle} action={t.previews.stop}>
         {t.previews.stopBody(online)}
       </ConfirmDialog>
     </>
+  );
+}
+
+/** The previews that are online, on the summary of the app. */
+export function PreviewsBrief({ app }: { app: App }) {
+  const { t } = useI18n();
+  const { data } = useQuery(previewsQuery(app.name));
+  const online = data?.items.filter((r) => r.app) ?? [];
+  const columns: Column<PullRequest>[] = [
+    {
+      id: "pull",
+      header: t.previews.pull,
+      cell: (r) => (
+        <span className="break-words">{`${r.title || r.branch} ${t.previews.number(r.number)}`}</span>
+      ),
+    },
+    { id: "preview", header: t.previews.preview, cell: (r) => <State pull={r} /> },
+  ];
+  if (!online.length && !data?.error) return null;
+  return (
+    <Card
+      title={t.previews.title}
+      actions={
+        <Link href={`${appHref(app.name)}?view=previews`} className={inText}>
+          {t.previews.see}
+        </Link>
+      }
+      flush
+    >
+      {data?.error && (
+        <div className="px-5 pb-3">
+          <Notice tone="danger" title={t.previews.failed}>
+            <span className="break-words">{causeText(t, data.error)}</span>
+          </Notice>
+        </div>
+      )}
+      {online.length > 0 && (
+        <Table
+          label={t.previews.title}
+          columns={columns}
+          rows={online}
+          rowKey={(r) => String(r.number)}
+          minWidth={320}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -272,9 +375,12 @@ function State({ pull: r }: { pull: PullRequest }) {
         </a>
       )}
       {(r.problem || last?.error) && (
-        <span className="break-words text-danger text-sm">{r.problem || last?.error}</span>
+        <span className="break-words text-danger text-sm">
+          {r.problem || causeText(t, last?.error ?? "")}
+        </span>
       )}
       {r.reason && !r.problem && <span className="text-muted text-sm">{t.previews.reason[r.reason]}</span>}
+      {r.waiting && <span className="text-sm text-warning">{t.previews.waiting}</span>}
       {r.app && r.until && (
         <span className="text-muted text-sm">{t.previews.until(formatDay(r.until, locale))}</span>
       )}
@@ -415,6 +521,11 @@ function Settings({
                 onValueChange={(days) => edit({ days: days.trim() })}
               />
             </div>
+            <PreviewTriggers
+              triggers={draft.triggers}
+              wrong={wrong}
+              onChange={(triggers) => edit({ triggers })}
+            />
             <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
               <legend className="mb-1 p-0 font-semibold">{t.previews.variables}</legend>
               <p className="m-0 text-muted text-sm">
@@ -476,6 +587,14 @@ function Settings({
                 {t.previews.add}
               </Button>
             </fieldset>
+            {!!draft.databases.length && (
+              <PreviewDatabases
+                app={app}
+                databases={draft.databases}
+                wrong={wrong}
+                onChange={(databases) => edit({ databases })}
+              />
+            )}
             {!!Object.keys(change).length && (
               <CodeBlock label={t.create.command} code={previewsCommand(app.name, change)} />
             )}
@@ -622,7 +741,7 @@ export function PreviewOf({ of }: { of: NonNullable<App["preview"]> }) {
   const { t } = useI18n();
   return (
     <Notice
-      title={t.previews.of(of.number, of.app)}
+      title={t.previews.of(whose(of, t), of.app)}
       actions={
         <>
           <Link href={appHref(of.app)} className={buttonClass()}>

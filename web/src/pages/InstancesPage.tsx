@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import clsx from "clsx";
 import { useState } from "react";
 import type { Instance } from "@/api/client";
 import { groupsQuery, instancesQuery } from "@/api/queries";
 import { useActOnAll, useAdopt } from "@/app/actions";
-import { useAttention } from "@/app/alerts";
+import { useAlerts, useAttention } from "@/app/alerts";
 import { GroupMenu } from "@/app/GroupMenu";
 import { groupHref } from "@/app/groups";
 import { actionsFor, byGroup } from "@/app/instances";
@@ -15,12 +16,13 @@ import { Card } from "@/components/Card";
 import { CheckboxField, SearchField } from "@/components/Field";
 import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import type { Section } from "@/components/Table";
 import { useI18n } from "@/i18n/i18n";
 import { Link } from "@/lib/link";
 import { AdoptionNotice } from "./AdoptionNotice";
 import { InstanceTable } from "./InstanceTable";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { SectionTabs } from "./PageHeader";
 
 const shows = ["all", "running", "stopped", "attention", "external"] as const;
 type Show = (typeof shows)[number];
@@ -43,7 +45,6 @@ export function InstancesPage() {
   const navigate = useNavigate({ from: "/instances" });
   const list = useQuery(instancesQuery);
   const { data: groups } = useQuery(groupsQuery);
-  const rulesOf = (name: string) => groups?.items.find((g) => g.name === name);
   const [grouped, setGrouped] = useState(true);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const actOnAll = useActOnAll();
@@ -72,18 +73,82 @@ export function InstancesPage() {
         .toLowerCase()
         .includes(words),
     );
+  // A number that is not known yet is left out: 0 would say that everything is gone.
+  const { loaded } = useAlerts();
+  const countOf = (s: Show) =>
+    list.data && (s !== "attention" || loaded) ? items.filter(tests[s]).length : undefined;
   // A hidden or deleted instance is never acted upon.
   const selected = visible.filter((i) => chosen.has(i.name) && i.ownership === "managed");
   const concerned = (action: "start" | "stop" | "restart") =>
     selected.filter((i) => actionsFor(i).includes(action));
 
-  const table = (rows: readonly Instance[], label: string) => (
-    <InstanceTable label={label} rows={rows} chosen={chosen} onChoose={setChosen} />
-  );
+  const waiting = visible.filter(tests.attention);
+  const rest = (list: readonly Instance[]) => list.filter((i) => !waiting.includes(i));
+  // What needs attention comes first, with its cause. Then the groups, each under its line.
+  const sections: Section<Instance>[] = [
+    { key: "attention", rows: waiting },
+    ...(grouped ? byGroup(visible) : [{ name: undefined, instances: visible }]).map(({ name, instances }) => {
+      const rows = rest(instances);
+      const known = name ? groups?.items.find((g) => g.name === name) : undefined;
+      const above = instances.length - rows.length;
+      return {
+        key: `group ${name}`,
+        title: name === undefined ? undefined : name || t.instances.external,
+        note: !name
+          ? t.instances.externalNote
+          : above
+            ? t.instances.countAbove(instances.length, above)
+            : t.instances.count(rows.length),
+        actions: name ? (
+          known && <GroupMenu compact group={known} />
+        ) : (
+          <Button
+            size="xs"
+            variant="quiet"
+            className="-mr-3"
+            denied={denied("admin")}
+            onClick={() => adopt([])}
+          >
+            {t.adoption.open}
+          </Button>
+        ),
+        rows,
+      };
+    }),
+  ].filter((s) => s.rows.length > 0);
   return (
     <>
-      <NodeTabs />
-      <PageHeader title={t.instances.title} />
+      <div className="max-sm:hidden">
+        <SectionTabs />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h1 className="heading m-0 mr-2 text-2xl">{t.instances.title}</h1>
+        <SearchField
+          className={clsx("flex-1 basis-40", !q && "max-sm:hidden")}
+          label={t.instances.search}
+          value={q}
+          onValueChange={(next) => change({ q: next }, true)}
+        />
+        <SegmentedControl
+          look="separate"
+          size="sm"
+          className="max-sm:w-screen"
+          label={t.instances.filters}
+          value={show}
+          onValueChange={(next) => change({ show: next })}
+          segments={shows.map((s) => ({
+            value: s,
+            label: t.instances[s],
+            count: countOf(s),
+          }))}
+        />
+        <CheckboxField
+          className="px-1.5 max-sm:hidden"
+          label={t.instances.grouped}
+          checked={grouped}
+          onCheckedChange={setGrouped}
+        />
+      </div>
       <AdoptionNotice />
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
       {!!list.data?.warnings?.length && (
@@ -91,31 +156,6 @@ export function InstancesPage() {
           {list.data.warnings.join(" ")}
         </Notice>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchField
-          className="flex-1 basis-56"
-          label={t.instances.search}
-          value={q}
-          onValueChange={(next) => change({ q: next }, true)}
-        />
-        <SegmentedControl
-          look="separate"
-          label={t.instances.filters}
-          value={show}
-          onValueChange={(next) => change({ show: next })}
-          segments={shows.map((s) => ({
-            value: s,
-            label: t.instances[s],
-            count: items.filter(tests[s]).length,
-          }))}
-        />
-        <CheckboxField
-          className="px-1.5"
-          label={t.instances.grouped}
-          checked={grouped}
-          onCheckedChange={setGrouped}
-        />
-      </div>
       {group && (
         <div className="flex flex-wrap items-center gap-x-3 text-muted">
           <span>{t.instances.onlyGroup(group)}</span>
@@ -172,31 +212,10 @@ export function InstancesPage() {
             )}
           </Card>
         )
-      ) : grouped ? (
-        byGroup(visible).map(({ name, instances }) => {
-          const known = rulesOf(name);
-          return (
-            <Card
-              key={name}
-              flush
-              title={name || t.instances.external}
-              note={name ? t.instances.count(instances.length) : t.instances.externalNote}
-              actions={
-                name ? (
-                  known && <GroupMenu group={known} />
-                ) : (
-                  <Button size="sm" denied={denied("admin")} onClick={() => adopt([])}>
-                    {t.adoption.open}
-                  </Button>
-                )
-              }
-            >
-              {table(instances, name || t.instances.external)}
-            </Card>
-          );
-        })
       ) : (
-        <Card flush>{table(visible, t.instances.title)}</Card>
+        <Card flush>
+          <InstanceTable label={t.instances.title} sections={sections} chosen={chosen} onChoose={setChosen} />
+        </Card>
       )}
     </>
   );

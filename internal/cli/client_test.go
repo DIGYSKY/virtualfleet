@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -40,6 +42,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/vault"
@@ -55,7 +58,8 @@ type host struct {
 	firewall *firewalltest.Fake
 	inner    *drivertest.Fake // the Docker inside every VM
 	socket   string
-	config   string // to reach it over HTTPS
+	config   string    // to reach it over HTTPS
+	reports  *[]string // the bodies that the site of the project got
 	remote   http.Handler
 	own      tls.Certificate
 }
@@ -153,6 +157,14 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 	local.Builds = filepath.Join(dir, "builds")
 	service := core.New(state, history, local, certs.Authority{}, "test", log)
 	h.names = names
+	h.reports = new([]string)
+	project := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		*h.reports = append(*h.reports, r.URL.Path+" "+string(body))
+	}))
+	t.Cleanup(project.Close)
+	service.ReportSite, service.Journal = project.URL, new(sharing.Journal)
+	_, _ = service.Journal.Write([]byte("cannot reach nas.example.org"))
 	service.UseDNS(names.Provider, names.Resolver())
 	service.ReleaseLogs, service.StateDir = filepath.Join(dir, "releases"), dir
 	if service.BackupKey, err = credentials.BackupKey(dir, false); err != nil {

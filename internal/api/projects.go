@@ -63,7 +63,7 @@ func toApp(a core.App) apiv1.App {
 		out.Vm = &apiv1.AppMachine{Image: m.Image, Vcpu: m.VCPU, Memory: m.Memory, Disk: m.Disk, Data: m.Data, Network: m.Network, SshKeys: m.SSHKeys}
 	}
 	if out.Previews = a.Previews; a.Preview != nil {
-		out.Preview = &apiv1.PreviewOf{App: a.Parent, Number: a.Preview.Number, Title: a.Preview.Title, Author: a.Preview.Author, Url: a.Preview.URL, Address: "https://" + a.Address}
+		out.Preview = &apiv1.PreviewOf{App: a.Parent, Key: a.Preview.Key(), Kind: toPreviewKind(a.Preview.Kind), Number: a.Preview.Number, Title: a.Preview.Title, Author: a.Preview.Author, Url: a.Preview.URL, Address: "https://" + a.Address}
 	}
 	out.Template, out.Line, out.UsedBy = a.Template, a.Line, a.UsedBy
 	for _, u := range a.Updates {

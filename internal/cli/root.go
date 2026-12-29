@@ -76,7 +76,7 @@ func newRootCommand() *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: "backups", Title: "Snapshots and backups:"})
 	for _, cmd := range []*cobra.Command{
 		newSnapshotCommand(), newRevertCommand(), newBackupCommand(), newRestoreCommand(), newVerifyCommand(), newRunScheduleCommand(), newScanCommand(),
-		newBackupKeyCommand(), newBackupStateCommand(), newRestoreStateCommand(),
+		newBackupKeyCommand(), newBackupStateCommand(), newFetchStateCommand(), newRestoreStateCommand(),
 	} {
 		cmd.GroupID = "backups"
 		root.AddCommand(cmd)
@@ -91,7 +91,7 @@ func newRootCommand() *cobra.Command {
 		cmd.GroupID = "access"
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newVersionCommand())
+	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newVersionCommand(), newStatsCommand(), newReportCommand())
 	return root
 }
 

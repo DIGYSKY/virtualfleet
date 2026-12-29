@@ -8,16 +8,19 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
 	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
 
-// The backups keep copies of the instances in directories of the node (ADR-0035).
+// The backups keep copies of the instances in directories of the node (ADR-0035) or in
+// S3 storages (ADR-0061).
 
 const (
 	keySavedKey = "backup_key_saved"
@@ -25,9 +28,11 @@ const (
 	shortBackup = 8
 	maxKeep     = 10_000
 	day         = 24 * time.Hour
+	// lookLimit is how long a list waits for a storage that does not answer.
+	lookLimit = 5 * time.Second
 )
 
-// Destination is a directory that receives backups, with what it has.
+// Destination is a directory or a bucket that receives backups, with what it has.
 type Destination struct {
 	store.Destination
 
@@ -43,6 +48,7 @@ type Schedule struct {
 	store.Schedule
 
 	Destination string
+	CopyTo      string // a second destination, empty without one
 	Instances   []string
 	Except      []string
 	NextRunAt   time.Time // zero when it is paused
@@ -71,7 +77,7 @@ type BackupRequest struct {
 }
 
 func (s *Service) vault(d store.Destination) agent.Vault {
-	return agent.Vault{Path: d.Path, ID: d.ID, Key: s.BackupKey}
+	return agent.Vault{Place: d.Place(), ID: d.ID, Key: s.BackupKey}
 }
 
 // BackupKeySaved says whether someone took a copy of the key of the backups.
@@ -113,25 +119,37 @@ func (s *Service) Destinations(ctx context.Context) ([]Destination, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Destination, 0, len(list))
-	for _, d := range list {
-		one := Destination{Destination: d}
-		if one.Room, err = s.agent.VaultRoom(ctx, s.vault(d)); err != nil {
-			one.Problem = err.Error()
-		}
+	out := make([]Destination, len(list))
+	quick, cancel := context.WithTimeout(ctx, lookLimit)
+	defer cancel()
+	var wg sync.WaitGroup
+	for n, d := range list {
+		one := &out[n]
+		one.Destination = d
+		wg.Go(func() {
+			var err error
+			if one.Room, err = s.agent.VaultRoom(quick, s.vault(d)); err != nil {
+				one.Problem = err.Error()
+			}
+		})
 		for _, b := range backups {
 			if b.DestinationID == d.ID && b.Status == store.BackupSucceeded {
 				one.Backups, one.Size = one.Backups+1, one.Size+b.Size
 			}
 		}
 		for _, schedule := range schedules {
-			if schedule.DestinationID == d.ID {
+			if sendsTo(schedule, d.ID) {
 				one.Used = append(one.Used, schedule.Name)
 			}
 		}
-		out = append(out, one)
 	}
+	wg.Wait()
 	return out, nil
+}
+
+// sendsTo says whether a schedule has backups go to a destination.
+func sendsTo(schedule store.Schedule, id string) bool {
+	return schedule.DestinationID == id || schedule.CopyToID == id
 }
 
 // destination finds one by name. It is the only one without a name.
@@ -155,34 +173,72 @@ func (s *Service) destination(ctx context.Context, name string) (store.Destinati
 	return list[i], nil
 }
 
-// AddDestination makes a directory ready for backups. Those that it already has come
-// back in the list.
-func (s *Service) AddDestination(ctx context.Context, name, path string) (Destination, []string, error) {
+// DestinationRequest describes a destination: a directory of the node, or a bucket.
+type DestinationRequest struct {
+	Name   string
+	Path   string
+	Bucket *s3.Bucket
+}
+
+// AddDestination makes a directory or a bucket ready for backups. Those that it already
+// has come back in the list. The keys and the address of a bucket that is a destination
+// already may change: without new keys, it keeps its own.
+func (s *Service) AddDestination(ctx context.Context, req DestinationRequest) (Destination, []string, error) {
 	var none Destination
-	if err := checkName("name", name); err != nil {
+	if err := checkName("name", req.Name); err != nil {
 		return none, nil, err
 	}
-	if !filepath.IsAbs(path) || filepath.Clean(path) == "/" {
-		return none, nil, invalid("give the whole path of a directory of the node, like /mnt/backups")
-	}
-	path = filepath.Clean(path)
-	id, err := s.agent.PrepareVault(ctx, path, uuid.NewV4().String())
-	if err != nil {
-		return none, nil, err
-	}
-	d := store.Destination{ID: id, Name: name, Path: path, CreatedAt: time.Now().UTC().Truncate(time.Millisecond)}
 	list, err := s.store.Destinations(ctx)
 	if err != nil {
 		return none, nil, err
 	}
-	for _, o := range list {
-		if o.ID == id || o.Path == path {
-			return none, nil, instance.Errorf(instance.CodeNameTaken, "this directory is already the destination %q", o.Name)
+	d := store.Destination{Name: req.Name, CreatedAt: time.Now().UTC().Truncate(time.Millisecond)}
+	at := slices.IndexFunc(list, func(o store.Destination) bool { return o.Name == req.Name })
+	known := at >= 0 && list[at].Bucket != nil && req.Bucket != nil
+	if at >= 0 && !known {
+		return none, nil, instance.Errorf(instance.CodeNameTaken, "there is already a destination named %q", req.Name)
+	}
+	if known {
+		d = list[at]
+		if req.Bucket.AccessKey == "" && req.Bucket.SecretKey == "" {
+			bucket := *req.Bucket
+			bucket.AccessKey, bucket.SecretKey = d.Bucket.AccessKey, d.Bucket.SecretKey
+			req.Bucket = &bucket
 		}
 	}
-	switch err := s.store.AddDestination(ctx, d); {
+	place, err := checkPlace(req)
+	if err != nil {
+		return none, nil, err
+	}
+	for n, o := range list {
+		if o.Path == place.Path && n != at {
+			return none, nil, instance.Errorf(instance.CodeNameTaken, "%s is already the destination %q", place.Path, o.Name)
+		}
+	}
+	id := uuid.NewV4().String()
+	if known {
+		id = d.ID
+	}
+	place, id, err = s.agent.PrepareVault(ctx, place, id, known && place.Path != d.Path)
+	if err != nil {
+		return none, nil, err
+	}
+	if known && id != d.ID {
+		return none, nil, invalid("%s has the backups of another destination", place.Path)
+	}
+	for n, o := range list {
+		if o.ID == id && n != at {
+			return none, nil, instance.Errorf(instance.CodeNameTaken, "%s is already the destination %q", place.Path, o.Name)
+		}
+	}
+	d.ID, d.Path, d.Bucket = id, place.Path, place.Bucket
+	save := s.store.AddDestination
+	if known {
+		save = s.store.ChangeDestination
+	}
+	switch err := save(ctx, d); {
 	case errors.Is(err, store.ErrNameTaken):
-		return none, nil, instance.Errorf(instance.CodeNameTaken, "there is already a destination named %q", name)
+		return none, nil, instance.Errorf(instance.CodeNameTaken, "there is already a destination named %q", req.Name)
 	case err != nil:
 		return none, nil, err
 	}
@@ -194,7 +250,10 @@ func (s *Service) AddDestination(ctx context.Context, name, path string) (Destin
 	if out.Room.Mount == "/" {
 		notes = append(notes, "this directory is on the disk of the system: a backup there is lost with it")
 	}
-	found, unreadable, err := s.ScanDestination(ctx, name)
+	if d.Bucket != nil && strings.HasPrefix(d.Bucket.Endpoint, "http:") {
+		notes = append(notes, "this storage is reached without TLS: the backups are encrypted before they leave, but someone on the way could count them or damage them")
+	}
+	found, unreadable, err := s.ScanDestination(ctx, req.Name)
 	if err != nil {
 		notes = append(notes, "the backups that are already there could not be read: "+err.Error())
 	}
@@ -207,6 +266,20 @@ func (s *Service) AddDestination(ctx context.Context, name, path string) (Destin
 	out.Backups = found
 	s.changedBackups("destination added")
 	return out, notes, nil
+}
+
+// checkPlace says where a destination keeps its files.
+func checkPlace(req DestinationRequest) (backup.Place, error) {
+	switch {
+	case req.Bucket != nil && req.Path != "":
+		return backup.Place{}, invalid("a destination is a directory of the node or an S3 storage, not both")
+	case req.Bucket != nil:
+		bucket, err := s3.Check(*req.Bucket)
+		return backup.Place{Path: bucket.String(), Bucket: &bucket}, err
+	case !filepath.IsAbs(req.Path) || filepath.Clean(req.Path) == "/":
+		return backup.Place{}, invalid("give the whole path of a directory of the node, like /mnt/backups")
+	}
+	return backup.Place{Path: filepath.Clean(req.Path)}, nil
 }
 
 func (s *Service) changedBackups(action string) {
@@ -229,9 +302,12 @@ func (s *Service) PlanDeleteDestination(ctx context.Context, name string) (Plan,
 			n++
 		}
 	}
+	again := "adding this directory again brings them back"
+	if d.Bucket != nil {
+		again = "adding this bucket again, with its keys, brings them back"
+	}
 	return Plan{Actions: []string{
-		fmt.Sprintf("forget the destination %s, with its %d backups", d.Name, n),
-		"leave their files in " + d.Path + ": adding this directory again brings them back",
+		fmt.Sprintf("forget the destination %s, with its %d backups", d.Name, n), "leave their files in " + d.Path + ": " + again,
 	}}, err
 }
 
@@ -241,7 +317,7 @@ func (s *Service) freeDestination(ctx context.Context, d store.Destination) erro
 		return err
 	}
 	for _, schedule := range schedules {
-		if schedule.DestinationID == d.ID {
+		if sendsTo(schedule, d.ID) {
 			return instance.Errorf(instance.CodeInUse, "the schedule %q saves there: delete it or change it first", schedule.Name)
 		}
 	}
@@ -622,8 +698,11 @@ func (s *Service) Schedules(ctx context.Context) ([]Schedule, error) {
 	for _, one := range list {
 		described := Schedule{Schedule: one, Instances: names(one.Config.Instances), Except: names(one.Config.Except), Failure: s.keeper.failure(one.ID)}
 		for _, d := range destinations {
-			if d.ID == one.DestinationID {
+			switch d.ID {
+			case one.DestinationID:
 				described.Destination = d.Name
+			case one.CopyToID:
+				described.CopyTo = d.Name
 			}
 		}
 		if !one.Config.Paused {
@@ -638,6 +717,7 @@ func (s *Service) Schedules(ctx context.Context) ([]Schedule, error) {
 type ScheduleRequest struct {
 	Name        string
 	Destination string
+	CopyTo      string // a second destination, empty without one
 	Instances   []string
 	Except      []string
 	Config      store.ScheduleConfig
@@ -685,6 +765,15 @@ func (s *Service) checkSchedule(ctx context.Context, req ScheduleRequest) (store
 	d, err := s.destination(ctx, req.Destination)
 	if err != nil {
 		return none, err
+	}
+	var second store.Destination
+	if req.CopyTo != "" {
+		if second, err = s.destination(ctx, req.CopyTo); err != nil {
+			return none, err
+		}
+		if second.ID == d.ID {
+			return none, invalid("the second destination is the first one: choose another, or none")
+		}
 	}
 	c := req.Config
 	switch {
@@ -734,7 +823,7 @@ func (s *Service) checkSchedule(ctx context.Context, req ScheduleRequest) (store
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	c.Since = now
-	return store.Schedule{ID: uuid.NewV4().String(), Name: req.Name, DestinationID: d.ID, Config: c, CreatedAt: now}, nil
+	return store.Schedule{ID: uuid.NewV4().String(), Name: req.Name, DestinationID: d.ID, CopyToID: second.ID, Config: c, CreatedAt: now}, nil
 }
 
 // PlanDeleteSchedule says what DeleteSchedule would do (C-05).

@@ -319,8 +319,10 @@ export const previews = (over: Partial<Previews> = {}): Previews => ({
   domain: "",
   max: 3,
   days: 7,
+  triggers: { pulls: true, drafts: true, label: "", branches: [], tags: "", follow: true },
   variables: [],
   missing: [],
+  databases: [],
   items: [],
   ...over,
 });
@@ -605,6 +607,38 @@ export function startServer() {
     } as Updates,
     /** What the next look for a new version finds. */
     found: {} as Partial<Updates>,
+    sharing: {
+      statistics: "undecided",
+      errors: false,
+      ask: false,
+      published: true,
+      site: "https://virtualfleet.fr",
+      report: {
+        format: 1,
+        version: "1.2.0",
+        system: "debian 13",
+        architecture: "amd64",
+        vms: "1-5",
+        containers: "6-20",
+        apps: "1-5",
+        features: ["git", "backups"],
+        first: true,
+      },
+      problem: {
+        format: 1,
+        version: "1.2.0",
+        system: "debian 13",
+        architecture: "amd64",
+        kind: "nil-pointer",
+        where: ["internal/core/groups.go:120"],
+      },
+    } as Schemas["Sharing"],
+    draft: {
+      version: "1.2.0",
+      system: "debian 13",
+      architecture: "amd64",
+      details: 'level=ERROR msg="cannot reach <domain>"',
+    } as Schemas["ReportDraft"],
     entrypoints: [] as Entrypoint[],
     busyPorts: [] as { port: number; holder?: string }[],
     scalings: {} as Record<string, Scaling>,
@@ -1033,6 +1067,25 @@ export function startServer() {
     if (path === "/updates/check") server.updates = { ...server.updates, ...server.found };
     if (path.startsWith("/updates"))
       return json({ ...server.updates, automatic: server.settings.check_updates });
+    if (path === "/sharing") {
+      if (request.method === "PATCH") {
+        const body: Schemas["SharingChange"] = await request.json();
+        server.changes.push(body);
+        if (server.refusal) return fail(409, server.refusal, "refused");
+        const { statistics, errors } = body;
+        server.sharing = {
+          ...server.sharing,
+          ...(statistics !== undefined && { statistics: statistics ? "on" : "off", ask: false }),
+          ...(errors !== undefined && { errors }),
+        };
+      }
+      return json(server.sharing);
+    }
+    if (path === "/report") {
+      if (request.method === "GET") return json(server.draft);
+      server.changes.push(await request.json());
+      return server.refusal ? fail(502, server.refusal, "refused") : new Response(null, { status: 204 });
+    }
     if (path === "/settings") {
       if (request.method === "PATCH") {
         const body = await request.json();
@@ -1534,7 +1587,19 @@ export function startServer() {
         server.destinations = others;
         return nothing();
       }
-      const made = destination({ name: one ?? "", path: (await request.json()).path });
+      const body = await request.json();
+      server.asked.push({ path, body });
+      const { access_key, secret_key, ...s3 } = body.s3 ?? {};
+      const made = body.s3
+        ? destination({
+            name: one ?? "",
+            path: `s3://${s3.endpoint.replace(/^https?:\/\//, "")}/${s3.bucket}`,
+            s3: { region: "garage", ...s3 },
+            mount: undefined,
+            free: undefined,
+            capacity: undefined,
+          })
+        : destination({ name: one ?? "", path: body.path });
       server.destinations = [...others, made];
       return json(made, 201);
     }
@@ -1831,8 +1896,10 @@ export function startServer() {
         if (request.method === "GET") return json(now);
         if (server.refusal) return fail(400, "invalid_request", server.refusal);
         if (request.method === "PATCH") {
-          const { variables, ...rest } = (await request.json()) as PreviewsChange;
-          server.asked.push({ path, body: { ...rest, variables } });
+          const { variables, databases, triggers, ...rest } = (await request.json()) as PreviewsChange;
+          server.asked.push({ path, body: { ...rest, triggers, variables, databases } });
+          Object.assign(now.triggers, triggers);
+          now.databases = now.databases.map((d) => ({ ...d, ...databases?.find((c) => c.name === d.name) }));
           Object.assign(now, rest);
           const given = Object.keys(variables ?? {}).filter((v) => variables?.[v] !== null);
           now.missing = now.missing.filter((v) => !given.includes(v));
@@ -1840,8 +1907,12 @@ export function startServer() {
           found.previews = now.enabled;
           return json(now);
         }
-        server.asked.push({ path, body: request.method });
-        const one = now.items.find((i) => String(i.number) === other);
+        if (!other) {
+          server.asked.push({ path, body: await request.json() });
+          return json(now);
+        }
+        server.asked.push({ path, body: `${request.method}${new URL(request.url).search}` });
+        const one = now.items.find((i) => i.key === other);
         if (!one) return fail(404, "not_found");
         if (request.method === "DELETE") {
           one.app = undefined;

@@ -1,5 +1,5 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { type App, api, ask, type Project, type Repository, type Trigger } from "@/api/client";
 import {
   forgesQuery,
@@ -14,6 +14,7 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Dialog } from "@/components/Dialog";
 import { CheckboxField, SearchField, SelectField, TextField } from "@/components/Field";
+import type { MenuAction } from "@/components/Menu";
 import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { Tag } from "@/components/State";
 import { useToast } from "@/components/Toast";
@@ -43,23 +44,22 @@ type Row = { address: string; full: string; name: string; branch: string; port?:
 const shown = 100; // a longer list is searched, not scrolled
 
 /** The button, once there is an access whose repositories can be chosen. */
-export function ImportApps({ project }: { project: Project }) {
+export function useImportApps(project: Project): { action?: MenuAction; window?: ReactNode } {
   const { t } = useI18n();
   const { can } = useRights();
   const { data } = useQuery({ ...forgesQuery, enabled: can("admin") });
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
-  if (!data?.items.length) return null;
-  return (
-    <>
-      <Button
-        onClick={() => {
-          setRound(round + 1);
-          setOpen(true);
-        }}
-      >
-        {t.forges.import}
-      </Button>
+  if (!data?.items.length) return {};
+  return {
+    action: {
+      label: t.forges.import,
+      onSelect: () => {
+        setRound(round + 1);
+        setOpen(true);
+      },
+    },
+    window: (
       <Choice
         key={round}
         project={project}
@@ -68,8 +68,8 @@ export function ImportApps({ project }: { project: Project }) {
         open={open}
         onOpenChange={setOpen}
       />
-    </>
-  );
+    ),
+  };
 }
 
 function Choice({

@@ -21,5 +21,21 @@ export async function accessible() {
   const { violations } = await axe.run(context, {
     runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
   });
+  // What the bar at the bottom of a phone half covers can be scrolled: it is measured once in sight.
+  const small = violations.find((v) => v.id === "target-size");
+  if (small) {
+    const [x, y] = [scrollX, scrollY];
+    const still: typeof small.nodes = [];
+    for (const node of small.nodes) {
+      const element = document.querySelector(String(node.target[0]));
+      element?.scrollIntoView({ block: "center" });
+      const again =
+        element && (await axe.run(element, { runOnly: { type: "rule", values: ["target-size"] } }));
+      if (!again || again.violations.length) still.push(node);
+    }
+    scrollTo(x, y);
+    small.nodes = still;
+    if (!still.length) violations.splice(violations.indexOf(small), 1);
+  }
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)).toEqual([]);
 }

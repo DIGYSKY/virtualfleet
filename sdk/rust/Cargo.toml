@@ -1,11 +1,21 @@
 [package]
-name = "virtualfleet"
+name = "virtualfleet-sdk"
 version = "0.0.0"
 edition = "2021"
 rust-version = "1.85"
+resolver = "3" # only dependencies that this version of Rust accepts
 description = "Client of the API of VirtualFleet"
 license = "MIT"
-publish = false
+readme = "README.md"
+homepage = "https://virtualfleet.fr"
+repository = "https://github.com/DIGYSKY/virtualfleet"
+keywords = ["virtualfleet", "docker", "kvm", "api", "sdk"]
+categories = ["api-bindings"]
+include = ["/src", "/README.md", "/LICENSE"]
+
+# As in the other languages: virtualfleet::Client.
+[lib]
+name = "virtualfleet"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

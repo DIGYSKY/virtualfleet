@@ -100,10 +100,8 @@ test("the catalog has its page, and makes the first project", async () => {
   server.projects = [];
   const router = visit("/projects");
   await page.getByRole("link", { name: "Voir le catalogue" }).click();
-  const tab = page.getByRole("navigation", { name: "Rubriques du nœud" });
+  const tab = page.getByRole("navigation", { name: "Contenu : Applis" });
   await expect.element(tab.getByRole("link", { name: "Catalogue" })).toHaveAttribute("aria-current", "page");
-  // All the tabs are on one line.
-  expect(tab.element().clientHeight).toBeLessThan(60);
   await expect.element(page.getByRole("heading", { name: "Bases de données" })).toBeVisible();
   await accessible();
   await page.screenshot({ path: "../../.vitest/shots/catalogue.png" });
@@ -254,7 +252,7 @@ test("the settings that only count for the first start are not offered again", a
 
 test("links a site to its database, then takes the link away", async () => {
   installed();
-  visit("/apps/site");
+  visit("/apps/site?view=configuration");
   await button("Relier").click();
   await box("base").click();
   await field("Préfixe des variables").fill("stats");

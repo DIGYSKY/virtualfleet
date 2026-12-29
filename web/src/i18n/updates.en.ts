@@ -20,10 +20,9 @@ export const updatesEn: typeof updatesFr = {
     during: "Your instances keep running. The visitors of your entrypoints wait for a few seconds.",
     current: "VirtualFleet is up to date",
     manual: "This version cannot be compared",
-    manualHint:
-      "It was installed by hand, without a version number. The command below installs the last published version, then lets apt follow the next ones.",
+    manualHint: "The command below installs the latest published version, and lets apt follow the next ones.",
     manualRisk:
-      "If your version is more recent than the last published one, wait for the next: the database might no longer open.",
+      "This version was installed by hand: it may be newer than the latest published one. Going back to an older version can stop the database from opening. If in doubt, wait for the next version, and back up /var/lib/virtualfleet before you install.",
     offline: "Cannot look for an update",
     offlineHint: "The server could not read the list of versions. It needs access to apt.virtualfleet.fr.",
     automatic: "Look for an update every day",

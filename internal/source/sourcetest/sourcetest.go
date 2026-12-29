@@ -41,6 +41,8 @@ type Pull struct {
 	Title   string
 	Branch  string
 	Fork    bool
+	Draft   bool
+	Labels  []string
 	Updated time.Time // now when empty
 }
 
@@ -101,6 +103,10 @@ func (f *Forge) api(w http.ResponseWriter, r *http.Request) {
 		}
 		f.mu.Unlock()
 		out = list
+	case strings.Contains(path, "/git/commits/"):
+		repository, hash, _ := strings.Cut(strings.TrimPrefix(path, "/repos/"), "/git/commits/")
+		date := strings.TrimSpace(f.Git(filepath.Join(f.Root, repository), "show", "-s", "--format=%cI", hash))
+		out = map[string]any{"commit": map[string]any{"committer": map[string]any{"date": date}}}
 	case strings.HasSuffix(path, "/pulls"):
 		dir := filepath.Join(f.Root, strings.TrimSuffix(strings.TrimPrefix(path, "/repos/"), "/pulls"))
 		f.mu.Lock()
@@ -110,12 +116,16 @@ func (f *Forge) api(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				f.t.Error(err)
 			}
+			labels := []map[string]any{}
+			for _, l := range p.Labels {
+				labels = append(labels, map[string]any{"name": l})
+			}
 			from := 1
 			if p.Fork {
 				from = 2
 			}
 			list = append(list, map[string]any{
-				"number": p.Number, "title": p.Title, "updated_at": p.Updated, "user": map[string]any{"login": "dora"}, "html_url": f.URL + "/pulls/" + strconv.Itoa(p.Number),
+				"draft": p.Draft, "labels": labels, "number": p.Number, "title": p.Title, "updated_at": p.Updated, "user": map[string]any{"login": "dora"}, "html_url": f.URL + "/pulls/" + strconv.Itoa(p.Number),
 				"head": map[string]any{"ref": p.Branch, "sha": strings.TrimSpace(string(commit)), "repo_id": from}, "base": map[string]any{"ref": "main", "repo_id": 1},
 			})
 		}

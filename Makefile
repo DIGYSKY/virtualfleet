@@ -10,7 +10,7 @@ LINT_VERSION := v2.16.0
 LINT         := bin/golangci-lint-$(LINT_VERSION)
 VULN_VERSION := v1.11.0
 
-.PHONY: sdk-check build build-all test test-integration lint audit fmt generate generate-check check web-deps web-build web-check web-browsers deb notices sbom clean
+.PHONY: sdk-check build build-all test test-integration lint audit fmt generate generate-check check web-deps web-build web-check web-e2e web-browsers deb notices sbom clean
 
 build: ## Build for this machine
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/vfctl ./cmd/vfctl
@@ -76,6 +76,9 @@ web-build: web-deps ## Build the web interface, which go build then embeds
 
 web-check: ## Everything the CI checks in web/
 	cd web && pnpm check
+
+web-e2e: web-build ## The essential journeys of the interface against a real Docker and libvirt
+	test/e2e/run
 
 web-browsers: web-deps ## Test the web interface in Firefox and in the engine of Safari
 	cd web && pnpm exec playwright install firefox webkit

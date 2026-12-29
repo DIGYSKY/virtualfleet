@@ -92,3 +92,54 @@ test("shows the dot only to who can install", async () => {
   await expect.element(dotted).not.toBeInTheDocument();
   await expect.element(page.getByRole("checkbox")).toBeDisabled();
 });
+
+// A version installed by hand may be newer than the last published one.
+for (const [locale, words] of [
+  [
+    "fr",
+    {
+      byHand: "Cette version ne peut pas être comparée",
+      risk: /Revenir à une version plus ancienne peut empêcher la base de données de s'ouvrir.*sauvegardez/,
+      current: "VirtualFleet est à jour",
+      late: "La version 1.1.0 est disponible",
+    },
+  ],
+  [
+    "en",
+    {
+      byHand: "This version cannot be compared",
+      risk: /Going back to an older version can stop the database from opening.*back up/,
+      current: "VirtualFleet is up to date",
+      late: "Version 1.1.0 is available",
+    },
+  ],
+] as const) {
+  test(`warns before the command on a version installed by hand only (${locale})`, async () => {
+    localStorage.setItem("virtualfleet.locale", locale);
+    const published = server.updates;
+    server.updates = { ...published, version: "91280a2", published: false, latest: "1.0.1" };
+    visit("/settings/updates");
+    await expect.element(text(words.byHand)).toBeVisible();
+    const risk = page.getByText(words.risk);
+    await expect.element(risk).toBeVisible();
+    const command = text(install).element();
+    expect(risk.element().compareDocumentPosition(command)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await accessible();
+    root.unmount();
+    document.body.innerHTML = "";
+
+    server.updates = published;
+    visit("/settings/updates");
+    await expect.element(text(words.current)).toBeVisible();
+    await expect.element(page.getByText(words.risk)).not.toBeInTheDocument();
+    await expect.element(text(install)).not.toBeInTheDocument();
+    root.unmount();
+    document.body.innerHTML = "";
+
+    server.updates = { ...published, latest: "1.1.0", available: true };
+    visit("/settings/updates");
+    await expect.element(text(words.late)).toBeVisible();
+    await expect.element(text(update)).toBeVisible();
+    await expect.element(page.getByText(words.risk)).not.toBeInTheDocument();
+  });
+}

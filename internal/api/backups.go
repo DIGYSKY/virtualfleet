@@ -10,6 +10,7 @@ import (
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
 
@@ -23,16 +24,20 @@ func toBackup(b core.Backup) apiv1.Backup {
 }
 
 func toDestination(d core.Destination) apiv1.BackupDestination {
-	return apiv1.BackupDestination{
+	out := apiv1.BackupDestination{
 		Name: d.Name, Path: d.Path, Problem: d.Problem, Mount: d.Room.Mount, Free: d.Room.Free, Capacity: d.Room.Capacity,
 		Backups: d.Backups, Size: d.Size, Schedules: list(d.Used), CreatedAt: d.CreatedAt,
 	}
+	if b := d.Bucket; b != nil { // never its keys
+		out.S3 = &apiv1.S3Storage{Endpoint: b.Endpoint, Region: b.Region, Bucket: b.Name, Prefix: b.Prefix, UploadLimit: b.UploadLimit}
+	}
+	return out
 }
 
 func toSchedule(s core.Schedule) apiv1.BackupSchedule {
 	c := s.Config
 	return apiv1.BackupSchedule{
-		Name: s.Name, Destination: s.Destination, All: c.All, Except: list(s.Except), Groups: list(c.Groups), Instances: list(s.Instances), State: c.State,
+		Name: s.Name, Destination: s.Destination, CopyTo: s.CopyTo, All: c.All, Except: list(s.Except), Groups: list(c.Groups), Instances: list(s.Instances), State: c.State,
 		Time: toClock(c.Minute), Days: mapSlice(c.Days, toWeekday), Keep: c.Keep, KeepDays: c.KeepDays,
 		Mode: apiv1.BackupMode(c.Mode), Paused: c.Paused, Problem: s.Failure, LastRunAt: optionalTime(s.LastRunAt), NextRunAt: optionalTime(s.NextRunAt),
 	}
@@ -42,7 +47,7 @@ func toWeekday(d time.Weekday) apiv1.Weekday { return apiv1.Weekday(strings.ToLo
 
 func fromSchedule(name string, body apiv1.BackupScheduleChange) (core.ScheduleRequest, error) {
 	out := core.ScheduleRequest{
-		Name: name, Destination: body.Destination, Instances: body.Instances, Except: body.Except,
+		Name: name, Destination: body.Destination, CopyTo: body.CopyTo, Instances: body.Instances, Except: body.Except,
 		Config: store.ScheduleConfig{
 			All: body.All, Groups: body.Groups, State: body.State, Keep: body.Keep, KeepDays: body.KeepDays, Mode: instance.BackupMode(body.Mode), Paused: body.Paused,
 		},
@@ -180,7 +185,13 @@ func (h *handler) AddBackupDestination(w http.ResponseWriter, r *http.Request, n
 		return
 	}
 	note(w).details("path", body.Path)
-	d, notes, err := h.service.AddDestination(r.Context(), name, body.Path)
+	req := core.DestinationRequest{Name: name, Path: body.Path}
+	if b := body.S3; b != nil {
+		req.Bucket = &s3.Bucket{
+			Endpoint: b.Endpoint, Region: b.Region, Name: b.Bucket, Prefix: b.Prefix, AccessKey: b.AccessKey, SecretKey: b.SecretKey, UploadLimit: b.UploadLimit,
+		}
+	}
+	d, notes, err := h.service.AddDestination(r.Context(), req)
 	if err != nil {
 		h.fail(w, err)
 		return

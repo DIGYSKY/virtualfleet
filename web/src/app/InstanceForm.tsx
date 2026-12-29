@@ -22,8 +22,10 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/Field";
+import { Fold, Folds } from "@/components/Fold";
 import { Notice } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { Tag } from "@/components/State";
 import { useI18n } from "@/i18n/i18n";
 import { formatNumber, formatSize, writeSize } from "@/lib/format";
 import {
@@ -40,6 +42,7 @@ import {
 } from "./draft";
 import { EnvInput } from "./EnvInput";
 import { rowsOf } from "./envText";
+import { isChanged, lacksAccess, sectionOf, summaryOf } from "./formSections";
 import { GroupField } from "./GroupField";
 import { ImageField } from "./ImageField";
 import { shortName } from "./instances";
@@ -88,20 +91,17 @@ const columns: Record<InstanceType, readonly SectionId[][]> = {
 
 /** The settings of an instance, to create it and to change it. */
 export function InstanceForm({
-  edited,
   first,
   without = [],
   ...part
 }: Part & {
-  /** The advanced settings that were changed: the list of sections counts them. */
-  edited: ReadonlySet<SettingKey>;
   first?: RefObject<HTMLInputElement | null>;
   /** The sections that make no sense there. */
   without?: readonly SectionId[];
 }) {
-  const { t } = useI18n();
-  const { draft, advanced } = part;
-  const box = useRef<HTMLDivElement>(null);
+  const { t, locale } = useI18n();
+  const { draft, advanced, wrong, before } = part;
+  const [opened, setOpened] = useState<ReadonlySet<SectionId>>(() => new Set(["identity"]));
   const shown = (id: SectionId) => {
     if (without.includes(id)) return false;
     if (id === "scripts") return !draft.changing && usesImage(draft);
@@ -112,62 +112,73 @@ export function InstanceForm({
       id !== "system" && (id !== "access" || usesImage(draft)) && columns[draft.type].flat().includes(id)
     );
   };
-  const render = (id: SectionId) =>
-    shown(id) && (
-      <div key={id} data-section={id} tabIndex={-1} className="scroll-mt-5 outline-none">
-        <Card title={t.config.sections[id]}>
-          <div className="flex flex-col gap-4 pt-1 pb-2">
-            <SecretScope value={draft.group || "default"}>
-              <Section id={id} first={first} {...part} />
-            </SecretScope>
-            {advanced && <AdvancedFields section={id} {...part} />}
-          </div>
-        </Card>
-      </div>
-    );
+  const content = (id: SectionId) => (
+    <div className="flex flex-col gap-4 pt-1 pb-2">
+      <SecretScope value={draft.group || "default"}>
+        <Section id={id} first={first} {...part} />
+      </SecretScope>
+      {advanced && <AdvancedFields section={id} {...part} />}
+    </div>
+  );
 
   if (!advanced) {
     return (
       <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] items-start gap-5">
         {columns[draft.type].map((ids) => (
           <div key={ids[0]} className="flex min-w-0 flex-col gap-5">
-            {ids.map(render)}
+            {ids.filter(shown).map((id) => (
+              <Card key={id} title={t.config.sections[id]}>
+                {content(id)}
+              </Card>
+            ))}
           </div>
         ))}
       </div>
     );
   }
-  const count = (id: SectionId) =>
-    settingsIn(id, draft).filter((key) => edited.has(key)).length +
-    (draft.changing || draft.type !== "vm" ? 0 : id === "disks" ? draft.disks.length : 0) +
-    (draft.changing || draft.type !== "vm" ? 0 : id === "network" ? draft.nics.length : 0);
+  const all: readonly SectionId[] = sections[draft.type].filter(shown);
+  const bad = new Set(Object.keys(wrong).map((field) => sectionOf(field, draft.type)));
+  // A mistake is never behind a closed section. Once corrected, the section stays open.
+  const hidden = all.filter((id) => bad.has(id) && !opened.has(id));
+  if (hidden.length) setOpened(new Set([...opened, ...hidden]));
+  const whole = all.every((id) => opened.has(id));
   return (
-    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[12rem_minmax(0,1fr)]">
-      <nav aria-label={t.config.nav} className="flex flex-wrap gap-1 lg:sticky lg:top-0 lg:flex-col">
-        {sections[draft.type].filter(shown).map((id) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => {
-              const target = box.current?.querySelector<HTMLElement>(`[data-section=${id}]`);
-              target?.scrollIntoView({ block: "start" });
-              target?.focus({ preventScroll: true });
-            }}
-            className="flex min-h-9 items-center justify-between gap-2 rounded-md px-3 text-left hover:bg-hover"
-          >
-            {t.config.sections[id]}
-            {count(id) > 0 && (
-              <span className="rounded-sm bg-accent-soft px-1.5 font-semibold text-accent text-xs">
-                <span aria-hidden>{count(id)}</span>
-                <span className="sr-only">{t.config.edited(count(id))}</span>
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
-      <div ref={box} className="flex min-w-0 flex-col gap-5">
-        {sections[draft.type].map(render)}
-      </div>
+    <div className="flex min-w-0 flex-col gap-2">
+      <Button
+        variant="quiet"
+        size="sm"
+        className="self-end"
+        onClick={() => setOpened(new Set(whole ? [] : all))}
+      >
+        {whole ? t.config.closeAll : t.config.openAll}
+      </Button>
+      <Folds>
+        {all.map((id) => {
+          const mistaken = bad.has(id);
+          const lacking = id === "access" && lacksAccess(draft);
+          return (
+            <Fold
+              key={id}
+              title={t.config.sections[id]}
+              summary={summaryOf(id, draft, t, locale)}
+              tone={lacking ? "warning" : undefined}
+              mark={
+                mistaken ? (
+                  <Tag tone="danger">{t.config.toFix}</Tag>
+                ) : (
+                  isChanged(id, draft, before) && <Tag tone="info">{t.config.isChanged}</Tag>
+                )
+              }
+              open={opened.has(id)}
+              onOpenChange={(open) =>
+                setOpened(new Set(open ? [...opened, id] : [...opened].filter((o) => o !== id)))
+              }
+            >
+              {content(id)}
+            </Fold>
+          );
+        })}
+      </Folds>
     </div>
   );
 }

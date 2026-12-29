@@ -357,6 +357,7 @@ func showWelcome(w io.Writer, listen, code string) {
 	}
 	_, _ = fmt.Fprintf(w, "\nKeep a copy of these two files away from this node. Without them, nobody can read its secrets and its backups:\n  %s\n  %s\n",
 		filepath.Join(defaultStateDir, credentials.SecretFile), filepath.Join(defaultStateDir, credentials.BackupKeyFile))
+	_, _ = fmt.Fprintln(w, "\nThis node tells the project nothing unless you agree. To help with anonymous statistics, see what they hold with vfctl stats show, then vfctl stats on.")
 }
 
 func fingerprint() string {

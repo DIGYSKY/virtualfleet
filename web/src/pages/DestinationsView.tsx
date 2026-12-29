@@ -1,21 +1,20 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { useState } from "react";
 import { api, ask, type BackupDestination } from "@/api/client";
 import { destinationsQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
-import { focusFirstError } from "@/app/passwords";
 import { useRemoval } from "@/app/removal";
 import { useRights } from "@/app/rights";
 import { Button, buttonClass } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
-import { ConfirmDialog, Dialog } from "@/components/Dialog";
-import { TextField } from "@/components/Field";
-import { EmptyState, Notice, Skeleton } from "@/components/Notice";
+import { ConfirmDialog } from "@/components/Dialog";
+import { EmptyState, Skeleton } from "@/components/Notice";
 import { type Column, Table } from "@/components/Table";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatSize } from "@/lib/format";
+import { DestinationDialog } from "./DestinationDialog";
 import { LoadFailure } from "./LoadFailure";
 
 const path = (name: string) => ({ params: { path: { name } } });
@@ -29,6 +28,15 @@ export function DestinationsView() {
   const list = useQuery(destinationsQuery);
   const items = list.data?.items ?? [];
   const [scanning, setScanning] = useState("");
+  // The window keeps its content while it closes.
+  const [edited, setEdited] = useState<BackupDestination>();
+  const [open, setOpen] = useState(false);
+  const [round, setRound] = useState(0);
+  const edit = (d?: BackupDestination) => {
+    setEdited(d);
+    setRound(round + 1);
+    setOpen(true);
+  };
   const removal = useRemoval<BackupDestination>({
     call: (d) => ask(api.DELETE("/backup-destinations/{name}", path(d.name))),
     done: (d) => t.destinations.removed(d.name),
@@ -57,7 +65,7 @@ export function DestinationsView() {
     },
     {
       id: "path",
-      header: t.destinations.path,
+      header: t.destinations.place,
       sortBy: (d) => d.path,
       cell: (d) => (
         <>
@@ -99,7 +107,7 @@ export function DestinationsView() {
     {
       id: "actions",
       header: t.backups.actions,
-      width: "13rem",
+      width: "17.5rem",
       align: "end",
       cell: (d) => (
         <div className="flex flex-wrap justify-end gap-1.5">
@@ -112,6 +120,16 @@ export function DestinationsView() {
           >
             {t.destinations.scan}
           </Button>
+          {d.s3 && (
+            <Button
+              size="sm"
+              denied={denied("admin")}
+              aria-label={t.destinations.editOf(d.name)}
+              onClick={() => edit(d)}
+            >
+              {t.destinations.edit}
+            </Button>
+          )}
           <Button
             size="sm"
             aria-label={t.destinations.removeOf(d.name)}
@@ -130,7 +148,11 @@ export function DestinationsView() {
       <Card
         title={t.backups.view.destinations}
         note={t.destinations.note}
-        actions={<AddDestination known={items} />}
+        actions={
+          <Button denied={denied("admin")} onClick={() => edit()}>
+            {t.destinations.add}
+          </Button>
+        }
         flush
       >
         {list.isPending ? (
@@ -143,7 +165,7 @@ export function DestinationsView() {
             columns={columns}
             rows={items}
             rowKey={(d) => d.name}
-            minWidth={820}
+            minWidth={900}
           />
         ) : (
           !list.isError && <EmptyState title={t.destinations.empty}>{t.destinations.emptyHint}</EmptyState>
@@ -173,12 +195,21 @@ export function DestinationsView() {
           </Card>
         </div>
       )}
+      <DestinationDialog
+        key={round}
+        open={open}
+        onOpenChange={setOpen}
+        edited={edited}
+        known={items.map((d) => d.name)}
+      />
       <ConfirmDialog
         {...removal.dialog}
         title={t.destinations.removeTitle(removal.target?.name ?? "")}
         action={t.destinations.remove}
       >
-        {t.destinations.removeBody(removal.target?.path ?? "")}
+        {(removal.target?.s3 ? t.destinations.removeBucket : t.destinations.removeBody)(
+          removal.target?.path ?? "",
+        )}
       </ConfirmDialog>
     </>
   );
@@ -213,103 +244,5 @@ export function TakeKey() {
     <Button denied={denied("admin")} busy={busy} onClick={take}>
       {t.backupKey.take}
     </Button>
-  );
-}
-
-function AddDestination({ known }: { known: readonly BackupDestination[] }) {
-  const { t } = useI18n();
-  const { denied } = useRights();
-  const client = useQueryClient();
-  const toast = useToast();
-  const errorText = useErrorText();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [folder, setFolder] = useState("");
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<unknown>();
-  const form = useRef<HTMLFormElement>(null);
-  const id = useId();
-
-  const badName =
-    name.length > 50 || !/^[a-z]([a-z0-9-]*[a-z0-9])?$/.test(name)
-      ? t.create.badName
-      : known.some((d) => d.name === name)
-        ? t.destinations.nameTaken
-        : "";
-  const badPath = /^(\/[^/]+)+$/.test(folder) ? "" : t.destinations.badPath;
-  const close = (next: boolean) => {
-    setTried(false);
-    setRefusal(undefined);
-    setOpen(next);
-  };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setTried(true);
-    if (badName || badPath) return focusFirstError(form.current);
-    setBusy(true);
-    setRefusal(undefined);
-    try {
-      await ask(api.PUT("/backup-destinations/{name}", { ...path(name), body: { path: folder } }));
-      client.invalidateQueries({ queryKey: ["backups"] });
-      close(false);
-      setName("");
-      setFolder("");
-      toast.success(t.destinations.added(name));
-    } catch (failure) {
-      setRefusal(failure);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const plain = { mono: true, autoComplete: "off", autoCapitalize: "off", spellCheck: false } as const;
-  return (
-    <>
-      <Button denied={denied("admin")} onClick={() => setOpen(true)}>
-        {t.destinations.add}
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={close}
-        busy={busy}
-        title={t.destinations.add}
-        footer={
-          <>
-            <Button onClick={() => close(false)}>{t.cancel}</Button>
-            <Button type="submit" form={id} variant="primary" busy={busy}>
-              {t.destinations.submit}
-            </Button>
-          </>
-        }
-      >
-        <form id={id} ref={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
-          <TextField
-            {...plain}
-            label={t.destinations.name}
-            hint={t.create.nameHint}
-            error={tried ? badName : undefined}
-            value={name}
-            onValueChange={(next) => setName(next.trim())}
-          />
-          <TextField
-            {...plain}
-            label={t.destinations.path}
-            hint={t.destinations.pathHint}
-            error={tried ? badPath : undefined}
-            value={folder}
-            onValueChange={(next) => setFolder(next.trim())}
-          />
-          {refusal !== undefined && (
-            <Notice tone="danger" announce title={t.destinations.addFailed}>
-              {errorText(refusal)}
-            </Notice>
-          )}
-          <CodeBlock
-            label={t.create.command}
-            code={`vfctl add destination ${name || "…"} path=${folder || "…"}`}
-          />
-        </form>
-      </Dialog>
-    </>
   );
 }

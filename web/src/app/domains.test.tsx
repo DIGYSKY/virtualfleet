@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { fromMenu } from "@/test/menu";
 import { domain, entrypoint, startServer, subdomain } from "@/test/server";
 import { App, newRouter } from "./App";
 import { dnsProviders } from "./dnsProviders";
@@ -154,8 +155,8 @@ test("goes from the keys to a managed domain", async () => {
   await expect.element(page.getByRole("heading", { name: "Domaines", level: 1 })).toBeVisible();
   expect(router.state.location.href).toBe("/domains");
   const tab = page
-    .getByRole("navigation", { name: "Rubriques du nœud" })
-    .getByRole("link", { name: "Domaines" });
+    .getByRole("navigation", { name: "Contenu : Réseau" })
+    .getByRole("link", { name: /^Domaines/ });
   await expect.element(tab).toHaveAttribute("aria-current", "page");
   await expect.element(text("Ajoutez d'abord un accès à votre fournisseur DNS, plus bas.")).toBeVisible();
   await accessible();
@@ -400,7 +401,7 @@ test("says on an entrypoint that its subdomain has a problem", async () => {
   await accessible();
   await button("Rétablir").click();
   await expect.element(text("blog.exemple.fr est en ligne")).toBeVisible();
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   await expect
     .element(page.getByText(/enregistrement DNS de blog.exemple.fr est supprimé aussi/))
     .toBeVisible();
@@ -438,4 +439,25 @@ test("tells the alerts of the subdomains", async () => {
   visit("/");
   await expect.element(text("blog.exemple.fr a été modifié chez le fournisseur DNS")).toBeVisible();
   await expect.element(text("Le sous-domaine www.exemple.fr ne peut pas être mis à jour")).toBeVisible();
+});
+
+test("says why there is no list of domains, once an access waits for one", async () => {
+  // Without an access, the field stays as it was.
+  visit("/traffic");
+  await button("Créer un point d'entrée").click();
+  await expect.element(field("Domaine")).toBeVisible();
+  await expect.element(dialog().getByText(/Aucun domaine n'est encore géré/)).not.toBeInTheDocument();
+  root?.unmount();
+  document.body.innerHTML = "";
+
+  server.dnsAccesses = [
+    { name: "ovh", type: "ovh", region: "eu", changed_at: "2026-12-22T12:00:00Z", domains: [] },
+  ];
+  const router = visit("/traffic");
+  await button("Créer un point d'entrée").click();
+  await expect.element(dialog().getByText(/Aucun domaine n'est encore géré/)).toBeVisible();
+  await accessible();
+  await dialog().getByRole("link", { name: "Gérer un domaine" }).click();
+  await expect.poll(() => router.state.location.pathname).toBe("/domains");
+  await expect.element(button("Gérer un domaine")).toBeVisible();
 });

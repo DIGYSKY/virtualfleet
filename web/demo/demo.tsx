@@ -118,7 +118,9 @@ server.load = {
     load("media", "ctr", 0.44, 1.9),
   ],
 };
-server.alerts = [{ id: "a1", kind: "storage", since: ago(42), storage: "/srv/nvme" }];
+server.alerts = [
+  { id: "a1", kind: "storage", since: ago(42), storage: "/srv/nvme", percent: 86, threshold: 85 },
+];
 
 const traffic = (requests: number, active: number) => ({
   requests,
@@ -207,6 +209,10 @@ const pull = (number: number, title: string, branch: string) => {
   const version = release({ number: 1, status: "live", branch, message: title, created_at: ago(30) });
   const name = `storefront-pr-${number}`;
   return {
+    key: String(number),
+    kind: "pull",
+    manual: false,
+    waiting: false,
     number,
     title,
     author: "camille",

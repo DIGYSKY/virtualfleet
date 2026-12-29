@@ -1,21 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { api, ask, type Project } from "@/api/client";
-import { instancesQuery, nodeQuery, projectsQuery, secretsQuery } from "@/api/queries";
+import { instancesQuery, projectsQuery, secretsQuery } from "@/api/queries";
 import { actionIcons } from "@/app/actions";
 import { CreateApp } from "@/app/CreateApp";
 import { instancesHref } from "@/app/groups";
-import { ImportApps } from "@/app/ImportApps";
+import { useImportApps } from "@/app/ImportApps";
 import { InstallApp } from "@/app/InstallApp";
-import { IsolateProject } from "@/app/IsolateProject";
+import { useIsolation } from "@/app/IsolateProject";
 import { instanceHref } from "@/app/instances";
-import { ProjectDialog } from "@/app/ProjectDialog";
+import { useEditProject } from "@/app/ProjectDialog";
 import { useRemoval } from "@/app/removal";
 import { useRights } from "@/app/rights";
 import { useTitle } from "@/app/title";
-import { Button, buttonClass } from "@/components/Button";
+import { buttonClass } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/Dialog";
+import type { MenuAction } from "@/components/Menu";
+import { MoreMenu } from "@/components/MoreMenu";
 import { Breadcrumbs } from "@/components/Navigation";
 import { EmptyState, Skeleton } from "@/components/Notice";
 import { StateBadge, Tag } from "@/components/State";
@@ -30,20 +33,13 @@ import { SecretsCard } from "./SecretsCard";
 export function ProjectPage() {
   const { t } = useI18n();
   const { name } = useParams({ from: "/projects/$name" });
-  const node = useQuery(nodeQuery);
   const list = useQuery(projectsQuery);
   const project = list.data?.items.find((p) => p.name === name);
   useTitle(name);
   if (list.data && !project) return <NotFoundPage />;
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: node.data?.name ?? t.nav.node, href: "/" },
-          { label: t.projects.title, href: "/projects" },
-          { label: name },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: t.projects.title, href: "/projects" }, { label: name }]} />
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
       {project ? <Details key={name} project={project} /> : list.isPending && <Skeleton lines={6} />}
     </>
@@ -53,6 +49,10 @@ export function ProjectPage() {
 function Details({ project: p }: { project: Project }) {
   const { t } = useI18n();
   const { can } = useRights();
+  const imports = useImportApps(p);
+  const edition = useEditProject(p);
+  const isolation = useIsolation(p);
+  const deletion = useDeletion(p);
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3.5">
@@ -90,14 +90,22 @@ function Details({ project: p }: { project: Project }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <ProjectDialog edited={p} />
-          {!p.isolated && <IsolateProject project={p} />}
-          <Deletion project={p} />
-          <ImportApps project={p} />
-          <InstallApp project={p} />
           {p.apps.length > 0 && <CreateApp project={p} />}
+          <InstallApp project={p} />
+          <MoreMenu
+            actions={[
+              ...(imports.action ? [imports.action] : []),
+              edition.action,
+              ...(p.isolated ? [] : [isolation.action]),
+              deletion.action,
+            ]}
+          />
         </div>
       </header>
+      {imports.window}
+      {edition.window}
+      {isolation.window}
+      {deletion.window}
       <Card title={t.apps.title} flush>
         {p.apps.length ? (
           <AppsTable label={t.apps.title} apps={p.apps} />
@@ -136,7 +144,7 @@ function Instances({ project: p }: { project: Project }) {
   );
 }
 
-function Deletion({ project: p }: { project: Project }) {
+function useDeletion(p: Project): { action: MenuAction; window: ReactNode } {
   const { t } = useI18n();
   const router = useRouter();
   const { can, denied } = useRights();
@@ -151,21 +159,20 @@ function Deletion({ project: p }: { project: Project }) {
     failed: t.projects.removeFailed,
     refresh: [projectsQuery.queryKey],
   });
-  return (
-    <>
-      <Button
-        className="text-danger!"
-        icon={actionIcons.delete}
-        // The reason shows where the button is, as for a role.
-        denied={denied("admin") ?? (p.apps.length ? t.projects.notEmpty : undefined)}
-        onClick={() => removal.ask(p.name)}
-      >
-        {t.projects.remove}
-      </Button>
+  return {
+    action: {
+      label: t.projects.remove,
+      icon: actionIcons.delete,
+      danger: true,
+      // The reason shows where the action is, as for a role.
+      denied: denied("admin") ?? (p.apps.length ? t.projects.notEmpty : undefined),
+      onSelect: () => removal.ask(p.name),
+    },
+    window: (
       <ConfirmDialog {...removal.dialog} title={t.projects.removeTitle(p.name)} action={t.projects.remove}>
         {p.vm ? t.projects.removeBodyVm(p.vm.name) : t.projects.removeBody}
         {kept > 0 && ` ${t.secrets.stayWithGroup(kept, p.name)}`}
       </ConfirmDialog>
-    </>
-  );
+    ),
+  };
 }

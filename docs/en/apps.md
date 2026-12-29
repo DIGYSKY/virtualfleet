@@ -56,7 +56,43 @@ sudo vfctl previews front password                # the password that opens the 
 sudo vfctl previews front set max=5 days=14       # 5 at a time at most, removed after 14 days without a commit
 ```
 
-A preview receives neither the variables, nor the secrets, nor the data of the app: it has its own, and its version stops and names what is missing. A pull request from a fork never has one. It takes an access to the forge and a domain managed by VirtualFleet. A token of Gitea or GitLab must be able to read the pull requests ([ADR-0043](../adr/0043-apercus-par-pull-request.md)).
+A preview receives neither the variables nor the secrets of the app: it has its own, and its version stops and names what is missing. A pull request from a fork never has one. It takes an access to the forge and a domain managed by VirtualFleet. A token of Gitea or GitLab must be able to read the pull requests ([ADR-0043](../adr/0043-apercus-par-pull-request.md)).
+
+Other triggers can come with the pull requests, or replace them:
+
+```sh
+sudo vfctl previews front set drafts=no label=preview       # only the pull requests that are ready, with this label
+sudo vfctl previews front set 'branches=develop,feat/*'     # a preview for each branch like these, as long as it exists
+sudo vfctl previews front set 'tags=v*-rc*'                 # a preview of the newest tag like this
+sudo vfctl previews front set pulls=no                      # nothing more for the pull requests
+sudo vfctl previews front set follow=no                     # a new commit waits for "deploy"
+sudo vfctl previews front deploy branch=try                 # by hand: also tag=v2.0.0 or commit=…
+sudo vfctl previews front delete b-try                      # the name that the list gives
+```
+
+VirtualFleet looks at the repository every minute. With the webhook of the app, it reacts within seconds: at the forge, choose the events for pushes, for branches and tags created and deleted, for pull requests and for their labels.
+
+A branch whose pull request has a preview only has that one. A preview made by hand stays until someone deletes it, or for the time without a commit, as the others ([ADR-0063](../adr/0063-declencheurs-des-apercus.md)).
+
+Each preview also has its own databases, with passwords of their own. For each one, you choose what it holds at first:
+
+| Mode | What the preview gets | With each new version |
+|---|---|---|
+| `empty` (default) | an empty database | starts over |
+| `production` | a copy of the data of the app | the copy stays |
+| `staging` | the same staging database for all the previews | it stays, and is never deleted |
+| `staging-copy` | a copy of the staging database | the copy stays |
+| `script` | a database filled by an SQL script of the repository | starts over |
+
+```sh
+sudo vfctl previews front set db.data=production db-clean-file.data=clean.sql               # a copy, cleaned before use
+sudo vfctl previews front set db.data=staging db-from.data=staging                          # one database for all
+sudo vfctl previews front set db.compose/db=script db-script.compose/db=db/sample.sql       # the service db of the Compose file
+sudo vfctl previews front set db-renew.data=yes db-limit.data=10G
+sudo vfctl previews front deploy 12 fresh         # start over for one preview
+```
+
+With `production`, anyone who can push a branch can read the copied data: take away what is personal with a cleaning script. The real database is only read, and is not copied beyond 5 GiB unless you allow more. The staging database is an app of the catalog, in the same project, that no other app uses. PostgreSQL, MariaDB and MySQL are supported; the other linked services, such as Valkey, are always new and empty ([ADR-0062](../adr/0062-bases-des-apercus.md)).
 
 With a Docker Compose file, each service has its container:
 

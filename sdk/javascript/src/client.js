@@ -858,12 +858,16 @@ export class Client extends Core {
     return this.json("PATCH", `/apps/${segment(name)}/previews`, { body, signal: options.signal });
   }
 
-  startPreview(name, number, options = {}) {
-    return this.json("POST", `/apps/${segment(name)}/previews/${segment(number)}`, { signal: options.signal });
+  createPreview(name, body, options = {}) {
+    return this.json("POST", `/apps/${segment(name)}/previews`, { body, signal: options.signal });
   }
 
-  deletePreview(name, number, options = {}) {
-    return this.json("DELETE", `/apps/${segment(name)}/previews/${segment(number)}`, { signal: options.signal });
+  startPreview(name, preview, options = {}) {
+    return this.json("POST", `/apps/${segment(name)}/previews/${segment(preview)}`, { query: { fresh: options.fresh }, signal: options.signal });
+  }
+
+  deletePreview(name, preview, options = {}) {
+    return this.json("DELETE", `/apps/${segment(name)}/previews/${segment(preview)}`, { signal: options.signal });
   }
 
   getPreviewsPassword(name, options = {}) {
@@ -936,6 +940,22 @@ export class Client extends Core {
 
   checkUpdates(options = {}) {
     return this.json("POST", `/updates/check`, { signal: options.signal });
+  }
+
+  getSharing(options = {}) {
+    return this.json("GET", `/sharing`, { signal: options.signal });
+  }
+
+  changeSharing(body, options = {}) {
+    return this.json("PATCH", `/sharing`, { body, signal: options.signal });
+  }
+
+  draftReport(options = {}) {
+    return this.json("GET", `/report`, { signal: options.signal });
+  }
+
+  sendReport(body, options = {}) {
+    return this.json("POST", `/report`, { body, signal: options.signal });
   }
 
   streamEvents(options = {}) {

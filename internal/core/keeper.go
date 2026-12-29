@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -167,14 +168,19 @@ func (k *keeper) next(ctx context.Context) (more bool, err error) {
 		return false, err
 	}
 	list = slices.DeleteFunc(list, func(b store.Backup) bool { return b.Done() || b.Reason == store.SafetyBackup })
-	slices.SortStableFunc(list, func(a, b store.Backup) int { // interrupted, then oldest
-		if a.Status != b.Status {
-			if a.Status == store.BackupRunning {
-				return -1
+	// Interrupted, then those that read an instance, then oldest: a slow network must not
+	// delay the rest.
+	slices.SortStableFunc(list, func(a, b store.Backup) int {
+		last := func(yes bool) int {
+			if yes {
+				return 1
 			}
-			return 1
+			return 0
 		}
-		return a.CreatedAt.Compare(b.CreatedAt)
+		return cmp.Or(
+			last(a.Status != store.BackupRunning)-last(b.Status != store.BackupRunning), last(a.CopyOf != "")-last(b.CopyOf != ""),
+			a.CreatedAt.Compare(b.CreatedAt),
+		)
 	})
 	k.mu.Lock()
 	for id := range k.tried {
@@ -210,6 +216,9 @@ func (k *keeper) carryOut(ctx context.Context, b store.Backup) (bool, error) {
 		k.mu.Unlock()
 	}()
 
+	if b.CopyOf != "" {
+		return k.carryCopy(ctx, attempt, b)
+	}
 	again := b.Status == store.BackupRunning
 	var op *store.Operation
 	var target store.Instance
@@ -257,7 +266,73 @@ func (k *keeper) carryOut(ctx context.Context, b store.Backup) (bool, error) {
 	return true, k.record(ctx, b, op, m, err)
 }
 
-// patient waits for an instance that is busy, up to a point.
+// carryCopy sends to a second destination what the first one received. The instance does
+// not stop again. It returns false when it has to wait.
+func (k *keeper) carryCopy(ctx, attempt context.Context, b store.Backup) (bool, error) {
+	s := k.service
+	source, err := s.store.Backup(ctx, b.CopyOf)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false, err
+	}
+	if err == nil && !source.Done() {
+		return false, nil
+	}
+	alone := func() (bool, error) { // it reads the instance itself
+		b.CopyOf, b.Status = "", store.BackupWaiting
+		if err := s.store.UpdateBackup(ctx, b); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return false, err
+		}
+		return true, nil
+	}
+	if err != nil || source.Status != store.BackupSucceeded || source.Error != "" {
+		return alone()
+	}
+	from, err := s.archive(ctx, source)
+	if err != nil {
+		return alone()
+	}
+	to, err := s.archive(ctx, b)
+	if err != nil {
+		return false, err
+	}
+	if _, err := s.agent.VaultRoom(ctx, to.Vault); err != nil {
+		return k.patient(ctx, b, err)
+	}
+	if b.Status != store.BackupRunning {
+		b.Status = store.BackupRunning
+		if err := s.store.UpdateBackup(ctx, b); err != nil {
+			if errors.Is(err, store.ErrNotFound) { // cancelled meanwhile
+				return true, nil
+			}
+			return false, err
+		}
+		s.publishBackup(b)
+	}
+	limited, cancel := context.WithTimeout(attempt, backupLimit)
+	defer cancel()
+	m, err := s.agent.CopyArchive(limited, from, to.Vault, b.ID, k.follow)
+	switch {
+	case ctx.Err() != nil:
+		return false, ctx.Err() // it goes on at the next start
+	case err != nil && errors.Is(context.Cause(attempt), errCancelled):
+		return true, k.record(ctx, b, nil, m, errCancelled)
+	case errors.Is(err, backup.ErrSource):
+		k.log.Warn("a backup cannot be copied: the instance is read again", "backup", b.ID, "instance", b.Instance, "error", err)
+		return alone()
+	case instance.CodeOf(err) == instance.CodeUnavailable:
+		return k.patient(ctx, b, err)
+	}
+	return true, k.record(ctx, b, nil, m, err)
+}
+
+func (k *keeper) follow(read int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.read = read
+}
+
+// patient waits for an instance that is busy, or for a storage that does not answer, up
+// to a point.
 func (k *keeper) patient(ctx context.Context, b store.Backup, busy error) (bool, error) {
 	k.mu.Lock()
 	since, known := k.tried[b.ID]
@@ -267,7 +342,16 @@ func (k *keeper) patient(ctx context.Context, b store.Backup, busy error) (bool,
 	}
 	k.mu.Unlock()
 	if time.Since(since) < busyGiveUp {
-		return false, nil
+		if b.CopyOf == "" || b.Status == store.BackupWaiting {
+			return false, nil
+		}
+		b.Status = store.BackupWaiting // the others go first
+		err := k.service.store.UpdateBackup(ctx, b)
+		if errors.Is(err, store.ErrNotFound) {
+			err = nil
+		}
+		k.service.publishBackup(b)
+		return false, err
 	}
 	return true, k.record(ctx, b, nil, backup.Manifest{}, busy)
 }
@@ -317,11 +401,7 @@ func (k *keeper) save(ctx context.Context, b store.Backup, i store.Instance, aga
 		order.StopTimeout = time.Duration(i.Spec.StopTimeout) * time.Second
 	}
 	for end := time.Now().Add(engineWait); ; { // after a reboot, the engines may come later
-		m, err := s.agent.Backup(ctx, order, func(read int64) {
-			k.mu.Lock()
-			k.read = read
-			k.mu.Unlock()
-		})
+		m, err := s.agent.Backup(ctx, order, k.follow)
 		if instance.CodeOf(err) != instance.CodeUnavailable || time.Now().After(end) {
 			return m, err
 		}
@@ -423,11 +503,8 @@ func (k *keeper) runSchedules(ctx context.Context) error {
 // enqueue records the backups of a schedule. at is zero when someone asked for them.
 func (k *keeper) enqueue(ctx context.Context, schedule store.Schedule, at time.Time) (int, error) {
 	s := k.service
-	from, err := s.archive(ctx, store.Backup{DestinationID: schedule.DestinationID})
+	places, err := k.places(ctx, schedule)
 	if err != nil {
-		return 0, err
-	}
-	if _, err := s.agent.VaultRoom(ctx, from.Vault); err != nil {
 		return 0, err
 	}
 	instances, err := s.store.Instances(ctx)
@@ -440,21 +517,28 @@ func (k *keeper) enqueue(ctx context.Context, schedule store.Schedule, at time.T
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	var list []store.Backup
-	add := func(b store.Backup) {
-		if slices.ContainsFunc(known, func(o store.Backup) bool { return o.ScheduleID == schedule.ID && o.Series == b.Series && !o.Done() }) {
-			return // the one before is not over
+	add := func(made func(destination string) store.Backup) {
+		first := ""
+		for _, place := range places {
+			b := made(place)
+			if slices.ContainsFunc(known, func(o store.Backup) bool {
+				return o.ScheduleID == schedule.ID && o.Series == b.Series && o.DestinationID == place && !o.Done()
+			}) {
+				continue // the one before is not over
+			}
+			b.ScheduleID, b.Reason, b.CopyOf = schedule.ID, store.ScheduledBackup, first
+			list = append(list, b)
+			first = cmp.Or(first, b.ID)
 		}
-		b.ScheduleID, b.Reason = schedule.ID, store.ScheduledBackup
-		list = append(list, b)
 	}
 	c := schedule.Config
 	if c.State {
-		add(stateBackup(schedule.DestinationID, now))
+		add(func(to string) store.Backup { return stateBackup(to, now) })
 	}
 	for _, i := range instances {
 		wanted := c.All && !slices.Contains(c.Except, i.ID) || slices.Contains(c.Groups, i.Group) || slices.Contains(c.Instances, i.ID)
 		if wanted && i.ParentID == "" && i.OriginID == "" {
-			add(newBackup(i, schedule.DestinationID, c.Mode, now))
+			add(func(to string) store.Backup { return newBackup(i, to, c.Mode, now) })
 		}
 	}
 	if err := s.store.RunSchedule(ctx, schedule.ID, at, list...); err != nil {
@@ -465,6 +549,48 @@ func (k *keeper) enqueue(ctx context.Context, schedule store.Schedule, at time.T
 		s.changedBackups("waiting")
 	}
 	return len(list), nil
+}
+
+// places orders the destinations of a schedule. The first one receives what is read from
+// the instances, and the second one a copy: better one that answers, and a directory,
+// where that does not last. One of them is enough to go on.
+func (k *keeper) places(ctx context.Context, schedule store.Schedule) ([]string, error) {
+	s := k.service
+	type place struct {
+		id   string
+		away error
+		far  bool
+	}
+	var list []place
+	for _, id := range []string{schedule.DestinationID, schedule.CopyToID} {
+		if id == "" {
+			continue
+		}
+		at, err := s.archive(ctx, store.Backup{DestinationID: id})
+		if err != nil {
+			return nil, err
+		}
+		_, away := s.agent.VaultRoom(ctx, at.Vault)
+		list = append(list, place{id, away, at.Vault.Far()})
+	}
+	rank := func(p place) int {
+		switch {
+		case p.away != nil:
+			return 2
+		case p.far:
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(list, func(a, b place) int { return rank(a) - rank(b) })
+	if list[0].away != nil {
+		return nil, list[0].away
+	}
+	out := make([]string, 0, len(list))
+	for _, p := range list {
+		out = append(out, p.id)
+	}
+	return out, nil
 }
 
 // settleSafeties records how the backups that come before a restore ended.
@@ -518,13 +644,21 @@ func (k *keeper) retire(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	away := map[string]bool{}
 	for _, b := range outdated(list, schedules, time.Now()) {
+		if away[b.DestinationID] || slices.ContainsFunc(list, func(o store.Backup) bool { return o.CopyOf == b.ID && !o.Done() }) {
+			continue
+		}
 		if s.notRestoring(ctx, func(o store.Backup) bool { return o.ID == b.ID }) != nil || k.isVerifying(b.ID) {
 			continue
 		}
 		if err := s.dropBackup(ctx, b); err != nil {
 			k.log.Warn("cannot delete an old backup for now", "backup", b.ID, "instance", b.Instance, "error", err)
-			return ctx.Err() // its destination may be away: later
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			away[b.DestinationID] = true // later
+			continue
 		}
 		k.log.Info("old backup deleted", "backup", b.ID, "instance", b.Instance)
 	}
@@ -532,11 +666,12 @@ func (k *keeper) retire(ctx context.Context) error {
 }
 
 // outdated chooses the backups to delete. list goes from the newest to the oldest. A
-// schedule never loses its last good backup of something.
+// schedule never loses its last good backup of something, in any of its destinations.
 func outdated(list []store.Backup, schedules []store.Schedule, now time.Time) []store.Backup {
 	var out []store.Backup
-	type key struct{ schedule, series string }
+	type key struct{ schedule, series, destination string }
 	good := map[key]int{}
+	times := map[key]map[time.Time]bool{} // a copy has the time of the other
 	for _, b := range list {
 		switch {
 		case !b.Done():
@@ -556,9 +691,19 @@ func outdated(list []store.Backup, schedules []store.Schedule, now time.Time) []
 		if i < 0 || b.Error != "" { // a damaged one does not count, and someone should look at it
 			continue
 		}
-		c, at := schedules[i].Config, key{b.ScheduleID, b.Series}
+		c, at, all := schedules[i].Config, key{b.ScheduleID, b.Series, b.DestinationID}, key{b.ScheduleID, b.Series, ""}
 		rank := good[at]
+		if !sendsTo(schedules[i], b.DestinationID) { // the schedule left it: it only holds what is older
+			rank = len(times[all])
+			if times[all][b.CreatedAt] {
+				rank--
+			}
+		}
 		good[at]++
+		if times[all] == nil {
+			times[all] = map[time.Time]bool{}
+		}
+		times[all][b.CreatedAt] = true
 		if rank == 0 || c.Keep == 0 && c.KeepDays == 0 || rank < c.Keep || now.Sub(b.CreatedAt) < time.Duration(c.KeepDays)*day {
 			continue
 		}
@@ -622,6 +767,9 @@ func (k *keeper) verifyOne(ctx context.Context, id string) error {
 	err = s.agent.VerifyArchive(ctx, from)
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if instance.CodeOf(err) == instance.CodeUnavailable {
+		return fmt.Errorf("the destination no longer answers: %w", err)
 	}
 	b.VerifiedAt, b.Error = time.Now().UTC().Truncate(time.Millisecond), ""
 	if err != nil {

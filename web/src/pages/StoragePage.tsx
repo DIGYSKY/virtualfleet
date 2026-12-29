@@ -6,7 +6,7 @@ import { Card } from "@/components/Card";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { ImagesView } from "./ImagesView";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 import { PoolsView } from "./PoolsView";
 import { StorageMeters } from "./StorageMeters";
 import { VolumesView } from "./VolumesView";
@@ -31,7 +31,7 @@ export function StoragePage() {
   const { view = "volumes" } = search;
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.storage.full} />
       {!!load.data?.storage.length && (
         <Card title={t.storage.space}>

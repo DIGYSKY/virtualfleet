@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import type { Account, AuditEntry, Role } from "@/api/client";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { fromMenu } from "@/test/menu";
 import { entrypoint, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -180,14 +181,16 @@ test("a read-only account sees everything and can change nothing", async () => {
 
   visit("/instances/web?view=console");
   await expect.element(heading("La console demande le rôle Opérateur")).toBeVisible();
-  await expect.element(button("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(await fromMenu("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Escape}");
   await accessible();
   root.unmount();
 
-  visit("/traffic/site-in");
+  visit("/traffic/site-in?view=configuration");
   await expect.element(text("Cette page est en consultation, rôle Lecture seule")).toBeVisible();
   await expect.element(button("Appliquer")).toBeDisabled();
-  await expect.element(button("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(await fromMenu("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Escape}");
   await accessible();
   root.unmount();
 
@@ -209,8 +212,10 @@ test("a read-only account sees everything and can change nothing", async () => {
 test("an operator operates, without creating nor deleting", async () => {
   as("dora", "operator");
   visit("/instances/web");
-  await expect.element(button("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(await fromMenu("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Escape}");
   await button("Arrêter").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Arrêter" }).click();
   await expect.poll(() => server.requests).toEqual(["POST /instances/web/stop?type=ctr"]);
 });
 
@@ -424,9 +429,22 @@ test("everyone sees the activity, on a phone too", async () => {
   await page.viewport(390, 800);
   visit("/activity");
   await button("Échecs 1").click();
-  await button(/Détails : .* tableur/).click();
+  await button(/tableur/).click();
   await expect.element(page.getByText("no room left").first()).toBeVisible();
   await expect.poll(() => document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await accessible();
+});
+
+test("on a phone, a table shows all of each row, with its headers", async () => {
+  as("camille", "admin");
+  await page.viewport(390, 800);
+  visit("/settings/accounts");
+  const table = page.getByRole("table", { name: "Comptes" }).or(page.getByRole("table")).first();
+  await expect.element(table.getByRole("row").first()).toBeVisible();
+  const box = page.getByRole("region", { name: "Comptes" }).last().element();
+  expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  const role = document.querySelector("td[data-label]");
+  expect(role && getComputedStyle(role, "::before").content).toBe('"Rôle"');
   await accessible();
 });
 

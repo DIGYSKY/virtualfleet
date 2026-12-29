@@ -340,6 +340,8 @@ test("gives a password to a VM that has none", async () => {
   await field.fill("court");
   await dialog.getByRole("button", { name: "Définir un mot de passe" }).click();
   await expect.element(dialog.getByText(/Entre 8 et 72 caractères/)).toBeVisible();
+  await expect.element(dialog.getByText("Ce mot de passe n'ouvre pas SSH")).toBeVisible();
+  await expect.element(dialog.getByText(/continue d'y demander une clé/)).toBeVisible();
   await accessible();
   await field.fill("assez long pour lui");
   await dialog.getByRole("button", { name: "Définir un mot de passe" }).click();
@@ -351,4 +353,15 @@ test("gives a password to a VM that has none", async () => {
   visit("/instances/domotique?view=console");
   await button("Définir un mot de passe").click();
   await expect.element(page.getByText(/L'agent invité ne répond pas/)).toBeVisible();
+});
+
+test("leads from the password of a VM to its SSH keys, in English too", async () => {
+  localStorage.setItem("virtualfleet.locale", "en");
+  change("domotique", { password_login: false, guest_agent: "ready" });
+  visit("/instances/domotique?view=console");
+  await button("Set a password").click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText("This password does not open SSH")).toBeVisible();
+  await dialog.getByRole("button", { name: "Add an SSH key (Change)" }).click();
+  await expect.element(page.getByRole("textbox", { name: "Public SSH keys" })).toBeInTheDocument();
 });

@@ -1,6 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
-import { ApiError, api, ask } from "@/api/client";
+import { ApiError, api, ask, type Schemas } from "@/api/client";
 import { networksQuery } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -62,6 +62,37 @@ export function CreateNetwork({ around }: { around: Around }) {
     </>
   );
 }
+
+/** The same window, asked for from elsewhere. */
+export function NetworkWindow({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { data } = useQuery(networksQuery);
+  const [draft, setDraft] = useState(newNetwork);
+  if (!data) return null;
+  return (
+    <Creation
+      open={open}
+      onOpenChange={onOpenChange}
+      around={aroundOf(data)}
+      draft={draft}
+      onDraft={setDraft}
+      onDone={() => setDraft(newNetwork())}
+    />
+  );
+}
+
+/** What a new network must stay away from. */
+export const aroundOf = (list: Schemas["NetworkList"]): Around => ({
+  networks: list.items,
+  cards: list.cards,
+  free: list.free_range ?? "",
+  free6: list.free_range6 ?? "",
+});
 
 function Creation({
   open,

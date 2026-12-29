@@ -2,55 +2,43 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
 import clsx from "clsx";
 import {
-  Box,
+  Bell,
+  ChevronLeft,
   CircleUserRound,
-  Database,
-  GitBranch,
+  Ellipsis,
+  House,
   Languages,
   LogOut,
-  Network,
+  type LucideIcon,
   PanelLeft,
-  Plus,
   Server,
-  Waypoints,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, ask, type Instance } from "@/api/client";
-import {
-  accessQuery,
-  entrypointsQuery,
-  instancesQuery,
-  networksQuery,
-  nodeQuery,
-  operationsQuery,
-  poolsQuery,
-  projectsQuery,
-  sessionQuery,
-} from "@/api/queries";
+import { api, ask } from "@/api/client";
+import { accessQuery, nodeQuery, operationsQuery, sessionQuery } from "@/api/queries";
 import { Button, IconButton } from "@/components/Button";
 import { Logo } from "@/components/Logo";
 import { Menu } from "@/components/Menu";
 import { Notice, Skeleton } from "@/components/Notice";
-import { ResourceTree, type TreeItem } from "@/components/ResourceTree";
-import { StateIcon, Tag } from "@/components/State";
+import { Tag, ToneIcon } from "@/components/State";
 import { TaskLog } from "@/components/TaskLog";
-import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { ThemeMenu } from "@/components/ThemeSwitch";
 import { useI18n } from "@/i18n/i18n";
 import { keep, kept } from "@/lib/kept";
 import { Link, LinkContext } from "@/lib/link";
 import { InvitationPage } from "@/pages/InvitationPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { SetupPage } from "@/pages/SetupPage";
-import { ActionsProvider, useCreate, useErrorText, useMenuActions } from "./actions";
-import { useAlerts } from "./alerts";
-import { entrypointHref } from "./entrypoints";
+import { ActionsProvider, useErrorText } from "./actions";
+import { useAlertCounts, useAlerts } from "./alerts";
+import { CreateMenu, CreationsProvider } from "./Creations";
 import { GlobalSearch } from "./GlobalSearch";
-import { byGroup, byName, childrenOf, instanceHref, instanceKey, shortName } from "./instances";
 import { useLive } from "./live";
 import { useLocale } from "./locale";
-import { appHref, besideApps, projectHref } from "./projects";
 import { actorName, useRights, useUpdateWaiting } from "./rights";
 import { RouterLink } from "./routerLink";
+import { SectionTree } from "./SectionTree";
+import { type Section, sectionAt, sectionsOf } from "./sections";
 import { toTask } from "./tasks";
 
 /** The login replaces every screen, whose address stays: it opens right after. */
@@ -91,7 +79,9 @@ export function Root() {
           if (open) router.history.push("/instances");
         }}
       >
-        <Shell />
+        <CreationsProvider>
+          <Shell />
+        </CreationsProvider>
       </ActionsProvider>
     </LinkContext>
   );
@@ -134,8 +124,13 @@ function Welcome({ onInstalling }: { onInstalling: (installing: boolean) => void
 function Shell() {
   const { t } = useI18n();
   const { lost } = useLive();
-  // On small screens, the tree opens above the page and closes once a page is chosen.
   const address = useLocation({ select: (l) => l.href });
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const sections = sectionsOf(t);
+  const section = sectionAt(sections, pathname);
+  // The home page has nothing to list.
+  const listed = section && section.id !== "home" ? section : undefined;
+  // On small screens, the tree opens above the page and closes once a page is chosen.
   const [treeAt, setTreeAt] = useState("");
   const tree = treeAt === address;
   return (
@@ -146,28 +141,33 @@ function Shell() {
       >
         {t.skip}
       </a>
-      <Header tree={tree} onTree={() => setTreeAt(tree ? "" : address)} />
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div
-          className={clsx(
-            "flex-none overflow-y-auto border-line bg-surface p-2 pt-3 max-lg:border-b lg:block lg:w-68 lg:border-r",
-            !tree && "hidden",
+      <Header tree={tree} onTree={listed && (() => setTreeAt(tree ? "" : address))} />
+      <div className="flex min-h-0 flex-1">
+        <Rail sections={sections} current={section?.id} pathname={pathname} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row">
+          {listed && (
+            <div
+              className={clsx(
+                "flex-none overflow-y-auto border-line bg-surface p-2 max-xl:max-h-[60dvh] max-xl:border-b xl:block xl:w-60 xl:border-r",
+                !tree && "hidden",
+              )}
+            >
+              <SectionTree section={listed} />
+            </div>
           )}
-        >
-          <Tree />
+          <main
+            id="content"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 flex-col gap-4 p-4 *:flex-none outline-none sm:px-6 lg:overflow-y-auto"
+          >
+            {lost && (
+              <Notice announce title={t.lost.title}>
+                {t.lost.body}
+              </Notice>
+            )}
+            <Outlet />
+          </main>
         </div>
-        <main
-          id="content"
-          tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col gap-4.5 p-4 *:flex-none outline-none sm:p-7 sm:pt-5 lg:overflow-y-auto"
-        >
-          {lost && (
-            <Notice announce title={t.lost.title}>
-              {t.lost.body}
-            </Notice>
-          )}
-          <Outlet />
-        </main>
       </div>
       <Tasks />
       <BottomNav />
@@ -175,77 +175,122 @@ function Shell() {
   );
 }
 
+/** The sections of the node, on the side of every page. A phone has its bar at the bottom. */
+function Rail({
+  sections,
+  current,
+  pathname,
+}: {
+  sections: readonly Section[];
+  current: Section["id"] | undefined;
+  pathname: string;
+}) {
+  const { t } = useI18n();
+  const waiting = useUpdateWaiting();
+  const counts = useAlertCounts();
+  return (
+    <nav
+      aria-label={t.nav.label}
+      className="flex w-20 flex-none flex-col gap-0.5 border-line border-r bg-surface p-1.5 max-sm:hidden sm:max-lg:sticky sm:max-lg:top-0 sm:max-lg:max-h-dvh lg:overflow-y-auto"
+    >
+      {sections.map(({ id, label, icon: Icon, pages }) => {
+        const here = id === current;
+        const href = pages[0]?.href ?? "/";
+        return (
+          <Link
+            key={id}
+            href={href}
+            aria-current={here ? (href === pathname ? "page" : "true") : undefined}
+            className={clsx(
+              "relative flex min-h-13 flex-none flex-col items-center justify-center gap-0.5 rounded-md text-xs no-underline hover:bg-hover focus-visible:-outline-offset-3",
+              here ? "bg-accent-soft! font-semibold text-accent" : "text-ink",
+              id === "settings" && "lg:mt-auto",
+            )}
+          >
+            <Icon aria-hidden size={20} />
+            {label}
+            {!!counts.get(id) && (
+              <>
+                <span
+                  aria-hidden
+                  className="absolute top-1 right-3 min-w-4.5 rounded-full bg-danger-action px-1 text-center font-semibold text-on-action text-xs"
+                >
+                  {counts.get(id)}
+                </span>
+                <span className="sr-only">({t.nav.alerts(counts.get(id) ?? 0)})</span>
+              </>
+            )}
+            {id === "settings" && waiting && !counts.get(id) && (
+              <>
+                <span
+                  aria-hidden
+                  title={t.updates.waiting}
+                  className="absolute top-1.5 right-5 size-2 rounded-full bg-accent"
+                />
+                <span className="sr-only">({t.updates.waiting})</span>
+              </>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 /** On a phone, the main pages stay under the thumb. */
 function BottomNav() {
   const { t } = useI18n();
-  const router = useRouter();
   const pathname = useLocation({ select: (l) => l.pathname });
   const alerts = useAlerts().fresh.length;
   const waiting = useUpdateWaiting();
-  const more = [
-    "/groups",
-    "/projects",
-    "/catalog",
-    "/apps",
-    "/traffic",
-    "/domains",
-    "/storage",
-    "/backups",
-    "/routines",
-    "/networks",
-    "/activity",
-    "/settings",
-    "/account",
-  ];
-  const look = (current: boolean) =>
-    clsx(
-      "flex min-h-13 w-full items-center justify-center text-ink text-sm no-underline focus-visible:-outline-offset-3",
-      current && "font-semibold shadow-[inset_0_3px_0_var(--accent)]",
-    );
-  const link = (label: string, href: string, current = pathname === href) => (
-    <Link href={href} aria-current={current ? "page" : undefined} className={look(current)}>
+  const own = pathname === "/" || pathname === "/alerts" || pathname.startsWith("/instances");
+  const link = (label: string, href: string, Icon: LucideIcon, current: boolean, dot?: string) => (
+    <Link
+      href={href}
+      aria-current={current ? (pathname === href ? "page" : "true") : undefined}
+      className={clsx(
+        "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs no-underline focus-visible:-outline-offset-3",
+        current ? "font-semibold text-accent" : "text-ink",
+      )}
+    >
+      <Icon aria-hidden size={21} />
       {label}
+      {dot && (
+        <>
+          <span
+            aria-hidden
+            className="absolute top-2 right-[calc(50%-1.25rem)] size-2 rounded-full bg-accent"
+          />
+          <span className="sr-only">({dot})</span>
+        </>
+      )}
     </Link>
   );
-  const go = (label: string, href: string) => ({ label, onSelect: () => router.history.push(href) });
   return (
     <nav
       aria-label={t.nav.main}
       className="sticky bottom-0 z-20 grid flex-none grid-cols-4 border-line border-t bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      {link(t.nav.home, "/")}
-      {link(t.nav.instances, "/instances", pathname.startsWith("/instances"))}
-      {link(alerts ? t.nav.alertCount(alerts) : t.alerts.title, "/alerts")}
-      <Menu
-        trigger={
-          <button type="button" className={look(more.some((page) => pathname.startsWith(page)))}>
-            {t.nav.more}
-          </button>
-        }
-        actions={[
-          go(t.groups.title, "/groups"),
-          go(t.projects.title, "/projects"),
-          go(t.catalog.title, "/catalog"),
-          go(t.traffic.tab, "/traffic"),
-          go(t.domains.title, "/domains"),
-          go(t.nav.storage, "/storage"),
-          go(t.backups.title, "/backups"),
-          go(t.routines.title, "/routines"),
-          go(t.nav.networks, "/networks"),
-          go(t.activity.tab, "/activity"),
-          waiting ? go(t.updates.menu, "/settings/updates") : go(t.settings.title, "/settings"),
-        ]}
-      />
+      {link(t.nav.home, "/", House, pathname === "/")}
+      {link(t.nav.instances, "/instances", Server, pathname.startsWith("/instances"))}
+      {link(alerts ? t.nav.alertCount(alerts) : t.alerts.title, "/alerts", Bell, pathname === "/alerts")}
+      {link(t.nav.more, "/more", Ellipsis, !own, waiting ? t.updates.waiting : undefined)}
     </nav>
   );
 }
 
-function Header({ tree, onTree }: { tree: boolean; onTree: () => void }) {
+function Header({ tree, onTree }: { tree: boolean; onTree?: () => void }) {
   const { t } = useI18n();
   const { locale, choose } = useLocale();
   const client = useQueryClient();
   const alerts = useAlerts().fresh.length;
   const router = useRouter();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  // What is open belongs to a page: on a phone, the way back takes the place of the name of the node.
+  const above = sectionAt(sectionsOf(t), pathname)?.pages.find(
+    (p) => pathname !== p.href && [p.href, p.under].some((from) => from && pathname.startsWith(`${from}/`)),
+  );
+  const { data: node } = useQuery(nodeQuery);
   const { session, role } = useRights();
   const other = locale === "fr" ? "en" : "fr";
 
@@ -254,207 +299,105 @@ function Header({ tree, onTree }: { tree: boolean; onTree: () => void }) {
     client.setQueryData(sessionQuery.queryKey, null);
   };
   return (
-    <header className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-line border-b bg-surface px-4 py-2">
-      <IconButton
-        className="lg:hidden"
-        label={tree ? t.nav.hideTree : t.nav.showTree}
-        aria-expanded={tree}
-        onClick={onTree}
+    <header className="flex h-14 flex-none items-center gap-2 border-line border-b bg-surface px-3 sm:gap-3 sm:px-4">
+      {onTree && (
+        <IconButton
+          className="max-sm:hidden xl:hidden"
+          label={tree ? t.nav.hideTree : t.nav.showTree}
+          aria-expanded={tree}
+          onClick={onTree}
+        >
+          <PanelLeft aria-hidden size={20} />
+        </IconButton>
+      )}
+      {above && (
+        <Link
+          href={above.href}
+          className="flex min-h-11 min-w-0 items-center gap-1 font-semibold text-accent no-underline sm:hidden"
+        >
+          <ChevronLeft aria-hidden size={20} className="flex-none" />
+          <span className="truncate">{above.label}</span>
+        </Link>
+      )}
+      <Link
+        href="/"
+        className={clsx(
+          "flex min-w-0 items-center gap-3 rounded-sm text-ink no-underline max-sm:min-h-11",
+          above && "max-sm:hidden",
+        )}
       >
-        <PanelLeft aria-hidden size={20} />
-      </IconButton>
-      <Link href="/" className="rounded-sm text-ink no-underline">
-        <Logo />
+        <span className="max-sm:hidden">
+          <Logo />
+        </span>
+        {node && (
+          <span className="min-w-0 truncate border-line text-muted max-sm:heading max-sm:text-ink max-sm:text-lg sm:border-l sm:pl-3">
+            {node.name}
+          </span>
+        )}
       </Link>
-      {/* On a phone, it stays beside the name, and the rest goes below. */}
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <GlobalSearch />
-      </div>
-      <div className="flex flex-wrap items-center gap-2 max-sm:ml-auto">
         {alerts > 0 && (
           <Link
             href="/alerts"
-            className="max-sm:hidden flex min-h-10 items-center rounded-md px-2.5 font-semibold text-danger no-underline hover:bg-hover"
+            className="flex min-h-10 items-center gap-2 rounded-md border border-field px-3 font-semibold text-danger no-underline hover:bg-hover max-sm:hidden"
           >
+            <ToneIcon tone="danger" />
             {t.nav.alerts(alerts)}
           </Link>
         )}
-        <Create />
-        <ThemeSwitch />
-        <Menu
-          trigger={
-            <Button
-              variant="quiet"
-              className="max-w-64 px-2.5! text-ink!"
-              icon={<CircleUserRound aria-hidden size={20} className="flex-none" />}
-            >
-              <span className="max-sm:sr-only truncate">{session && actorName(session.actor, t)}</span>
-              {role !== "admin" && (
-                <span className="max-sm:sr-only">
-                  <Tag>{t.roles[role]}</Tag>
-                </span>
-              )}
-            </Button>
-          }
-          actions={[
-            {
-              label: t.account.title,
-              icon: <CircleUserRound aria-hidden size={16} />,
-              onSelect: () => router.history.push("/account"),
-            },
-            {
-              label: t.language[other],
-              icon: <Languages aria-hidden size={16} />,
-              onSelect: () => choose(other),
-            },
-            { label: t.login.logout, icon: <LogOut aria-hidden size={16} />, onSelect: logout },
-          ]}
-        />
+        <CreateMenu />
+        {/* On a phone, the theme and the account are on the page « More ». */}
+        <div className="flex items-center gap-2 max-sm:hidden">
+          <ThemeMenu />
+          <Menu
+            trigger={
+              <Button
+                variant="quiet"
+                className="max-w-64 px-2.5! text-ink!"
+                icon={<CircleUserRound aria-hidden size={20} className="flex-none" />}
+              >
+                <span className="max-xl:sr-only truncate">{session && actorName(session.actor, t)}</span>
+                {role !== "admin" && (
+                  <span className="max-xl:sr-only">
+                    <Tag>{t.roles[role]}</Tag>
+                  </span>
+                )}
+              </Button>
+            }
+            actions={[
+              {
+                label: t.account.title,
+                icon: <CircleUserRound aria-hidden size={16} />,
+                onSelect: () => router.history.push("/account"),
+              },
+              {
+                label: t.language[other],
+                icon: <Languages aria-hidden size={16} />,
+                onSelect: () => choose(other),
+              },
+              { label: t.login.logout, icon: <LogOut aria-hidden size={16} />, onSelect: logout },
+            ]}
+          />
+        </div>
       </div>
     </header>
   );
 }
 
-function Create() {
-  const { t } = useI18n();
-  const denied = useRights().denied("admin");
-  const start = useCreate();
-  return (
-    <>
-      <Button variant="primary" denied={denied} className="max-xl:hidden" onClick={() => start("vm")}>
-        {t.create.vm}
-      </Button>
-      <Button variant="primary" denied={denied} className="max-xl:hidden" onClick={() => start("ctr")}>
-        {t.create.ctr}
-      </Button>
-      <Menu
-        trigger={
-          <Button variant="primary" className="xl:hidden" icon={<Plus aria-hidden size={16} />}>
-            {t.create.open}
-          </Button>
-        }
-        actions={[
-          { label: t.create.vm, denied, onSelect: () => start("vm") },
-          { label: t.create.ctr, denied, onSelect: () => start("ctr") },
-        ]}
-      />
-    </>
-  );
-}
-
-function Tree() {
-  const { t } = useI18n();
-  const { data: node } = useQuery(nodeQuery);
-  const { data } = useQuery(instancesQuery);
-  const { data: pools } = useQuery(poolsQuery);
-  const { data: networks } = useQuery(networksQuery);
-  const menu = useMenuActions();
-  // The logs and the measures belong to the same instance.
-  const current = useLocation({ select: (l) => l.href.replace(/[?&](view|version)=\w+$/, "") });
-
-  /** An instance may be in two branches: `where` tells its lines apart. */
-  const leaf = (i: Instance, where = ""): TreeItem => ({
-    id: where + instanceKey(i),
-    name: shortName(i),
-    href: instanceHref(i),
-    icon: <StateIcon state={i.state} />,
-    kind: i.parent && t.type[i.type],
-    actions: menu(i),
-    children: childrenOf(i, data?.items).map((c) => leaf(c, where)),
-  });
-  const groups = byGroup(data?.items ?? []).map(({ name, instances }) => ({
-    id: `group:${name}`,
-    name: name || t.instances.external,
-    href: name ? `/instances?group=${encodeURIComponent(name)}` : "/instances?show=external",
-    count: instances.length,
-    items: instances.filter((i) => !byName(instances, i.parent)).map((i) => leaf(i)),
-  }));
-  const { data: entrypoints } = useQuery(entrypointsQuery);
-  const { data: projects } = useQuery(projectsQuery);
-  const resources = [
-    {
-      id: "projects",
-      name: t.projects.title,
-      href: "/projects",
-      items: (projects?.items ?? []).map((p) => {
-        const beside = besideApps(p, data?.items);
-        return {
-          id: `project:${p.name}`,
-          name: p.name,
-          href: projectHref(p.name),
-          icon: <GitBranch aria-hidden size={14} />,
-          children: [
-            ...p.apps.map((a) => ({
-              id: `app:${a.name}`,
-              name: a.name,
-              href: appHref(a.name),
-              icon: a.state ? <StateIcon state={a.state} /> : <Box aria-hidden size={14} />,
-            })),
-            ...beside.filter((i) => !byName(beside, i.parent)).map((i) => leaf(i, "project:")),
-          ],
-        };
-      }),
-    },
-    {
-      id: "traffic",
-      name: t.traffic.title,
-      href: "/traffic",
-      items: (entrypoints?.items ?? []).map((e) => ({
-        id: `entrypoint:${e.name}`,
-        name: e.name,
-        href: entrypointHref(e.name),
-        icon: <Waypoints aria-hidden size={14} />,
-      })),
-    },
-    {
-      id: "storage",
-      name: t.nav.storage,
-      href: "/storage",
-      items: (pools?.items ?? []).map(({ name }) => ({
-        id: name,
-        name,
-        href: `/storage?q=${encodeURIComponent(name)}`,
-        icon: <Database aria-hidden size={14} />,
-      })),
-    },
-    {
-      id: "networks",
-      name: t.nav.networks,
-      href: "/networks",
-      items: (networks?.items ?? []).map((n) => ({
-        id: `${n.engine}/${n.name}`,
-        name: n.name,
-        href: `/networks?q=${encodeURIComponent(n.name)}`,
-        icon: <Network aria-hidden size={14} />,
-        kind: n.engine === "docker" ? "Docker" : "KVM",
-      })),
-    },
-  ].filter((b) => b.items.length);
-  return (
-    <ResourceTree
-      root={{ name: node?.name ?? t.nav.node, href: "/", icon: <Server aria-hidden size={14} /> }}
-      branches={[...groups, ...resources]}
-      current={current}
-      defaultFolded={kept("folded")?.split("\n").filter(Boolean)}
-      onFold={(ids) => keep("folded", ids.join("\n"))}
-    />
-  );
-}
-
 function Tasks() {
   const { t, locale } = useI18n();
-  const { data } = useQuery(operationsQuery);
-  // Open at first where there is room, then as it was left.
-  const [open] = useState(() => {
-    const was = kept("tasks");
-    return was ? was === "open" : matchMedia("(min-width: 64rem) and (min-height: 40rem)").matches;
-  });
+  const { data, isError } = useQuery(operationsQuery);
+  // As it was left. On one line at first.
+  const [open] = useState(() => kept("tasks") === "open");
   return (
-    <div className="flex-none">
+    // On a phone, the last tasks are on the home page: the bar at the bottom takes this place.
+    <div className="flex-none max-sm:hidden">
       <TaskLog
         defaultOpen={open}
         onOpenChange={(now) => keep("tasks", now ? "open" : "closed")}
-        tasks={(data?.items ?? []).map((o) => toTask(o, t, locale))}
+        tasks={data?.items.map((o) => toTask(o, t, locale))}
+        failed={isError}
       />
     </div>
   );

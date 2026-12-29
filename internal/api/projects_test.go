@@ -142,8 +142,9 @@ func (f *fakeService) ReleaseLog(_ context.Context, name string, number int, _ t
 func (f *fakeService) Previews(_ context.Context, name string) (core.Previews, error) {
 	_, err := f.keep("previews", name)
 	return core.Previews{On: true, Domain: "preview.example.org", Most: 3, Days: 7, Missing: []string{"KEY"}, Items: []core.PullPreview{
-		{PullRequest: forge.PullRequest{Number: 12, Title: "A cart"}, App: &core.App{Name: "web-pr-12"}, Address: "https://web-12.preview.example.org"},
-		{PullRequest: forge.PullRequest{Number: 9, Fork: true}, Reason: core.PreviewOfFork},
+		{Shown: core.Shown{PullRequest: forge.PullRequest{Number: 12, Title: "A cart"}}, App: &core.App{Name: "web-pr-12"}, Address: "https://web-12.preview.example.org"},
+		{Shown: core.Shown{PullRequest: forge.PullRequest{Number: 9, Fork: true}}, Reason: core.PreviewOfFork},
+		{Shown: core.Shown{PullRequest: forge.PullRequest{Title: "develop"}, Kind: store.BranchPreview, Ref: "develop"}, Manual: true, Waiting: true},
 	}}, err
 }
 
@@ -152,13 +153,18 @@ func (f *fakeService) ChangePreviews(_ context.Context, name string, req core.Pr
 	return core.Previews{}, err
 }
 
-func (f *fakeService) StartPreview(_ context.Context, name string, number int) (core.Previews, error) {
-	_, err := f.keep("start preview", name, number)
+func (f *fakeService) CreatePreview(_ context.Context, name string, req core.PreviewStart) (core.Previews, error) {
+	_, err := f.keep("create preview", name, req)
 	return core.Previews{}, err
 }
 
-func (f *fakeService) DeletePreview(_ context.Context, name string, number int) error {
-	_, err := f.keep("delete preview", name, number)
+func (f *fakeService) StartPreview(_ context.Context, name, key string, fresh bool) (core.Previews, error) {
+	_, err := f.keep("start preview", name, key, fresh)
+	return core.Previews{}, err
+}
+
+func (f *fakeService) DeletePreview(_ context.Context, name, key string) error {
+	_, err := f.keep("delete preview", name, key)
 	return err
 }
 
@@ -225,10 +231,15 @@ func TestProjectRoutes(t *testing.T) {
 		{"POST", "/apps/web/suggestions", `{"accept":[{"kind":"port"},{"kind":"variable","name":"KEY","value":"v"}],"ignore":[{"kind":"volume","name":"/data"}]}`, 200, "answer web port:,variable:KEY=v volume:/data", `"suggestions":[{"file":".env.example","kind":"variable","name":"KEY","secret":true}]`},
 		{"POST", "/apps/web/suggestions", `{"accepts":[]}`, 400, "", ""},
 		{"PATCH", "/apps/web", `{"links":[{"app":"data","prefix":"MAIN_"}]}`, 200, "change app web", ""},
-		{"GET", "/apps/web/previews", "", 200, "previews web", `"missing":["KEY"],"variables":[]`},
+		{"GET", "/apps/web/previews", "", 200, "previews web", `"missing":["KEY"],"triggers":{"branches":[],"drafts":true,"follow":true,"label":"","pulls":true,"tags":""},"variables":[]`},
 		{"PATCH", "/apps/web/previews", `{"enabled":true,"domain":"p.example.org","max":2,"variables":{"KEY":"v","OLD":null}}`, 200, "change previews web true p.example.org 2 true v true", `"items":[]`},
 		{"PATCH", "/apps/web/previews", `{"max":"two"}`, 400, "", ""},
-		{"POST", "/apps/web/previews/12", "", 200, "start preview web 12", ""},
+		{"POST", "/apps/web/previews/12", "", 200, "start preview web 12 false", ""},
+		{"POST", "/apps/web/previews/12?fresh=true", "", 200, "start preview web 12 true", ""},
+		{"POST", "/apps/web/previews/b-develop", "", 200, "start preview web b-develop false", ""},
+		{"POST", "/apps/web/previews", `{"branch":"develop"}`, 200, "create preview web {develop  }", ""},
+		{"POST", "/apps/web/previews", `{"pull":1}`, 400, "", ""},
+		{"GET", "/apps/web/previews", "", 200, "previews web", `"key":"b-develop","kind":"branch","manual":true`},
 		{"DELETE", "/apps/web/previews/12", "", 204, "delete preview web 12", ""},
 		{"GET", "/apps/web/previews-password", "", 200, "password web", `{"password":"come in"}`},
 		{"PUT", "/apps/web/previews-password", `{"password":"another one"}`, 200, "set password web another one", "another one"},

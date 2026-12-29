@@ -31,18 +31,20 @@ func TestPreviewsFromTheCommandLine(t *testing.T) {
 	h.ok("add app front project=shop on=manual forge=home listen=8080 env.API_KEY=production repo=" + f.URL + "/dora/front")
 
 	for line, want := range map[string]string{
-		"previews front begin":               "use on, off",
-		"previews front set":                 "needs what to change",
-		"previews front off max=2":           "nothing",
-		"previews front deploy cart":         "the number of a pull request",
-		"previews front set max=two":         "whole number",
-		"previews front password password=x": "password-file=",
+		"previews front begin":                  "use on, off",
+		"previews front set":                    "needs what to change",
+		"previews front off max=2":              "nothing",
+		"previews front deploy cart":            "the number of a pull request",
+		"previews front deploy b-try fresh now": "the number of a pull request",
+		"previews front set max=two":            "whole number",
+		"previews front set follow=perhaps":     "yes or no",
+		"previews front password password=x":    "password-file=",
 	} {
 		if code, _, stderr := h.run("", line); code != ExitUsage || !strings.Contains(stderr, want) {
 			t.Errorf("%s: exit %d %s", line, code, stderr)
 		}
 	}
-	if out := h.ok("previews front"); !strings.Contains(out, "does not show") || !strings.Contains(out, "API_KEY") {
+	if out := h.ok("previews front"); !strings.Contains(out, "has no previews") || !strings.Contains(out, "API_KEY") {
 		t.Errorf("previews = %s", out)
 	}
 	f.Propose(sourcetest.Pull{Number: 12, Title: "A cart", Branch: "cart"}, sourcetest.Pull{Number: 13, Title: "Mine", Branch: "cart", Fork: true})
@@ -82,17 +84,38 @@ func TestPreviewsFromTheCommandLine(t *testing.T) {
 	if code, _, stderr := h.run("n\n", "previews front off"); code != ExitError || !strings.Contains(stderr, "delete the preview of the pull request 12") {
 		t.Errorf("off: exit %d %s", code, stderr)
 	}
-	out = ""
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline) && !strings.Contains(out, "live"); time.Sleep(20 * time.Millisecond) {
-		out = h.ok("previews front")
+	// A preview cannot be deleted while it is being put online.
+	online := func() {
+		out := ""
+		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline) && !strings.Contains(out, "live"); time.Sleep(20 * time.Millisecond) {
+			out = h.ok("previews front")
+		}
 	}
-	if out := h.ok("previews front delete 12 --yes"); !strings.Contains(out, "until its next commit") {
+	online()
+	if out := h.ok("previews front delete 12 --yes"); !strings.Contains(out, "the preview 12 is gone") {
 		t.Errorf("delete = %s", out)
 	}
+	out = h.ok("previews front set max=5 drafts=no label=preview branches=develop,feat/* tags=v*-rc* follow=no")
+	for _, want := range []string{"that is not a draft with the label preview; the branches develop, feat/*; the newest tag v*-rc*", "waits for"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("triggers without %q: %s", want, out)
+		}
+	}
+	if out := h.ok("previews front set pulls=no branches=none tags=none label=none follow=yes"); !strings.Contains(out, "what you ask for\n") {
+		t.Errorf("triggers = %s", out)
+	}
+	if out := h.ok("previews front deploy branch=cart"); !strings.Contains(out, "b-cart") || !strings.Contains(out, "https://front-b-cart.preview.example.org") {
+		t.Errorf("by hand = %s", out)
+	}
+	if out := h.ok("status app front-b-cart"); !strings.Contains(out, "of the branch cart of front\n") {
+		t.Errorf("status = %s", out)
+	}
+	online()
+	h.ok("previews front delete b-cart --yes")
 	if out := h.ok("previews front set max=1 var.MODE-="); !strings.Contains(out, "1 at the same time") || strings.Contains(out, "MODE") {
 		t.Errorf("set = %s", out)
 	}
-	if out := h.ok("previews front off"); !strings.Contains(out, "does not show") {
+	if out := h.ok("previews front off"); !strings.Contains(out, "has no previews") {
 		t.Errorf("off = %s", out)
 	}
 }

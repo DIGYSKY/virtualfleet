@@ -96,7 +96,7 @@ export function SchedulesView() {
         <>
           <span className="break-words">{savedBy(s, t)}</span>
           <span className="block break-all text-muted text-sm">
-            {t.backups.to.toLowerCase()} {s.destination}
+            {t.backups.to.toLowerCase()} {[s.destination, s.copy_to].filter(Boolean).join(", ")}
           </span>
           {s.problem && (
             <span className="block break-words text-danger text-sm">{t.schedules.failing(s.problem)}</span>
@@ -229,7 +229,7 @@ export function SchedulesView() {
   );
 }
 
-function ScheduleDialog({
+export function ScheduleDialog({
   open,
   onOpenChange,
   edited,
@@ -371,6 +371,18 @@ function ScheduleDialog({
             value={f.destination}
             onValueChange={(destination) => set({ destination })}
           />
+          {(places.length > 1 || f.copyTo) && (
+            <SelectField
+              label={t.schedules.copyTo}
+              hint={t.schedules.copyToHint}
+              options={[
+                { value: "", label: t.schedules.noCopy },
+                ...options(places.map((d) => d.name).filter((name) => name !== f.destination)),
+              ]}
+              value={f.copyTo === f.destination ? "" : f.copyTo}
+              onValueChange={(copyTo) => set({ copyTo })}
+            />
+          )}
         </div>
         <Choices
           row

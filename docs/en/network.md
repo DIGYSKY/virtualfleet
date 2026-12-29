@@ -81,7 +81,7 @@ An entrypoint shares the traffic of a port of the node between a container and i
 
 VirtualFleet also checks whether the Internet reaches an entrypoint. "Not confirmed" is not a failure: some routers refuse that you come back through their public address. It then gives the ports to forward in the router, and the address of the node ([ADR-0033](../adr/0033-domaines-et-sous-domaines.md)).
 
-In the web interface, the page of an app shows its entrypoints: they are created, changed and deleted there, without the "Traffic" page. An entrypoint is **public**, or **private**: it then only listens on `127.0.0.1`, for the programs of the server and for SSH tunnels. In a terminal:
+In the web interface, the page of an app has an "Entrypoints" tab: they are created, changed and deleted there, without the "Network" section. An entrypoint is **public**, or **private**: it then only listens on `127.0.0.1`, for the programs of the server and for SSH tunnels. In a terminal:
 
 ```sh
 sudo vfctl set web-in listen=127.0.0.1:8080 proto=http host=    # private

@@ -39,7 +39,7 @@ const alertDialog = () => page.getByRole("alertdialog");
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const inside = (name: string) => dialog().getByRole("button", { name, exact: true });
 const field = (name: string) => dialog().getByRole("textbox", { name, exact: true });
-const card = () => page.getByRole("region", { name: "Aperçus des pull requests", exact: true });
+const card = () => page.getByRole("region", { name: "Aperçus", exact: true });
 
 const at = "2026-12-24T09:00:00Z";
 const live = release({ number: 2, status: "live" });
@@ -65,13 +65,23 @@ function withPreviews() {
       live: last.status === "live" ? last : undefined,
       preview: {
         app: "panier",
+        key: String(number),
+        kind: "pull",
         number,
         title: "Filtrer par taille",
         url: `https://github.com/dora/panier/pull/${number}`,
         address: `https://panier-${number}.apercu.exemple.fr`,
       },
     });
-  const pull = { author: "dora", commit: "0123456789abcdef", fork: false, updated_at: at };
+  const pull = {
+    kind: "pull",
+    manual: false,
+    waiting: false,
+    author: "dora",
+    commit: "0123456789abcdef",
+    fork: false,
+    updated_at: at,
+  } as const;
   server.previews.panier = previews({
     enabled: true,
     domain: "apercu.exemple.fr",
@@ -81,6 +91,7 @@ function withPreviews() {
     items: [
       {
         ...pull,
+        key: "12",
         number: 12,
         title: "Filtrer par taille",
         branch: "filtres",
@@ -91,6 +102,7 @@ function withPreviews() {
       },
       {
         ...pull,
+        key: "11",
         number: 11,
         title: "Payer en trois fois",
         branch: "paiement",
@@ -101,6 +113,7 @@ function withPreviews() {
       },
       {
         ...pull,
+        key: "10",
         number: 10,
         title: "Corrige une faute",
         branch: "main",
@@ -108,7 +121,7 @@ function withPreviews() {
         fork: true,
         reason: "fork",
       },
-      { ...pull, number: 9, title: "Change la police", branch: "police", reason: "limit" },
+      { ...pull, key: "9", number: 9, title: "Change la police", branch: "police", reason: "limit" },
     ],
   });
   server.releases["panier-pr-12"] = [live];
@@ -117,7 +130,7 @@ function withPreviews() {
 test("turns previews on, with values of their own for the variables", async () => {
   withApp({ name: "panier", forge: "github" });
   server.previews.panier = previews({ missing: ["DATABASE_PASSWORD", "MODE"] });
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await button("Activer les aperçus").click();
   await expect.element(field("Adresse des aperçus")).toHaveValue("apercu");
   await expect.element(dialog().getByText(/panier-12\.apercu\.exemple\.fr/)).toBeVisible();
@@ -147,12 +160,12 @@ test("turns previews on, with values of their own for the variables", async () =
       variables: { DATABASE_PASSWORD: "essai", MODE: "", DEBUG: "1" },
     },
   });
-  await expect.element(card().getByText("VirtualFleet n'a pas encore lu les pull requests.")).toBeVisible();
+  await expect.element(card().getByText("VirtualFleet n'a pas encore lu le dépôt.")).toBeVisible();
 });
 
 test("says what previews need", async () => {
   withApp({ name: "panier" });
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await expect.element(card().getByText(/Il faut un accès à la forge/)).toBeVisible();
   await expect.element(button("Activer les aperçus")).not.toBeInTheDocument();
   root.unmount();
@@ -160,7 +173,7 @@ test("says what previews need", async () => {
 
   withApp({ name: "panier", forge: "github" });
   server.domains = [];
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await button("Activer les aperçus").click();
   await expect.element(dialog().getByText("Il faut un domaine géré par VirtualFleet")).toBeVisible();
   await expect.element(inside("Activer les aperçus")).toBeDisabled();
@@ -168,7 +181,7 @@ test("says what previews need", async () => {
 
 test("lists the pull requests, and acts on their previews", async () => {
   withPreviews();
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await expect.element(card().getByText("2 sur 3, 7 jours sans commit au plus")).toBeVisible();
   await expect
     .element(card().getByRole("link", { name: "panier-12.apercu.exemple.fr" }))
@@ -196,7 +209,7 @@ test("lists the pull requests, and acts on their previews", async () => {
 
 test("changes the settings of the previews, and warns when they move", async () => {
   withPreviews();
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await button("Régler").click();
   await expect.element(inside("Enregistrer")).toBeDisabled();
   await expect
@@ -210,11 +223,153 @@ test("changes the settings of the previews, and warns when they move", async () 
   expect(server.asked.at(-1)?.body).toEqual({ domain: "essais.exemple.fr", variables: { API_URL: null } });
 });
 
+test("chooses what the databases of the previews begin with", async () => {
+  withPreviews();
+  const database = { engine: "postgresql", mode: "empty", renew: true, limit: 5 * 1024 ** 3 } as const;
+  Object.assign(server.previews.panier ?? {}, {
+    databases: [
+      { ...database, name: "donnees" },
+      { ...database, name: "compose/db" },
+    ],
+  });
+  server.projects[0]?.apps.push(
+    app({ name: "donnees", template: "postgresql" }),
+    app({ name: "recette", template: "postgresql" }),
+    app({ name: "cache", template: "valkey" }),
+  );
+  visit("/apps/panier?view=previews");
+  await button("Régler").click();
+  const choose = async (label: RegExp, option: string) => {
+    await dialog().getByRole("combobox", { name: label }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  // Staging data cannot replace a service of the file of Compose.
+  await dialog()
+    .getByRole("combobox", { name: /^Base db/ })
+    .click();
+  await expect
+    .element(page.getByRole("option", { name: "Copie de la production", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: "Recette commune", exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByRole("option", { name: "Copie de la production", exact: true }).click();
+  await expect.element(dialog().getByText("Les aperçus contiendront de vraies données")).toBeVisible();
+  await field("Taille maximale").fill("0");
+  await choose(/^Base donnees/, "Recette commune");
+  await inside("Enregistrer").click();
+  await expect.element(dialog().getByText("Choisissez la base de recette.")).toBeVisible();
+  await expect.element(dialog().getByText("Entre 0,1 et 1024.")).toBeVisible();
+  await field("Taille maximale").fill("2");
+  await dialog()
+    .getByRole("combobox", { name: /^Base de recette/ })
+    .click();
+  await expect.element(page.getByRole("option", { name: "cache", exact: true })).not.toBeInTheDocument();
+  await page.getByRole("option", { name: "recette", exact: true }).click();
+  await accessible();
+  await expect
+    .element(
+      dialog().getByText(
+        "vfctl previews panier set db.donnees=staging db-from.donnees=recette db.compose/db=production db-limit.compose/db=2147483648",
+      ),
+    )
+    .toBeVisible();
+  await inside("Enregistrer").click();
+  await expect.element(page.getByText("Les réglages des aperçus sont enregistrés")).toBeVisible();
+  expect(server.asked.at(-1)?.body).toEqual({
+    databases: [
+      { name: "donnees", mode: "staging", from: "recette" },
+      { name: "compose/db", mode: "production", limit: 2 * 1024 ** 3 },
+    ],
+  });
+
+  await button("Repartir de zéro pour l'aperçu de la pull request 12").click();
+  await alertDialog().getByRole("button", { name: "Repartir de zéro", exact: true }).click();
+  await expect.element(page.getByText("L'aperçu de la pull request 12 se prépare")).toBeVisible();
+  expect(server.asked.at(-1)).toEqual({ path: "/apps/panier/previews/12", body: "POST?fresh=true" });
+});
+
+test("chooses what gets a preview", async () => {
+  withPreviews();
+  visit("/apps/panier?view=previews");
+  await button("Régler").click();
+  const check = (name: string) => dialog().getByRole("checkbox", { name, exact: true });
+  await check("Même les brouillons").click();
+  await field("Avec cette étiquette seulement").fill("preview");
+  await field("Branches").fill("develop, feat x");
+  await field("Tags").fill("v*-rc*");
+  await check("Mettre à jour à chaque commit").click();
+  await inside("Enregistrer").click();
+  await expect.element(dialog().getByText("Un nom sans espace, de 100 caractères au plus.")).toBeVisible();
+  await field("Branches").fill("develop, feat/*");
+  await expect
+    .element(
+      dialog().getByText(
+        "vfctl previews panier set drafts=no label=preview 'branches=develop,feat/*' 'tags=v*-rc*' follow=no",
+      ),
+    )
+    .toBeVisible();
+  await accessible();
+  await inside("Enregistrer").click();
+  await expect.element(page.getByText("Les réglages des aperçus sont enregistrés")).toBeVisible();
+  expect(server.asked.at(-1)?.body).toEqual({
+    triggers: {
+      drafts: false,
+      label: "preview",
+      branches: ["develop", "feat/*"],
+      tags: "v*-rc*",
+      follow: false,
+    },
+  });
+  await button("Régler").click();
+  await check("Chaque pull request ouverte").click();
+  await expect.element(check("Même les brouillons")).not.toBeInTheDocument();
+});
+
+test("makes the preview of a branch or of a commit by hand", async () => {
+  withPreviews();
+  server.previews.panier?.items.push({
+    key: "b-develop",
+    kind: "branch",
+    number: 0,
+    title: "develop",
+    branch: "develop",
+    commit: "0123456789abcdef",
+    fork: false,
+    manual: true,
+    waiting: true,
+    updated_at: at,
+    app: app({ name: "panier-b-develop" }),
+  });
+  visit("/apps/panier?view=previews");
+  await expect.element(card().getByText("Branche, à la main")).toBeVisible();
+  await expect.element(card().getByText(/Un commit plus récent attend/)).toBeVisible();
+  await button("Redéployer l'aperçu de la branche develop").click();
+  await expect.element(page.getByText("L'aperçu de la branche develop se prépare")).toBeVisible();
+  expect(server.asked.at(-1)).toEqual({ path: "/apps/panier/previews/b-develop", body: "POST" });
+
+  await button("Créer à la main").click();
+  await inside("Créer").click();
+  await expect.element(dialog().getByText("Donnez son nom.")).toBeVisible();
+  await field("Nom").fill("essai");
+  await accessible();
+  await inside("Créer").click();
+  await expect.element(page.getByText("L'aperçu de la branche essai se prépare")).toBeVisible();
+  expect(server.asked.at(-1)).toEqual({ path: "/apps/panier/previews", body: { branch: "essai" } });
+
+  await button("Créer à la main").click();
+  await dialog().getByRole("combobox").click();
+  await page.getByRole("option", { name: "Commit", exact: true }).click();
+  await field("Commit, en entier").fill("abc");
+  await inside("Créer").click();
+  await expect.element(dialog().getByText("Donnez ses 40 caractères.")).toBeVisible();
+});
+
 test("says what stops the previews", async () => {
   withPreviews();
   Object.assign(server.previews.panier ?? {}, { missing: ["MODE"], error: "the forge does not answer" });
-  visit("/apps/panier");
-  await expect.element(card().getByText("Les pull requests n'ont pas pu être lues")).toBeVisible();
+  visit("/apps/panier?view=previews");
+  await expect.element(card().getByText("Le dépôt n'a pas pu être lu")).toBeVisible();
   await expect.element(card().getByText("Les aperçus n'ont pas de valeur pour MODE")).toBeVisible();
   await button("Donner une valeur").click();
   await field("MODE").fill("essai");
@@ -224,7 +379,7 @@ test("says what stops the previews", async () => {
 
 test("shows and changes the password", async () => {
   withPreviews();
-  visit("/apps/panier");
+  visit("/apps/panier?view=previews");
   await expect.element(card().getByText("s3same-ouvre")).not.toBeInTheDocument();
   await card().getByRole("button", { name: "Afficher", exact: true }).click();
   await expect.element(card().getByText("s3same-ouvre")).toBeVisible();

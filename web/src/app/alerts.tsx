@@ -1,20 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import clsx from "clsx";
 import { useRef } from "react";
 import { type Alert, api, ask, type Instance } from "@/api/client";
 import { alertsQuery, instancesQuery } from "@/api/queries";
-import { Button } from "@/components/Button";
+import { Button, buttonClass } from "@/components/Button";
+import { ToneIcon } from "@/components/State";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatAt, formatDay } from "@/lib/format";
 import { Link } from "@/lib/link";
-import { useErrorText } from "./actions";
+import { useAct, useDenied, useErrorText } from "./actions";
+import { causeText } from "./causes";
 import { domainsHref } from "./domains";
 import { entrypointHref } from "./entrypoints";
-import { instanceHref, instanceKey } from "./instances";
+import { actionsFor, instanceHref, instanceKey, viewHref } from "./instances";
 import { appHref } from "./projects";
 import { useRights } from "./rights";
 import { routineHref } from "./routines";
+import { type SectionId, sectionAt, sectionsOf } from "./sections";
 import { driftText } from "./settingText";
 
 /** The alerts, apart from those the person already knows about. */
@@ -31,15 +33,54 @@ export function useAttention() {
   return (i: Instance) => keys.has(instanceKey(i));
 }
 
+/** Why an instance needs attention, in a few words. Nothing when its state or its tags already say it. */
+export function useCause() {
+  const { t } = useI18n();
+  const { fresh } = useAlerts();
+  return (i: Instance): { text: string; stopped: boolean } | undefined => {
+    const a = fresh.find(
+      (one) =>
+        `${one.type}/${one.instance}` === instanceKey(i) &&
+        ["stopped", "operation", "script"].includes(one.kind),
+    );
+    const say = t.alerts.cause;
+    switch (a?.kind) {
+      case "stopped":
+        // It may run again since, on its own or because someone started it.
+        if (i.state === "running") return a.restarted ? { text: say.restarted, stopped: false } : undefined;
+        return {
+          text:
+            a.reason === "out_of_memory"
+              ? say.outOfMemory
+              : a.reason === "error"
+                ? say.exitCode(a.exit_code ?? 0)
+                : a.reason === "crash"
+                  ? say.crash
+                  : say.noReason,
+          stopped: true,
+        };
+      case "operation":
+        return { text: say.operation(a.action ? t.operation[a.action] : ""), stopped: false };
+      case "script":
+        return { text: say.script, stopped: false };
+    }
+  };
+}
+
 /** What an alert says, and where to look. */
 export function useAlertText() {
   const { t, locale } = useI18n();
   const { data } = useQuery(instancesQuery);
-  return (a: Alert) => {
+  return (alert: Alert) => {
+    const a = { ...alert, error: alert.error && causeText(t, alert.error) };
     const name = a.instance ?? "";
     const since = formatAt(a.since, locale);
     const known = data?.items.find((i) => i.name === name && i.type === a.type);
     const instance = known ? instanceHref(known) : `/instances/${encodeURIComponent(name)}`;
+    const logs =
+      known && (known.type === "ctr" || !known.parent)
+        ? { href: viewHref(known, "logs"), action: t.alerts.seeLogs, page: instance }
+        : { href: instance, action: t.alerts.understand };
     const danger =
       ["stopped", "health", "operation", "entrypoint", "firewall", "backup", "channel"].includes(a.kind) ||
       a.critical;
@@ -63,8 +104,7 @@ export function useAlertText() {
           ...look,
           title: a.restarted ? t.alerts.restarted(name, at) : t.alerts.stopped(name, at),
           text: why,
-          href: instance,
-          action: t.alerts.understand,
+          ...logs,
         };
       }
       case "health":
@@ -72,8 +112,7 @@ export function useAlertText() {
           ...look,
           title: t.alerts.health(name),
           text: t.alerts.healthSince(since),
-          href: instance,
-          action: t.alerts.understand,
+          ...logs,
         };
       case "drift":
         return {
@@ -200,7 +239,7 @@ export function useAlertText() {
         return {
           ...look,
           title: a.instance
-            ? t.backups.alert(a.type ? name : t.backups.state)
+            ? t.backups.alert(a.type ? name : t.backups.state, a.destination)
             : t.backups.alertSchedule(a.schedule ?? ""),
           text: a.error ?? "",
           href: a.instance ? `/backups?q=${encodeURIComponent(name)}` : "/backups?view=schedules",
@@ -255,52 +294,104 @@ export function useMarkAlert() {
   };
 }
 
-export function AlertList({ items, empty }: { items: readonly Alert[]; empty: string }) {
+/** How many alerts each section holds. Together, they make the total that the header shows. */
+export function useAlertCounts() {
+  const { t } = useI18n();
+  const { fresh } = useAlerts();
+  const describe = useAlertText();
+  const sections = sectionsOf(t);
+  const counts = new Map<SectionId, number>();
+  for (const a of fresh) {
+    const id = sectionAt(sections, describe(a).href.split("?")[0] ?? "")?.id;
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export function AlertList({
+  items,
+  empty,
+  brief,
+}: {
+  items: readonly Alert[];
+  empty: string;
+  /** Without the button that hides an alert, which is on the page of the alerts. */
+  brief?: boolean;
+}) {
   const { t } = useI18n();
   const describe = useAlertText();
   const mark = useMarkAlert();
+  const act = useAct();
   const { denied } = useRights();
+  const why = useDenied();
+  const { data: instances } = useQuery(instancesQuery);
   const box = useRef<HTMLDivElement>(null);
+  /** The instance to start again, when that is what an alert calls for. */
+  const toStart = (a: Alert) => {
+    const i = instances?.items.find((one) => one.name === a.instance && one.type === a.type);
+    return a.kind === "stopped" && !a.seen_at && i && actionsFor(i).includes("start") ? i : undefined;
+  };
   return (
     // The line that held the focus goes away: the list keeps it.
     <div ref={box} tabIndex={-1} className="outline-none">
       {items.length ? (
         <ul className="m-0 list-none p-0">
           {items.map((a) => {
-            const { title, text, href, action, tone } = describe(a);
+            const { title, text, href, action, tone, ...rest } = describe(a);
+            const page = "page" in rest ? rest.page : undefined;
             const label = a.seen_at ? t.alerts.show : t.alerts.hide;
+            const stopped = toStart(a);
             return (
               <li
                 key={a.id}
-                className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-line border-t py-3 first:border-t-0"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-line border-t py-2.5 first:border-t-0"
               >
-                <div className="min-w-0 flex-1 basis-62">
-                  <strong
-                    className={clsx(
-                      "break-words font-semibold",
-                      tone === "danger" ? "text-danger" : "text-warning",
+                <ToneIcon tone={tone} />
+                <div className="min-w-0 flex-1 basis-44">
+                  <strong className="break-words font-semibold">
+                    {page ? (
+                      <Link href={page} className="text-ink underline-offset-3 hover:underline">
+                        {title}
+                      </Link>
+                    ) : (
+                      title
                     )}
-                  >
-                    {title}
                   </strong>
                   <div className="break-words text-muted text-sm">{text}</div>
                 </div>
-                <Link
-                  href={href}
-                  aria-label={`${action} : ${title}`}
-                  className="flex min-h-10 items-center font-semibold text-accent underline-offset-3 hover:underline"
-                >
-                  {action}
-                </Link>
-                <Button
-                  denied={denied("operator")}
-                  aria-label={`${label} : ${title}`}
-                  onClick={async () => {
-                    if (await mark(a, !a.seen_at)) box.current?.focus();
-                  }}
-                >
-                  {label}
-                </Button>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <Link
+                    href={href}
+                    aria-label={`${action} : ${title}`}
+                    className={buttonClass("secondary", "sm")}
+                  >
+                    {action}
+                  </Link>
+                  {stopped && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      denied={why(stopped, "start")}
+                      aria-label={`${t.actions.start} ${stopped.name}`}
+                      onClick={() => act(stopped, "start")}
+                    >
+                      {t.actions.start}
+                    </Button>
+                  )}
+                  {!brief && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      denied={denied("operator")}
+                      aria-label={`${label} : ${title}`}
+                      onClick={async () => {
+                        if (await mark(a, !a.seen_at)) box.current?.focus();
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  )}
+                </div>
               </li>
             );
           })}

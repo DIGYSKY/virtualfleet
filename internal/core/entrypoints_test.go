@@ -586,9 +586,8 @@ func TestFromAnOwnCertificateToAnAutomaticOne(t *testing.T) {
 		t.Errorf("certificate = %+v", c)
 	}
 	n.eventually("the automatic certificate is there", func() bool { return n.entrypoint("known").Certificate.State == CertificateValid })
-	if got := n.serial(port, known); got == "1" || got == "" {
-		t.Errorf("serial = %q, the one of the user", got)
-	}
+	// It is served a moment after it is recorded.
+	n.eventually("the automatic certificate is served", func() bool { got := n.serial(port, known); return got != "1" && got != "" })
 
 	n.shutdown()
 	n.boot()

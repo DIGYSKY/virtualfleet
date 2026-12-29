@@ -62,6 +62,8 @@ type groupNetwork struct {
 	store.Network
 	group string
 	app   string // the app that it was made for, if any
+	// guests is the group of the previews that share the staging data of the app.
+	guests string
 }
 
 func (s *Service) groupNetworks(ctx context.Context) (groupNetworks, error) {
@@ -83,12 +85,15 @@ func (s *Service) groupNetworks(ctx context.Context) (groupNetworks, error) {
 	for _, n := range list {
 		one := groupNetwork{Network: n, group: n.Group}
 		if i := slices.IndexFunc(apps, func(a store.App) bool { return a.ID == n.AppID }); i >= 0 {
+			if sharesStaging(apps[i].ID, apps) {
+				one.guests = apps[i].Project + previewsSuffix
+			}
 			// The network of an app is only closed to others in an isolated group.
 			if slices.ContainsFunc(groups, func(g store.Group) bool { return g.Name == apps[i].Group() && g.Config.Isolated }) {
 				one.group, one.app = apps[i].Group(), apps[i].Name
 			}
 		}
-		if one.group != "" {
+		if one.group != "" || one.guests != "" {
 			out = append(out, one)
 		}
 	}
@@ -96,7 +101,7 @@ func (s *Service) groupNetworks(ctx context.Context) (groupNetworks, error) {
 }
 
 func (l groupNetworks) find(kind instance.Kind, name string) (groupNetwork, bool) {
-	i := slices.IndexFunc(l, func(n groupNetwork) bool { return n.Kind == kind && n.Name == name })
+	i := slices.IndexFunc(l, func(n groupNetwork) bool { return n.group != "" && n.Kind == kind && n.Name == name })
 	if i < 0 {
 		return groupNetwork{}, false
 	}
@@ -113,10 +118,17 @@ func (l groupNetworks) of(group string) []GroupNetwork {
 	return out
 }
 
+// invites says whether a group of previews may use the network of the staging data.
+func (l groupNetworks) invites(group string, kind instance.Kind, name string) bool {
+	return slices.ContainsFunc(l, func(n groupNetwork) bool {
+		return n.guests != "" && n.guests == group && n.Kind == kind && n.Name == name
+	})
+}
+
 // checkForeign refuses a network that is for another group.
 func (l groupNetworks) checkForeign(group string, kind instance.Kind, name string) error {
 	n, found := l.find(kind, name)
-	if !found || n.group == group {
+	if !found || n.group == group || l.invites(group, kind, name) {
 		return nil
 	}
 	return invalid("the network %q is only for the group %q", name, n.group)
@@ -124,7 +136,7 @@ func (l groupNetworks) checkForeign(group string, kind instance.Kind, name strin
 
 // allows says whether a network is one of those of an isolated group.
 func (l groupNetworks) allows(g store.Group, kind instance.Kind, name string) bool {
-	if name == groupNetworkName(g) || kind == instance.Container && name == noNetwork {
+	if name == groupNetworkName(g) || kind == instance.Container && name == noNetwork || g.Config.Previews && l.invites(g.Name, kind, name) {
 		return true
 	}
 	n, found := l.find(kind, name)

@@ -1,8 +1,8 @@
 # ADR-0055 — SDK de l'API
 
-- **Statut** : Proposé
+- **Statut** : Accepté
 - **Date** : 2026-12-27
-- **Décideur** : Lilyan pour la licence ; Claude par délégation pour le reste, à confirmer
+- **Décideur** : Lilyan pour la licence, les noms et les langages publiés ; Claude par délégation pour le reste
 
 ## Contexte
 
@@ -17,6 +17,9 @@ Lilyan veut un même SDK en plusieurs langages, « JavaScript, Python, Rust, Jav
 - **Peu ou pas de dépendances** : aucune en JavaScript, en Python et en PHP ; Jackson en Java ; `reqwest`, `rustls` et `serde` en Rust.
 - **Les valeurs énumérées restent des textes** à l'exécution : un serveur plus récent peut en ajouter une sans casser un programme.
 - **Licence MIT** pour le dossier `sdk/` seulement, choisie par Lilyan le 2026-12-27. L'AGPL du reste du dépôt pourrait s'étendre aux programmes qui utilisent un SDK. Le générateur reste sous AGPL.
+- **Publiés avec la 1.2** : JavaScript (`@virtualfleet/sdk` sur npm), Python et Rust (`virtualfleet-sdk` sur PyPI et crates.io), choix de Lilyan du 2026-12-29. Java et PHP attendent. `virtualfleet` est pris sur PyPI par un autre projet ; dans un programme, le module Python et la bibliothèque Rust s'appellent quand même `virtualfleet`.
+- **Même numéro que VirtualFleet**, posé par `packaging/sdk` depuis l'étiquette. Dans le dépôt, les paquets restent en 0.0.0. Corriger un SDK seul demande donc une version de VirtualFleet.
+- **Aucun mot de passe gardé** : `.github/workflows/sdk.yaml` publie avec la confiance que chaque registre donne à ce fichier et à l'environnement `sdk`, après une approbation.
 - **Laissés de côté** : les consoles (WebSocket), la session d'un navigateur, le socket du nœud, l'export du journal complet d'une instance en fichier.
 
 ### Le certificat du nœud et Rust
@@ -26,8 +29,8 @@ Le certificat que VirtualFleet signe lui-même était aussi sa propre autorité 
 ## Conséquences
 
 - Un changement de l'API arrive dans les cinq SDK avec `make generate`. Un nouveau langage demande un fichier dans `internal/sdkgen` et un noyau.
-- `make sdk-check` demande les outils des cinq langages. La CI ne le lance pas encore.
-- Rien n'est publié. Avant cela, Lilyan doit choisir où et sous quels noms. Packagist demande en plus un dépôt à part pour le PHP.
+- `make sdk-check` demande les outils des cinq langages. La CI le lance quand l'API ou un SDK change, sous Debian 13, avec les plus vieux Node et Rust acceptés. Il installe aussi chaque paquet dans un projet vide.
+- npm et crates.io refusent la confiance pour un paquet qui n'existe pas : la toute première version se publie à la main. Packagist demandera un dépôt à part pour le PHP.
 
 ## Alternatives écartées
 

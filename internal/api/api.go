@@ -26,6 +26,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -137,8 +138,9 @@ type Service interface {
 	Outline(ctx context.Context, req core.OutlineRequest) (core.Outline, error)
 	Previews(ctx context.Context, name string) (core.Previews, error)
 	ChangePreviews(ctx context.Context, name string, req core.PreviewsRequest) (core.Previews, error)
-	StartPreview(ctx context.Context, name string, number int) (core.Previews, error)
-	DeletePreview(ctx context.Context, name string, number int) error
+	CreatePreview(ctx context.Context, name string, req core.PreviewStart) (core.Previews, error)
+	StartPreview(ctx context.Context, name, key string, fresh bool) (core.Previews, error)
+	DeletePreview(ctx context.Context, name, key string) error
 	PreviewsPassword(ctx context.Context, name string) (string, error)
 	SetPreviewsPassword(ctx context.Context, name, password string) (string, error)
 	AnswerSuggestions(ctx context.Context, name string, accept, ignore []core.SuggestionAnswer) (core.App, error)
@@ -199,8 +201,8 @@ type Service interface {
 	// VerifyBackup reads a backup again, in the background.
 	VerifyBackup(ctx context.Context, id string) (core.Backup, error)
 	Destinations(ctx context.Context) ([]core.Destination, error)
-	// AddDestination also says what is good to know about the directory.
-	AddDestination(ctx context.Context, name, path string) (core.Destination, []string, error)
+	// AddDestination also says what is good to know about the place.
+	AddDestination(ctx context.Context, req core.DestinationRequest) (core.Destination, []string, error)
 	PlanDeleteDestination(ctx context.Context, name string) (core.Plan, error)
 	DeleteDestination(ctx context.Context, name string) error
 	ScanDestination(ctx context.Context, name string) (found, unreadable int, err error)
@@ -242,6 +244,11 @@ type Service interface {
 	ChangeSettings(ctx context.Context, change core.SettingsChange) (core.Settings, error)
 	Updates(ctx context.Context) (core.Updates, error)
 	CheckUpdates(ctx context.Context) (core.Updates, error)
+	Sharing(ctx context.Context) (core.Sharing, error)
+	ChangeSharing(ctx context.Context, change core.SharingChange) (core.Sharing, error)
+	DraftReport(ctx context.Context) (core.ReportDraft, error)
+	SendReport(ctx context.Context, r sharing.Report) error
+	NoteProblem(kind string, where ...string)
 	Interface(ctx context.Context) (core.InterfaceAccess, error)
 	Entrypoints(ctx context.Context) (core.EntrypointList, error)
 	Entrypoint(ctx context.Context, name string) (core.Entrypoint, error)
@@ -800,6 +807,9 @@ func (h *handler) fail(w http.ResponseWriter, err error) {
 	// The cause may hold paths or queries: it goes to the logs only.
 	if !errors.Is(err, context.Canceled) { // else, the client has left: nothing is wrong
 		h.log.Error("request failed", "error", err)
+		if operation := note(w).entry.Action; operation != "" {
+			h.service.NoteProblem(sharing.KindInternal, operation)
+		}
 	}
 	writeJSON(w, http.StatusInternalServerError, apiv1.Error{
 		Code: apiv1.Internal, Message: "internal error, see the server logs",

@@ -1,14 +1,14 @@
 # The SDKs
 
-An SDK gives a program one method for each operation of [the API](api.md), with its types and its documentation in the editor. They are in [`sdk/`](../../sdk/README.md) and are not published yet: for now, copy the directory of the language. Their licence is [MIT](../../sdk/LICENSE): a program that uses them keeps its own.
+An SDK gives a program one method for each operation of [the API](api.md), with its types and its documentation in the editor. Their number is the one of the VirtualFleet they are made for, from 1.2 on. Those of Java and PHP are not published yet: copy their directory from [`sdk/`](../../sdk/README.md). Their licence is [MIT](../../sdk/LICENSE): a program that uses them keeps its own.
 
-| Language | Directory | Oldest version | Dependencies |
+| Language | Installation | Oldest version | Dependencies |
 |---|---|---|---|
-| JavaScript and TypeScript, in Node.js | `sdk/javascript` | Node.js 22 | none |
-| Python | `sdk/python` | 3.11 | none |
-| Rust | `sdk/rust` | 1.85 | `reqwest`, `rustls`, `serde` |
-| Java | `sdk/java` | 17 | Jackson |
-| PHP | `sdk/php` | 8.2, with `openssl` | none |
+| JavaScript and TypeScript, in Node.js | `npm install @virtualfleet/sdk` | Node.js 22 | none |
+| Python | `pip install virtualfleet-sdk` | 3.11 | none |
+| Rust | `cargo add virtualfleet-sdk` | 1.85 | `reqwest`, `rustls`, `serde` |
+| Java | copy `sdk/java` | 17 | Jackson |
+| PHP | copy `sdk/php` | 8.2, with `openssl` | none |
 
 ## First program
 

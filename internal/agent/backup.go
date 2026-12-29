@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/backup"
@@ -21,19 +22,20 @@ const (
 	putBackFor = 24 * time.Hour
 )
 
-// Vault is a destination of the node, with the key of its backups.
+// Vault is a destination, with the key of its backups.
 type Vault struct {
-	Path string `json:"path"`
-	ID   string `json:"id"` // what the directory must say
-	Key  string `json:"key"`
+	backup.Place
+
+	ID  string `json:"id"` // what the place must say
+	Key string `json:"key"`
 }
 
-func (v Vault) open() (backup.Destination, backup.Key, error) {
+func (v Vault) open(ctx context.Context) (backup.Destination, backup.Key, error) {
 	key, err := backup.ParseKey(v.Key)
 	if err != nil {
 		return backup.Destination{}, key, err
 	}
-	at, err := backup.At(v.Path, v.ID)
+	at, err := backup.At(ctx, v.Place, v.ID)
 	return at, key, err
 }
 
@@ -44,12 +46,12 @@ type Archive struct {
 	ID    string `json:"id"`
 }
 
-func (a Archive) open() (*backup.Archive, error) {
-	at, key, err := a.Vault.open()
+func (a Archive) open(ctx context.Context) (*backup.Archive, error) {
+	at, key, err := a.Vault.open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return at.Open(a.Owner, a.ID, key)
+	return at.Open(ctx, a.Owner, a.ID, key)
 }
 
 // BackupOrder asks for a backup of one instance.
@@ -68,7 +70,7 @@ type BackupOrder struct {
 	CreatedAt   time.Time           `json:"created_at"`
 }
 
-// Room is what is left in a destination.
+// Room is what is left in a destination. An S3 storage does not tell it.
 type Room struct {
 	Mount    string `json:"mount"`
 	Free     int64  `json:"free"`
@@ -91,13 +93,13 @@ func (l *Local) saver(target instance.Managed) (driver.Saver, driver.Driver, err
 }
 
 // PrepareVault implements Agent.
-func (l *Local) PrepareVault(_ context.Context, path, id string) (string, error) {
-	return backup.Prepare(path, id)
+func (l *Local) PrepareVault(ctx context.Context, place backup.Place, id string, known bool) (backup.Place, string, error) {
+	return backup.Prepare(ctx, place, id, known)
 }
 
 // VaultRoom implements Agent.
-func (l *Local) VaultRoom(_ context.Context, v Vault) (Room, error) {
-	if _, err := backup.At(v.Path, v.ID); err != nil {
+func (l *Local) VaultRoom(ctx context.Context, v Vault) (Room, error) {
+	if _, err := backup.At(ctx, v.Place, v.ID); err != nil || v.Far() {
 		return Room{}, err
 	}
 	fs, err := l.Machine.Holding(v.Path)
@@ -107,7 +109,7 @@ func (l *Local) VaultRoom(_ context.Context, v Vault) (Room, error) {
 	return Room{Mount: fs.Mount, Free: fs.Capacity - fs.Used, Capacity: fs.Capacity}, err
 }
 
-// checkRoom refuses to fill the disk of a destination.
+// checkRoom refuses to fill the disk that holds a directory.
 func (l *Local) checkRoom(path string) error {
 	fs, err := l.Machine.Holding(path)
 	if errors.Is(err, host.ErrUnsupported) {
@@ -139,6 +141,39 @@ func (r *roomy) Write(p []byte) (int, error) {
 	return r.to.Write(p)
 }
 
+// guard stops what is written to a place before its disk is full. An S3 storage says
+// itself when it is.
+func (l *Local) guard(place backup.Place) func(io.Writer) io.Writer {
+	return func(to io.Writer) io.Writer {
+		if place.Far() {
+			return to
+		}
+		return &roomy{to: to, check: func() error { return l.checkRoom(place.Path) }}
+	}
+}
+
+func (l *Local) checkPlace(place backup.Place) error {
+	if place.Far() {
+		return nil
+	}
+	return l.checkRoom(place.Path)
+}
+
+// transfer makes a directory of the node for a backup on its way.
+func (l *Local) transfer() (dir string, done func(), err error) {
+	if l.Transfers != "" {
+		if err := os.MkdirAll(l.Transfers, 0o700); err != nil {
+			return "", nil, err
+		}
+	}
+	dir, err = os.MkdirTemp(l.Transfers, "backup-")
+	return dir, func() {
+		if err := os.RemoveAll(dir); err != nil {
+			l.log.Warn("cannot delete what is left of a transfer", "directory", dir, "error", err)
+		}
+	}, err
+}
+
 // Backup implements Agent.
 func (l *Local) Backup(ctx context.Context, o BackupOrder, progress func(bytes int64)) (backup.Manifest, error) {
 	var none backup.Manifest
@@ -146,20 +181,49 @@ func (l *Local) Backup(ctx context.Context, o BackupOrder, progress func(bytes i
 	if err != nil {
 		return none, err
 	}
-	at, key, err := o.Vault.open()
+	at, key, err := o.Vault.open(ctx)
 	if err != nil {
 		return none, err
 	}
 	if o.Again { // it may have ended just before the server stopped
-		if a, err := at.Open(o.Target.ID(), o.ID, key); err == nil {
+		if a, err := at.Open(ctx, o.Target.ID(), o.ID, key); err == nil {
 			_, err := s.Save(ctx, o.Target, driver.Saving{ID: o.ID, Spec: o.Spec, Mode: o.Mode, Again: true, Running: o.Running, Timeout: o.StopTimeout})
 			return a.Manifest, err
 		}
 	}
-	if err := l.checkRoom(o.Vault.Path); err != nil {
+	// A container waits while its data are read, and a network may be slow: they stay on
+	// the node until it runs again.
+	if !o.Vault.Far() || o.Target.Kind() != instance.Container || o.Mode == instance.LiveMode {
+		return l.saveTo(ctx, s, o, at, o.Vault.Place, key, progress)
+	}
+	dir, done, err := l.transfer()
+	if err != nil {
 		return none, err
 	}
-	w, err := at.Begin(o.Target.ID(), o.ID, key)
+	defer done()
+	near := backup.Temporary(dir)
+	if _, err := l.saveTo(ctx, s, o, near, backup.Place{Path: dir}, key, progress); err != nil {
+		if l.checkRoom(dir) != nil {
+			err = fmt.Errorf("%w. It has to stay on this node until it is sent: with the mode live, it leaves at once", err)
+		}
+		return none, err
+	}
+	a, err := near.Open(ctx, o.Target.ID(), o.ID, key)
+	if err != nil {
+		return none, err
+	}
+	return l.send(ctx, a, at, o.Vault.Place, o.ID, progress)
+}
+
+// saveTo reads an instance into a destination.
+func (l *Local) saveTo(
+	ctx context.Context, s driver.Saver, o BackupOrder, at backup.Destination, place backup.Place, key backup.Key, progress func(int64),
+) (backup.Manifest, error) {
+	var none backup.Manifest
+	if err := l.checkPlace(place); err != nil {
+		return none, err
+	}
+	w, err := at.Begin(ctx, o.Target.ID(), o.ID, key)
 	if err != nil {
 		return none, err
 	}
@@ -167,27 +231,53 @@ func (l *Local) Backup(ctx context.Context, o BackupOrder, progress func(bytes i
 		l.proxy.Drain(ctx, o.Target.ID(), o.Drain)
 		defer l.proxy.Resume(o.Target.ID())
 	}
+	guard := l.guard(place)
 	stop := follow(ctx, w.Written, progress)
 	saved, err := s.Save(ctx, o.Target, driver.Saving{
 		ID: o.ID, Spec: o.Spec, Mode: o.Mode, Again: o.Again, Running: o.Running, Timeout: o.StopTimeout,
 		Put: func(part backup.Part, fill func(io.Writer) error) error {
-			return w.Put(ctx, part, func(to io.Writer) error {
-				return fill(&roomy{to: to, check: func() error { return l.checkRoom(o.Vault.Path) }})
-			})
+			return w.Put(ctx, part, func(to io.Writer) error { return fill(guard(to)) })
 		},
 	})
 	stop()
 	var m backup.Manifest
 	if err == nil {
-		m, err = w.Finish(backup.Manifest{
+		m, err = w.Finish(ctx, backup.Manifest{
 			ID: o.ID, CreatedAt: o.CreatedAt, Version: o.Version, InstanceID: o.Target.ID(), Name: o.Target.Name(), Kind: o.Target.Kind(), Group: o.Group,
 			Spec: o.Spec, Consistency: saved.Consistency, Warnings: saved.Warnings,
 		})
 	}
 	if err != nil {
-		return none, errors.Join(err, w.Abandon())
+		return none, errors.Join(err, w.Abandon(ctx))
 	}
 	return m, nil
+}
+
+// send copies a backup to another place, and tells how far it went.
+func (l *Local) send(ctx context.Context, a *backup.Archive, to backup.Destination, place backup.Place, id string, progress func(int64)) (backup.Manifest, error) {
+	if err := l.checkPlace(place); err != nil {
+		return backup.Manifest{}, err
+	}
+	stop := func() {}
+	m, err := a.CopyTo(ctx, to, backup.Copying{ID: id, Through: l.guard(place), Began: func(written func() int64) { stop = follow(ctx, written, progress) }})
+	stop()
+	return m, err
+}
+
+// CopyArchive implements Agent.
+func (l *Local) CopyArchive(ctx context.Context, from Archive, to Vault, id string, progress func(bytes int64)) (backup.Manifest, error) {
+	at, key, err := to.open(ctx)
+	if err != nil {
+		return backup.Manifest{}, err
+	}
+	if a, err := at.Open(ctx, from.Owner, id, key); err == nil { // it ended just before the server stopped
+		return a.Manifest, nil
+	}
+	a, err := from.open(ctx)
+	if err != nil {
+		return backup.Manifest{}, fmt.Errorf("%w: %w", backup.ErrSource, err)
+	}
+	return l.send(ctx, a, at, to.Place, id, progress)
 }
 
 // follow tells every second how far something went.
@@ -213,29 +303,29 @@ func follow(ctx context.Context, read func() int64, tell func(int64)) (stop func
 
 // StoreState implements Agent.
 func (l *Local) StoreState(ctx context.Context, v Vault, m backup.Manifest, fill func(io.Writer) error) (backup.Manifest, error) {
-	at, key, err := v.open()
+	at, key, err := v.open(ctx)
 	if err != nil {
 		return m, err
 	}
-	if err := l.checkRoom(v.Path); err != nil {
+	if err := l.checkPlace(v.Place); err != nil {
 		return m, err
 	}
-	w, err := at.Begin(backup.StateOwner, m.ID, key)
+	w, err := at.Begin(ctx, backup.StateOwner, m.ID, key)
 	if err != nil {
 		return m, err
 	}
 	if err = w.Put(ctx, backup.Part{Kind: backup.State}, fill); err == nil {
-		m, err = w.Finish(m)
+		m, err = w.Finish(ctx, m)
 	}
 	if err != nil {
-		return m, errors.Join(err, w.Abandon())
+		return m, errors.Join(err, w.Abandon(ctx))
 	}
 	return m, nil
 }
 
 // Archives implements Agent.
 func (l *Local) Archives(ctx context.Context, v Vault) ([]backup.Manifest, int, error) {
-	at, key, err := v.open()
+	at, key, err := v.open(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -243,8 +333,8 @@ func (l *Local) Archives(ctx context.Context, v Vault) ([]backup.Manifest, int, 
 }
 
 // ReadArchive implements Agent.
-func (l *Local) ReadArchive(_ context.Context, a Archive) (backup.Manifest, error) {
-	opened, err := a.open()
+func (l *Local) ReadArchive(ctx context.Context, a Archive) (backup.Manifest, error) {
+	opened, err := a.open(ctx)
 	if err != nil {
 		return backup.Manifest{}, err
 	}
@@ -253,7 +343,7 @@ func (l *Local) ReadArchive(_ context.Context, a Archive) (backup.Manifest, erro
 
 // VerifyArchive implements Agent.
 func (l *Local) VerifyArchive(ctx context.Context, a Archive) error {
-	opened, err := a.open()
+	opened, err := a.open(ctx)
 	if err != nil {
 		return err
 	}
@@ -261,12 +351,12 @@ func (l *Local) VerifyArchive(ctx context.Context, a Archive) error {
 }
 
 // DeleteArchive implements Agent.
-func (l *Local) DeleteArchive(_ context.Context, a Archive) error {
-	at, _, err := a.Vault.open()
+func (l *Local) DeleteArchive(ctx context.Context, a Archive) error {
+	at, _, err := a.Vault.open(ctx)
 	if err != nil {
 		return err
 	}
-	return at.Delete(a.Owner, a.ID)
+	return at.Delete(ctx, a.Owner, a.ID)
 }
 
 // loading prepares what a driver needs to read a backup.
@@ -286,13 +376,51 @@ func (l *Local) CheckRecover(ctx context.Context, o Order) error {
 	if o.Archive == nil {
 		return errors.New("no backup was given")
 	}
-	a, err := o.Archive.open()
+	a, err := o.Archive.open(ctx)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	return s.CheckLoad(ctx, o.Target, loading(ctx, a, o))
+}
+
+// fetch reads a backup to its end, and keeps the one of an S3 storage on the node when
+// there is room: the network may fail when it is too late to go back.
+func (l *Local) fetch(ctx context.Context, from Archive) (*backup.Archive, func(), error) {
+	a, err := from.open(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !from.Vault.Far() {
+		return a, func() {}, a.Verify(ctx, nil)
+	}
+	dir, done, err := l.transfer()
+	if err != nil {
+		return nil, nil, err
+	}
+	fs, err := l.Machine.Holding(dir)
+	if err != nil && !errors.Is(err, host.ErrUnsupported) {
+		done()
+		return nil, nil, err
+	}
+	if err == nil && fs.Capacity-fs.Used < a.Stored()+spareRoom {
+		done()
+		return a, func() {}, a.Verify(ctx, nil)
+	}
+	near := backup.Temporary(dir)
+	key, err := backup.ParseKey(from.Vault.Key)
+	if err == nil {
+		_, err = l.send(ctx, a, near, backup.Place{Path: dir}, from.ID, nil)
+	}
+	if err == nil {
+		a, err = near.Open(ctx, from.Owner, from.ID, key)
+	}
+	if err != nil {
+		done()
+		return nil, nil, err
+	}
+	return a, done, nil
 }
 
 // recover gives the data of a backup to an instance: a new one, or the one that they
@@ -306,13 +434,11 @@ func (l *Local) recover(ctx context.Context, o Order) error {
 	if o.Archive == nil {
 		return errors.New("no backup was given")
 	}
-	a, err := o.Archive.open()
+	a, done, err := l.fetch(ctx, *o.Archive)
 	if err != nil {
 		return err
 	}
-	if err := a.Verify(ctx, nil); err != nil {
-		return err
-	}
+	defer done()
 	load := loading(ctx, a, o)
 	if err := s.CheckLoad(ctx, o.Target, load); err != nil {
 		return err
@@ -358,7 +484,7 @@ func (l *Local) recover(ctx context.Context, o Order) error {
 // attempt that was interrupted is better: the instance may already have lost
 // something.
 func (l *Local) saveBefore(ctx context.Context, o Order) error {
-	_, err := o.Safety.open()
+	_, err := o.Safety.open(ctx)
 	if err == nil {
 		return nil
 	}
@@ -376,7 +502,7 @@ func (l *Local) saveBefore(ctx context.Context, o Order) error {
 func (l *Local) putBack(ctx context.Context, s driver.Saver, o Order) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), putBackFor)
 	defer cancel()
-	a, err := o.Safety.open()
+	a, err := o.Safety.open(ctx)
 	if err == nil {
 		back := loading(ctx, a, o)
 		back.Before, back.After, back.Names = o.Before, o.Before, nil

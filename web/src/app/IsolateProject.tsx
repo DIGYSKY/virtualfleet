@@ -1,16 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { api, ask, type Project, type Schemas } from "@/api/client";
 import { groupsQuery, projectsQuery } from "@/api/queries";
-import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/Dialog";
+import type { MenuAction } from "@/components/Menu";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { useErrorText, useFollow } from "./actions";
 import { useRights } from "./rights";
 
 /** Gives a project that exists a network of its own, once the reader knows what stops. */
-export function IsolateProject({ project: p }: { project: Project }) {
+export function useIsolation(p: Project): { action: MenuAction; window: ReactNode } {
   const { t } = useI18n();
   const { denied } = useRights();
   const client = useQueryClient();
@@ -36,21 +36,19 @@ export function IsolateProject({ project: p }: { project: Project }) {
       setBusy(false);
     }
   };
-  return (
-    <>
-      <Button
-        busy={busy && !open}
-        denied={denied("admin")}
-        onClick={() =>
-          attempt(async () => {
-            const plan = (await send({ dry_run: true, restart: true })) as Schemas["Plan"];
-            setStops(plan.interrupts ?? []);
-            setOpen(true);
-          })
-        }
-      >
-        {t.projects.isolate}
-      </Button>
+  return {
+    action: {
+      label: t.projects.isolate,
+      disabled: busy,
+      denied: denied("admin"),
+      onSelect: () =>
+        attempt(async () => {
+          const plan = (await send({ dry_run: true, restart: true })) as Schemas["Plan"];
+          setStops(plan.interrupts ?? []);
+          setOpen(true);
+        }),
+    },
+    window: (
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -87,6 +85,6 @@ export function IsolateProject({ project: p }: { project: Project }) {
           )}
         </div>
       </ConfirmDialog>
-    </>
-  );
+    ),
+  };
 }

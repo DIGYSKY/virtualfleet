@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { create } from "@/test/menu";
 import { entrypoint, group, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -62,7 +63,7 @@ test("shows what each group asks for, next to its quotas", async () => {
   await expect.element(region("labo").getByText("Sans Internet")).toBeVisible();
   await expect.element(region("labo").getByText(/web n'est pas sur le réseau/)).toBeVisible();
   await accessible();
-  await page.getByRole("searchbox").first().fill("domotique");
+  await page.getByRole("main").getByRole("searchbox").first().fill("domotique");
   await expect.element(region("labo")).not.toBeInTheDocument();
   await maison.getByRole("link", { name: "Voir les instances" }).click();
   await page.getByRole("link", { name: "Voir le groupe" }).click();
@@ -149,7 +150,7 @@ test("copies a group once it is stopped, and deletes only an empty one", async (
 
 test("makes a group while an instance is created, and chooses what starts first", async () => {
   visit("/instances");
-  await button("Créer un conteneur").first().click();
+  await create("Conteneur");
   await dialog().getByLabelText("Nom", { exact: true }).fill("blog");
   await inside("Créer un groupe").click();
   const nested = page.getByRole("dialog", { name: "Créer un groupe" });
@@ -164,6 +165,7 @@ test("a setting says what an instance starts after", async () => {
   visit("/instances/domotique");
   await button("Modifier").click();
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await choose("Démarre après", "tableur");
   await expect.element(dialog().getByText(/after=tableur/)).toBeVisible();
   await dialog().getByLabelText("Délai avant de démarrer, en secondes").fill("30");

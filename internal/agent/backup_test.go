@@ -3,6 +3,7 @@ package agent
 import (
 	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/driver/drivertest"
 	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3/s3test"
 )
 
 type room struct {
@@ -38,15 +40,34 @@ type scene struct {
 
 func newScene(t *testing.T) *scene {
 	t.Helper()
+	return sceneAt(t, backup.Place{Path: t.TempDir()})
+}
+
+// everywhere runs a test with a directory, then with an S3 storage.
+func everywhere(t *testing.T, test func(t *testing.T, s *scene)) {
+	t.Helper()
+	t.Run("directory", func(t *testing.T) { test(t, newScene(t)) })
+	t.Run("s3", func(t *testing.T) {
+		b := s3test.New(t).Bucket()
+		s := sceneAt(t, backup.Place{Path: b.String(), Bucket: &b})
+		test(t, s)
+		if left, err := os.ReadDir(s.Transfers); err != nil || len(left) > 0 {
+			t.Errorf("transfers left: %v %v", left, err)
+		}
+	})
+}
+
+func sceneAt(t *testing.T, place backup.Place) *scene {
+	t.Helper()
 	s := &scene{engine: drivertest.New(instance.Container), room: &room{free: 50 << 30}, spec: instance.Spec{Image: "web:1"}}
 	s.Local = NewLocal(slog.New(slog.DiscardHandler), s.engine)
-	s.Machine = s.room
+	s.Machine, s.Transfers = s.room, filepath.Join(t.TempDir(), "transfers")
 	key, err := backup.NewKey()
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.vault = Vault{Path: t.TempDir(), ID: "here", Key: key.String()}
-	if _, err := s.PrepareVault(t.Context(), s.vault.Path, s.vault.ID); err != nil {
+	s.vault = Vault{Place: place, ID: "here", Key: key.String()}
+	if _, _, err := s.PrepareVault(t.Context(), place, s.vault.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	s.web = instance.NewManaged(instance.Container, uuid.NewV4().String(), "web", "default")
@@ -95,8 +116,10 @@ func (s *scene) check(t *testing.T, data, image string) {
 	}
 }
 
-func TestRecoverInPlace(t *testing.T) {
-	s := newScene(t)
+func TestRecoverInPlace(t *testing.T) { everywhere(t, recoverInPlace) }
+
+func recoverInPlace(t *testing.T, s *scene) {
+	t.Helper()
 	a := s.save(t)
 	s.engine.Write("web", "second")
 	o := s.order(a)
@@ -113,8 +136,10 @@ func TestRecoverInPlace(t *testing.T) {
 	s.check(t, "second", "web:1")
 }
 
-func TestRecoverBeside(t *testing.T) {
-	s := newScene(t)
+func TestRecoverBeside(t *testing.T) { everywhere(t, recoverBeside) }
+
+func recoverBeside(t *testing.T, s *scene) {
+	t.Helper()
 	a := s.save(t)
 	s.engine.Write("web", "second")
 	other := instance.NewManaged(instance.Container, uuid.NewV4().String(), "web2", "default")
@@ -172,8 +197,10 @@ func TestSafetyThatFailsStopsTheRecover(t *testing.T) {
 	s.check(t, "second", "web:1")
 }
 
-func TestRecoverOfALostInstance(t *testing.T) {
-	s := newScene(t)
+func TestRecoverOfALostInstance(t *testing.T) { everywhere(t, recoverLost) }
+
+func recoverLost(t *testing.T, s *scene) {
+	t.Helper()
 	a := s.save(t)
 	s.engine.Remove("web")
 	s.apply(t, s.order(a))
@@ -207,5 +234,95 @@ func TestFailedBackupLeavesNothing(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(s.vault.Path); len(left) != 1 {
 		t.Errorf("left = %v", left)
+	}
+}
+
+// atStorage gives a scene whose backups go to an S3 storage.
+func atStorage(t *testing.T) (*scene, *s3test.Server) {
+	t.Helper()
+	server := s3test.New(t)
+	b := server.Bucket()
+	return sceneAt(t, backup.Place{Path: b.String(), Bucket: &b}), server
+}
+
+// The files of a backup go to the storage once the container runs again.
+func TestContainerDoesNotWaitForTheNetwork(t *testing.T) {
+	s, server := atStorage(t)
+	for mode, waits := range map[instance.BackupMode]bool{instance.StopMode: false, instance.LiveMode: true} {
+		busy := false
+		server.Fail(func(r *http.Request) (int, string, bool) {
+			if r.Method == http.MethodPut && s.engine.Saving() {
+				busy = true
+			}
+			return 0, "", false
+		})
+		a := s.archive()
+		if _, err := s.Backup(t.Context(), BackupOrder{ID: a.ID, Vault: a.Vault, Target: s.web, Spec: s.spec, Mode: mode, Running: true}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if busy != waits {
+			t.Errorf("mode %s: sent while the container was read = %v", mode, busy)
+		}
+	}
+	s.room.free = 100 << 20
+	a := s.archive()
+	_, err := s.Backup(t.Context(), BackupOrder{ID: a.ID, Vault: a.Vault, Target: s.web, Spec: s.spec}, nil)
+	if err == nil || !strings.Contains(err.Error(), "with the mode live") {
+		t.Errorf("without room on the node: %v", err)
+	}
+}
+
+func TestRestoreWithoutRoomOnTheNode(t *testing.T) {
+	s, server := atStorage(t)
+	a := s.save(t)
+	s.room.free = 100 << 20
+	other := instance.NewManaged(instance.Container, uuid.NewV4().String(), "web2", "default")
+	order := Order{Action: instance.Create, Target: other, Spec: s.spec, Archive: &a, Running: true, ID: uuid.NewV7().String()}
+	s.apply(t, order)
+	if got := s.engine.Data("web2"); got != "first" {
+		t.Errorf("web2 holds %q", got)
+	}
+	name := ""
+	for _, key := range server.Keys() {
+		if strings.Contains(key, a.ID+"/0-") {
+			name = key
+		}
+	}
+	data := server.Object(name)
+	data[len(data)-5] ^= 1
+	server.Set(name, data, 0)
+	for _, free := range []int64{100 << 20, 50 << 30} {
+		s.room.free = free
+		if err := s.Apply(t.Context(), order); err == nil {
+			t.Errorf("a damaged backup was restored with %d bytes free", free)
+		}
+	}
+}
+
+func TestCopyArchive(t *testing.T) {
+	s := newScene(t)
+	a := s.save(t)
+	b := s3test.New(t).Bucket()
+	to := Vault{Place: backup.Place{Path: b.String(), Bucket: &b}, ID: "cloud", Key: s.vault.Key}
+	if _, _, err := s.PrepareVault(t.Context(), to.Place, to.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	second := Archive{Vault: to, Owner: a.Owner, ID: uuid.NewV7().String()}
+	for range 2 { // the second time, it was there already
+		if m, err := s.CopyArchive(t.Context(), a, to, second.ID, nil); err != nil || m.ID != second.ID {
+			t.Fatalf("%+v %v", m, err)
+		}
+	}
+	if err := s.VerifyArchive(t.Context(), second); err != nil {
+		t.Error(err)
+	}
+	s.engine.Write("web", "second")
+	s.apply(t, s.order(second))
+	s.check(t, "first", "web:1")
+	if err := s.DeleteArchive(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CopyArchive(t.Context(), a, to, uuid.NewV7().String(), nil); !errors.Is(err, backup.ErrSource) {
+		t.Errorf("a source that is gone = %v", err)
 	}
 }

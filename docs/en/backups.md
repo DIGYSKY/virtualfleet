@@ -2,7 +2,7 @@
 
 ## Back up and restore
 
-A **destination** is a folder of the node, on another disk or on a NAS that the system mounts ([ADR-0035](../adr/0035-sauvegardes.md)). A backup holds the disks of a VM, or the volumes of a container, with the settings of the instance.
+A **destination** is a folder of the node, on another disk or on a NAS that the system mounts ([ADR-0035](../adr/0035-sauvegardes.md)), or [an S3 storage](#keep-a-copy-elsewhere-with-s3), away from home for example. A backup holds the disks of a VM, or the volumes of a container, with the settings of the instance.
 
 ```sh
 vfctl add destination nas path=/mnt/nas/virtualfleet
@@ -34,6 +34,57 @@ sudo systemctl start virtualfleet
 After a new installation: put back the state, start the server, then restore the instances. If the state is lost too, copy the key that you kept to `/var/lib/virtualfleet/backup.key` before the first start, then `vfctl add destination` and `vfctl scan nas` find the backups again.
 
 `/var/lib/virtualfleet` holds the whole state. The secrets of `virtualfleet.db` (keys of the certificates, two-factor authentication, parameters of the instances) are encrypted with `/var/lib/virtualfleet/secret.key`: **keep a copy of this file, away from the copy of the database**. Without it, the server refuses to start on this database.
+
+## Keep a copy elsewhere, with S3
+
+A disk or a NAS in the same place as the node protects neither from a theft nor from a fire. A destination can therefore be an **S3 bucket** ([ADR-0061](../adr/0061-sauvegardes-vers-s3.md)), at a hosting company or on another machine of yours. Any compatible storage will do.
+
+```sh
+printf '%s\n' "$ACCESS_KEY" "$SECRET_KEY" > s3.keys     # one key per line
+vfctl add destination away endpoint=https://s3.example.org bucket=backups keys-file=s3.keys
+rm s3.keys
+vfctl add schedule night for=all state=yes to=nas,away at=02:00 keep=14
+```
+
+- **When you add it**, VirtualFleet writes a file to the bucket, reads it back and deletes it. It says what is refused. The key must be able to list, read, write and delete.
+- **Nothing leaves in clear**: the files are encrypted on the node with `backup.key`, as for a folder. The hosting company only sees their size, their date and identifiers.
+- **The secret key** is encrypted in the database of the node. Neither the interface, nor the API, nor `vfctl` shows it afterwards.
+- **`to=nas,away`** sends each backup to both destinations. The instance is read only once, then the copy leaves. If a destination does not answer, the other one still gets its own. VirtualFleet tries again for an hour, then an alert names the missing one.
+- **`limit=20`** limits the upload to 20 Mbit/s, so that it does not take the whole connection. There is no limit by default.
+- **`prefix=node1`** puts everything in a directory of the bucket: several nodes can then share it.
+- To change the keys, the address or the limit, run `vfctl add destination away` again, or use "Change" in the interface. Without `keys-file=`, the keys stay. The new address must lead to the same backups.
+
+A container does not wait for the connection: its volumes are first copied, encrypted, to `/var/lib/virtualfleet/transfers`, then sent once the container runs again. **The node therefore needs the room of this copy** during the upload. With `mode=live`, nothing stops and the upload is direct.
+
+A big file leaves in pieces of 64 MiB, and a disk or a volume cannot exceed 671 GB once compressed. An upload that is cut goes on. If it fails, its pieces are deleted. If the storage does not even answer for that, a later backup takes care of it, once they are more than three days old.
+
+### Example: Garage on another machine
+
+[Garage](https://garagehq.deuxfleurs.fr) is in the catalog of VirtualFleet. Install it on **another** node, at a friend's for example: on the same one, it would burn with it.
+
+1. On the other node, install the Garage app from the catalog, then create an entrypoint for it with a certificate, such as `https://s3.example.org`.
+2. Find in the app the name of the bucket, the access key and the secret key.
+3. On the node to protect, add the destination with these values. The storage is asked for its region: `region=` is not needed.
+
+An address in `http://` works too, with a warning. The backups stay encrypted, but someone on the way could damage or delete them. Keep it for a private network or a VPN.
+
+### After the loss of the node
+
+It takes three things, to keep away from the node: **the keys of the storage, its address, and `virtualfleet-backup.key`**. Install VirtualFleet, then:
+
+```sh
+sudo vfctl fetch-state virtualfleet.state endpoint=https://s3.example.org bucket=backups \
+  keys-file=s3.keys --key virtualfleet-backup.key
+sudo systemctl stop virtualfleet
+sudo vfctl restore-state virtualfleet.state --key virtualfleet-backup.key
+sudo systemctl start virtualfleet
+vfctl scan away
+vfctl list backup
+```
+
+`fetch-state` takes the last state that a schedule saved (`state=yes`). The destination and its keys come back with it. Then restore each instance.
+
+Before a restoration in place from S3, what the instance holds is rather kept in a folder of the node, when there is such a destination. Otherwise it goes to S3 too, and the instance waits for the end of the upload.
 
 ## Go back in time with a snapshot
 

@@ -113,6 +113,9 @@ func (s *Service) Deploy(ctx context.Context, name, commit string, accept bool) 
 		}
 		return s.again(ctx, a)
 	}
+	if is := a.Config.Preview; commit == "" && is != nil && (is.Kind == store.TagPreview || is.Kind == store.CommitPreview) { // it has no branch to follow
+		return s.addRelease(ctx, a, Release{Tag: shownBy(a).tag(), Commit: source.Commit{Hash: is.Commit}})
+	}
 	if accept && a.Config.Script == "" {
 		return Release{}, invalid("only a script asks for the resources of a VM: there is nothing to accept")
 	}
@@ -330,7 +333,7 @@ func (d *deployer) previews(ctx context.Context, list []Release) (map[string]boo
 	}
 	apps, err := d.service.store.Apps(ctx)
 	for _, a := range apps {
-		out[a.ID] = a.Config.Preview != nil
+		out[a.ID] = a.Config.Preview != nil || a.Config.Serves != nil
 	}
 	return out, err
 }
@@ -464,7 +467,7 @@ func (d *deployer) carryOut(ctx context.Context, r Release) error {
 
 // happened tells the routines. The previews come and go: nothing waits for them.
 func (d *deployer) happened(ctx context.Context, event store.RoutineEvent, a store.App, r store.Release) {
-	if a.Config.Preview == nil {
+	if a.Config.Preview == nil && a.Config.Serves == nil {
 		d.service.routines.happened(ctx, ofRelease(event, a, r))
 	}
 }
@@ -633,7 +636,12 @@ func (d *deployer) putOnline(ctx context.Context, a store.App, r *Release, out *
 	} else if a.Config.Compose != "" {
 		i, a, err = d.putServices(ctx, a, r, out)
 	} else {
-		i, a, err = d.putInstance(ctx, a, r)
+		if r.Operation == "" {
+			err = d.fillLinked(ctx, a, r, out)
+		}
+		if err == nil {
+			i, a, err = d.putInstance(ctx, a, r)
+		}
 	}
 	if err != nil {
 		return err
@@ -677,6 +685,9 @@ func (d *deployer) putOnline(ctx context.Context, a store.App, r *Release, out *
 			}
 		}
 		a.Config.Published = a.Config.Published || publish
+		if a.Config.Preview != nil {
+			a.Config.Preview.Fresh = false
+		}
 		if a.Config.Template != "" {
 			a.Config.Branch = r.Branch
 		}

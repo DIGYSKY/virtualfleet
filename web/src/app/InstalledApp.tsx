@@ -36,12 +36,13 @@ export function ChangeInstalled({ app, template }: { app: App; template?: Catalo
         icon={actionIcons.change}
         denied={denied("admin")}
         disabled={!template}
+        aria-label={t.catalog.edit}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {t.catalog.edit}
+        {t.actions.change}
       </Button>
       {template && <Change key={round} app={app} template={template} open={open} onOpenChange={setOpen} />}
     </>

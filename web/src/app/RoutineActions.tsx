@@ -4,9 +4,10 @@ import { api, ask, type Routine } from "@/api/client";
 import { routinesQuery } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/Dialog";
+import { MoreMenu } from "@/components/MoreMenu";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
-import { useErrorText } from "./actions";
+import { actionIcons, useErrorText } from "./actions";
 import { RoutineDialog } from "./RoutineDialog";
 import { useRemoval } from "./removal";
 import { useRights } from "./rights";
@@ -67,15 +68,29 @@ export function RoutineActions({ r, size, onRemoved }: { r: Routine; size?: "sm"
       >
         {t.routines.edit}
       </Button>
-      <Button
-        size={size}
-        className="text-danger!"
-        denied={denied("admin")}
-        aria-label={t.routines.removeOf(r.name)}
-        onClick={() => removal.ask(r)}
-      >
-        {t.routines.remove}
-      </Button>
+      {size ? (
+        <Button
+          size={size}
+          className="text-danger!"
+          denied={denied("admin")}
+          aria-label={t.routines.removeOf(r.name)}
+          onClick={() => removal.ask(r)}
+        >
+          {t.routines.remove}
+        </Button>
+      ) : (
+        <MoreMenu
+          actions={[
+            {
+              label: t.routines.remove,
+              icon: actionIcons.delete,
+              danger: true,
+              denied: denied("admin"),
+              onSelect: () => removal.ask(r),
+            },
+          ]}
+        />
+      )}
       <RoutineDialog key={round} open={editing} onOpenChange={setEditing} edited={r} />
       <ConfirmDialog {...removal.dialog} title={t.routines.removeTitle(r.name)} action={t.routines.remove}>
         {t.routines.removeBody}

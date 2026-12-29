@@ -58,6 +58,65 @@ test("adds a destination, then asks to keep the key", async () => {
   await expect.element(page.getByText("Aucune destination")).toBeVisible();
 });
 
+test("adds an S3 storage without ever showing its keys again", async () => {
+  visit("/backups?view=destinations");
+  await button("Ajouter une destination").click();
+  await inside("Un stockage S3").click();
+  await inside("Ajouter la destination").click();
+  await expect.element(dialog().getByText("Indiquez le bucket.")).toBeVisible();
+  await dialog().getByLabelText("Nom").fill("ailleurs");
+  await dialog().getByLabelText("Adresse du stockage").fill("http://192.0.2.8:3900");
+  await expect.element(dialog().getByText(/joint sans TLS/)).toBeVisible();
+  await dialog().getByLabelText("Adresse du stockage").fill("https://s3.example.org");
+  await dialog().getByLabelText("Bucket", { exact: true }).fill("sauvegardes");
+  await dialog().getByLabelText("Clé d'accès").fill("GK01");
+  await dialog().getByLabelText("Clé secrète").fill("tres-secret");
+  await dialog().getByLabelText("Débit d'envoi").fill("20");
+  await expect
+    .element(
+      dialog().getByText(
+        "vfctl add destination ailleurs endpoint=https://s3.example.org bucket=sauvegardes keys-file=s3.keys limit=20",
+      ),
+    )
+    .toBeVisible();
+  await accessible();
+  await inside("Ajouter la destination").click();
+  await expect.element(page.getByText("s3://s3.example.org/sauvegardes")).toBeVisible();
+  expect(server.asked.at(-1)?.body).toEqual({
+    s3: {
+      endpoint: "https://s3.example.org",
+      bucket: "sauvegardes",
+      access_key: "GK01",
+      secret_key: "tres-secret",
+      upload_limit: 20,
+    },
+  });
+  await button("Modifier la destination ailleurs").click();
+  await expect.element(dialog().getByLabelText("Clé secrète")).toHaveValue("");
+  await expect.element(dialog().getByText(/Laissez les deux clés vides/)).toBeVisible();
+  await dialog().getByLabelText("Débit d'envoi").fill("");
+  await accessible();
+  await inside("Enregistrer").click();
+  await expect.element(page.getByText("La destination ailleurs est modifiée")).toBeVisible();
+  expect(server.asked.at(-1)?.body).toEqual({
+    s3: { endpoint: "https://s3.example.org", bucket: "sauvegardes", region: "garage" },
+  });
+});
+
+test("sends a schedule to two destinations", async () => {
+  server.destinations = [destination({ name: "nas" }), destination({ name: "ailleurs" })];
+  visit("/backups?view=schedules");
+  await button("Créer un plan").click();
+  await dialog().getByLabelText("Nom").fill("nuit");
+  await dialog().getByRole("combobox", { name: "Et vers" }).click();
+  await page.getByRole("option", { name: "ailleurs" }).click();
+  await expect.element(dialog().getByText(/to=nas,ailleurs/)).toBeVisible();
+  await accessible();
+  await inside("Enregistrer le plan").click();
+  await expect.element(page.getByText("vers nas, ailleurs")).toBeVisible();
+  expect(server.asked.at(-1)?.body).toMatchObject({ destination: "nas", copy_to: "ailleurs" });
+});
+
 test("creates a schedule, changes it and deletes it", async () => {
   server.destinations = [destination({ name: "nas" })];
   visit("/backups?view=schedules");

@@ -1,7 +1,7 @@
 import { useTitle } from "@/app/title";
 import { useI18n } from "@/i18n/i18n";
 import { Allowed } from "./Forbidden";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 import { SecretsCard } from "./SecretsCard";
 
 export function SecretsPage() {
@@ -9,7 +9,8 @@ export function SecretsPage() {
   useTitle(t.secrets.title, t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       <Allowed need="admin" title={t.secrets.title}>
         <SecretsCard />
       </Allowed>

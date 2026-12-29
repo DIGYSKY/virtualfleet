@@ -49,6 +49,7 @@ type node struct {
 	own       proxy.Interface
 	names     *dnstest.Host // none unless a test sets it before boot
 	shelves   string        // the directory of the destinations, which goes after the node
+	engine    driver.Driver // replaces ctrs, from the next boot
 	carrier   execute       // replaces the engines for the routines, from the next boot
 	stop      context.CancelFunc
 	runner    chan struct{}
@@ -92,7 +93,11 @@ func (n *node) boot() {
 	if n.past, _, err = metrics.Open(context.Background(), n.path+".metrics"); err != nil {
 		n.t.Fatal(err)
 	}
-	local := agent.NewLocal(log, n.ctrs, drivertest.VMs{Fake: n.vms})
+	var containers driver.Driver = n.ctrs
+	if n.engine != nil {
+		containers = n.engine
+	}
+	local := agent.NewLocal(log, containers, drivertest.VMs{Fake: n.vms})
 	local.Machine, local.Firewall = n.host, n.nft.Firewall()
 	local.Inner = map[instance.Kind]func(agent.Dial) (driver.Driver, error){
 		instance.Container: func(agent.Dial) (driver.Driver, error) { return n.innerCtrs, nil },

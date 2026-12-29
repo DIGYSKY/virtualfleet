@@ -3,6 +3,7 @@
 - **Statut** : Accepté ; le besoin est de Lilyan, les détails sont à confirmer
 - **Date** : 2026-12-24
 - **Décideur** : Lilyan, et Claude par délégation
+- **Complété par** : [ADR-0061](0061-sauvegardes-vers-s3.md), pour S3 et les deux destinations par plan
 
 ## Contexte
 

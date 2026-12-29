@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The essential journeys of the web interface, in a browser, against a real server on the
+# Docker and the libvirt of this machine. See web/e2e.
+#
+# VF_BROWSER_IMAGE runs the browser in this image, for a machine that has none.
+# VF_VMS=no leaves out what needs libvirt.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+work=$(mktemp -d)
+export VF_PREFIX="e2e-$RANDOM" VF_BACKUPS="$work/backups" VF_VMS="${VF_VMS:-yes}"
+socket="$work/vf.sock"
+vfctl="$work/vfctl"
+server=
+network=$(docker network inspect virtualfleet >/dev/null 2>&1 && echo there || echo none)
+
+cleanup() {
+	status=$?
+	if [ -n "$server" ]; then
+		# Only what bears the mark of this run: the node holds other things.
+		"$vfctl" delete app "$VF_PREFIX-app" --socket "$socket" --yes >/dev/null 2>&1 || true
+		"$vfctl" list --socket "$socket" 2>/dev/null | awk -v p="$VF_PREFIX-" 'index($1, p) == 1 { print $1 }' |
+			while read -r name; do "$vfctl" delete "$name" --socket "$socket" --yes || true; done
+		"$vfctl" delete project "$VF_PREFIX-app" --socket "$socket" --yes >/dev/null 2>&1 || true
+		[ $status = 0 ] || tail -n 100 "$work/server.log"
+		kill "$server" && wait "$server" || true
+	fi
+	[ "$network" = there ] || docker network rm virtualfleet >/dev/null 2>&1 || true
+	rm -rf "$work"
+}
+trap cleanup EXIT
+
+CGO_ENABLED=0 go build -trimpath -o "$vfctl" ./cmd/vfctl
+mkdir "$VF_BACKUPS"
+port=$((20000 + RANDOM % 20000))
+"$vfctl" serve --socket "$socket" --state-dir "$work" --listen "127.0.0.1:$port" --log-format text >"$work/server.log" 2>&1 &
+server=$!
+export VF_URL="https://127.0.0.1:$port"
+engines=docker
+[ "$VF_VMS" = no ] || engines="docker libvirt"
+for engine in $engines; do
+	for _ in $(seq 100); do
+		grep -q "engine connected.*$engine" "$work/server.log" && break
+		sleep 0.2
+	done
+	grep -q "engine connected.*$engine" "$work/server.log" || { echo "$engine does not answer" >&2; exit 1; }
+done
+VF_CODE=$(sed -nE 's/.*installation_code=([A-Z0-9-]+).*/\1/p' "$work/server.log")
+export VF_CODE
+
+if [ -n "${VF_BROWSER_IMAGE:-}" ]; then
+	docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI -e VF_URL -e VF_CODE -e VF_PREFIX \
+		-e VF_BACKUPS -e VF_VMS -v "$PWD:/src" -w /src/web "$VF_BROWSER_IMAGE" \
+		node node_modules/playwright/cli.js test -c e2e/playwright.config.mjs "$@"
+else
+	cd web && node node_modules/playwright/cli.js test -c e2e/playwright.config.mjs "$@"
+fi

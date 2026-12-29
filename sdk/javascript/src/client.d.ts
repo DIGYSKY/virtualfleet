@@ -161,6 +161,16 @@ export type Rights = Array<Right>;
 
 export type AppHealth = "starting" | "healthy" | "unhealthy";
 
+export type PreviewKind = "pull" | "branch" | "tag" | "commit";
+
+/**
+ * What the database of a preview begins with. `empty`: nothing. `production`: a copy
+ * of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+ * previews share the data of another app, which stay. `staging-copy`: each one has a
+ * copy of them. `script`: what an SQL script of the repository puts there.
+ */
+export type PreviewDatabaseMode = "empty" | "production" | "staging" | "staging-copy" | "script";
+
 /** `previous` was online, `skipped` waited until a later one took its place. */
 export type ReleaseStatus = "waiting" | "building" | "deploying" | "live" | "previous" | "failed" | "skipped" | "canceled";
 
@@ -600,6 +610,8 @@ export interface Alert {
   execution?: number;
   /** Of the backups. Alone, it is the schedule that cannot run. */
   schedule?: string;
+  /** Where the backup was going. */
+  destination?: string;
   /** The version that failed. */
   release?: number;
   /** Of a subdomain. */
@@ -671,6 +683,78 @@ export interface Updates {
   checked_at?: string;
   /** Why the last look failed. */
   error?: string;
+}
+
+export interface Sharing {
+  /** Undecided until an administrator answers, and again if more is sent than what was agreed to. */
+  statistics: "undecided" | "on" | "off";
+  /** Whether the errors of VirtualFleet itself are sent without asking. */
+  errors: boolean;
+  /** Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week. */
+  ask: boolean;
+  /** False for a version built by hand. It sends nothing. */
+  published: boolean;
+  /** Who receives them. */
+  site: string;
+  report: StatisticsReport;
+  problem: ProblemReport;
+  /** When the last statistics left. */
+  sent_at?: string;
+  /** Why the last statistics did not leave. */
+  error?: string;
+  /** How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet. */
+  installations?: number;
+}
+
+export interface SharingChange {
+  statistics?: boolean;
+  errors?: boolean;
+}
+
+/** All that the weekly statistics hold. No identifier, no name, no address. */
+export interface StatisticsReport {
+  format: number;
+  version: string;
+  /** Such as debian 13, or other for a rare one. */
+  system: string;
+  architecture: string;
+  /** A range: 0, 1-5, 6-20 or 20+. */
+  vms: string;
+  containers: string;
+  apps: string;
+  /** Those in use, among git, catalog, backups, groups, routines and internet. */
+  features: Array<string>;
+  /** Whether this node never sent any. */
+  first: boolean;
+}
+
+/** All that an error holds when it is sent without anyone reading it. No message, no line of the log. */
+export interface ProblemReport {
+  format: number;
+  version: string;
+  system: string;
+  architecture: string;
+  /** One of a fixed list, such as nil-pointer. */
+  kind: string;
+  /** Places in the code of VirtualFleet, or the operation that failed. */
+  where: Array<string>;
+}
+
+export interface ReportDraft {
+  version: string;
+  system: string;
+  architecture: string;
+  details: string;
+}
+
+export interface Report {
+  /** What happened. */
+  message: string;
+  /** Those of the draft, as you changed them. */
+  details?: string;
+  /** To get an answer. The project uses it for nothing else. */
+  email?: string;
+  language?: "fr" | "en";
 }
 
 /**
@@ -2279,11 +2363,14 @@ export interface BackupRestore {
 
 export interface BackupDestination {
   name: string;
+  /** The directory, or the address of the bucket: `s3://host/bucket/directory`. */
   path: string;
+  s3?: S3Storage;
   /** Why nothing can go there now. */
   problem?: string;
   /** Where its disk is mounted. `/` is the disk of the system. */
   mount?: string;
+  /** An S3 storage does not tell it. */
   free?: number;
   capacity?: number;
   backups: number;
@@ -2302,9 +2389,35 @@ export interface BackupDestinationList {
   key_saved: boolean;
 }
 
+/** Either `path` or `s3`. */
 export interface BackupDestinationCreate {
   /** The whole path of a directory of the node, such as /mnt/backups. */
-  path: string;
+  path?: string;
+  s3?: S3StorageChange;
+}
+
+/** How to reach a bucket. Its keys are never given back. */
+export interface S3Storage {
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix?: string;
+  upload_limit?: number;
+}
+
+export interface S3StorageChange {
+  /** The address of the storage, such as https://s3.example.org. Without http:// it uses TLS. */
+  endpoint: string;
+  /** VirtualFleet asks the storage for it when it is absent. */
+  region?: string;
+  bucket: string;
+  /** A directory in the bucket, which it may share with other programs or other nodes. */
+  prefix?: string;
+  /** The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own. */
+  access_key?: string;
+  secret_key?: string;
+  /** In megabits per second. There is none when it is absent or zero. */
+  upload_limit?: number;
 }
 
 export interface BackupScan {
@@ -2317,6 +2430,8 @@ export interface BackupScan {
 export interface BackupScheduleChange {
   /** Not needed when there is only one. */
   destination?: string;
+  /** A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other. */
+  copy_to?: string;
   /** Save every instance, even those to come. */
   all?: boolean;
   /** Instances to leave out of `all`. */
@@ -2340,6 +2455,8 @@ export interface BackupScheduleChange {
 export interface BackupSchedule {
   name: string;
   destination: string;
+  /** The second destination, if any. */
+  copy_to?: string;
   all: boolean;
   except: Array<string>;
   groups: Array<string>;
@@ -3083,11 +3200,16 @@ export interface App {
   next?: Release;
 }
 
-/** The pull request that this app is the preview of. VirtualFleet looks after it. */
+/** What this app is the preview of. VirtualFleet looks after it. */
 export interface PreviewOf {
-  /** The name of the app that shows its pull requests. */
+  /** The name of the app that has previews. */
   app: string;
+  /** What names it among the previews of the app. */
+  key: string;
+  kind: PreviewKind;
+  /** Of the pull request, or 0. */
   number: number;
+  /** Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
   title: string;
   author?: string;
   /** Of its page at the forge. */
@@ -3104,6 +3226,7 @@ export interface Previews {
   max: number;
   /** How long a preview stays without a commit. */
   days: number;
+  triggers: PreviewTriggers;
   /** The names of those of the previews. Their values never come out. */
   variables: Array<string>;
   /** The variables that the app has and the previews do not. A preview fails until each has a value, even an empty one. */
@@ -3114,23 +3237,36 @@ export interface Previews {
   error?: string;
   /** The last time that VirtualFleet read the pull requests, since it started. */
   looked_at?: string;
+  /** The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each. */
+  databases: Array<PreviewDatabase>;
   subdomain?: Subdomain;
   /** The one of all the addresses. Absent until the first preview is online. */
   certificate?: EntrypointCertificate;
-  /** The open pull requests, the last changed first. */
+  /** The open pull requests, and what else has a preview or is about to, the last changed first. */
   items: Array<PullRequest>;
 }
 
+/** An open pull request, or the branch, the tag or the commit of a preview. */
 export interface PullRequest {
+  /** What names it among the previews of the app: the number of a pull request, or such as `b-develop`. */
+  key: string;
+  kind: PreviewKind;
+  /** Of the pull request, or 0. */
   number: number;
+  /** Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
   title: string;
   author?: string;
   /** Of its page at the forge. */
   url?: string;
+  /** Empty for a tag and for a commit. */
   branch: string;
   commit: string;
   /** It comes from another repository. */
   fork: boolean;
+  /** Someone asked for this preview, which no trigger would make. */
+  manual: boolean;
+  /** The preview has an older commit: this one waits for someone to deploy it. */
+  waiting: boolean;
   updated_at: string;
   /** Its preview. */
   app?: App;
@@ -3140,9 +3276,10 @@ export interface PullRequest {
   /**
    * Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
    * something on this node. `limit`: there are enough of them. `idle`: no commit for
-   * a while. `left`: it was deleted, or too old, until the next commit.
+   * a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+   * `label`: the triggers do not want it. `manual`: only by hand.
    */
-  reason?: "soon" | "fork" | "limit" | "idle" | "left";
+  reason?: "soon" | "fork" | "limit" | "idle" | "left" | "draft" | "label" | "manual";
   /** Why the preview could not be made or changed. */
   problem?: string;
 }
@@ -3154,11 +3291,82 @@ export interface PreviewsChange {
   domain?: string;
   max?: number;
   days?: number;
+  triggers?: PreviewTriggersChange;
   /**
    * For the program and for the build. A null value takes the variable away. The
    * others stay.
    */
   variables?: Record<string, string | null>;
+  /** Those that change. The others stay as they are. */
+  databases?: Array<PreviewDatabaseChange>;
+}
+
+/** What gets a preview by itself. */
+export interface PreviewTriggers {
+  /** Each open pull request. */
+  pulls: boolean;
+  /** Even those that are drafts. */
+  drafts: boolean;
+  /** The one that a pull request must have, if any. */
+  label: string;
+  /** Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none. */
+  branches: Array<string>;
+  /** A pattern such as `v*-rc*`. Only the newest version has a preview. */
+  tags: string;
+  /** Each new commit is deployed. If not, it waits for someone. */
+  follow: boolean;
+}
+
+/** Only what changes. */
+export interface PreviewTriggersChange {
+  pulls?: boolean;
+  drafts?: boolean;
+  /** Empty for any pull request. */
+  label?: string;
+  /** Replaces the whole list. */
+  branches?: Array<string>;
+  /** Empty for none. */
+  tags?: string;
+  follow?: boolean;
+}
+
+/** One of the three. */
+export interface PreviewStart {
+  branch?: string;
+  tag?: string;
+  /** Its 40 characters. */
+  commit?: string;
+}
+
+export interface PreviewDatabase {
+  /** The app of the catalog that it is, or `compose/` and the name of a service. */
+  name: string;
+  /** `postgresql` or `mariadb`, which also stands for MySQL. */
+  engine: string;
+  mode: PreviewDatabaseMode;
+  /** The app of the catalog that holds the staging data. */
+  from?: string;
+  /** It begins again with each version, instead of staying from one commit to the next. */
+  renew: boolean;
+  /** Where the SQL script is in the repository. */
+  script?: string;
+  /** The SQL that a copy goes through before the preview can read it. */
+  clean?: string;
+  /** The largest database that is copied, in bytes. */
+  limit: number;
+}
+
+/** Only what changes. Another mode also gives `renew` the value that is usual for it. */
+export interface PreviewDatabaseChange {
+  name: string;
+  mode?: PreviewDatabaseMode;
+  /** An app of the same project and of the same kind, that no other app uses. */
+  from?: string;
+  renew?: boolean;
+  script?: string;
+  clean?: string;
+  /** 5 GiB when it is 0. */
+  limit?: number;
 }
 
 export interface PreviewsPassword {
@@ -4442,15 +4650,20 @@ export class Client extends Core {
    */
   checkBackup(id: string, options?: RequestOptions): Promise<Backup>;
 
-  /** List the directories of the node that receive the backups. */
+  /** List where the backups go. */
   listBackupDestinations(options?: RequestOptions): Promise<BackupDestinationList>;
 
   /**
-   * Make a directory of the node ready for the backups.
+   * Make a directory of the node or an S3 storage ready for the backups.
    *
-   * It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-   * saves nothing if it does not find it later: the disk is then not mounted. The
-   * backups that the directory already has come back in the list.
+   * A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+   * VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+   * refused. It then leaves a file in either, and saves nothing if it does not find it
+   * later: the disk is then not mounted. The backups that are already there come back in
+   * the list.
+   *
+   * On a name that is already an S3 storage, this changes its address, its keys and its
+   * limit. The new address must have the same backups.
    */
   addBackupDestination(name: string, body: BackupDestinationCreate, options?: RequestOptions): Promise<BackupDestination>;
 
@@ -4752,21 +4965,32 @@ export class Client extends Core {
    * Change how an app shows its pull requests.
    *
    * Each open pull request then has a copy of the app at an address of its own,
-   * which follows its commits and goes away with it. It has none of the variables,
-   * the secrets or the data of the app. To turn the previews off, or to change
+   * which follows its commits and goes away with it. `triggers` says what else has one:
+   * the branches or the newest tag that match a pattern. A preview has none of the variables or
+   * the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
    * their domain, deletes those that exist, with their volumes.
    */
   changePreviews(name: string, body: PreviewsChange, options?: RequestOptions): Promise<Previews>;
 
-  /** Deploy the preview of a pull request again, or make it. */
-  startPreview(name: string, number: number, options?: RequestOptions): Promise<Previews>;
+  /**
+   * Make the preview of a branch, of a tag or of a commit.
+   *
+   * Whatever the triggers say. It follows its branch, if it is one, and stays until
+   * someone deletes it, or for `days` without a commit. An operator can only ask for
+   * a commit that a branch, a tag or the app has: the forges also give those of the
+   * strangers.
+   */
+  createPreview(name: string, body: PreviewStart, options?: RequestOptions): Promise<Previews>;
+
+  /** Deploy a preview again, or make the one of a pull request. */
+  startPreview(name: string, preview: string, options?: RequestOptions & { fresh?: boolean }): Promise<Previews>;
 
   /**
-   * Delete the preview of a pull request, with its volumes.
+   * Delete a preview, with its volumes.
    *
-   * The next commit of the pull request brings it back.
+   * The next commit brings it back, unless someone had asked for it by hand.
    */
-  deletePreview(name: string, number: number, options?: RequestOptions): Promise<void>;
+  deletePreview(name: string, preview: string, options?: RequestOptions): Promise<void>;
 
   /**
    * Give the password of the previews.
@@ -4886,6 +5110,29 @@ export class Client extends Core {
    * cannot be read, `error` says why. Nothing is installed.
    */
   checkUpdates(options?: RequestOptions): Promise<Updates>;
+
+  /**
+   * Tell what this node sends to the project.
+   *
+   * Nothing leaves without the agreement of an administrator. `report` is exactly what
+   * the weekly statistics would hold now, and `problem` shows what an error looks like.
+   */
+  getSharing(options?: RequestOptions): Promise<Sharing>;
+
+  /** Agree to send the statistics or the errors, or stop. */
+  changeSharing(body: SharingChange, options?: RequestOptions): Promise<Sharing>;
+
+  /**
+   * Prepare a report about a problem.
+   *
+   * It holds the last lines of the log of VirtualFleet, and its last crash. The
+   * addresses, the names and the secrets that are recognized are hidden. Read it before
+   * you send it: nothing can find them all. Nothing leaves the node.
+   */
+  draftReport(options?: RequestOptions): Promise<ReportDraft>;
+
+  /** Send a report about a problem to the project. */
+  sendReport(body: Report, options?: RequestOptions): Promise<void>;
 
   /**
    * Follow changes as they happen.

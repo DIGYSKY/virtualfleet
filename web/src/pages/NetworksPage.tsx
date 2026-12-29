@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { api, ask, type Network } from "@/api/client";
 import { entrypointsQuery, groupsQuery, instancesQuery, networksQuery } from "@/api/queries";
-import { CreateNetwork } from "@/app/CreateNetwork";
+import { aroundOf, CreateNetwork } from "@/app/CreateNetwork";
 import { instanceHref } from "@/app/instances";
 import { isLoopback, type OpenPort, openPorts } from "@/app/networks";
 import { projectHref } from "@/app/projects";
@@ -20,7 +20,7 @@ import { type Messages, useI18n } from "@/i18n/i18n";
 import { Link } from "@/lib/link";
 import { BridgeCard } from "./BridgeCard";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 export type NetworksSearch = { q?: string };
 export const readNetworksSearch = (search: Record<string, unknown>): NetworksSearch =>
@@ -70,18 +70,9 @@ export function NetworksPage() {
     .sort((a, b) => Number(b.members.length > 0) - Number(a.members.length > 0));
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.networks.title}>
-        {list.data && (
-          <CreateNetwork
-            around={{
-              networks: items,
-              cards: list.data.cards,
-              free: list.data.free_range ?? "",
-              free6: list.data.free_range6 ?? "",
-            }}
-          />
-        )}
+        {list.data && <CreateNetwork around={aroundOf(list.data)} />}
       </PageHeader>
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
       {!!list.data?.warnings?.length && (

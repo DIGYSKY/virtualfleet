@@ -156,6 +156,14 @@ type Prober interface {
 	Output(ctx context.Context, m instance.Managed, command []string) (string, error)
 }
 
+// Streamer is a driver that can run a program of an instance on data of any size.
+type Streamer interface {
+	// Stream gives in to a program, and what it writes to out. Its error has the end of
+	// what the program says of its failure. The end of ctx does not stop the program, but
+	// closes what it reads and writes.
+	Stream(ctx context.Context, m instance.Managed, command []string, in io.Reader, out io.Writer) error
+}
+
 // Worker is a driver that can run a script, beside its instances or in one of them.
 type Worker interface {
 	// Work runs a script in a container of its own, once: asking again follows it, from

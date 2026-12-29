@@ -1,9 +1,10 @@
-// Package backup keeps copies of the instances in a directory of the node, and
-// reads them back (ADR-0035). Each file is compressed with zstd, then encrypted
-// with age: both tools can read it without VirtualFleet.
+// Package backup keeps copies of the instances in a directory of the node or in an S3
+// storage, and reads them back (ADR-0035, ADR-0061). Each file is compressed with zstd,
+// then encrypted with age: both tools can read it without VirtualFleet.
 package backup
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -12,11 +13,13 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +27,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 )
 
 const (
@@ -39,6 +43,8 @@ const (
 	StateOwner = "virtualfleet-state"
 
 	maxManifest = 16 << 20
+	tidyTimeout = 5 * time.Minute
+	listAtOnce  = 8
 )
 
 // ErrNotMounted means that the witness is missing.
@@ -144,28 +150,40 @@ func (m Manifest) Has(kind PartKind) bool {
 	return slices.ContainsFunc(m.Parts, func(p Part) bool { return p.Kind == kind })
 }
 
-// Destination is a directory that holds backups.
-type Destination struct{ dir string }
+// Destination holds backups.
+type Destination struct{ at shelf }
 
-type witnessed struct {
-	About string `json:"about"`
-	ID    string `json:"id"`
+// Prepare makes a destination of a place that exists, and returns its ID. One that
+// already was a destination keeps its own. The place that comes back has what the storage
+// told of itself. When known is true, the place must already be this destination.
+func Prepare(ctx context.Context, p Place, id string, known bool) (Place, string, error) {
+	if p.Bucket == nil {
+		if err := checkDirectory(p.Path); err != nil {
+			return p, "", err
+		}
+	} else {
+		b := *p.Bucket
+		var err error
+		if b.Region, err = s3.New(b).Once().Region(ctx); err != nil { // someone waits for the answer
+			return p, "", err
+		}
+		p.Bucket = &b
+		if known {
+			if _, err := At(ctx, p, id); err != nil {
+				return p, "", err
+			}
+		}
+		if err := (bucket{s3.New(b).Once(), b.String()}).try(ctx); err != nil {
+			return p, "", err
+		}
+	}
+	id, err := sign(ctx, p.shelf(), id)
+	return p, id, err
 }
 
-// Prepare makes a destination of a directory that exists, and returns its ID. One
-// that already was a destination keeps its own.
-func Prepare(dir, id string) (string, error) {
-	info, err := os.Stat(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", instance.Errorf(instance.CodeInvalid, "the directory %s does not exist: create it, or mount the disk that has it", dir)
-	}
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() {
-		return "", instance.Errorf(instance.CodeInvalid, "%s is not a directory", dir)
-	}
-	if known, err := identify(dir); err == nil {
+// sign leaves the witness, unless there is one.
+func sign(ctx context.Context, at shelf, id string) (string, error) {
+	if known, err := identify(ctx, at); err == nil {
 		return known, nil
 	} else if !errors.Is(err, ErrNotMounted) {
 		return "", err
@@ -174,145 +192,182 @@ func Prepare(dir, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := writeFile(filepath.Join(dir, witness), append(text, '\n')); err != nil {
-		return "", instance.Errorf(instance.CodeInvalid, "VirtualFleet cannot write in %s: %s", dir, err)
+	if err := at.put(ctx, witness, append(text, '\n')); err != nil {
+		return "", instance.Errorf(instance.CodeInvalid, "VirtualFleet cannot write in %s: %s", at, err)
 	}
 	return id, nil
 }
 
-func identify(dir string) (string, error) {
-	data, err := os.ReadFile(filepath.Join(dir, witness)) //nolint:gosec // the administrator chose the directory
+func checkDirectory(dir string) error {
+	info, err := os.Stat(dir)
 	if errors.Is(err, os.ErrNotExist) {
-		return "", ErrNotMounted
+		return instance.Errorf(instance.CodeInvalid, "the directory %s does not exist: create it, or mount the disk that has it", dir)
 	}
-	if err != nil {
-		return "", err
+	if err == nil && !info.IsDir() {
+		return instance.Errorf(instance.CodeInvalid, "%s is not a directory", dir)
 	}
-	var w witnessed
-	if err := json.Unmarshal(data, &w); err != nil || w.ID == "" {
-		return "", fmt.Errorf("%s is damaged", filepath.Join(dir, witness))
-	}
-	return w.ID, nil
+	return err
 }
 
-// At opens the destination of a directory, and makes sure that it is this one.
-func At(dir, id string) (Destination, error) {
-	found, err := identify(dir)
+// At opens the destination of a place, and makes sure that it is this one. It says at
+// once that a storage does not answer.
+func At(ctx context.Context, p Place, id string) (Destination, error) {
+	at := p.shelf()
+	quick := at
+	if b, ok := at.(bucket); ok {
+		b.Client = b.Once()
+		quick = b
+	}
+	found, err := identify(ctx, quick)
+	if p.Far() && errors.Is(err, ErrNotMounted) {
+		return Destination{}, instance.Errorf(instance.CodeInvalid, "%s does not have the file %s, which VirtualFleet left there: was the bucket emptied?", at, witness)
+	}
 	if err != nil {
 		return Destination{}, err
 	}
 	if found != id {
-		return Destination{}, fmt.Errorf("%s has the backups of another destination: is the right disk mounted?", dir)
+		return Destination{}, fmt.Errorf("%s has the backups of another destination: is the right disk mounted?", at)
 	}
-	return Destination{dir}, nil
+	return Destination{at}, nil
 }
+
+// Browse opens a destination that VirtualFleet does not know, to get back what it has.
+func Browse(ctx context.Context, p Place) (Destination, error) {
+	if p.Bucket != nil {
+		b := *p.Bucket
+		var err error
+		if b.Region, err = s3.New(b).Once().Region(ctx); err != nil {
+			return Destination{}, err
+		}
+		p.Bucket = &b
+	}
+	id, err := identify(ctx, p.shelf())
+	if errors.Is(err, ErrNotMounted) {
+		return Destination{}, instance.Errorf(instance.CodeNotFound, "VirtualFleet never saved anything in %s", p.shelf())
+	}
+	if err != nil {
+		return Destination{}, err
+	}
+	return At(ctx, p, id)
+}
+
+// Temporary is a directory of the node that holds a backup on its way to another place.
+func Temporary(dir string) Destination { return Destination{directory(dir)} }
 
 var validID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
-// place gives the directory of a backup. It never leaves the destination.
-func (d Destination) place(owner, id string) (string, error) {
-	if !validID.MatchString(id) || owner != StateOwner && !validID.MatchString(owner) {
+// place names a backup in the destination. It never leaves it.
+func place(owner, id string) (string, error) {
+	if !isPlace(owner, id) {
 		return "", fmt.Errorf("invalid backup %s/%s", owner, id)
 	}
-	return filepath.Join(d.dir, owner, id), nil
+	return path.Join(owner, id), nil
 }
 
 // Writer makes one backup.
 type Writer struct {
-	dir     string
+	at      shelf
+	place   string
 	key     Key
 	parts   []Part
 	written atomic.Int64
 }
 
 // Begin starts a backup. What an interrupted attempt left is deleted.
-func (d Destination) Begin(owner, id string, key Key) (*Writer, error) {
-	dir, err := d.place(owner, id)
+func (d Destination) Begin(ctx context.Context, owner, id string, key Key) (*Writer, error) {
+	at, err := place(owner, id)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(filepath.Join(dir, manifestFile)); err == nil {
+	if ended, err := d.at.has(ctx, path.Join(at, manifestFile)); err != nil {
+		return nil, err
+	} else if ended {
 		return nil, fmt.Errorf("the backup %s already exists", id)
 	}
-	if err := os.RemoveAll(dir); err != nil {
+	if err := d.at.clear(ctx, at); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	return &Writer{dir: dir, key: key}, nil
+	return &Writer{at: d.at, place: at, key: key}, nil
 }
 
 // Written counts the bytes received so far, before the compression.
 func (w *Writer) Written() int64 { return w.written.Load() }
 
 // Put writes one part, whose content fill gives.
-func (w *Writer) Put(ctx context.Context, part Part, fill func(io.Writer) error) (err error) {
+func (w *Writer) Put(ctx context.Context, part Part, fill func(io.Writer) error) error {
 	part.File = fmt.Sprintf("%d-%s", len(w.parts), part.Kind)
-	file, err := os.OpenFile(filepath.Join(w.dir, part.File+extension), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if failed := file.Close(); err == nil {
-			err = failed // a network share may only say now that it is full
+	return w.store(ctx, part.File, func(to io.Writer) error {
+		stored := &counter{to: to}
+		out, err := Seal(stored, w.key)
+		if err != nil {
+			return err
 		}
-	}()
-	stored := &counter{to: file}
-	out, err := Seal(stored, w.key)
+		sum := sha256.New()
+		in := &counter{to: io.MultiWriter(out, sum), ctx: ctx, total: &w.written}
+		if err := fill(in); err != nil {
+			_ = out.Close()
+			return err
+		}
+		if err := out.Close(); err != nil {
+			return err
+		}
+		part.Size, part.Stored, part.Sum = in.count, stored.count, hex.EncodeToString(sum.Sum(nil))
+		w.parts = append(w.parts, part)
+		return nil
+	})
+}
+
+// store writes one file, that fill gives.
+func (w *Writer) store(ctx context.Context, name string, fill func(io.Writer) error) error {
+	file, err := w.at.create(ctx, path.Join(w.place, name+extension))
 	if err != nil {
 		return err
 	}
-	sum := sha256.New()
-	in := &counter{to: io.MultiWriter(out, sum), ctx: ctx, total: &w.written}
-	if err := fill(in); err != nil {
-		_ = out.Close()
+	if err := fill(file); err != nil {
+		after, cancel := afterwards(ctx)
+		defer cancel()
+		return errors.Join(err, file.Abandon(after))
+	}
+	if err := file.Commit(ctx); err != nil {
+		after, cancel := afterwards(ctx)
+		defer cancel()
+		_ = file.Abandon(after)
 		return err
 	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		return err
-	}
-	part.Size, part.Stored, part.Sum = in.count, stored.count, hex.EncodeToString(sum.Sum(nil))
-	w.parts = append(w.parts, part)
 	return nil
 }
 
+// afterwards is for what must be tidied even when nobody waits any more.
+func afterwards(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), tidyTimeout)
+}
+
 // Finish writes the manifest: only then does the backup count.
-func (w *Writer) Finish(m Manifest) (Manifest, error) {
+func (w *Writer) Finish(ctx context.Context, m Manifest) (Manifest, error) {
 	m.Format, m.Parts = format, w.parts
 	data, err := json.Marshal(m)
 	if err != nil {
 		return m, err
 	}
-	partial := filepath.Join(w.dir, "partial")
-	file, err := os.OpenFile(partial, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // in the destination
+	var sealed bytes.Buffer
+	out, err := age.Encrypt(&sealed, w.key.identity.Recipient())
 	if err != nil {
 		return m, err
 	}
-	out, err := age.Encrypt(file, w.key.identity.Recipient())
-	if err == nil {
-		if _, err = out.Write(data); err == nil {
-			err = out.Close()
-		}
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	if err = errors.Join(err, file.Close()); err != nil {
+	if _, err := out.Write(data); err != nil {
 		return m, err
 	}
-	if err := os.Rename(partial, filepath.Join(w.dir, manifestFile)); err != nil {
+	if err := out.Close(); err != nil {
 		return m, err
 	}
-	return m, syncDir(w.dir)
+	return m, w.at.put(ctx, path.Join(w.place, manifestFile), sealed.Bytes())
 }
 
-// Abandon deletes what was written.
-func (w *Writer) Abandon() error {
-	return errors.Join(os.RemoveAll(w.dir), removeEmpty(filepath.Dir(w.dir)))
+// Abandon deletes what was written, even when nobody waits any more.
+func (w *Writer) Abandon(ctx context.Context) error {
+	ctx, cancel := afterwards(ctx)
+	defer cancel()
+	return w.at.remove(ctx, w.place)
 }
 
 // Seal compresses then encrypts what is written to it. It must be closed.
@@ -362,19 +417,20 @@ func Unseal(from io.Reader, key Key) (io.ReadCloser, error) {
 type Archive struct {
 	Manifest
 
-	dir string
-	key Key
+	at    shelf
+	place string
+	key   Key
 }
 
 // Open reads the manifest of a backup.
-func (d Destination) Open(owner, id string, key Key) (*Archive, error) {
-	dir, err := d.place(owner, id)
+func (d Destination) Open(ctx context.Context, owner, id string, key Key) (*Archive, error) {
+	at, err := place(owner, id)
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.Open(filepath.Join(dir, manifestFile)) //nolint:gosec // in the destination
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, instance.Errorf(instance.CodeNotFound, "the files of this backup are no longer in %s", d.dir)
+	file, err := d.at.open(ctx, path.Join(at, manifestFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, instance.Errorf(instance.CodeNotFound, "the files of this backup are no longer in %s", d.at)
 	}
 	if err != nil {
 		return nil, err
@@ -389,7 +445,7 @@ func (d Destination) Open(owner, id string, key Key) (*Archive, error) {
 	if err == nil {
 		data, err = io.ReadAll(io.LimitReader(plain, maxManifest))
 	}
-	a := &Archive{dir: dir, key: key}
+	a := &Archive{at: d.at, place: at, key: key}
 	if err == nil {
 		err = json.Unmarshal(data, &a.Manifest)
 	}
@@ -405,13 +461,17 @@ func (d Destination) Open(owner, id string, key Key) (*Archive, error) {
 	return a, nil
 }
 
+func (a *Archive) file(ctx context.Context, p Part) (io.ReadCloser, error) {
+	if p.File == "" || path.Base(p.File) != p.File {
+		return nil, fmt.Errorf("invalid file %q", p.File)
+	}
+	return a.at.open(ctx, path.Join(a.place, p.File+extension))
+}
+
 // Part opens a file of the backup. The end of the file only comes if everything
 // was right.
 func (a *Archive) Part(ctx context.Context, p Part) (io.ReadCloser, error) {
-	if p.File == "" || filepath.Base(p.File) != p.File {
-		return nil, fmt.Errorf("invalid file %q", p.File)
-	}
-	file, err := os.Open(filepath.Join(a.dir, p.File+extension)) //nolint:gosec // checked above
+	file, err := a.file(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -423,13 +483,115 @@ func (a *Archive) Part(ctx context.Context, p Part) (io.ReadCloser, error) {
 	return &checked{ctx: ctx, in: in, file: file, sum: sha256.New(), part: p}, nil
 }
 
+// Raw gives a file of the backup as it is kept, compressed and encrypted.
+func (a *Archive) Raw(ctx context.Context, p Part, to io.Writer) error {
+	file, err := a.file(ctx, p)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(&counter{to: to, ctx: ctx}, file)
+	return errors.Join(err, file.Close())
+}
+
+// ErrSource means that a copy failed because of the backup that was read, and not of the
+// place where it was going.
+var ErrSource = errors.New("the first backup cannot be read")
+
+// Copying says how to copy a backup.
+type Copying struct {
+	ID      string                     // of the new backup
+	Began   func(written func() int64) // may be nil
+	Through func(io.Writer) io.Writer  // what is written goes through it, unless it is nil
+}
+
+// CopyTo gives another destination a backup of its own, with the same data. They are read
+// to their end on the way: what is damaged is not copied.
+func (a *Archive) CopyTo(ctx context.Context, to Destination, c Copying) (Manifest, error) {
+	w, err := to.Begin(ctx, a.InstanceID, c.ID, a.key)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if c.Began != nil {
+		c.Began(w.Written)
+	}
+	for _, p := range a.Parts {
+		err := w.store(ctx, p.File, func(out io.Writer) error {
+			if c.Through != nil {
+				out = c.Through(out)
+			}
+			return a.pour(ctx, p, out, &w.written)
+		})
+		if err != nil {
+			return Manifest{}, errors.Join(err, w.Abandon(ctx))
+		}
+		w.parts = append(w.parts, p)
+	}
+	m := a.Manifest
+	m.ID = c.ID
+	if m, err = w.Finish(ctx, m); err != nil {
+		return m, errors.Join(err, w.Abandon(ctx))
+	}
+	return m, nil
+}
+
+// pour copies a file as it is, and checks what it holds at the same time.
+func (a *Archive) pour(ctx context.Context, p Part, to io.Writer, total *atomic.Int64) error {
+	file, err := a.file(ctx, p)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrSource, err)
+	}
+	out := &counter{to: to, ctx: ctx}
+	// The writer keeps its own failure: the reader only knows that something went wrong.
+	kept := &keepError{to: out}
+	source := func(err error) error {
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case kept.err != nil:
+			return kept.err
+		}
+		return fmt.Errorf("%w: %w", ErrSource, err)
+	}
+	tee := io.TeeReader(file, kept)
+	in, err := Unseal(tee, a.key)
+	if err != nil {
+		_ = file.Close()
+		return source(err)
+	}
+	content := &checked{ctx: ctx, in: in, file: file, sum: sha256.New(), part: p}
+	defer func() { _ = content.Close() }()
+	if _, err := io.Copy(&counter{to: io.Discard, total: total}, content); err != nil {
+		return source(err)
+	}
+	if _, err := io.Copy(io.Discard, tee); err != nil { // what the reader did not need
+		return source(err)
+	}
+	if out.count != p.Stored {
+		return source(fmt.Errorf("%s has %d bytes instead of %d", p.File, out.count, p.Stored))
+	}
+	return nil
+}
+
+type keepError struct {
+	to  io.Writer
+	err error
+}
+
+func (k *keepError) Write(p []byte) (int, error) {
+	n, err := k.to.Write(p)
+	if err != nil {
+		k.err = err
+	}
+	return n, err
+}
+
 // Verify reads every file to its end. read is told how much was read, and may be nil.
 func (a *Archive) Verify(ctx context.Context, read func(bytes int64)) error {
 	var total atomic.Int64
 	for _, p := range a.Parts {
 		in, err := a.Part(ctx, p)
 		if err != nil {
-			return fmt.Errorf("the backup is damaged: %w", err)
+			return damaged(err)
 		}
 		_, err = io.Copy(&counter{to: io.Discard, total: &total, tell: read}, in)
 		_ = in.Close()
@@ -437,64 +599,71 @@ func (a *Archive) Verify(ctx context.Context, read func(bytes int64)) error {
 			return ctx.Err()
 		}
 		if err != nil {
-			return fmt.Errorf("the backup is damaged: %w", err)
+			return damaged(err)
 		}
 	}
 	return nil
 }
 
+// damaged says so, unless the storage only did not answer.
+func damaged(err error) error {
+	if instance.CodeOf(err) == instance.CodeUnavailable {
+		return err
+	}
+	return fmt.Errorf("the backup is damaged: %w", err)
+}
+
 // Delete deletes a backup. One that is not there is already deleted.
-func (d Destination) Delete(owner, id string) error {
-	dir, err := d.place(owner, id)
+func (d Destination) Delete(ctx context.Context, owner, id string) error {
+	at, err := place(owner, id)
 	if err != nil {
 		return err
 	}
-	// First: what is left of a deletion that stops halfway is no longer a backup.
-	if err := os.Remove(filepath.Join(dir, manifestFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return errors.Join(os.RemoveAll(dir), removeEmpty(filepath.Dir(dir)))
-}
-
-// removeEmpty deletes the directory of an instance that has no backup left.
-func removeEmpty(dir string) error {
-	left, err := os.ReadDir(dir)
-	if err != nil || len(left) > 0 {
-		return nil //nolint:nilerr // it is only tidiness
-	}
-	_ = os.Remove(dir)
-	return nil
+	return d.at.remove(ctx, at)
 }
 
 // List reads every backup of the destination. Those that cannot be read are told
 // apart: another key, or damaged.
 func (d Destination) List(ctx context.Context, key Key) (found []Manifest, unreadable int, err error) {
-	owners, err := os.ReadDir(d.dir)
+	return d.list(ctx, "", key)
+}
+
+// States reads the backups of the state of VirtualFleet only.
+func (d Destination) States(ctx context.Context, key Key) (found []Manifest, unreadable int, err error) {
+	return d.list(ctx, StateOwner+"/", key)
+}
+
+func (d Destination) list(ctx context.Context, prefix string, key Key) (found []Manifest, unreadable int, err error) {
+	places, err := d.at.places(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	for _, owner := range owners {
-		if !owner.IsDir() || owner.Name() != StateOwner && !validID.MatchString(owner.Name()) {
+	places = slices.DeleteFunc(places, func(at string) bool { return !strings.HasPrefix(at, prefix) })
+	read := make([]*Archive, len(places))
+	errs := make([]error, len(places))
+	turns := make(chan struct{}, listAtOnce)
+	var wg sync.WaitGroup
+	for n, at := range places {
+		turns <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-turns }()
+			owner, id := path.Split(at)
+			read[n], errs[n] = d.Open(ctx, path.Clean(owner), id, key)
+		})
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
+	for n, a := range read {
+		if instance.CodeOf(errs[n]) == instance.CodeUnavailable {
+			return nil, 0, errs[n] // this says nothing of the backup
+		}
+		if errs[n] != nil {
+			unreadable++
 			continue
 		}
-		list, err := os.ReadDir(filepath.Join(d.dir, owner.Name()))
-		if err != nil {
-			return nil, 0, err
-		}
-		for _, one := range list {
-			if err := ctx.Err(); err != nil {
-				return nil, 0, err
-			}
-			if _, err := os.Stat(filepath.Join(d.dir, owner.Name(), one.Name(), manifestFile)); err != nil || !validID.MatchString(one.Name()) {
-				continue // interrupted
-			}
-			a, err := d.Open(owner.Name(), one.Name(), key)
-			if err != nil {
-				unreadable++
-				continue
-			}
-			found = append(found, a.Manifest)
-		}
+		found = append(found, a.Manifest)
 	}
 	return found, unreadable, nil
 }
@@ -546,26 +715,4 @@ func (c *counter) Write(p []byte) (int, error) {
 		}
 	}
 	return n, err
-}
-
-func writeFile(path string, data []byte) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // the administrator chose the directory
-	if err != nil {
-		return err
-	}
-	_, err = file.Write(data)
-	if err == nil {
-		err = file.Sync()
-	}
-	return errors.Join(err, file.Close())
-}
-
-// syncDir makes a new name last. Some network shares cannot do it.
-func syncDir(dir string) error {
-	file, err := os.Open(dir) //nolint:gosec // in the destination
-	if err != nil {
-		return err
-	}
-	_ = file.Sync()
-	return file.Close()
 }

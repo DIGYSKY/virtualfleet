@@ -17,7 +17,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatMoment } from "@/lib/format";
 import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 export function RoutinesPage() {
   const { t, locale } = useI18n();
@@ -113,7 +113,7 @@ export function RoutinesPage() {
   ];
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.routines.title}>
         <Button
           variant="primary"

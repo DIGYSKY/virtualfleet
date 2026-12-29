@@ -45,12 +45,33 @@ import {
 } from "./projects";
 import { useRights } from "./rights";
 import { SecretScope } from "./SecretChoice";
-import { touched } from "./settings";
 
 /** The button and its window. Closing keeps what was typed, until the page is left. */
 export function CreateApp({ project, variant = "primary" }: { project: Project; variant?: ButtonVariant }) {
   const { t } = useI18n();
-  const { can, denied } = useRights();
+  const { denied } = useRights();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant={variant} denied={denied("admin")} onClick={() => setOpen(true)}>
+        {t.apps.add}
+      </Button>
+      <CreateAppWindow project={project} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+export function CreateAppWindow({
+  project,
+  open,
+  onOpenChange,
+}: {
+  project: Project;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const { can } = useRights();
   const router = useRouter();
   const client = useQueryClient();
   const toast = useToast();
@@ -59,7 +80,6 @@ export function CreateApp({ project, variant = "primary" }: { project: Project; 
   const { data: projects } = useQuery(projectsQuery);
   const { data: volumes } = useQuery({ ...volumesQuery, enabled: can("admin") });
   const forges = useQuery({ ...forgesQuery, enabled: can("admin") }).data?.items ?? [];
-  const [open, setOpen] = useState(false);
   const { data: catalog } = useQuery({ ...catalogQuery, enabled: open });
   const [kept, setDraft] = useState<AppDraft>(() => newApp(project.vm?.name));
   const [picked, setPicked] = useState(false); // the access
@@ -130,7 +150,7 @@ export function CreateApp({ project, variant = "primary" }: { project: Project; 
   const change = (next: boolean) => {
     setTried(false);
     setRefusal(undefined);
-    setOpen(next);
+    onOpenChange(next);
   };
 
   const submit = async (e: FormEvent) => {
@@ -186,157 +206,151 @@ export function CreateApp({ project, variant = "primary" }: { project: Project; 
         ? t.env.emptyExample(image.example)
         : t.env.noExample(image.file);
   return (
-    <>
-      <Button variant={variant} denied={denied("admin")} onClick={() => setOpen(true)}>
-        {t.apps.add}
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={change}
-        size="workspace"
-        initialFocus={first}
-        busy={busy}
-        title={t.apps.addTo(project.name)}
-        toolbar={<Level advanced={advanced} onChange={setAdvanced} />}
-        footer={
-          <>
-            <Button onClick={() => change(false)}>{t.cancel}</Button>
-            <Button type="submit" form={id} variant="primary" busy={busy || waiting}>
-              {t.apps.submit}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <SecretScope value={project.name}>
-            <form id={id} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-5">
-              <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] items-start gap-5">
-                <div className="flex min-w-0 flex-col gap-5">
-                  <Card title={t.apps.source}>
-                    <Fields>
-                      <SourceFields {...build} first={first} />
-                      <TextField
-                        label={t.apps.name}
-                        hint={composed ? t.compose.names : scripted ? t.script.names : t.apps.nameHint}
-                        error={wrong.name}
-                        mono
-                        autoComplete="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        value={name}
-                        onValueChange={(next) => edit({ name: next.trim() })}
-                      />
-                    </Fields>
-                  </Card>
-                  <Card title={t.apps.online}>
-                    <Fields>
-                      <PortField {...build} outline={outline} />
-                      <HostField
-                        label={t.apps.domain}
-                        hint={t.apps.domainHint}
-                        madeHint={t.apps.domainMade}
-                        optional
-                        error={wrong.domain}
-                        value={draft.domain}
-                        onValueChange={(domain) => edit({ domain })}
-                      />
-                      {draft.domain && (
-                        <CheckboxField
-                          label={t.apps.https}
-                          hint={t.apps.httpsHint}
-                          checked={draft.https}
-                          onCheckedChange={(https) => edit({ https })}
-                        />
-                      )}
-                    </Fields>
-                  </Card>
-                  {offered.length > 0 && (
-                    <Card title={t.catalog.links}>
-                      <Fields>
-                        <p className="m-0 text-muted text-sm">{t.catalog.linksHint}</p>
-                        <LinkFields
-                          offered={offered}
-                          links={draft.links}
-                          onChange={(links) => edit({ links })}
-                          wrong={badLinks}
-                        />
-                      </Fields>
-                    </Card>
-                  )}
-                </div>
-                <Card title={t.apps.build}>
+    <Dialog
+      open={open}
+      onOpenChange={change}
+      size="workspace"
+      initialFocus={first}
+      busy={busy}
+      title={t.apps.addTo(project.name)}
+      toolbar={<Level advanced={advanced} onChange={setAdvanced} />}
+      footer={
+        <>
+          <Button onClick={() => change(false)}>{t.cancel}</Button>
+          <Button type="submit" form={id} variant="primary" busy={busy || waiting}>
+            {t.apps.submit}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <SecretScope value={project.name}>
+          <form id={id} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-5">
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] items-start gap-5">
+              <div className="flex min-w-0 flex-col gap-5">
+                <Card title={t.apps.source}>
                   <Fields>
-                    <SegmentedControl
-                      label={t.compose.kind}
-                      look="separate"
-                      segments={kinds.map((value) => ({
-                        value,
-                        label: t.compose.kinds[value],
-                      }))}
-                      value={settled.kind}
-                      onValueChange={(kind) => build.edit({ kind, port: undefined })}
+                    <SourceFields {...build} first={first} />
+                    <TextField
+                      label={t.apps.name}
+                      hint={composed ? t.compose.names : scripted ? t.script.names : t.apps.nameHint}
+                      error={wrong.name}
+                      mono
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      value={name}
+                      onValueChange={(next) => edit({ name: next.trim() })}
                     />
-                    {others.length > 0 && (
-                      <p className="m-0 text-muted text-sm">
-                        {t.script.also(others.map((kind) => t.compose.kinds[kind]))}
-                      </p>
-                    )}
-                    <Reading {...seen} />
-                    <BuildFields {...build} advanced={advanced} outline={outline} home={project.vm} />
-                    {composed && (
-                      <RightFields
-                        project={project.name}
-                        has={has}
-                        outline={outline}
-                        granted={grants}
-                        onChange={(next) => edit({ grants: next })}
-                        wrong={wrong}
+                  </Fields>
+                </Card>
+                <Card title={t.apps.online}>
+                  <Fields>
+                    <PortField {...build} outline={outline} />
+                    <HostField
+                      label={t.apps.domain}
+                      hint={t.apps.domainHint}
+                      madeHint={t.apps.domainMade}
+                      optional
+                      error={wrong.domain}
+                      value={draft.domain}
+                      onValueChange={(domain) => edit({ domain })}
+                    />
+                    {draft.domain && (
+                      <CheckboxField
+                        label={t.apps.https}
+                        hint={t.apps.httpsHint}
+                        checked={draft.https}
+                        onCheckedChange={(https) => edit({ https })}
                       />
                     )}
                   </Fields>
                 </Card>
+                {offered.length > 0 && (
+                  <Card title={t.catalog.links}>
+                    <Fields>
+                      <p className="m-0 text-muted text-sm">{t.catalog.linksHint}</p>
+                      <LinkFields
+                        offered={offered}
+                        links={draft.links}
+                        onChange={(links) => edit({ links })}
+                        wrong={badLinks}
+                      />
+                    </Fields>
+                  </Card>
+                )}
               </div>
-              <h3 className="heading m-0 mt-2 text-xl">
-                {composed ? t.compose.settings : scripted ? t.script.settings : t.apps.container}
-              </h3>
-              {composed || scripted ? (
-                <p className="m-0 max-w-[70ch] text-muted">
-                  {composed ? t.compose.settingsHint : t.script.settingsHint}
-                </p>
-              ) : (
-                <InstanceForm
-                  // The networks that it can have are those of its project.
-                  draft={container.parent ? container : { ...container, group: project.name }}
-                  edit={(next) => edit(withContainer(draft, next, outline, taken))}
-                  wrong={wrong}
-                  advanced={advanced}
-                  edited={new Set(touched(draft.container))}
-                  without={["identity", "image"]}
-                  variablesNote={note}
-                />
-              )}
-            </form>
-          </SecretScope>
-          <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-0">
-            {refusal !== undefined && (
-              <Notice tone="danger" announce title={t.apps.addFailed}>
-                {errorText(refusal)}
-              </Notice>
+              <Card title={t.apps.build}>
+                <Fields>
+                  <SegmentedControl
+                    label={t.compose.kind}
+                    look="separate"
+                    segments={kinds.map((value) => ({
+                      value,
+                      label: t.compose.kinds[value],
+                    }))}
+                    value={settled.kind}
+                    onValueChange={(kind) => build.edit({ kind, port: undefined })}
+                  />
+                  {others.length > 0 && (
+                    <p className="m-0 text-muted text-sm">
+                      {t.script.also(others.map((kind) => t.compose.kinds[kind]))}
+                    </p>
+                  )}
+                  <Reading {...seen} />
+                  <BuildFields {...build} advanced={advanced} outline={outline} home={project.vm} />
+                  {composed && (
+                    <RightFields
+                      project={project.name}
+                      has={has}
+                      outline={outline}
+                      granted={grants}
+                      onChange={(next) => edit({ grants: next })}
+                      wrong={wrong}
+                    />
+                  )}
+                </Fields>
+              </Card>
+            </div>
+            <h3 className="heading m-0 mt-2 text-xl">
+              {composed ? t.compose.settings : scripted ? t.script.settings : t.apps.container}
+            </h3>
+            {composed || scripted ? (
+              <p className="m-0 max-w-[70ch] text-muted">
+                {composed ? t.compose.settingsHint : t.script.settingsHint}
+              </p>
+            ) : (
+              <InstanceForm
+                // The networks that it can have are those of its project.
+                draft={container.parent ? container : { ...container, group: project.name }}
+                edit={(next) => edit(withContainer(draft, next, outline, taken))}
+                wrong={wrong}
+                advanced={advanced}
+                without={["identity", "image"]}
+                variablesNote={note}
+              />
             )}
-            {tried && count > 0 && <Notice tone="danger" title={t.create.fix(count)} />}
-            <CodeBlock
-              label={t.create.command}
-              code={[
-                ...(grants.length ? [grantCommand(project.name, grants)] : []),
-                addAppCommand(request, project.name),
-              ].join("\n")}
-            />
-            <p className="m-0 text-muted text-sm">
-              {composed ? t.compose.afterwards : scripted ? t.script.afterwards : t.apps.afterwards}
-            </p>
-          </aside>
-        </div>
-      </Dialog>
-    </>
+          </form>
+        </SecretScope>
+        <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-0">
+          {refusal !== undefined && (
+            <Notice tone="danger" announce title={t.apps.addFailed}>
+              {errorText(refusal)}
+            </Notice>
+          )}
+          {tried && count > 0 && <Notice tone="danger" title={t.create.fix(count)} />}
+          <CodeBlock
+            label={t.create.command}
+            code={[
+              ...(grants.length ? [grantCommand(project.name, grants)] : []),
+              addAppCommand(request, project.name),
+            ].join("\n")}
+          />
+          <p className="m-0 text-muted text-sm">
+            {composed ? t.compose.afterwards : scripted ? t.script.afterwards : t.apps.afterwards}
+          </p>
+        </aside>
+      </div>
+    </Dialog>
   );
 }

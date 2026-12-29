@@ -13,8 +13,9 @@ import { Notice, Skeleton } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatAt } from "@/lib/format";
+import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 const repository = "https://github.com/DIGYSKY/virtualfleet";
 // The same commands as in internal/cli/version.go.
@@ -27,7 +28,8 @@ export function UpdatesPage() {
   useTitle(t.updates.title, t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       {updates.isError && <LoadFailure error={updates.error} retry={updates.refetch} />}
       {updates.data ? (
         <>
@@ -81,11 +83,12 @@ function State({ u }: { u: Updates }) {
           </div>
         </Notice>
       ) : !u.published ? (
-        <Notice title={t.updates.manual}>
+        <Notice tone="warning" title={t.updates.manual}>
           <div className="flex flex-col gap-2.5">
+            {/* The risk comes before the command, and its button to copy it. */}
+            <p className="m-0 font-medium">{t.updates.manualRisk}</p>
             <p className="m-0">{t.updates.manualHint}</p>
             <CodeBlock label={t.updates.howTo} code={install} />
-            <p className="m-0">{t.updates.manualRisk}</p>
           </div>
         </Notice>
       ) : (
@@ -188,6 +191,11 @@ function About() {
                     <External href={l.href}>{l.label}</External>
                   </li>
                 ))}
+                <li>
+                  <Link href="/report" className="text-accent underline-offset-3 hover:underline">
+                    {t.report.title}
+                  </Link>
+                </li>
               </ul>
             ),
           },

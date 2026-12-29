@@ -29,7 +29,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatNumber, formatPercent, formatRate } from "@/lib/format";
 import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 const shows = ["all", "attention", "web", "tcp", "udp"] as const;
 type Show = (typeof shows)[number];
@@ -48,7 +48,7 @@ export function TrafficPage() {
   useTitle(t.traffic.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.traffic.title}>
         <CreateEntrypoint />
       </PageHeader>
@@ -121,7 +121,7 @@ function EntrypointsView() {
               segments={shows.map((s) => ({
                 value: s,
                 label: t.traffic[s],
-                count: rows.filter(tests[s]).length,
+                count: list.data && rows.filter(tests[s]).length,
               }))}
             />
           </div>
@@ -212,7 +212,7 @@ function EntrypointTable({ rows }: { rows: Row[] }) {
     {
       id: "listen",
       header: t.traffic.listen,
-      width: "21%",
+      width: "23%",
       sortBy: ({ e }) => listening(e),
       cell: ({ e }) => (
         <>
@@ -224,7 +224,7 @@ function EntrypointTable({ rows }: { rows: Row[] }) {
     {
       id: "target",
       header: t.traffic.target,
-      width: "18%",
+      width: "16%",
       sortBy: ({ e }) => e.target,
       cell: ({ e }) => (
         <>
@@ -248,20 +248,20 @@ function EntrypointTable({ rows }: { rows: Row[] }) {
     {
       id: "load",
       header: t.traffic.load,
-      width: "8rem",
+      width: "6.5rem",
       sortBy: ({ e }) => (isWeb(e) ? e.traffic.requests : e.traffic.active),
       cell: ({ e }) =>
         isWeb(e)
           ? t.traffic.perSecond(formatRate(e.traffic.requests, locale))
           : flowOf(e.protocol, t).count(e.traffic.active),
     },
-    { id: "action", header: t.traffic.action, width: "8rem", align: "end", cell: button },
+    { id: "action", header: t.traffic.action, width: "7rem", align: "end", cell: button },
   ];
   return (
     <Table
       label={t.traffic.title}
       fixed
-      minWidth={960}
+      minWidth={820}
       columns={columns}
       rows={rows}
       rowKey={({ e }) => e.name}

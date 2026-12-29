@@ -15,7 +15,7 @@ import { AppsTable } from "./AppsTable";
 import { ForgesCard } from "./ForgesCard";
 import { InstanceTable } from "./InstanceTable";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 /** The projects of the node, with their apps. */
 export function ProjectsPage() {
@@ -27,7 +27,7 @@ export function ProjectsPage() {
   useTitle(t.projects.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.projects.title}>{items.length > 0 && <ProjectDialog known={items} />}</PageHeader>
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
       {list.isPending ? (

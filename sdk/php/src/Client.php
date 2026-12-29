@@ -45,6 +45,8 @@ namespace VirtualFleet;
  * @phpstan-type Right 'privileged'|'host_paths'|'docker_socket'|'host_network'|'devices'|'capabilities'|'node_ports'
  * @phpstan-type Rights list<Right>
  * @phpstan-type AppHealth 'starting'|'healthy'|'unhealthy'
+ * @phpstan-type PreviewKind 'pull'|'branch'|'tag'|'commit'
+ * @phpstan-type PreviewDatabaseMode 'empty'|'production'|'staging'|'staging-copy'|'script'
  * @phpstan-type ReleaseStatus 'waiting'|'building'|'deploying'|'live'|'previous'|'failed'|'skipped'|'canceled'
  * @phpstan-type Actor array{
  *   'kind': ActorKind,
@@ -324,6 +326,7 @@ namespace VirtualFleet;
  *   'routine'?: string,
  *   'execution'?: int,
  *   'schedule'?: string,
+ *   'destination'?: string,
  *   'release'?: int,
  *   'host'?: string,
  *   'critical'?: bool,
@@ -364,6 +367,53 @@ namespace VirtualFleet;
  *   'automatic': bool,
  *   'checked_at'?: string,
  *   'error'?: string,
+ * }
+ * @phpstan-type Sharing array{
+ *   'statistics': 'undecided'|'on'|'off',
+ *   'errors': bool,
+ *   'ask': bool,
+ *   'published': bool,
+ *   'site': string,
+ *   'report': StatisticsReport,
+ *   'problem': ProblemReport,
+ *   'sent_at'?: string,
+ *   'error'?: string,
+ *   'installations'?: int,
+ * }
+ * @phpstan-type SharingChange array{
+ *   'statistics'?: bool,
+ *   'errors'?: bool,
+ * }
+ * @phpstan-type StatisticsReport array{
+ *   'format': int,
+ *   'version': string,
+ *   'system': string,
+ *   'architecture': string,
+ *   'vms': string,
+ *   'containers': string,
+ *   'apps': string,
+ *   'features': list<string>,
+ *   'first': bool,
+ * }
+ * @phpstan-type ProblemReport array{
+ *   'format': int,
+ *   'version': string,
+ *   'system': string,
+ *   'architecture': string,
+ *   'kind': string,
+ *   'where': list<string>,
+ * }
+ * @phpstan-type ReportDraft array{
+ *   'version': string,
+ *   'system': string,
+ *   'architecture': string,
+ *   'details': string,
+ * }
+ * @phpstan-type Report array{
+ *   'message': string,
+ *   'details'?: string,
+ *   'email'?: string,
+ *   'language'?: 'fr'|'en',
  * }
  * @phpstan-type InterfaceAccess array{
  *   'host': string,
@@ -1210,6 +1260,7 @@ namespace VirtualFleet;
  * @phpstan-type BackupDestination array{
  *   'name': string,
  *   'path': string,
+ *   's3'?: S3Storage,
  *   'problem'?: string,
  *   'mount'?: string,
  *   'free'?: int,
@@ -1225,7 +1276,24 @@ namespace VirtualFleet;
  *   'key_saved': bool,
  * }
  * @phpstan-type BackupDestinationCreate array{
- *   'path': string,
+ *   'path'?: string,
+ *   's3'?: S3StorageChange,
+ * }
+ * @phpstan-type S3Storage array{
+ *   'endpoint': string,
+ *   'region': string,
+ *   'bucket': string,
+ *   'prefix'?: string,
+ *   'upload_limit'?: int,
+ * }
+ * @phpstan-type S3StorageChange array{
+ *   'endpoint': string,
+ *   'region'?: string,
+ *   'bucket': string,
+ *   'prefix'?: string,
+ *   'access_key'?: string,
+ *   'secret_key'?: string,
+ *   'upload_limit'?: int,
  * }
  * @phpstan-type BackupScan array{
  *   'found': int,
@@ -1233,6 +1301,7 @@ namespace VirtualFleet;
  * }
  * @phpstan-type BackupScheduleChange array{
  *   'destination'?: string,
+ *   'copy_to'?: string,
  *   'all'?: bool,
  *   'except'?: list<string>,
  *   'groups'?: list<string>,
@@ -1248,6 +1317,7 @@ namespace VirtualFleet;
  * @phpstan-type BackupSchedule array{
  *   'name': string,
  *   'destination': string,
+ *   'copy_to'?: string,
  *   'all': bool,
  *   'except': list<string>,
  *   'groups': list<string>,
@@ -1729,6 +1799,8 @@ namespace VirtualFleet;
  * }
  * @phpstan-type PreviewOf array{
  *   'app': string,
+ *   'key': string,
+ *   'kind': PreviewKind,
  *   'number': int,
  *   'title': string,
  *   'author'?: string,
@@ -1740,16 +1812,20 @@ namespace VirtualFleet;
  *   'domain': string,
  *   'max': int,
  *   'days': int,
+ *   'triggers': PreviewTriggers,
  *   'variables': list<string>,
  *   'missing': list<string>,
  *   'group'?: string,
  *   'error'?: string,
  *   'looked_at'?: string,
+ *   'databases': list<PreviewDatabase>,
  *   'subdomain'?: Subdomain,
  *   'certificate'?: EntrypointCertificate,
  *   'items': list<PullRequest>,
  * }
  * @phpstan-type PullRequest array{
+ *   'key': string,
+ *   'kind': PreviewKind,
  *   'number': int,
  *   'title': string,
  *   'author'?: string,
@@ -1757,11 +1833,13 @@ namespace VirtualFleet;
  *   'branch': string,
  *   'commit': string,
  *   'fork': bool,
+ *   'manual': bool,
+ *   'waiting': bool,
  *   'updated_at': string,
  *   'app'?: App,
  *   'address'?: string,
  *   'until'?: string,
- *   'reason'?: 'soon'|'fork'|'limit'|'idle'|'left',
+ *   'reason'?: 'soon'|'fork'|'limit'|'idle'|'left'|'draft'|'label'|'manual',
  *   'problem'?: string,
  * }
  * @phpstan-type PreviewsChange array{
@@ -1769,7 +1847,49 @@ namespace VirtualFleet;
  *   'domain'?: string,
  *   'max'?: int,
  *   'days'?: int,
+ *   'triggers'?: PreviewTriggersChange,
  *   'variables'?: array<string, string|null>|object,
+ *   'databases'?: list<PreviewDatabaseChange>,
+ * }
+ * @phpstan-type PreviewTriggers array{
+ *   'pulls': bool,
+ *   'drafts': bool,
+ *   'label': string,
+ *   'branches': list<string>,
+ *   'tags': string,
+ *   'follow': bool,
+ * }
+ * @phpstan-type PreviewTriggersChange array{
+ *   'pulls'?: bool,
+ *   'drafts'?: bool,
+ *   'label'?: string,
+ *   'branches'?: list<string>,
+ *   'tags'?: string,
+ *   'follow'?: bool,
+ * }
+ * @phpstan-type PreviewStart array{
+ *   'branch'?: string,
+ *   'tag'?: string,
+ *   'commit'?: string,
+ * }
+ * @phpstan-type PreviewDatabase array{
+ *   'name': string,
+ *   'engine': string,
+ *   'mode': PreviewDatabaseMode,
+ *   'from'?: string,
+ *   'renew': bool,
+ *   'script'?: string,
+ *   'clean'?: string,
+ *   'limit': int,
+ * }
+ * @phpstan-type PreviewDatabaseChange array{
+ *   'name': string,
+ *   'mode'?: PreviewDatabaseMode,
+ *   'from'?: string,
+ *   'renew'?: bool,
+ *   'script'?: string,
+ *   'clean'?: string,
+ *   'limit'?: int,
  * }
  * @phpstan-type PreviewsPassword array{
  *   'password'?: string,
@@ -3911,7 +4031,7 @@ final class Client extends Core
     }
 
     /**
-     * List the directories of the node that receive the backups.
+     * List where the backups go.
      *
      * @return BackupDestinationList
      */
@@ -3921,11 +4041,16 @@ final class Client extends Core
     }
 
     /**
-     * Make a directory of the node ready for the backups.
+     * Make a directory of the node or an S3 storage ready for the backups.
      *
-     * It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-     * saves nothing if it does not find it later: the disk is then not mounted. The
-     * backups that the directory already has come back in the list.
+     * A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+     * VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+     * refused. It then leaves a file in either, and saves nothing if it does not find it
+     * later: the disk is then not mounted. The backups that are already there come back in
+     * the list.
+     *
+     * On a name that is already an S3 storage, this changes its address, its keys and its
+     * limit. The new address must have the same backups.
      *
      * @param BackupDestinationCreate $body
      * @return BackupDestination
@@ -4568,8 +4693,9 @@ final class Client extends Core
      * Change how an app shows its pull requests.
      *
      * Each open pull request then has a copy of the app at an address of its own,
-     * which follows its commits and goes away with it. It has none of the variables,
-     * the secrets or the data of the app. To turn the previews off, or to change
+     * which follows its commits and goes away with it. `triggers` says what else has one:
+     * the branches or the newest tag that match a pattern. A preview has none of the variables or
+     * the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
      * their domain, deletes those that exist, with their volumes.
      *
      * @param PreviewsChange $body
@@ -4581,23 +4707,40 @@ final class Client extends Core
     }
 
     /**
-     * Deploy the preview of a pull request again, or make it.
+     * Make the preview of a branch, of a tag or of a commit.
      *
+     * Whatever the triggers say. It follows its branch, if it is one, and stays until
+     * someone deletes it, or for `days` without a commit. An operator can only ask for
+     * a commit that a branch, a tag or the app has: the forges also give those of the
+     * strangers.
+     *
+     * @param PreviewStart $body
      * @return Previews
      */
-    public function startPreview(string $name, int $number): array
+    public function createPreview(string $name, array $body): array
     {
-        return $this->json('POST', '/apps/' . self::segment($name) . '/previews/' . self::segment($number));
+        return $this->json('POST', '/apps/' . self::segment($name) . '/previews', body: $body);
     }
 
     /**
-     * Delete the preview of a pull request, with its volumes.
+     * Deploy a preview again, or make the one of a pull request.
      *
-     * The next commit of the pull request brings it back.
+     * @param bool|null $fresh Fill its databases again, as for a new preview.
+     * @return Previews
      */
-    public function deletePreview(string $name, int $number): void
+    public function startPreview(string $name, string $preview, ?bool $fresh = null): array
     {
-        $this->json('DELETE', '/apps/' . self::segment($name) . '/previews/' . self::segment($number));
+        return $this->json('POST', '/apps/' . self::segment($name) . '/previews/' . self::segment($preview), query: ['fresh' => $fresh]);
+    }
+
+    /**
+     * Delete a preview, with its volumes.
+     *
+     * The next commit brings it back, unless someone had asked for it by hand.
+     */
+    public function deletePreview(string $name, string $preview): void
+    {
+        $this->json('DELETE', '/apps/' . self::segment($name) . '/previews/' . self::segment($preview));
     }
 
     /**
@@ -4822,6 +4965,54 @@ final class Client extends Core
     public function checkUpdates(): array
     {
         return $this->json('POST', '/updates/check');
+    }
+
+    /**
+     * Tell what this node sends to the project.
+     *
+     * Nothing leaves without the agreement of an administrator. `report` is exactly what
+     * the weekly statistics would hold now, and `problem` shows what an error looks like.
+     *
+     * @return Sharing
+     */
+    public function getSharing(): array
+    {
+        return $this->json('GET', '/sharing');
+    }
+
+    /**
+     * Agree to send the statistics or the errors, or stop.
+     *
+     * @param SharingChange $body
+     * @return Sharing
+     */
+    public function changeSharing(array $body): array
+    {
+        return $this->json('PATCH', '/sharing', body: $body);
+    }
+
+    /**
+     * Prepare a report about a problem.
+     *
+     * It holds the last lines of the log of VirtualFleet, and its last crash. The
+     * addresses, the names and the secrets that are recognized are hidden. Read it before
+     * you send it: nothing can find them all. Nothing leaves the node.
+     *
+     * @return ReportDraft
+     */
+    public function draftReport(): array
+    {
+        return $this->json('GET', '/report');
+    }
+
+    /**
+     * Send a report about a problem to the project.
+     *
+     * @param Report $body
+     */
+    public function sendReport(array $body): void
+    {
+        $this->json('POST', '/report', body: $body);
     }
 
     /**

@@ -12,10 +12,13 @@ const triangle = "M6 1.2l5 9.3H1z";
 const diamond = "M6 .8L11.2 6 6 11.2.8 6z";
 const bars = "M2.5 2h2v8h-2zM7.5 2h2v8h-2z";
 
+/** What its health check says, for an instance that has one. */
+export type InstanceHealth = "starting" | "healthy" | "unhealthy";
+
 type Look = { color: string; shape: string; filled?: boolean };
 
 // The shape tells the state on its own, colour only helps.
-const looks: Record<InstanceState | "attention", Look> = {
+const looks: Record<InstanceState | "attention" | "unhealthy", Look> = {
   running: { color: "text-success", shape: circle, filled: true },
   creating: { color: "text-warning", shape: circle },
   restarting: { color: "text-warning", shape: circle },
@@ -25,8 +28,13 @@ const looks: Record<InstanceState | "attention", Look> = {
   failed: { color: "text-danger", shape: triangle, filled: true },
   absent: { color: "text-danger", shape: triangle },
   attention: { color: "text-warning", shape: triangle, filled: true },
+  unhealthy: { color: "text-warning", shape: diamond, filled: true },
   unknown: { color: "text-muted", shape: diamond },
 };
+
+/** An instance that runs but fails its health check does not look like one that is fine. */
+export const shownState = (state: InstanceState, health?: InstanceHealth) =>
+  state === "running" && health === "unhealthy" ? "unhealthy" : state;
 
 function Shape({ look, label }: { look: Look; label?: string }) {
   return (
@@ -50,23 +58,43 @@ function Shape({ look, label }: { look: Look; label?: string }) {
 }
 
 /** Only the shape, where the name of the state has no room. It is still read. */
-export function StateIcon({ state }: { state: InstanceState }) {
+export function StateIcon({ state, health }: { state: InstanceState; health?: InstanceHealth }) {
   const { t } = useI18n();
-  return <Shape look={looks[state]} label={t.state[state]} />;
+  const shown = shownState(state, health);
+  return <Shape look={looks[shown]} label={t.state[shown]} />;
 }
 
-export type StateBadgeProps =
-  | { state: InstanceState; children?: ReactNode }
-  /** Works, but not as it should: the text says why. */
-  | { state: "attention"; children: ReactNode };
+const taskLooks = {
+  pending: looks.unknown,
+  running: looks.creating,
+  succeeded: looks.running,
+  failed: looks.failed,
+};
 
-export function StateBadge({ state, children }: StateBadgeProps) {
+/** How a task goes, by its shape. It is still read. */
+export function TaskIcon({ status }: { status: keyof typeof taskLooks }) {
   const { t } = useI18n();
-  const look = looks[state];
+  return <Shape look={taskLooks[status]} label={t.tasks[status]} />;
+}
+
+/** Beside a text that says it: something failed, or needs care. */
+export const ToneIcon = ({ tone }: { tone: "danger" | "warning" }) => (
+  <Shape look={tone === "danger" ? looks.failed : looks.unhealthy} />
+);
+
+export type StateBadgeProps =
+  | { state: InstanceState; health?: InstanceHealth; children?: ReactNode }
+  /** Works, but not as it should: the text says why. */
+  | { state: "attention"; health?: undefined; children: ReactNode };
+
+export function StateBadge({ state, health, children }: StateBadgeProps) {
+  const { t } = useI18n();
+  const shown = state === "attention" ? state : shownState(state, health);
+  const look = looks[shown];
   return (
     <span className={clsx("inline-flex items-baseline gap-2 font-medium *:[svg]:translate-y-px", look.color)}>
       <Shape look={look} />
-      {children ?? (state !== "attention" && t.state[state])}
+      {children ?? (shown !== "attention" && t.state[shown])}
     </span>
   );
 }

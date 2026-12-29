@@ -5,13 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 	"strings"
 
 	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/accounts"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
 
@@ -203,8 +206,9 @@ var rules = map[string]rule{
 	"POST /apps/{name}/suggestions":                 manage("answerSuggestions"),
 	"GET /apps/{name}/previews":                     read("getPreviews"),
 	"PATCH /apps/{name}/previews":                   manage("changePreviews"),
-	"POST /apps/{name}/previews/{number}":           operate("startPreview"),
-	"DELETE /apps/{name}/previews/{number}":         operate("deletePreview"),
+	"POST /apps/{name}/previews":                    operate("createPreview"),
+	"POST /apps/{name}/previews/{preview}":          operate("startPreview"),
+	"DELETE /apps/{name}/previews/{preview}":        operate("deletePreview"),
 	"GET /apps/{name}/previews-password":            operate("getPreviewsPassword"),
 	"PUT /apps/{name}/previews-password":            manage("setPreviewsPassword"),
 	"POST /apps/{name}/update":                      manage("updateApp"),
@@ -254,6 +258,10 @@ var rules = map[string]rule{
 	"PATCH /settings":            manage("changeSettings"),
 	"GET /updates":               read("getUpdates"),
 	"POST /updates/check":        {operation: "checkUpdates", needs: access.Operator}, // asks the site of VirtualFleet, changes nothing
+	"GET /sharing":               {operation: "getSharing", needs: access.Admin},
+	"PATCH /sharing":             manage("changeSharing"),
+	"GET /report":                {operation: "draftReport", needs: access.Admin}, // it has lines of the log
+	"POST /report":               manage("sendReport"),
 	"GET /events":                read("streamEvents"),
 }
 
@@ -288,6 +296,20 @@ func (g guarded) HandleFunc(pattern string, next func(http.ResponseWriter, *http
 		panic("no rule says who may use " + pattern)
 	}
 	g.Handle(pattern, g.h.guard(found, next))
+}
+
+// crashed notes a crash of a request, which the server survives, and lets it go on.
+func (h *handler) crashed() {
+	cause := recover()
+	if cause == nil {
+		return
+	}
+	if cause != http.ErrAbortHandler { //nolint:errorlint // the very value
+		stack := string(debug.Stack())
+		h.log.Error("a request crashed", "cause", cause, "stack", stack)
+		h.service.NoteProblem(sharing.KindOf(fmt.Sprint(cause)), sharing.Places(stack)...)
+	}
+	panic(cause)
 }
 
 func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
@@ -327,6 +349,7 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 			h.record(r.Context(), seen)
 			return
 		}
+		defer h.crashed()
 		next(seen, r)
 		failedDryRun := seen.status >= http.StatusBadRequest && isDryRun(r)
 		// Anyone can send a public request, as often as they like: of those that

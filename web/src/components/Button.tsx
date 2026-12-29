@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "quiet";
-export type ButtonSize = "sm" | "md";
+export type ButtonSize = "xs" | "sm" | "md";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-action text-on-action font-semibold hover:not-data-disabled:bg-action-hover",
@@ -13,7 +13,11 @@ const variants: Record<ButtonVariant, string> = {
   danger: "bg-danger-action text-on-action font-semibold hover:not-data-disabled:bg-danger-action-hover",
   quiet: "bg-transparent text-accent font-semibold hover:not-data-disabled:bg-hover",
 };
-const sizes: Record<ButtonSize, string> = { sm: "min-h-8.5 px-3", md: "min-h-10 px-4" };
+const sizes: Record<ButtonSize, string> = {
+  xs: "min-h-7 px-3 max-sm:min-h-11",
+  sm: "min-h-8.5 px-3 max-sm:min-h-11",
+  md: "min-h-10 px-4 max-sm:min-h-11",
+};
 
 /** Same look for a button and for a link that starts an action. */
 export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", extra?: string) {
@@ -135,7 +139,7 @@ export function IconButton({ label, size = "md", className, children, ...rest }:
       {...rest}
       className={clsx(
         "inline-flex flex-none items-center justify-center rounded-md text-ink transition-colors hover:not-data-disabled:bg-hover data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        size === "sm" ? "size-8" : "size-10",
+        size === "sm" ? "size-8 max-sm:size-11" : "size-10 max-sm:size-11",
         className,
       )}
     >

@@ -25,7 +25,7 @@ func (n *node) destinationAt(name string) string {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		n.t.Fatal(err)
 	}
-	if _, _, err := n.AddDestination(n.t.Context(), name, dir); err != nil {
+	if _, _, err := n.AddDestination(n.t.Context(), DestinationRequest{Name: name, Path: dir}); err != nil {
 		n.t.Fatal(err)
 	}
 	return dir
@@ -412,7 +412,7 @@ func TestForgottenDestinationComesBack(t *testing.T) {
 	if len(n.backups()) != 0 {
 		t.Error("its backups are still listed")
 	}
-	d, notes, err := n.AddDestination(t.Context(), "usb", dir)
+	d, notes, err := n.AddDestination(t.Context(), DestinationRequest{Name: "usb", Path: dir})
 	if err != nil || d.Backups != 1 || len(notes) == 0 {
 		t.Fatalf("AddDestination() = %+v %v %v", d, notes, err)
 	}

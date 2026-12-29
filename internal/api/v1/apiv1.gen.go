@@ -2783,10 +2783,64 @@ func (e PortProtocol) Valid() bool {
 	}
 }
 
+// Defines values for PreviewDatabaseMode.
+const (
+	PreviewDatabaseEmpty       PreviewDatabaseMode = "empty"
+	PreviewDatabaseProduction  PreviewDatabaseMode = "production"
+	PreviewDatabaseScript      PreviewDatabaseMode = "script"
+	PreviewDatabaseStaging     PreviewDatabaseMode = "staging"
+	PreviewDatabaseStagingCopy PreviewDatabaseMode = "staging-copy"
+)
+
+// Valid indicates whether the value is a known member of the PreviewDatabaseMode enum.
+func (e PreviewDatabaseMode) Valid() bool {
+	switch e {
+	case PreviewDatabaseEmpty:
+		return true
+	case PreviewDatabaseProduction:
+		return true
+	case PreviewDatabaseScript:
+		return true
+	case PreviewDatabaseStaging:
+		return true
+	case PreviewDatabaseStagingCopy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreviewKind.
+const (
+	PreviewKindBranch PreviewKind = "branch"
+	PreviewKindCommit PreviewKind = "commit"
+	PreviewKindPull   PreviewKind = "pull"
+	PreviewKindTag    PreviewKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PreviewKind enum.
+func (e PreviewKind) Valid() bool {
+	switch e {
+	case PreviewKindBranch:
+		return true
+	case PreviewKindCommit:
+		return true
+	case PreviewKindPull:
+		return true
+	case PreviewKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PullRequestReason.
 const (
+	PreviewByHand  PullRequestReason = "manual"
 	PreviewIdle    PullRequestReason = "idle"
 	PreviewLeft    PullRequestReason = "left"
+	PreviewNoLabel PullRequestReason = "label"
+	PreviewOfDraft PullRequestReason = "draft"
 	PreviewOfFork  PullRequestReason = "fork"
 	PreviewSoon    PullRequestReason = "soon"
 	PreviewTooMany PullRequestReason = "limit"
@@ -2795,9 +2849,15 @@ const (
 // Valid indicates whether the value is a known member of the PullRequestReason enum.
 func (e PullRequestReason) Valid() bool {
 	switch e {
+	case PreviewByHand:
+		return true
 	case PreviewIdle:
 		return true
 	case PreviewLeft:
+		return true
+	case PreviewNoLabel:
+		return true
+	case PreviewOfDraft:
 		return true
 	case PreviewOfFork:
 		return true
@@ -2840,6 +2900,24 @@ func (e ReleaseStatus) Valid() bool {
 	case ReleaseSkipped:
 		return true
 	case ReleaseWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReportLanguage.
+const (
+	ReportEn ReportLanguage = "en"
+	ReportFr ReportLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the ReportLanguage enum.
+func (e ReportLanguage) Valid() bool {
+	switch e {
+	case ReportEn:
+		return true
+	case ReportFr:
 		return true
 	default:
 		return false
@@ -3059,6 +3137,27 @@ func (e SettingChangeEffect) Valid() bool {
 	case EffectRecreate:
 		return true
 	case EffectRestart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SharingStatistics.
+const (
+	SharingOff       SharingStatistics = "off"
+	SharingOn        SharingStatistics = "on"
+	SharingUndecided SharingStatistics = "undecided"
+)
+
+// Valid indicates whether the value is a known member of the SharingStatistics enum.
+func (e SharingStatistics) Valid() bool {
+	switch e {
+	case SharingOff:
+		return true
+	case SharingOn:
+		return true
+	case SharingUndecided:
 		return true
 	default:
 		return false
@@ -3495,8 +3594,11 @@ type Alert struct {
 	Channel string `json:"channel,omitempty"`
 
 	// Critical The storage is about to be full, there is no valid certificate, or a database is about to refuse connections.
-	Critical bool   `json:"critical,omitempty"`
-	Drift    string `json:"drift,omitempty"`
+	Critical bool `json:"critical,omitempty"`
+
+	// Destination Where the backup was going.
+	Destination string `json:"destination,omitempty"`
+	Drift       string `json:"drift,omitempty"`
 
 	// Entrypoint Absent from an alert of kind `certificate` or `entrypoint` when it is about the web interface.
 	Entrypoint string `json:"entrypoint,omitempty"`
@@ -4045,7 +4147,9 @@ type BackupDestination struct {
 	Backups   int       `json:"backups"`
 	Capacity  int64     `json:"capacity,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
-	Free      int64     `json:"free,omitempty"`
+
+	// Free An S3 storage does not tell it.
+	Free int64 `json:"free,omitempty"`
 
 	// Mount Where its disk is mounted. `/` is the disk of the system.
 	Mount string `json:"mount,omitempty"`
@@ -4053,10 +4157,15 @@ type BackupDestination struct {
 
 	// Notes What is good to know, when it was just added.
 	Notes []string `json:"notes,omitempty"`
-	Path  string   `json:"path"`
+
+	// Path The directory, or the address of the bucket: `s3://host/bucket/directory`.
+	Path string `json:"path"`
 
 	// Problem Why nothing can go there now.
 	Problem string `json:"problem,omitempty"`
+
+	// S3 How to reach a bucket. Its keys are never given back.
+	S3 *S3Storage `json:"s3,omitempty"`
 
 	// Schedules Those that save there.
 	Schedules []string `json:"schedules"`
@@ -4065,10 +4174,11 @@ type BackupDestination struct {
 	Size int64 `json:"size"`
 }
 
-// BackupDestinationCreate defines model for BackupDestinationCreate.
+// BackupDestinationCreate Either `path` or `s3`.
 type BackupDestinationCreate struct {
 	// Path The whole path of a directory of the node, such as /mnt/backups.
-	Path string `json:"path"`
+	Path string           `json:"path,omitempty"`
+	S3   *S3StorageChange `json:"s3,omitempty"`
 }
 
 // BackupDestinationList defines model for BackupDestinationList.
@@ -4120,7 +4230,10 @@ type BackupScan struct {
 
 // BackupSchedule defines model for BackupSchedule.
 type BackupSchedule struct {
-	All         bool       `json:"all"`
+	All bool `json:"all"`
+
+	// CopyTo The second destination, if any.
+	CopyTo      string     `json:"copy_to,omitempty"`
 	Days        []Weekday  `json:"days"`
 	Destination string     `json:"destination"`
 	Except      []string   `json:"except"`
@@ -4148,6 +4261,9 @@ type BackupSchedule struct {
 type BackupScheduleChange struct {
 	// All Save every instance, even those to come.
 	All bool `json:"all,omitempty"`
+
+	// CopyTo A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other.
+	CopyTo string `json:"copy_to,omitempty"`
 
 	// Days Every day when empty.
 	Days []Weekday `json:"days,omitempty"`
@@ -7107,25 +7223,135 @@ type Port struct {
 // PortProtocol defines model for Port.Protocol.
 type PortProtocol string
 
-// PreviewOf The pull request that this app is the preview of. VirtualFleet looks after it.
+// PreviewDatabase defines model for PreviewDatabase.
+type PreviewDatabase struct {
+	// Clean The SQL that a copy goes through before the preview can read it.
+	Clean string `json:"clean,omitempty"`
+
+	// Engine `postgresql` or `mariadb`, which also stands for MySQL.
+	Engine string `json:"engine"`
+
+	// From The app of the catalog that holds the staging data.
+	From string `json:"from,omitempty"`
+
+	// Limit The largest database that is copied, in bytes.
+	Limit int64 `json:"limit"`
+
+	// Mode What the database of a preview begins with. `empty`: nothing. `production`: a copy
+	// of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+	// previews share the data of another app, which stay. `staging-copy`: each one has a
+	// copy of them. `script`: what an SQL script of the repository puts there.
+	Mode PreviewDatabaseMode `json:"mode"`
+
+	// Name The app of the catalog that it is, or `compose/` and the name of a service.
+	Name string `json:"name"`
+
+	// Renew It begins again with each version, instead of staying from one commit to the next.
+	Renew bool `json:"renew"`
+
+	// Script Where the SQL script is in the repository.
+	Script string `json:"script,omitempty"`
+}
+
+// PreviewDatabaseChange Only what changes. Another mode also gives `renew` the value that is usual for it.
+type PreviewDatabaseChange struct {
+	Clean *string `json:"clean,omitempty"`
+
+	// From An app of the same project and of the same kind, that no other app uses.
+	From *string `json:"from,omitempty"`
+
+	// Limit 5 GiB when it is 0.
+	Limit  *int64               `json:"limit,omitempty"`
+	Mode   *PreviewDatabaseMode `json:"mode,omitempty"`
+	Name   string               `json:"name"`
+	Renew  *bool                `json:"renew,omitempty"`
+	Script *string              `json:"script,omitempty"`
+}
+
+// PreviewDatabaseMode What the database of a preview begins with. `empty`: nothing. `production`: a copy
+// of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+// previews share the data of another app, which stay. `staging-copy`: each one has a
+// copy of them. `script`: what an SQL script of the repository puts there.
+type PreviewDatabaseMode string
+
+// PreviewKind defines model for PreviewKind.
+type PreviewKind string
+
+// PreviewOf What this app is the preview of. VirtualFleet looks after it.
 type PreviewOf struct {
 	// Address Where the preview is, once a version is online.
 	Address string `json:"address"`
 
-	// App The name of the app that shows its pull requests.
+	// App The name of the app that has previews.
 	App    string `json:"app"`
 	Author string `json:"author,omitempty"`
-	Number int    `json:"number"`
-	Title  string `json:"title"`
+
+	// Key What names it among the previews of the app.
+	Key  string      `json:"key"`
+	Kind PreviewKind `json:"kind"`
+
+	// Number Of the pull request, or 0.
+	Number int `json:"number"`
+
+	// Title Of the pull request, or the name of the branch or of the tag, or the start of the commit.
+	Title string `json:"title"`
 
 	// Url Of its page at the forge.
 	Url string `json:"url,omitempty"`
+}
+
+// PreviewStart One of the three.
+type PreviewStart struct {
+	Branch string `json:"branch,omitempty"`
+
+	// Commit Its 40 characters.
+	Commit string `json:"commit,omitempty"`
+	Tag    string `json:"tag,omitempty"`
+}
+
+// PreviewTriggers What gets a preview by itself.
+type PreviewTriggers struct {
+	// Branches Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none.
+	Branches []string `json:"branches"`
+
+	// Drafts Even those that are drafts.
+	Drafts bool `json:"drafts"`
+
+	// Follow Each new commit is deployed. If not, it waits for someone.
+	Follow bool `json:"follow"`
+
+	// Label The one that a pull request must have, if any.
+	Label string `json:"label"`
+
+	// Pulls Each open pull request.
+	Pulls bool `json:"pulls"`
+
+	// Tags A pattern such as `v*-rc*`. Only the newest version has a preview.
+	Tags string `json:"tags"`
+}
+
+// PreviewTriggersChange Only what changes.
+type PreviewTriggersChange struct {
+	// Branches Replaces the whole list.
+	Branches *[]string `json:"branches,omitempty"`
+	Drafts   *bool     `json:"drafts,omitempty"`
+	Follow   *bool     `json:"follow,omitempty"`
+
+	// Label Empty for any pull request.
+	Label *string `json:"label,omitempty"`
+	Pulls *bool   `json:"pulls,omitempty"`
+
+	// Tags Empty for none.
+	Tags *string `json:"tags,omitempty"`
 }
 
 // Previews defines model for Previews.
 type Previews struct {
 	// Certificate The one of all the addresses. Absent until the first preview is online.
 	Certificate *EntrypointCertificate `json:"certificate,omitempty"`
+
+	// Databases The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each.
+	Databases []PreviewDatabase `json:"databases"`
 
 	// Days How long a preview stays without a commit.
 	Days int `json:"days"`
@@ -7140,7 +7366,7 @@ type Previews struct {
 	// Group The one of their instances, isolated. Absent in the VM of a project.
 	Group string `json:"group,omitempty"`
 
-	// Items The open pull requests, the last changed first.
+	// Items The open pull requests, and what else has a preview or is about to, the last changed first.
 	Items []PullRequest `json:"items"`
 
 	// LookedAt The last time that VirtualFleet read the pull requests, since it started.
@@ -7153,18 +7379,26 @@ type Previews struct {
 	Missing   []string   `json:"missing"`
 	Subdomain *Subdomain `json:"subdomain,omitempty"`
 
+	// Triggers What gets a preview by itself.
+	Triggers PreviewTriggers `json:"triggers"`
+
 	// Variables The names of those of the previews. Their values never come out.
 	Variables []string `json:"variables"`
 }
 
 // PreviewsChange Only what changes.
 type PreviewsChange struct {
-	Days *int `json:"days,omitempty"`
+	// Databases Those that change. The others stay as they are.
+	Databases []PreviewDatabaseChange `json:"databases,omitempty"`
+	Days      *int                    `json:"days,omitempty"`
 
 	// Domain Under a domain that VirtualFleet manages, and only for the previews.
 	Domain  *string `json:"domain,omitempty"`
 	Enabled *bool   `json:"enabled,omitempty"`
 	Max     *int    `json:"max,omitempty"`
+
+	// Triggers Only what changes.
+	Triggers *PreviewTriggersChange `json:"triggers,omitempty"`
 
 	// Variables For the program and for the build. A null value takes the variable away. The
 	// others stay.
@@ -7175,6 +7409,20 @@ type PreviewsChange struct {
 type PreviewsPassword struct {
 	// Password A new one is made when it is empty.
 	Password string `json:"password,omitempty"`
+}
+
+// ProblemReport All that an error holds when it is sent without anyone reading it. No message, no line of the log.
+type ProblemReport struct {
+	Architecture string `json:"architecture"`
+	Format       int    `json:"format"`
+
+	// Kind One of a fixed list, such as nil-pointer.
+	Kind    string `json:"kind"`
+	System  string `json:"system"`
+	Version string `json:"version"`
+
+	// Where Places in the code of VirtualFleet, or the operation that failed.
+	Where []string `json:"where"`
 }
 
 // Project defines model for Project.
@@ -7246,28 +7494,42 @@ type ProjectVmCreate struct {
 	Vcpu int `json:"vcpu,omitempty"`
 }
 
-// PullRequest defines model for PullRequest.
+// PullRequest An open pull request, or the branch, the tag or the commit of a preview.
 type PullRequest struct {
 	Address string `json:"address,omitempty"`
 
 	// App Its preview.
 	App    *App   `json:"app,omitempty"`
 	Author string `json:"author,omitempty"`
+
+	// Branch Empty for a tag and for a commit.
 	Branch string `json:"branch"`
 	Commit string `json:"commit"`
 
 	// Fork It comes from another repository.
-	Fork   bool `json:"fork"`
-	Number int  `json:"number"`
+	Fork bool `json:"fork"`
+
+	// Key What names it among the previews of the app: the number of a pull request, or such as `b-develop`.
+	Key  string      `json:"key"`
+	Kind PreviewKind `json:"kind"`
+
+	// Manual Someone asked for this preview, which no trigger would make.
+	Manual bool `json:"manual"`
+
+	// Number Of the pull request, or 0.
+	Number int `json:"number"`
 
 	// Problem Why the preview could not be made or changed.
 	Problem string `json:"problem,omitempty"`
 
 	// Reason Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
 	// something on this node. `limit`: there are enough of them. `idle`: no commit for
-	// a while. `left`: it was deleted, or too old, until the next commit.
+	// a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+	// `label`: the triggers do not want it. `manual`: only by hand.
 	Reason PullRequestReason `json:"reason,omitempty"`
-	Title  string            `json:"title"`
+
+	// Title Of the pull request, or the name of the branch or of the tag, or the start of the commit.
+	Title string `json:"title"`
 
 	// Until When the preview goes away, without another commit.
 	Until     *time.Time `json:"until,omitempty"`
@@ -7275,11 +7537,15 @@ type PullRequest struct {
 
 	// Url Of its page at the forge.
 	Url string `json:"url,omitempty"`
+
+	// Waiting The preview has an older commit: this one waits for someone to deploy it.
+	Waiting bool `json:"waiting"`
 }
 
 // PullRequestReason Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
 // something on this node. `limit`: there are enough of them. `idle`: no commit for
-// a while. `left`: it was deleted, or too old, until the next commit.
+// a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+// `label`: the triggers do not want it. `manual`: only by hand.
 type PullRequestReason string
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -7348,6 +7614,30 @@ type ReleaseList struct {
 
 // ReleaseStatus `previous` was online, `skipped` waited until a later one took its place.
 type ReleaseStatus string
+
+// Report defines model for Report.
+type Report struct {
+	// Details Those of the draft, as you changed them.
+	Details string `json:"details,omitempty"`
+
+	// Email To get an answer. The project uses it for nothing else.
+	Email    string         `json:"email,omitempty"`
+	Language ReportLanguage `json:"language,omitempty"`
+
+	// Message What happened.
+	Message string `json:"message"`
+}
+
+// ReportLanguage defines model for Report.Language.
+type ReportLanguage string
+
+// ReportDraft defines model for ReportDraft.
+type ReportDraft struct {
+	Architecture string `json:"architecture"`
+	Details      string `json:"details"`
+	System       string `json:"system"`
+	Version      string `json:"version"`
+}
 
 // Repository defines model for Repository.
 type Repository struct {
@@ -7491,6 +7781,35 @@ type RoutineSchedule struct {
 
 	// Time Such as 02:00. With `every`, the first time of the day.
 	Time string `json:"time"`
+}
+
+// S3Storage How to reach a bucket. Its keys are never given back.
+type S3Storage struct {
+	Bucket      string `json:"bucket"`
+	Endpoint    string `json:"endpoint"`
+	Prefix      string `json:"prefix,omitempty"`
+	Region      string `json:"region"`
+	UploadLimit int    `json:"upload_limit,omitempty"`
+}
+
+// S3StorageChange defines model for S3StorageChange.
+type S3StorageChange struct {
+	// AccessKey The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own.
+	AccessKey string `json:"access_key,omitempty"`
+	Bucket    string `json:"bucket"`
+
+	// Endpoint The address of the storage, such as https://s3.example.org. Without http:// it uses TLS.
+	Endpoint string `json:"endpoint"`
+
+	// Prefix A directory in the bucket, which it may share with other programs or other nodes.
+	Prefix string `json:"prefix,omitempty"`
+
+	// Region VirtualFleet asks the storage for it when it is absent.
+	Region    string `json:"region,omitempty"`
+	SecretKey string `json:"secret_key,omitempty"`
+
+	// UploadLimit In megabits per second. There is none when it is absent or zero.
+	UploadLimit int `json:"upload_limit,omitempty"`
 }
 
 // Scaling defines model for Scaling.
@@ -7890,6 +8209,48 @@ type SharedSecretValue struct {
 	Value string `json:"value"`
 }
 
+// Sharing defines model for Sharing.
+type Sharing struct {
+	// Ask Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week.
+	Ask bool `json:"ask"`
+
+	// Error Why the last statistics did not leave.
+	Error string `json:"error,omitempty"`
+
+	// Errors Whether the errors of VirtualFleet itself are sent without asking.
+	Errors bool `json:"errors"`
+
+	// Installations How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet.
+	Installations int `json:"installations,omitempty"`
+
+	// Problem All that an error holds when it is sent without anyone reading it. No message, no line of the log.
+	Problem ProblemReport `json:"problem"`
+
+	// Published False for a version built by hand. It sends nothing.
+	Published bool `json:"published"`
+
+	// Report All that the weekly statistics hold. No identifier, no name, no address.
+	Report StatisticsReport `json:"report"`
+
+	// SentAt When the last statistics left.
+	SentAt *time.Time `json:"sent_at,omitempty"`
+
+	// Site Who receives them.
+	Site string `json:"site"`
+
+	// Statistics Undecided until an administrator answers, and again if more is sent than what was agreed to.
+	Statistics SharingStatistics `json:"statistics"`
+}
+
+// SharingStatistics Undecided until an administrator answers, and again if more is sent than what was agreed to.
+type SharingStatistics string
+
+// SharingChange defines model for SharingChange.
+type SharingChange struct {
+	Errors     *bool `json:"errors,omitempty"`
+	Statistics *bool `json:"statistics,omitempty"`
+}
+
 // Snapshot defines model for Snapshot.
 type Snapshot struct {
 	// Auto Made before going back to another one, and deleted at `expires_at`.
@@ -7945,6 +8306,27 @@ type SnapshotStatus string
 type StateBackupCreate struct {
 	// Destination Not needed when there is only one.
 	Destination string `json:"destination,omitempty"`
+}
+
+// StatisticsReport All that the weekly statistics hold. No identifier, no name, no address.
+type StatisticsReport struct {
+	Apps         string `json:"apps"`
+	Architecture string `json:"architecture"`
+	Containers   string `json:"containers"`
+
+	// Features Those in use, among git, catalog, backups, groups, routines and internet.
+	Features []string `json:"features"`
+
+	// First Whether this node never sent any.
+	First  bool `json:"first"`
+	Format int  `json:"format"`
+
+	// System Such as debian 13, or other for a rare one.
+	System  string `json:"system"`
+	Version string `json:"version"`
+
+	// Vms A range: 0, 1-5, 6-20 or 20+.
+	Vms string `json:"vms"`
 }
 
 // StorageLoad A space that fills up as a whole, whatever is kept there.
@@ -8318,8 +8700,8 @@ type Number = int
 // Period defines model for Period.
 type Period = HistoryPeriod
 
-// PullNumber defines model for PullNumber.
-type PullNumber = int
+// PreviewKey defines model for PreviewKey.
+type PreviewKey = string
 
 // SecretName defines model for SecretName.
 type SecretName = string
@@ -8384,6 +8766,12 @@ type DeleteAppParams struct {
 
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// StartPreviewParams defines parameters for StartPreview.
+type StartPreviewParams struct {
+	// Fresh Fill its databases again, as for a new preview.
+	Fresh bool `form:"fresh,omitempty" json:"fresh,omitempty"`
 }
 
 // GetReleaseLogParams defines parameters for GetReleaseLog.
@@ -8959,6 +9347,9 @@ type DeployAppJSONRequestBody = Deployment
 // ChangePreviewsJSONRequestBody defines body for ChangePreviews for application/json ContentType.
 type ChangePreviewsJSONRequestBody = PreviewsChange
 
+// CreatePreviewJSONRequestBody defines body for CreatePreview for application/json ContentType.
+type CreatePreviewJSONRequestBody = PreviewStart
+
 // SetPreviewsPasswordJSONRequestBody defines body for SetPreviewsPassword for application/json ContentType.
 type SetPreviewsPasswordJSONRequestBody = PreviewsPassword
 
@@ -9076,6 +9467,9 @@ type InstallAppJSONRequestBody = Installation
 // SetRegistryJSONRequestBody defines body for SetRegistry for application/json ContentType.
 type SetRegistryJSONRequestBody = RegistryChange
 
+// SendReportJSONRequestBody defines body for SendReport for application/json ContentType.
+type SendReportJSONRequestBody = Report
+
 // CheckRepositoryJSONRequestBody defines body for CheckRepository for application/json ContentType.
 type CheckRepositoryJSONRequestBody = RepositoryCheck
 
@@ -9108,6 +9502,9 @@ type ChangeSettingsJSONRequestBody = SettingsChange
 
 // SetUpJSONRequestBody defines body for SetUp for application/json ContentType.
 type SetUpJSONRequestBody = Setup
+
+// ChangeSharingJSONRequestBody defines body for ChangeSharing for application/json ContentType.
+type ChangeSharingJSONRequestBody = SharingChange
 
 // BackUpStateJSONRequestBody defines body for BackUpState for application/json ContentType.
 type BackUpStateJSONRequestBody = StateBackupCreate
@@ -9594,8 +9991,9 @@ type ClientInterface interface {
 	// ChangePreviewsWithBody Change how an app shows its pull requests
 	//
 	// Each open pull request then has a copy of the app at an address of its own,
-	// which follows its commits and goes away with it. It has none of the variables,
-	// the secrets or the data of the app. To turn the previews off, or to change
+	// which follows its commits and goes away with it. `triggers` says what else has one:
+	// the branches or the newest tag that match a pattern. A preview has none of the variables or
+	// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 	// their domain, deletes those that exist, with their volumes.
 	//
 	// Takes any type of body and a specified content type.
@@ -9606,14 +10004,39 @@ type ClientInterface interface {
 	// ChangePreviews Change how an app shows its pull requests
 	//
 	// Each open pull request then has a copy of the app at an address of its own,
-	// which follows its commits and goes away with it. It has none of the variables,
-	// the secrets or the data of the app. To turn the previews off, or to change
+	// which follows its commits and goes away with it. `triggers` says what else has one:
+	// the branches or the newest tag that match a pattern. A preview has none of the variables or
+	// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 	// their domain, deletes those that exist, with their volumes.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /apps/{name}/previews (the `ChangePreviews` operationId).
 	ChangePreviews(ctx context.Context, name Name, body ChangePreviewsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePreviewWithBody Make the preview of a branch, of a tag or of a commit
+	//
+	// Whatever the triggers say. It follows its branch, if it is one, and stays until
+	// someone deletes it, or for `days` without a commit. An operator can only ask for
+	// a commit that a branch, a tag or the app has: the forges also give those of the
+	// strangers.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+	CreatePreviewWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePreview Make the preview of a branch, of a tag or of a commit
+	//
+	// Whatever the triggers say. It follows its branch, if it is one, and stays until
+	// someone deletes it, or for `days` without a commit. An operator can only ask for
+	// a commit that a branch, a tag or the app has: the forges also give those of the
+	// strangers.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+	CreatePreview(ctx context.Context, name Name, body CreatePreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPreviewsPassword Give the password of the previews
 	//
@@ -9640,17 +10063,17 @@ type ClientInterface interface {
 	// Corresponds with PUT /apps/{name}/previews-password (the `SetPreviewsPassword` operationId).
 	SetPreviewsPassword(ctx context.Context, name Name, body SetPreviewsPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeletePreview Delete the preview of a pull request, with its volumes
+	// DeletePreview Delete a preview, with its volumes
 	//
-	// The next commit of the pull request brings it back.
+	// The next commit brings it back, unless someone had asked for it by hand.
 	//
-	// Corresponds with DELETE /apps/{name}/previews/{number} (the `DeletePreview` operationId).
-	DeletePreview(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with DELETE /apps/{name}/previews/{preview} (the `DeletePreview` operationId).
+	DeletePreview(ctx context.Context, name Name, preview PreviewKey, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartPreview Deploy the preview of a pull request again, or make it
+	// StartPreview Deploy a preview again, or make the one of a pull request
 	//
-	// Corresponds with POST /apps/{name}/previews/{number} (the `StartPreview` operationId).
-	StartPreview(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /apps/{name}/previews/{preview} (the `StartPreview` operationId).
+	StartPreview(ctx context.Context, name Name, preview PreviewKey, params *StartPreviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListReleases List the versions of an app
 	//
@@ -9735,7 +10158,7 @@ type ClientInterface interface {
 	// Corresponds with GET /audit (the `ListAudit` operationId).
 	ListAudit(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBackupDestinations List the directories of the node that receive the backups
+	// ListBackupDestinations List where the backups go
 	//
 	// Corresponds with GET /backup-destinations (the `ListBackupDestinations` operationId).
 	ListBackupDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9745,22 +10168,32 @@ type ClientInterface interface {
 	// Corresponds with DELETE /backup-destinations/{name} (the `DeleteBackupDestination` operationId).
 	DeleteBackupDestination(ctx context.Context, name Name, params *DeleteBackupDestinationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddBackupDestinationWithBody Make a directory of the node ready for the backups
+	// AddBackupDestinationWithBody Make a directory of the node or an S3 storage ready for the backups
 	//
-	// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-	// saves nothing if it does not find it later: the disk is then not mounted. The
-	// backups that the directory already has come back in the list.
+	// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+	// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+	// refused. It then leaves a file in either, and saves nothing if it does not find it
+	// later: the disk is then not mounted. The backups that are already there come back in
+	// the list.
+	//
+	// On a name that is already an S3 storage, this changes its address, its keys and its
+	// limit. The new address must have the same backups.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /backup-destinations/{name} (the `AddBackupDestination` operationId).
 	AddBackupDestinationWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddBackupDestination Make a directory of the node ready for the backups
+	// AddBackupDestination Make a directory of the node or an S3 storage ready for the backups
 	//
-	// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-	// saves nothing if it does not find it later: the disk is then not mounted. The
-	// backups that the directory already has come back in the list.
+	// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+	// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+	// refused. It then leaves a file in either, and saves nothing if it does not find it
+	// later: the disk is then not mounted. The backups that are already there come back in
+	// the list.
+	//
+	// On a name that is already an S3 storage, this changes its address, its keys and its
+	// limit. The new address must have the same backups.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10941,6 +11374,29 @@ type ClientInterface interface {
 	// Corresponds with PUT /registries/{name} (the `SetRegistry` operationId).
 	SetRegistry(ctx context.Context, name Name, body SetRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DraftReport Prepare a report about a problem
+	//
+	// It holds the last lines of the log of VirtualFleet, and its last crash. The
+	// addresses, the names and the secrets that are recognized are hidden. Read it before
+	// you send it: nothing can find them all. Nothing leaves the node.
+	//
+	// Corresponds with GET /report (the `DraftReport` operationId).
+	DraftReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendReportWithBody Send a report about a problem to the project
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /report (the `SendReport` operationId).
+	SendReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendReport Send a report about a problem to the project
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /report (the `SendReport` operationId).
+	SendReport(ctx context.Context, body SendReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CheckRepositoryWithBody List the branches and the tags of a repository
 	//
 	// Takes any type of body and a specified content type.
@@ -11255,6 +11711,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /setup (the `SetUp` operationId).
 	SetUp(ctx context.Context, body SetUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSharing Tell what this node sends to the project
+	//
+	// Nothing leaves without the agreement of an administrator. `report` is exactly what
+	// the weekly statistics would hold now, and `problem` shows what an error looks like.
+	//
+	// Corresponds with GET /sharing (the `GetSharing` operationId).
+	GetSharing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeSharingWithBody Agree to send the statistics or the errors, or stop
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+	ChangeSharingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeSharing Agree to send the statistics or the errors, or stop
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+	ChangeSharing(ctx context.Context, body ChangeSharingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSnapshots List the snapshots of the VMs, newest first
 	//
@@ -11933,8 +12411,9 @@ func (c *Client) GetPreviews(ctx context.Context, name Name, reqEditors ...Reque
 // ChangePreviewsWithBody Change how an app shows its pull requests
 //
 // Each open pull request then has a copy of the app at an address of its own,
-// which follows its commits and goes away with it. It has none of the variables,
-// the secrets or the data of the app. To turn the previews off, or to change
+// which follows its commits and goes away with it. `triggers` says what else has one:
+// the branches or the newest tag that match a pattern. A preview has none of the variables or
+// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 // their domain, deletes those that exist, with their volumes.
 //
 // Takes any type of body and a specified content type.
@@ -11955,8 +12434,9 @@ func (c *Client) ChangePreviewsWithBody(ctx context.Context, name Name, contentT
 // ChangePreviews Change how an app shows its pull requests
 //
 // Each open pull request then has a copy of the app at an address of its own,
-// which follows its commits and goes away with it. It has none of the variables,
-// the secrets or the data of the app. To turn the previews off, or to change
+// which follows its commits and goes away with it. `triggers` says what else has one:
+// the branches or the newest tag that match a pattern. A preview has none of the variables or
+// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 // their domain, deletes those that exist, with their volumes.
 //
 // Takes a body of the `application/json` content type.
@@ -11964,6 +12444,50 @@ func (c *Client) ChangePreviewsWithBody(ctx context.Context, name Name, contentT
 // Corresponds with PATCH /apps/{name}/previews (the `ChangePreviews` operationId).
 func (c *Client) ChangePreviews(ctx context.Context, name Name, body ChangePreviewsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangePreviewsRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePreviewWithBody Make the preview of a branch, of a tag or of a commit
+//
+// Whatever the triggers say. It follows its branch, if it is one, and stays until
+// someone deletes it, or for `days` without a commit. An operator can only ask for
+// a commit that a branch, a tag or the app has: the forges also give those of the
+// strangers.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+func (c *Client) CreatePreviewWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePreviewRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePreview Make the preview of a branch, of a tag or of a commit
+//
+// Whatever the triggers say. It follows its branch, if it is one, and stays until
+// someone deletes it, or for `days` without a commit. An operator can only ask for
+// a commit that a branch, a tag or the app has: the forges also give those of the
+// strangers.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+func (c *Client) CreatePreview(ctx context.Context, name Name, body CreatePreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePreviewRequest(c.Server, name, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12029,13 +12553,13 @@ func (c *Client) SetPreviewsPassword(ctx context.Context, name Name, body SetPre
 	return c.Client.Do(req)
 }
 
-// DeletePreview Delete the preview of a pull request, with its volumes
+// DeletePreview Delete a preview, with its volumes
 //
-// The next commit of the pull request brings it back.
+// The next commit brings it back, unless someone had asked for it by hand.
 //
-// Corresponds with DELETE /apps/{name}/previews/{number} (the `DeletePreview` operationId).
-func (c *Client) DeletePreview(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeletePreviewRequest(c.Server, name, number)
+// Corresponds with DELETE /apps/{name}/previews/{preview} (the `DeletePreview` operationId).
+func (c *Client) DeletePreview(ctx context.Context, name Name, preview PreviewKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePreviewRequest(c.Server, name, preview)
 	if err != nil {
 		return nil, err
 	}
@@ -12046,11 +12570,11 @@ func (c *Client) DeletePreview(ctx context.Context, name Name, number PullNumber
 	return c.Client.Do(req)
 }
 
-// StartPreview Deploy the preview of a pull request again, or make it
+// StartPreview Deploy a preview again, or make the one of a pull request
 //
-// Corresponds with POST /apps/{name}/previews/{number} (the `StartPreview` operationId).
-func (c *Client) StartPreview(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartPreviewRequest(c.Server, name, number)
+// Corresponds with POST /apps/{name}/previews/{preview} (the `StartPreview` operationId).
+func (c *Client) StartPreview(ctx context.Context, name Name, preview PreviewKey, params *StartPreviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPreviewRequest(c.Server, name, preview, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12234,7 +12758,7 @@ func (c *Client) ListAudit(ctx context.Context, params *ListAuditParams, reqEdit
 	return c.Client.Do(req)
 }
 
-// ListBackupDestinations List the directories of the node that receive the backups
+// ListBackupDestinations List where the backups go
 //
 // Corresponds with GET /backup-destinations (the `ListBackupDestinations` operationId).
 func (c *Client) ListBackupDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12264,11 +12788,16 @@ func (c *Client) DeleteBackupDestination(ctx context.Context, name Name, params 
 	return c.Client.Do(req)
 }
 
-// AddBackupDestinationWithBody Make a directory of the node ready for the backups
+// AddBackupDestinationWithBody Make a directory of the node or an S3 storage ready for the backups
 //
-// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-// saves nothing if it does not find it later: the disk is then not mounted. The
-// backups that the directory already has come back in the list.
+// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+// refused. It then leaves a file in either, and saves nothing if it does not find it
+// later: the disk is then not mounted. The backups that are already there come back in
+// the list.
+//
+// On a name that is already an S3 storage, this changes its address, its keys and its
+// limit. The new address must have the same backups.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12285,11 +12814,16 @@ func (c *Client) AddBackupDestinationWithBody(ctx context.Context, name Name, co
 	return c.Client.Do(req)
 }
 
-// AddBackupDestination Make a directory of the node ready for the backups
+// AddBackupDestination Make a directory of the node or an S3 storage ready for the backups
 //
-// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-// saves nothing if it does not find it later: the disk is then not mounted. The
-// backups that the directory already has come back in the list.
+// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+// refused. It then leaves a file in either, and saves nothing if it does not find it
+// later: the disk is then not mounted. The backups that are already there come back in
+// the list.
+//
+// On a name that is already an S3 storage, this changes its address, its keys and its
+// limit. The new address must have the same backups.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14920,6 +15454,59 @@ func (c *Client) SetRegistry(ctx context.Context, name Name, body SetRegistryJSO
 	return c.Client.Do(req)
 }
 
+// DraftReport Prepare a report about a problem
+//
+// It holds the last lines of the log of VirtualFleet, and its last crash. The
+// addresses, the names and the secrets that are recognized are hidden. Read it before
+// you send it: nothing can find them all. Nothing leaves the node.
+//
+// Corresponds with GET /report (the `DraftReport` operationId).
+func (c *Client) DraftReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDraftReportRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendReportWithBody Send a report about a problem to the project
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /report (the `SendReport` operationId).
+func (c *Client) SendReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendReportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendReport Send a report about a problem to the project
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /report (the `SendReport` operationId).
+func (c *Client) SendReport(ctx context.Context, body SendReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendReportRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CheckRepositoryWithBody List the branches and the tags of a repository
 //
 // Takes any type of body and a specified content type.
@@ -15585,6 +16172,58 @@ func (c *Client) SetUpWithBody(ctx context.Context, contentType string, body io.
 // Corresponds with POST /setup (the `SetUp` operationId).
 func (c *Client) SetUp(ctx context.Context, body SetUpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetUpRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSharing Tell what this node sends to the project
+//
+// Nothing leaves without the agreement of an administrator. `report` is exactly what
+// the weekly statistics would hold now, and `problem` shows what an error looks like.
+//
+// Corresponds with GET /sharing (the `GetSharing` operationId).
+func (c *Client) GetSharing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSharingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeSharingWithBody Agree to send the statistics or the errors, or stop
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+func (c *Client) ChangeSharingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeSharingRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeSharing Agree to send the statistics or the errors, or stop
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+func (c *Client) ChangeSharing(ctx context.Context, body ChangeSharingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeSharingRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16988,6 +17627,53 @@ func NewChangePreviewsRequestWithBody(server string, name Name, contentType stri
 	return req, nil
 }
 
+// NewCreatePreviewRequest calls the generic CreatePreview builder with application/json body
+func NewCreatePreviewRequest(server string, name Name, body CreatePreviewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePreviewRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewCreatePreviewRequestWithBody constructs an http.Request for the CreatePreview method, with any body, and a specified content type
+func NewCreatePreviewRequestWithBody(server string, name Name, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/previews"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPreviewsPasswordRequest constructs an http.Request for the GetPreviewsPassword method
 func NewGetPreviewsPasswordRequest(server string, name Name) (*http.Request, error) {
 	var err error
@@ -17070,7 +17756,7 @@ func NewSetPreviewsPasswordRequestWithBody(server string, name Name, contentType
 }
 
 // NewDeletePreviewRequest constructs an http.Request for the DeletePreview method
-func NewDeletePreviewRequest(server string, name Name, number PullNumber) (*http.Request, error) {
+func NewDeletePreviewRequest(server string, name Name, preview PreviewKey) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -17082,7 +17768,7 @@ func NewDeletePreviewRequest(server string, name Name, number PullNumber) (*http
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -17111,7 +17797,7 @@ func NewDeletePreviewRequest(server string, name Name, number PullNumber) (*http
 }
 
 // NewStartPreviewRequest constructs an http.Request for the StartPreview method
-func NewStartPreviewRequest(server string, name Name, number PullNumber) (*http.Request, error) {
+func NewStartPreviewRequest(server string, name Name, preview PreviewKey, params *StartPreviewParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -17123,7 +17809,7 @@ func NewStartPreviewRequest(server string, name Name, number PullNumber) (*http.
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -17141,6 +17827,29 @@ func NewStartPreviewRequest(server string, name Name, number PullNumber) (*http.
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fresh", params.Fresh, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
@@ -23124,6 +23833,73 @@ func NewSetRegistryRequestWithBody(server string, name Name, contentType string,
 	return req, nil
 }
 
+// NewDraftReportRequest constructs an http.Request for the DraftReport method
+func NewDraftReportRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/report"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendReportRequest calls the generic SendReport builder with application/json body
+func NewSendReportRequest(server string, body SendReportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendReportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSendReportRequestWithBody constructs an http.Request for the SendReport method, with any body, and a specified content type
+func NewSendReportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/report"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCheckRepositoryRequest calls the generic CheckRepository builder with application/json body
 func NewCheckRepositoryRequest(server string, body CheckRepositoryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24102,6 +24878,73 @@ func NewSetUpRequestWithBody(server string, contentType string, body io.Reader) 
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSharingRequest constructs an http.Request for the GetSharing method
+func NewGetSharingRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sharing"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeSharingRequest calls the generic ChangeSharing builder with application/json body
+func NewChangeSharingRequest(server string, body ChangeSharingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeSharingRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangeSharingRequestWithBody constructs an http.Request for the ChangeSharing method, with any body, and a specified content type
+func NewChangeSharingRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sharing"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -25338,8 +26181,9 @@ type ClientWithResponsesInterface interface {
 	// ChangePreviewsWithBodyWithResponse Change how an app shows its pull requests
 	//
 	// Each open pull request then has a copy of the app at an address of its own,
-	// which follows its commits and goes away with it. It has none of the variables,
-	// the secrets or the data of the app. To turn the previews off, or to change
+	// which follows its commits and goes away with it. `triggers` says what else has one:
+	// the branches or the newest tag that match a pattern. A preview has none of the variables or
+	// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 	// their domain, deletes those that exist, with their volumes.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -25350,14 +26194,39 @@ type ClientWithResponsesInterface interface {
 	// ChangePreviewsWithResponse Change how an app shows its pull requests
 	//
 	// Each open pull request then has a copy of the app at an address of its own,
-	// which follows its commits and goes away with it. It has none of the variables,
-	// the secrets or the data of the app. To turn the previews off, or to change
+	// which follows its commits and goes away with it. `triggers` says what else has one:
+	// the branches or the newest tag that match a pattern. A preview has none of the variables or
+	// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 	// their domain, deletes those that exist, with their volumes.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /apps/{name}/previews (the `ChangePreviews` operationId).
 	ChangePreviewsWithResponse(ctx context.Context, name Name, body ChangePreviewsJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePreviewsResponse, error)
+
+	// CreatePreviewWithBodyWithResponse Make the preview of a branch, of a tag or of a commit
+	//
+	// Whatever the triggers say. It follows its branch, if it is one, and stays until
+	// someone deletes it, or for `days` without a commit. An operator can only ask for
+	// a commit that a branch, a tag or the app has: the forges also give those of the
+	// strangers.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+	CreatePreviewWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePreviewResponse, error)
+
+	// CreatePreviewWithResponse Make the preview of a branch, of a tag or of a commit
+	//
+	// Whatever the triggers say. It follows its branch, if it is one, and stays until
+	// someone deletes it, or for `days` without a commit. An operator can only ask for
+	// a commit that a branch, a tag or the app has: the forges also give those of the
+	// strangers.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+	CreatePreviewWithResponse(ctx context.Context, name Name, body CreatePreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePreviewResponse, error)
 
 	// GetPreviewsPasswordWithResponse Give the password of the previews
 	//
@@ -25386,21 +26255,21 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /apps/{name}/previews-password (the `SetPreviewsPassword` operationId).
 	SetPreviewsPasswordWithResponse(ctx context.Context, name Name, body SetPreviewsPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPreviewsPasswordResponse, error)
 
-	// DeletePreviewWithResponse Delete the preview of a pull request, with its volumes
+	// DeletePreviewWithResponse Delete a preview, with its volumes
 	//
-	// The next commit of the pull request brings it back.
+	// The next commit brings it back, unless someone had asked for it by hand.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with DELETE /apps/{name}/previews/{number} (the `DeletePreview` operationId).
-	DeletePreviewWithResponse(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*DeletePreviewResponse, error)
+	// Corresponds with DELETE /apps/{name}/previews/{preview} (the `DeletePreview` operationId).
+	DeletePreviewWithResponse(ctx context.Context, name Name, preview PreviewKey, reqEditors ...RequestEditorFn) (*DeletePreviewResponse, error)
 
-	// StartPreviewWithResponse Deploy the preview of a pull request again, or make it
+	// StartPreviewWithResponse Deploy a preview again, or make the one of a pull request
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /apps/{name}/previews/{number} (the `StartPreview` operationId).
-	StartPreviewWithResponse(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*StartPreviewResponse, error)
+	// Corresponds with POST /apps/{name}/previews/{preview} (the `StartPreview` operationId).
+	StartPreviewWithResponse(ctx context.Context, name Name, preview PreviewKey, params *StartPreviewParams, reqEditors ...RequestEditorFn) (*StartPreviewResponse, error)
 
 	// ListReleasesWithResponse List the versions of an app
 	//
@@ -25495,7 +26364,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit (the `ListAudit` operationId).
 	ListAuditWithResponse(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*ListAuditResponse, error)
 
-	// ListBackupDestinationsWithResponse List the directories of the node that receive the backups
+	// ListBackupDestinationsWithResponse List where the backups go
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -25509,22 +26378,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /backup-destinations/{name} (the `DeleteBackupDestination` operationId).
 	DeleteBackupDestinationWithResponse(ctx context.Context, name Name, params *DeleteBackupDestinationParams, reqEditors ...RequestEditorFn) (*DeleteBackupDestinationResponse, error)
 
-	// AddBackupDestinationWithBodyWithResponse Make a directory of the node ready for the backups
+	// AddBackupDestinationWithBodyWithResponse Make a directory of the node or an S3 storage ready for the backups
 	//
-	// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-	// saves nothing if it does not find it later: the disk is then not mounted. The
-	// backups that the directory already has come back in the list.
+	// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+	// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+	// refused. It then leaves a file in either, and saves nothing if it does not find it
+	// later: the disk is then not mounted. The backups that are already there come back in
+	// the list.
+	//
+	// On a name that is already an S3 storage, this changes its address, its keys and its
+	// limit. The new address must have the same backups.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /backup-destinations/{name} (the `AddBackupDestination` operationId).
 	AddBackupDestinationWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddBackupDestinationResponse, error)
 
-	// AddBackupDestinationWithResponse Make a directory of the node ready for the backups
+	// AddBackupDestinationWithResponse Make a directory of the node or an S3 storage ready for the backups
 	//
-	// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-	// saves nothing if it does not find it later: the disk is then not mounted. The
-	// backups that the directory already has come back in the list.
+	// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+	// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+	// refused. It then leaves a file in either, and saves nothing if it does not find it
+	// later: the disk is then not mounted. The backups that are already there come back in
+	// the list.
+	//
+	// On a name that is already an S3 storage, this changes its address, its keys and its
+	// limit. The new address must have the same backups.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26853,6 +27732,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /registries/{name} (the `SetRegistry` operationId).
 	SetRegistryWithResponse(ctx context.Context, name Name, body SetRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRegistryResponse, error)
 
+	// DraftReportWithResponse Prepare a report about a problem
+	//
+	// It holds the last lines of the log of VirtualFleet, and its last crash. The
+	// addresses, the names and the secrets that are recognized are hidden. Read it before
+	// you send it: nothing can find them all. Nothing leaves the node.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /report (the `DraftReport` operationId).
+	DraftReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DraftReportResponse, error)
+
+	// SendReportWithBodyWithResponse Send a report about a problem to the project
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /report (the `SendReport` operationId).
+	SendReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendReportResponse, error)
+
+	// SendReportWithResponse Send a report about a problem to the project
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /report (the `SendReport` operationId).
+	SendReportWithResponse(ctx context.Context, body SendReportJSONRequestBody, reqEditors ...RequestEditorFn) (*SendReportResponse, error)
+
 	// CheckRepositoryWithBodyWithResponse List the branches and the tags of a repository
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -27195,6 +28099,30 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /setup (the `SetUp` operationId).
 	SetUpWithResponse(ctx context.Context, body SetUpJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpResponse, error)
+
+	// GetSharingWithResponse Tell what this node sends to the project
+	//
+	// Nothing leaves without the agreement of an administrator. `report` is exactly what
+	// the weekly statistics would hold now, and `problem` shows what an error looks like.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sharing (the `GetSharing` operationId).
+	GetSharingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSharingResponse, error)
+
+	// ChangeSharingWithBodyWithResponse Agree to send the statistics or the errors, or stop
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+	ChangeSharingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeSharingResponse, error)
+
+	// ChangeSharingWithResponse Agree to send the statistics or the errors, or stop
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+	ChangeSharingWithResponse(ctx context.Context, body ChangeSharingJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeSharingResponse, error)
 
 	// ListSnapshotsWithResponse List the snapshots of the VMs, newest first
 	//
@@ -28534,6 +29462,54 @@ func (r ChangePreviewsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangePreviewsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreatePreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Previews
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreatePreviewResponse) GetJSON200() *Previews {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreatePreviewResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreatePreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreatePreviewResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34535,6 +35511,95 @@ func (r SetRegistryResponse) ContentType() string {
 	return ""
 }
 
+type DraftReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReportDraft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DraftReportResponse) GetJSON200() *ReportDraft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DraftReportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DraftReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DraftReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DraftReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DraftReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendReportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CheckRepositoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35701,6 +36766,102 @@ func (r SetUpResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetUpResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSharingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Sharing
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSharingResponse) GetJSON200() *Sharing {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSharingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSharingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSharingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSharingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSharingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeSharingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Sharing
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeSharingResponse) GetJSON200() *Sharing {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeSharingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeSharingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeSharingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeSharingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeSharingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37125,8 +38286,9 @@ func (c *ClientWithResponses) GetPreviewsWithResponse(ctx context.Context, name 
 // ChangePreviewsWithBodyWithResponse Change how an app shows its pull requests
 //
 // Each open pull request then has a copy of the app at an address of its own,
-// which follows its commits and goes away with it. It has none of the variables,
-// the secrets or the data of the app. To turn the previews off, or to change
+// which follows its commits and goes away with it. `triggers` says what else has one:
+// the branches or the newest tag that match a pattern. A preview has none of the variables or
+// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 // their domain, deletes those that exist, with their volumes.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -37143,8 +38305,9 @@ func (c *ClientWithResponses) ChangePreviewsWithBodyWithResponse(ctx context.Con
 // ChangePreviewsWithResponse Change how an app shows its pull requests
 //
 // Each open pull request then has a copy of the app at an address of its own,
-// which follows its commits and goes away with it. It has none of the variables,
-// the secrets or the data of the app. To turn the previews off, or to change
+// which follows its commits and goes away with it. `triggers` says what else has one:
+// the branches or the newest tag that match a pattern. A preview has none of the variables or
+// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
 // their domain, deletes those that exist, with their volumes.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -37156,6 +38319,42 @@ func (c *ClientWithResponses) ChangePreviewsWithResponse(ctx context.Context, na
 		return nil, err
 	}
 	return ParseChangePreviewsResponse(rsp)
+}
+
+// CreatePreviewWithBodyWithResponse Make the preview of a branch, of a tag or of a commit
+//
+// Whatever the triggers say. It follows its branch, if it is one, and stays until
+// someone deletes it, or for `days` without a commit. An operator can only ask for
+// a commit that a branch, a tag or the app has: the forges also give those of the
+// strangers.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+func (c *ClientWithResponses) CreatePreviewWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePreviewResponse, error) {
+	rsp, err := c.CreatePreviewWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePreviewResponse(rsp)
+}
+
+// CreatePreviewWithResponse Make the preview of a branch, of a tag or of a commit
+//
+// Whatever the triggers say. It follows its branch, if it is one, and stays until
+// someone deletes it, or for `days` without a commit. An operator can only ask for
+// a commit that a branch, a tag or the app has: the forges also give those of the
+// strangers.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/previews (the `CreatePreview` operationId).
+func (c *ClientWithResponses) CreatePreviewWithResponse(ctx context.Context, name Name, body CreatePreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePreviewResponse, error) {
+	rsp, err := c.CreatePreview(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePreviewResponse(rsp)
 }
 
 // GetPreviewsPasswordWithResponse Give the password of the previews
@@ -37203,28 +38402,28 @@ func (c *ClientWithResponses) SetPreviewsPasswordWithResponse(ctx context.Contex
 	return ParseSetPreviewsPasswordResponse(rsp)
 }
 
-// DeletePreviewWithResponse Delete the preview of a pull request, with its volumes
+// DeletePreviewWithResponse Delete a preview, with its volumes
 //
-// The next commit of the pull request brings it back.
+// The next commit brings it back, unless someone had asked for it by hand.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with DELETE /apps/{name}/previews/{number} (the `DeletePreview` operationId).
-func (c *ClientWithResponses) DeletePreviewWithResponse(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*DeletePreviewResponse, error) {
-	rsp, err := c.DeletePreview(ctx, name, number, reqEditors...)
+// Corresponds with DELETE /apps/{name}/previews/{preview} (the `DeletePreview` operationId).
+func (c *ClientWithResponses) DeletePreviewWithResponse(ctx context.Context, name Name, preview PreviewKey, reqEditors ...RequestEditorFn) (*DeletePreviewResponse, error) {
+	rsp, err := c.DeletePreview(ctx, name, preview, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseDeletePreviewResponse(rsp)
 }
 
-// StartPreviewWithResponse Deploy the preview of a pull request again, or make it
+// StartPreviewWithResponse Deploy a preview again, or make the one of a pull request
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /apps/{name}/previews/{number} (the `StartPreview` operationId).
-func (c *ClientWithResponses) StartPreviewWithResponse(ctx context.Context, name Name, number PullNumber, reqEditors ...RequestEditorFn) (*StartPreviewResponse, error) {
-	rsp, err := c.StartPreview(ctx, name, number, reqEditors...)
+// Corresponds with POST /apps/{name}/previews/{preview} (the `StartPreview` operationId).
+func (c *ClientWithResponses) StartPreviewWithResponse(ctx context.Context, name Name, preview PreviewKey, params *StartPreviewParams, reqEditors ...RequestEditorFn) (*StartPreviewResponse, error) {
+	rsp, err := c.StartPreview(ctx, name, preview, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37378,7 +38577,7 @@ func (c *ClientWithResponses) ListAuditWithResponse(ctx context.Context, params 
 	return ParseListAuditResponse(rsp)
 }
 
-// ListBackupDestinationsWithResponse List the directories of the node that receive the backups
+// ListBackupDestinationsWithResponse List where the backups go
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37404,11 +38603,16 @@ func (c *ClientWithResponses) DeleteBackupDestinationWithResponse(ctx context.Co
 	return ParseDeleteBackupDestinationResponse(rsp)
 }
 
-// AddBackupDestinationWithBodyWithResponse Make a directory of the node ready for the backups
+// AddBackupDestinationWithBodyWithResponse Make a directory of the node or an S3 storage ready for the backups
 //
-// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-// saves nothing if it does not find it later: the disk is then not mounted. The
-// backups that the directory already has come back in the list.
+// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+// refused. It then leaves a file in either, and saves nothing if it does not find it
+// later: the disk is then not mounted. The backups that are already there come back in
+// the list.
+//
+// On a name that is already an S3 storage, this changes its address, its keys and its
+// limit. The new address must have the same backups.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37421,11 +38625,16 @@ func (c *ClientWithResponses) AddBackupDestinationWithBodyWithResponse(ctx conte
 	return ParseAddBackupDestinationResponse(rsp)
 }
 
-// AddBackupDestinationWithResponse Make a directory of the node ready for the backups
+// AddBackupDestinationWithResponse Make a directory of the node or an S3 storage ready for the backups
 //
-// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-// saves nothing if it does not find it later: the disk is then not mounted. The
-// backups that the directory already has come back in the list.
+// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+// refused. It then leaves a file in either, and saves nothing if it does not find it
+// later: the disk is then not mounted. The backups that are already there come back in
+// the list.
+//
+// On a name that is already an S3 storage, this changes its address, its keys and its
+// limit. The new address must have the same backups.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39624,6 +40833,49 @@ func (c *ClientWithResponses) SetRegistryWithResponse(ctx context.Context, name 
 	return ParseSetRegistryResponse(rsp)
 }
 
+// DraftReportWithResponse Prepare a report about a problem
+//
+// It holds the last lines of the log of VirtualFleet, and its last crash. The
+// addresses, the names and the secrets that are recognized are hidden. Read it before
+// you send it: nothing can find them all. Nothing leaves the node.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /report (the `DraftReport` operationId).
+func (c *ClientWithResponses) DraftReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DraftReportResponse, error) {
+	rsp, err := c.DraftReport(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDraftReportResponse(rsp)
+}
+
+// SendReportWithBodyWithResponse Send a report about a problem to the project
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /report (the `SendReport` operationId).
+func (c *ClientWithResponses) SendReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendReportResponse, error) {
+	rsp, err := c.SendReportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendReportResponse(rsp)
+}
+
+// SendReportWithResponse Send a report about a problem to the project
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /report (the `SendReport` operationId).
+func (c *ClientWithResponses) SendReportWithResponse(ctx context.Context, body SendReportJSONRequestBody, reqEditors ...RequestEditorFn) (*SendReportResponse, error) {
+	rsp, err := c.SendReport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendReportResponse(rsp)
+}
+
 // CheckRepositoryWithBodyWithResponse List the branches and the tags of a repository
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -40181,6 +41433,48 @@ func (c *ClientWithResponses) SetUpWithResponse(ctx context.Context, body SetUpJ
 		return nil, err
 	}
 	return ParseSetUpResponse(rsp)
+}
+
+// GetSharingWithResponse Tell what this node sends to the project
+//
+// Nothing leaves without the agreement of an administrator. `report` is exactly what
+// the weekly statistics would hold now, and `problem` shows what an error looks like.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sharing (the `GetSharing` operationId).
+func (c *ClientWithResponses) GetSharingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSharingResponse, error) {
+	rsp, err := c.GetSharing(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSharingResponse(rsp)
+}
+
+// ChangeSharingWithBodyWithResponse Agree to send the statistics or the errors, or stop
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+func (c *ClientWithResponses) ChangeSharingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeSharingResponse, error) {
+	rsp, err := c.ChangeSharingWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeSharingResponse(rsp)
+}
+
+// ChangeSharingWithResponse Agree to send the statistics or the errors, or stop
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /sharing (the `ChangeSharing` operationId).
+func (c *ClientWithResponses) ChangeSharingWithResponse(ctx context.Context, body ChangeSharingJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeSharingResponse, error) {
+	rsp, err := c.ChangeSharing(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeSharingResponse(rsp)
 }
 
 // ListSnapshotsWithResponse List the snapshots of the VMs, newest first
@@ -41319,6 +42613,39 @@ func ParseChangePreviewsResponse(rsp *http.Response) (*ChangePreviewsResponse, e
 	}
 
 	response := &ChangePreviewsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Previews
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePreviewResponse parses an HTTP response from a CreatePreviewWithResponse call
+func ParseCreatePreviewResponse(rsp *http.Response) (*CreatePreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePreviewResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -45565,6 +46892,68 @@ func ParseSetRegistryResponse(rsp *http.Response) (*SetRegistryResponse, error) 
 	return response, nil
 }
 
+// ParseDraftReportResponse parses an HTTP response from a DraftReportWithResponse call
+func ParseDraftReportResponse(rsp *http.Response) (*DraftReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DraftReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReportDraft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendReportResponse parses an HTTP response from a SendReportWithResponse call
+func ParseSendReportResponse(rsp *http.Response) (*SendReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCheckRepositoryResponse parses an HTTP response from a CheckRepositoryWithResponse call
 func ParseCheckRepositoryResponse(rsp *http.Response) (*CheckRepositoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -46383,6 +47772,72 @@ func ParseSetUpResponse(rsp *http.Response) (*SetUpResponse, error) {
 	return response, nil
 }
 
+// ParseGetSharingResponse parses an HTTP response from a GetSharingWithResponse call
+func ParseGetSharingResponse(rsp *http.Response) (*GetSharingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSharingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Sharing
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeSharingResponse parses an HTTP response from a ChangeSharingWithResponse call
+func ParseChangeSharingResponse(rsp *http.Response) (*ChangeSharingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeSharingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Sharing
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListSnapshotsResponse parses an HTTP response from a ListSnapshotsWithResponse call
 func ParseListSnapshotsResponse(rsp *http.Response) (*ListSnapshotsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47165,18 +48620,21 @@ type ServerInterface interface {
 	// ChangePreviews Change how an app shows its pull requests
 	// (PATCH /apps/{name}/previews)
 	ChangePreviews(w http.ResponseWriter, r *http.Request, name Name)
+	// CreatePreview Make the preview of a branch, of a tag or of a commit
+	// (POST /apps/{name}/previews)
+	CreatePreview(w http.ResponseWriter, r *http.Request, name Name)
 	// GetPreviewsPassword Give the password of the previews
 	// (GET /apps/{name}/previews-password)
 	GetPreviewsPassword(w http.ResponseWriter, r *http.Request, name Name)
 	// SetPreviewsPassword Change the password of the previews
 	// (PUT /apps/{name}/previews-password)
 	SetPreviewsPassword(w http.ResponseWriter, r *http.Request, name Name)
-	// DeletePreview Delete the preview of a pull request, with its volumes
-	// (DELETE /apps/{name}/previews/{number})
-	DeletePreview(w http.ResponseWriter, r *http.Request, name Name, number PullNumber)
-	// StartPreview Deploy the preview of a pull request again, or make it
-	// (POST /apps/{name}/previews/{number})
-	StartPreview(w http.ResponseWriter, r *http.Request, name Name, number PullNumber)
+	// DeletePreview Delete a preview, with its volumes
+	// (DELETE /apps/{name}/previews/{preview})
+	DeletePreview(w http.ResponseWriter, r *http.Request, name Name, preview PreviewKey)
+	// StartPreview Deploy a preview again, or make the one of a pull request
+	// (POST /apps/{name}/previews/{preview})
+	StartPreview(w http.ResponseWriter, r *http.Request, name Name, preview PreviewKey, params StartPreviewParams)
 	// ListReleases List the versions of an app
 	// (GET /apps/{name}/releases)
 	ListReleases(w http.ResponseWriter, r *http.Request, name Name)
@@ -47198,13 +48656,13 @@ type ServerInterface interface {
 	// ListAudit Tell who did what
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
-	// ListBackupDestinations List the directories of the node that receive the backups
+	// ListBackupDestinations List where the backups go
 	// (GET /backup-destinations)
 	ListBackupDestinations(w http.ResponseWriter, r *http.Request)
 	// DeleteBackupDestination Forget a destination, and leave its files
 	// (DELETE /backup-destinations/{name})
 	DeleteBackupDestination(w http.ResponseWriter, r *http.Request, name Name, params DeleteBackupDestinationParams)
-	// AddBackupDestination Make a directory of the node ready for the backups
+	// AddBackupDestination Make a directory of the node or an S3 storage ready for the backups
 	// (PUT /backup-destinations/{name})
 	AddBackupDestination(w http.ResponseWriter, r *http.Request, name Name)
 	// ScanBackupDestination Look for the backups that VirtualFleet does not know
@@ -47534,6 +48992,12 @@ type ServerInterface interface {
 	// SetRegistry Give the account that opens a registry
 	// (PUT /registries/{name})
 	SetRegistry(w http.ResponseWriter, r *http.Request, name Name)
+	// DraftReport Prepare a report about a problem
+	// (GET /report)
+	DraftReport(w http.ResponseWriter, r *http.Request)
+	// SendReport Send a report about a problem to the project
+	// (POST /report)
+	SendReport(w http.ResponseWriter, r *http.Request)
 	// CheckRepository List the branches and the tags of a repository
 	// (POST /repositories/check)
 	CheckRepository(w http.ResponseWriter, r *http.Request)
@@ -47609,6 +49073,12 @@ type ServerInterface interface {
 	// SetUp Create the first account, an administrator, and open its session
 	// (POST /setup)
 	SetUp(w http.ResponseWriter, r *http.Request)
+	// GetSharing Tell what this node sends to the project
+	// (GET /sharing)
+	GetSharing(w http.ResponseWriter, r *http.Request)
+	// ChangeSharing Agree to send the statistics or the errors, or stop
+	// (PATCH /sharing)
+	ChangeSharing(w http.ResponseWriter, r *http.Request)
 	// ListSnapshots List the snapshots of the VMs, newest first
 	// (GET /snapshots)
 	ListSnapshots(w http.ResponseWriter, r *http.Request, params ListSnapshotsParams)
@@ -48293,6 +49763,32 @@ func (siw *ServerInterfaceWrapper) ChangePreviews(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreatePreview operation middleware
+func (siw *ServerInterfaceWrapper) CreatePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePreview(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPreviewsPassword operation middleware
 func (siw *ServerInterfaceWrapper) GetPreviewsPassword(w http.ResponseWriter, r *http.Request) {
 
@@ -48360,17 +49856,17 @@ func (siw *ServerInterfaceWrapper) DeletePreview(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// ------------- Path parameter "number" -------------
-	var number PullNumber
+	// ------------- Path parameter "preview" -------------
+	var preview PreviewKey
 
-	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "preview", r.PathValue("preview"), &preview, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preview", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePreview(w, r, name, number)
+		siw.Handler.DeletePreview(w, r, name, preview)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48395,17 +49891,33 @@ func (siw *ServerInterfaceWrapper) StartPreview(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// ------------- Path parameter "number" -------------
-	var number PullNumber
+	// ------------- Path parameter "preview" -------------
+	var preview PreviewKey
 
-	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "preview", r.PathValue("preview"), &preview, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preview", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartPreviewParams
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fresh", r.URL.Query(), &params.Fresh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartPreview(w, r, name, number)
+		siw.Handler.StartPreview(w, r, name, preview, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52639,6 +54151,34 @@ func (siw *ServerInterfaceWrapper) SetRegistry(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DraftReport operation middleware
+func (siw *ServerInterfaceWrapper) DraftReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DraftReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendReport operation middleware
+func (siw *ServerInterfaceWrapper) SendReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CheckRepository operation middleware
 func (siw *ServerInterfaceWrapper) CheckRepository(w http.ResponseWriter, r *http.Request) {
 
@@ -53173,6 +54713,34 @@ func (siw *ServerInterfaceWrapper) SetUp(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetUp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSharing operation middleware
+func (siw *ServerInterfaceWrapper) GetSharing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSharing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeSharing operation middleware
+func (siw *ServerInterfaceWrapper) ChangeSharing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeSharing(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54071,8 +55639,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/suggestions", wrapper.AnswerSuggestions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{name}/previews", wrapper.GetPreviews)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/apps/{name}/previews", wrapper.ChangePreviews)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{name}/previews/{number}", wrapper.DeletePreview)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/previews/{number}", wrapper.StartPreview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/previews", wrapper.CreatePreview)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{name}/previews/{preview}", wrapper.DeletePreview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/previews/{preview}", wrapper.StartPreview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{name}/previews-password", wrapper.GetPreviewsPassword)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{name}/previews-password", wrapper.SetPreviewsPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/update", wrapper.UpdateApp)
@@ -54090,6 +55659,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.ChangeSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates", wrapper.GetUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sharing", wrapper.GetSharing)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/sharing", wrapper.ChangeSharing)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/report", wrapper.DraftReport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/report", wrapper.SendReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.StreamEvents)
 
 	return m

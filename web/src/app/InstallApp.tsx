@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
 import { api, ask, type CatalogApp, type Project } from "@/api/client";
@@ -14,6 +15,7 @@ import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
+import { usePhone } from "@/lib/phone";
 import { useErrorText } from "./actions";
 import { Fields } from "./CreateEntrypoint";
 import {
@@ -45,19 +47,21 @@ export function InstallApp({
 }) {
   const { t } = useI18n();
   const { denied } = useRights();
+  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
   return (
     <>
       <Button
         variant={variant}
+        aria-label={t.catalog.install}
         denied={denied("admin")}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {t.catalog.install}
+        {phone ? t.catalog.installShort : t.catalog.install}
       </Button>
       <InstallWindow key={round} project={project} open={open} onOpenChange={setOpen} />
     </>
@@ -121,6 +125,7 @@ export function InstallWindow({
   if (!target) all.project = t.catalog.chooseProject;
   const badProject = target === fresh && projectMistake(made, known, t);
   if (badProject) all["project.name"] = badProject;
+  const small = !!chosen && chosen.questions.length <= 2;
   const request = draft && chosen && toInstallation(draft, name, chosen);
   const pick = (next?: CatalogApp) => {
     setTried(false);
@@ -163,7 +168,8 @@ export function InstallWindow({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      size="workspace"
+      // Two answers do not need the whole screen.
+      size={small ? "form" : "workspace"}
       busy={busy}
       title={chosen ? chosen.title : project ? t.catalog.installIn(project.name) : t.catalog.install}
       description={chosen ? undefined : t.catalog.pick}
@@ -198,7 +204,7 @@ export function InstallWindow({
       ) : !catalog.data ? (
         <Skeleton lines={8} />
       ) : draft && chosen && request ? (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className={clsx("grid items-start gap-5", !small && "xl:grid-cols-[minmax(0,1fr)_24rem]")}>
           <form id={id} ref={form} noValidate onSubmit={submit} className="flex min-w-0 flex-col gap-4">
             {chosen.community && (
               <Notice tone="warning" title={t.catalog.untried}>

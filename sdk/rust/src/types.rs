@@ -171,6 +171,16 @@ pub type Rights = Vec<Right>;
 /// One of: starting, healthy, unhealthy.
 pub type AppHealth = String;
 
+/// One of: pull, branch, tag, commit.
+pub type PreviewKind = String;
+
+/// What the database of a preview begins with. `empty`: nothing. `production`: a copy
+/// of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+/// previews share the data of another app, which stay. `staging-copy`: each one has a
+/// copy of them. `script`: what an SQL script of the repository puts there.
+/// One of: empty, production, staging, staging-copy, script.
+pub type PreviewDatabaseMode = String;
+
 /// `previous` was online, `skipped` waited until a later one took its place.
 /// One of: waiting, building, deploying, live, previous, failed, skipped, canceled.
 pub type ReleaseStatus = String;
@@ -912,6 +922,9 @@ pub struct Alert {
     /// Of the backups. Alone, it is the schedule that cannot run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub schedule: Option<String>,
+    /// Where the backup was going.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub destination: Option<String>,
     /// The version that failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub release: Option<i64>,
@@ -1012,6 +1025,118 @@ pub struct Updates {
     /// Why the last look failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sharing {
+    /// Undecided until an administrator answers, and again if more is sent than what was agreed to.
+    /// One of: undecided, on, off.
+    pub statistics: String,
+    /// Whether the errors of VirtualFleet itself are sent without asking.
+    pub errors: bool,
+    /// Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week.
+    pub ask: bool,
+    /// False for a version built by hand. It sends nothing.
+    pub published: bool,
+    /// Who receives them.
+    pub site: String,
+    pub report: StatisticsReport,
+    pub problem: ProblemReport,
+    /// When the last statistics left.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sent_at: Option<String>,
+    /// Why the last statistics did not leave.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installations: Option<i64>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SharingChange {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub statistics: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub errors: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// All that the weekly statistics hold. No identifier, no name, no address.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StatisticsReport {
+    pub format: i64,
+    pub version: String,
+    /// Such as debian 13, or other for a rare one.
+    pub system: String,
+    pub architecture: String,
+    /// A range: 0, 1-5, 6-20 or 20+.
+    pub vms: String,
+    pub containers: String,
+    pub apps: String,
+    /// Those in use, among git, catalog, backups, groups, routines and internet.
+    pub features: Vec<String>,
+    /// Whether this node never sent any.
+    pub first: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// All that an error holds when it is sent without anyone reading it. No message, no line of the log.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProblemReport {
+    pub format: i64,
+    pub version: String,
+    pub system: String,
+    pub architecture: String,
+    /// One of a fixed list, such as nil-pointer.
+    pub kind: String,
+    /// Places in the code of VirtualFleet, or the operation that failed.
+    pub r#where: Vec<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReportDraft {
+    pub version: String,
+    pub system: String,
+    pub architecture: String,
+    pub details: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Report {
+    /// What happened.
+    pub message: String,
+    /// Those of the draft, as you changed them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<String>,
+    /// To get an answer. The project uses it for nothing else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// One of: fr, en.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3498,13 +3623,17 @@ pub struct BackupRestore {
 #[serde(default)]
 pub struct BackupDestination {
     pub name: String,
+    /// The directory, or the address of the bucket: `s3://host/bucket/directory`.
     pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub s3: Option<S3Storage>,
     /// Why nothing can go there now.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
     /// Where its disk is mounted. `/` is the disk of the system.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mount: Option<String>,
+    /// An S3 storage does not tell it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub free: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3534,11 +3663,56 @@ pub struct BackupDestinationList {
     pub extra_fields: Map<String, Value>,
 }
 
+/// Either `path` or `s3`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BackupDestinationCreate {
     /// The whole path of a directory of the node, such as /mnt/backups.
-    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub s3: Option<S3StorageChange>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// How to reach a bucket. Its keys are never given back.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct S3Storage {
+    pub endpoint: String,
+    pub region: String,
+    pub bucket: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upload_limit: Option<i64>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct S3StorageChange {
+    /// The address of the storage, such as https://s3.example.org. Without http:// it uses TLS.
+    pub endpoint: String,
+    /// VirtualFleet asks the storage for it when it is absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    pub bucket: String,
+    /// A directory in the bucket, which it may share with other programs or other nodes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
+    /// The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secret_key: Option<String>,
+    /// In megabits per second. There is none when it is absent or zero.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upload_limit: Option<i64>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3562,6 +3736,9 @@ pub struct BackupScheduleChange {
     /// Not needed when there is only one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub destination: Option<String>,
+    /// A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_to: Option<String>,
     /// Save every instance, even those to come.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub all: Option<bool>,
@@ -3600,6 +3777,9 @@ pub struct BackupScheduleChange {
 pub struct BackupSchedule {
     pub name: String,
     pub destination: String,
+    /// The second destination, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_to: Option<String>,
     pub all: bool,
     pub except: Vec<String>,
     pub groups: Vec<String>,
@@ -4864,13 +5044,18 @@ pub struct App {
     pub extra_fields: Map<String, Value>,
 }
 
-/// The pull request that this app is the preview of. VirtualFleet looks after it.
+/// What this app is the preview of. VirtualFleet looks after it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PreviewOf {
-    /// The name of the app that shows its pull requests.
+    /// The name of the app that has previews.
     pub app: String,
+    /// What names it among the previews of the app.
+    pub key: String,
+    pub kind: PreviewKind,
+    /// Of the pull request, or 0.
     pub number: i64,
+    /// Of the pull request, or the name of the branch or of the tag, or the start of the commit.
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
@@ -4894,6 +5079,7 @@ pub struct Previews {
     pub max: i64,
     /// How long a preview stays without a commit.
     pub days: i64,
+    pub triggers: PreviewTriggers,
     /// The names of those of the previews. Their values never come out.
     pub variables: Vec<String>,
     /// The variables that the app has and the previews do not. A preview fails until each has a value, even an empty one.
@@ -4907,32 +5093,45 @@ pub struct Previews {
     /// The last time that VirtualFleet read the pull requests, since it started.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub looked_at: Option<String>,
+    /// The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each.
+    pub databases: Vec<PreviewDatabase>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subdomain: Option<Subdomain>,
     /// The one of all the addresses. Absent until the first preview is online.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub certificate: Option<EntrypointCertificate>,
-    /// The open pull requests, the last changed first.
+    /// The open pull requests, and what else has a preview or is about to, the last changed first.
     pub items: Vec<PullRequest>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
 }
 
+/// An open pull request, or the branch, the tag or the commit of a preview.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PullRequest {
+    /// What names it among the previews of the app: the number of a pull request, or such as `b-develop`.
+    pub key: String,
+    pub kind: PreviewKind,
+    /// Of the pull request, or 0.
     pub number: i64,
+    /// Of the pull request, or the name of the branch or of the tag, or the start of the commit.
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
     /// Of its page at the forge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// Empty for a tag and for a commit.
     pub branch: String,
     pub commit: String,
     /// It comes from another repository.
     pub fork: bool,
+    /// Someone asked for this preview, which no trigger would make.
+    pub manual: bool,
+    /// The preview has an older commit: this one waits for someone to deploy it.
+    pub waiting: bool,
     pub updated_at: String,
     /// Its preview.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -4944,8 +5143,9 @@ pub struct PullRequest {
     pub until: Option<String>,
     /// Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
     /// something on this node. `limit`: there are enough of them. `idle`: no commit for
-    /// a while. `left`: it was deleted, or too old, until the next commit.
-    /// One of: soon, fork, limit, idle, left.
+    /// a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+    /// `label`: the triggers do not want it. `manual`: only by hand.
+    /// One of: soon, fork, limit, idle, left, draft, label, manual.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// Why the preview could not be made or changed.
@@ -4969,10 +5169,126 @@ pub struct PreviewsChange {
     pub max: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub days: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub triggers: Option<PreviewTriggersChange>,
     /// For the program and for the build. A null value takes the variable away. The
     /// others stay.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variables: Option<BTreeMap<String, Option<String>>>,
+    /// Those that change. The others stay as they are.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub databases: Option<Vec<PreviewDatabaseChange>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// What gets a preview by itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewTriggers {
+    /// Each open pull request.
+    pub pulls: bool,
+    /// Even those that are drafts.
+    pub drafts: bool,
+    /// The one that a pull request must have, if any.
+    pub label: String,
+    /// Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none.
+    pub branches: Vec<String>,
+    /// A pattern such as `v*-rc*`. Only the newest version has a preview.
+    pub tags: String,
+    /// Each new commit is deployed. If not, it waits for someone.
+    pub follow: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// Only what changes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewTriggersChange {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pulls: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drafts: Option<bool>,
+    /// Empty for any pull request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Replaces the whole list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branches: Option<Vec<String>>,
+    /// Empty for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// One of the three.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewStart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    /// Its 40 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewDatabase {
+    /// The app of the catalog that it is, or `compose/` and the name of a service.
+    pub name: String,
+    /// `postgresql` or `mariadb`, which also stands for MySQL.
+    pub engine: String,
+    pub mode: PreviewDatabaseMode,
+    /// The app of the catalog that holds the staging data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// It begins again with each version, instead of staying from one commit to the next.
+    pub renew: bool,
+    /// Where the SQL script is in the repository.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    /// The SQL that a copy goes through before the preview can read it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clean: Option<String>,
+    /// The largest database that is copied, in bytes.
+    pub limit: i64,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// Only what changes. Another mode also gives `renew` the value that is usual for it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreviewDatabaseChange {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<PreviewDatabaseMode>,
+    /// An app of the same project and of the same kind, that no other app uses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub renew: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clean: Option<String>,
+    /// 5 GiB when it is 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -6107,6 +6423,13 @@ pub struct DeleteDomainOptions {
 pub struct DeleteAppOptions {
     /// Keep the volumes created for its container.
     pub keep_volumes: Option<bool>,
+}
+
+/// What [`crate::Client::start_preview`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct StartPreviewOptions {
+    /// Fill its databases again, as for a new preview.
+    pub fresh: Option<bool>,
 }
 
 /// What [`crate::Client::list_images`] also accepts.

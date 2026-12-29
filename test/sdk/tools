@@ -1,0 +1,13 @@
+#!/bin/sh
+# Installs what "make sdk-check" needs in the image of the CI, node:22-trixie: Debian 13 fixes the
+# versions of Rust, Java, Maven, PHP and Python. Node and Rust are the oldest that the SDKs accept.
+set -eu
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get install -qq --yes --no-install-recommends \
+	cargo default-jdk-headless maven php-cli python3-venv >/dev/null
+node --version
+python3 --version
+cargo --version
+java -version
+mvn --version
+php --version

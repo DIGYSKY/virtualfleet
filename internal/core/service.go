@@ -23,6 +23,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/reconcile"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -41,6 +42,12 @@ type Service struct {
 	// ReleaseSite is where the new versions of VirtualFleet are found. Nothing looks for
 	// them when it is empty. The same goes for it.
 	ReleaseSite string
+	// ReportSite is where the statistics and the reports go, once someone agreed. Nothing
+	// leaves when it is empty. Journal has the last lines of the log, and Crashed says that
+	// the former server did not stop by itself. The same goes for them.
+	ReportSite string
+	Journal    *sharing.Journal
+	Crashed    bool
 	// OpenDoor makes a socket in a directory, by which a routine reaches the API as this
 	// actor, until it is closed. Without it, no routine can.
 	OpenDoor func(directory string, actor access.Actor) (io.Closer, error)
@@ -61,6 +68,7 @@ type Service struct {
 	registrar  *registrar
 	scout      *scout
 	updater    *updater
+	sharer     *sharer
 
 	sampleEvery   time.Duration // between two looks at the traffic
 	interfacePort uint16        // of the web interface, on its domain
@@ -114,7 +122,7 @@ func New(s store.Store, h *metrics.Store, a agent.Agent, authority certs.Authori
 	svc := &Service{store: s, agent: a, version: version, hub: newHub(), images: newImageKeeper(), sampleEvery: sampleInterval, interfacePort: 443, groupWork: make(chan struct{}, 1)}
 	svc.router, svc.scaler, svc.certifier = newRouter(svc, log), newScaler(svc, log), newCertifier(svc, authority, log)
 	svc.registrar, svc.scout = newRegistrar(svc, log), newScout(svc, log)
-	svc.updater = newUpdater(svc, log)
+	svc.updater, svc.sharer = newUpdater(svc, log), newSharer(svc, log)
 	svc.adopter = &adopter{service: svc, log: log, work: make(chan struct{}, 1)}
 	svc.deployer, svc.watcher, svc.previewer = newDeployer(svc, log), newWatcher(svc, log), newPreviewer(svc, log)
 	svc.setups = &setups{service: svc, log: log, work: make(chan struct{}, 1), going: map[string]bool{}}
@@ -154,6 +162,7 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.registrar.run(ctx) })
 	wg.Go(func() { s.scout.run(ctx) })
 	wg.Go(func() { s.updater.run(ctx) })
+	wg.Go(func() { s.sharer.run(ctx) })
 	wg.Go(func() { s.adopter.run(ctx) })
 	wg.Go(func() { s.images.run(ctx) })
 	wg.Go(func() { s.deployer.run(ctx) })

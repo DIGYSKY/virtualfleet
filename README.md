@@ -22,7 +22,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/en/summary-dark.webp">
-  <img src="docs/pictures/en/summary-light.webp" alt="The summary of a node: load, who uses the memory, alerts, and the tree of its virtual machines, containers, projects and entrypoints">
+  <img src="docs/pictures/en/summary-light.webp" alt="The home page of a node: what needs attention, the last tasks, the load and who uses the memory">
 </picture>
 
 VirtualFleet Core adds itself to a Linux machine that you already use. It shows what runs there, touches none of it until you ask, and manages the rest: from a virtual machine to an app deployed at each commit, with its domain and its certificate. It is a single program, and if it stops, your virtual machines and your containers go on.
@@ -31,8 +31,8 @@ VirtualFleet Core adds itself to a Linux machine that you already use. It shows 
 
 - **See everything.** What VirtualFleet Core created and what was there before, on the same page. Adopt the rest when you want to.
 - **Put online.** Entrypoints in HTTP, HTTPS, TCP and UDP, with certificates, load balancing, replicas, automatic scaling, domains and subdomains.
-- **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and a preview for each pull request.
-- **Protect.** Encrypted backups, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
+- **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and previews of the pull requests, branches and tags, each with its own databases.
+- **Protect.** Encrypted backups to a disk, a NAS or an S3 storage, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
 - **Automate.** Scripts that run at fixed times, when something happens or on demand, and SDKs for the API in five languages.
 - **Understand.** Load over a year, logs, consoles, and alerts by e-mail, Discord or webhook.
 
@@ -80,7 +80,8 @@ sudo vfctl doctor                   # what is missing, and how to add it
 - **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
 - **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
 - **Subdomains are created with thirteen DNS providers**: OVH, Cloudflare, GoDaddy, Hostinger, IONOS, Hetzner, Gandi, Infomaniak, Scaleway, AWS Route 53, Google Cloud DNS, Azure DNS and DigitalOcean. Only OVH was tried with a real account so far. With another provider, create the record yourself.
-- **Two novelties of the 1.1 have not been used for real yet**: entrypoints in UDP with visitors from the Internet, and the Linux bridge on a real network card.
+- **Some novelties have not been used for real yet**: entrypoints in UDP with visitors from the Internet, the Linux bridge on a real network card, backups to the S3 storage of a hosting company, and what starts a preview with GitHub and GitLab.
+- **Statistics only leave if an administrator agrees**, and the interface shows them first: no name, no address, no identifier.
 - Folders of the node that are mounted in a container are not backed up: the backup names them.
 - It drives Docker and KVM, and neither Podman, LXC nor Kubernetes.
 

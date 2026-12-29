@@ -8,7 +8,7 @@ import { type ChangeEvent, type ComponentProps, type ReactNode, type Ref, useSta
 import { useI18n } from "@/i18n/i18n";
 
 export const control =
-  "w-full min-h-10.5 rounded-md border border-field bg-surface px-3 text-ink placeholder:text-muted data-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:opacity-50";
+  "w-full min-h-10.5 max-sm:min-h-11 max-sm:text-[1rem]! rounded-md border border-field bg-surface px-3 text-ink placeholder:text-muted data-invalid:border-danger data-disabled:cursor-not-allowed data-disabled:opacity-50";
 
 export type Common = {
   label: string;

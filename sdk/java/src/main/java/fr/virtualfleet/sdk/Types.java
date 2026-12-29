@@ -696,6 +696,9 @@ public final class Types {
         /** Of the backups. Alone, it is the schedule that cannot run. */
         @JsonProperty("schedule")
         public String schedule;
+        /** Where the backup was going. */
+        @JsonProperty("destination")
+        public String destination;
         /** The version that failed. */
         @JsonProperty("release")
         public Long release;
@@ -799,6 +802,117 @@ public final class Types {
         /** Why the last look failed. */
         @JsonProperty("error")
         public String error;
+    }
+
+    public static class Sharing extends Data {
+        /**
+         * Undecided until an administrator answers, and again if more is sent than what was agreed to.
+         * One of: undecided, on, off.
+         */
+        @JsonProperty("statistics")
+        public String statistics;
+        /** Whether the errors of VirtualFleet itself are sent without asking. */
+        @JsonProperty("errors")
+        public Boolean errors;
+        /** Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week. */
+        @JsonProperty("ask")
+        public Boolean ask;
+        /** False for a version built by hand. It sends nothing. */
+        @JsonProperty("published")
+        public Boolean published;
+        /** Who receives them. */
+        @JsonProperty("site")
+        public String site;
+        @JsonProperty("report")
+        public StatisticsReport report;
+        @JsonProperty("problem")
+        public ProblemReport problem;
+        /** When the last statistics left. */
+        @JsonProperty("sent_at")
+        public String sentAt;
+        /** Why the last statistics did not leave. */
+        @JsonProperty("error")
+        public String error;
+        /** How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet. */
+        @JsonProperty("installations")
+        public Long installations;
+    }
+
+    public static class SharingChange extends Data {
+        @JsonProperty("statistics")
+        public Boolean statistics;
+        @JsonProperty("errors")
+        public Boolean errors;
+    }
+
+    /** All that the weekly statistics hold. No identifier, no name, no address. */
+    public static class StatisticsReport extends Data {
+        @JsonProperty("format")
+        public Long format;
+        @JsonProperty("version")
+        public String version;
+        /** Such as debian 13, or other for a rare one. */
+        @JsonProperty("system")
+        public String system;
+        @JsonProperty("architecture")
+        public String architecture;
+        /** A range: 0, 1-5, 6-20 or 20+. */
+        @JsonProperty("vms")
+        public String vms;
+        @JsonProperty("containers")
+        public String containers;
+        @JsonProperty("apps")
+        public String apps;
+        /** Those in use, among git, catalog, backups, groups, routines and internet. */
+        @JsonProperty("features")
+        public List<String> features;
+        /** Whether this node never sent any. */
+        @JsonProperty("first")
+        public Boolean first;
+    }
+
+    /** All that an error holds when it is sent without anyone reading it. No message, no line of the log. */
+    public static class ProblemReport extends Data {
+        @JsonProperty("format")
+        public Long format;
+        @JsonProperty("version")
+        public String version;
+        @JsonProperty("system")
+        public String system;
+        @JsonProperty("architecture")
+        public String architecture;
+        /** One of a fixed list, such as nil-pointer. */
+        @JsonProperty("kind")
+        public String kind;
+        /** Places in the code of VirtualFleet, or the operation that failed. */
+        @JsonProperty("where")
+        public List<String> where;
+    }
+
+    public static class ReportDraft extends Data {
+        @JsonProperty("version")
+        public String version;
+        @JsonProperty("system")
+        public String system;
+        @JsonProperty("architecture")
+        public String architecture;
+        @JsonProperty("details")
+        public String details;
+    }
+
+    public static class Report extends Data {
+        /** What happened. */
+        @JsonProperty("message")
+        public String message;
+        /** Those of the draft, as you changed them. */
+        @JsonProperty("details")
+        public String details;
+        /** To get an answer. The project uses it for nothing else. */
+        @JsonProperty("email")
+        public String email;
+        /** One of: fr, en. */
+        @JsonProperty("language")
+        public String language;
     }
 
     /**
@@ -3314,14 +3428,18 @@ public final class Types {
     public static class BackupDestination extends Data {
         @JsonProperty("name")
         public String name;
+        /** The directory, or the address of the bucket: `s3://host/bucket/directory`. */
         @JsonProperty("path")
         public String path;
+        @JsonProperty("s3")
+        public S3Storage s3;
         /** Why nothing can go there now. */
         @JsonProperty("problem")
         public String problem;
         /** Where its disk is mounted. `/` is the disk of the system. */
         @JsonProperty("mount")
         public String mount;
+        /** An S3 storage does not tell it. */
         @JsonProperty("free")
         public Long free;
         @JsonProperty("capacity")
@@ -3349,10 +3467,49 @@ public final class Types {
         public Boolean keySaved;
     }
 
+    /** Either `path` or `s3`. */
     public static class BackupDestinationCreate extends Data {
         /** The whole path of a directory of the node, such as /mnt/backups. */
         @JsonProperty("path")
         public String path;
+        @JsonProperty("s3")
+        public S3StorageChange s3;
+    }
+
+    /** How to reach a bucket. Its keys are never given back. */
+    public static class S3Storage extends Data {
+        @JsonProperty("endpoint")
+        public String endpoint;
+        @JsonProperty("region")
+        public String region;
+        @JsonProperty("bucket")
+        public String bucket;
+        @JsonProperty("prefix")
+        public String prefix;
+        @JsonProperty("upload_limit")
+        public Long uploadLimit;
+    }
+
+    public static class S3StorageChange extends Data {
+        /** The address of the storage, such as https://s3.example.org. Without http:// it uses TLS. */
+        @JsonProperty("endpoint")
+        public String endpoint;
+        /** VirtualFleet asks the storage for it when it is absent. */
+        @JsonProperty("region")
+        public String region;
+        @JsonProperty("bucket")
+        public String bucket;
+        /** A directory in the bucket, which it may share with other programs or other nodes. */
+        @JsonProperty("prefix")
+        public String prefix;
+        /** The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own. */
+        @JsonProperty("access_key")
+        public String accessKey;
+        @JsonProperty("secret_key")
+        public String secretKey;
+        /** In megabits per second. There is none when it is absent or zero. */
+        @JsonProperty("upload_limit")
+        public Long uploadLimit;
     }
 
     public static class BackupScan extends Data {
@@ -3368,6 +3525,9 @@ public final class Types {
         /** Not needed when there is only one. */
         @JsonProperty("destination")
         public String destination;
+        /** A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other. */
+        @JsonProperty("copy_to")
+        public String copyTo;
         /** Save every instance, even those to come. */
         @JsonProperty("all")
         public Boolean all;
@@ -3408,6 +3568,9 @@ public final class Types {
         public String name;
         @JsonProperty("destination")
         public String destination;
+        /** The second destination, if any. */
+        @JsonProperty("copy_to")
+        public String copyTo;
         @JsonProperty("all")
         public Boolean all;
         @JsonProperty("except")
@@ -4549,13 +4712,21 @@ public final class Types {
         public Release next;
     }
 
-    /** The pull request that this app is the preview of. VirtualFleet looks after it. */
+    /** What this app is the preview of. VirtualFleet looks after it. */
     public static class PreviewOf extends Data {
-        /** The name of the app that shows its pull requests. */
+        /** The name of the app that has previews. */
         @JsonProperty("app")
         public String app;
+        /** What names it among the previews of the app. */
+        @JsonProperty("key")
+        public String key;
+        /** One of: pull, branch, tag, commit. */
+        @JsonProperty("kind")
+        public String kind;
+        /** Of the pull request, or 0. */
         @JsonProperty("number")
         public Long number;
+        /** Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
         @JsonProperty("title")
         public String title;
         @JsonProperty("author")
@@ -4580,6 +4751,8 @@ public final class Types {
         /** How long a preview stays without a commit. */
         @JsonProperty("days")
         public Long days;
+        @JsonProperty("triggers")
+        public PreviewTriggers triggers;
         /** The names of those of the previews. Their values never come out. */
         @JsonProperty("variables")
         public List<String> variables;
@@ -4595,19 +4768,31 @@ public final class Types {
         /** The last time that VirtualFleet read the pull requests, since it started. */
         @JsonProperty("looked_at")
         public String lookedAt;
+        /** The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each. */
+        @JsonProperty("databases")
+        public List<PreviewDatabase> databases;
         @JsonProperty("subdomain")
         public Subdomain subdomain;
         /** The one of all the addresses. Absent until the first preview is online. */
         @JsonProperty("certificate")
         public EntrypointCertificate certificate;
-        /** The open pull requests, the last changed first. */
+        /** The open pull requests, and what else has a preview or is about to, the last changed first. */
         @JsonProperty("items")
         public List<PullRequest> items;
     }
 
+    /** An open pull request, or the branch, the tag or the commit of a preview. */
     public static class PullRequest extends Data {
+        /** What names it among the previews of the app: the number of a pull request, or such as `b-develop`. */
+        @JsonProperty("key")
+        public String key;
+        /** One of: pull, branch, tag, commit. */
+        @JsonProperty("kind")
+        public String kind;
+        /** Of the pull request, or 0. */
         @JsonProperty("number")
         public Long number;
+        /** Of the pull request, or the name of the branch or of the tag, or the start of the commit. */
         @JsonProperty("title")
         public String title;
         @JsonProperty("author")
@@ -4615,6 +4800,7 @@ public final class Types {
         /** Of its page at the forge. */
         @JsonProperty("url")
         public String url;
+        /** Empty for a tag and for a commit. */
         @JsonProperty("branch")
         public String branch;
         @JsonProperty("commit")
@@ -4622,6 +4808,12 @@ public final class Types {
         /** It comes from another repository. */
         @JsonProperty("fork")
         public Boolean fork;
+        /** Someone asked for this preview, which no trigger would make. */
+        @JsonProperty("manual")
+        public Boolean manual;
+        /** The preview has an older commit: this one waits for someone to deploy it. */
+        @JsonProperty("waiting")
+        public Boolean waiting;
         @JsonProperty("updated_at")
         public String updatedAt;
         /** Its preview. */
@@ -4635,8 +4827,9 @@ public final class Types {
         /**
          * Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
          * something on this node. `limit`: there are enough of them. `idle`: no commit for
-         * a while. `left`: it was deleted, or too old, until the next commit.
-         * One of: soon, fork, limit, idle, left.
+         * a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+         * `label`: the triggers do not want it. `manual`: only by hand.
+         * One of: soon, fork, limit, idle, left, draft, label, manual.
          */
         @JsonProperty("reason")
         public String reason;
@@ -4656,12 +4849,117 @@ public final class Types {
         public Long max;
         @JsonProperty("days")
         public Long days;
+        @JsonProperty("triggers")
+        public PreviewTriggersChange triggers;
         /**
          * For the program and for the build. A null value takes the variable away. The
          * others stay.
          */
         @JsonProperty("variables")
         public Map<String, String> variables;
+        /** Those that change. The others stay as they are. */
+        @JsonProperty("databases")
+        public List<PreviewDatabaseChange> databases;
+    }
+
+    /** What gets a preview by itself. */
+    public static class PreviewTriggers extends Data {
+        /** Each open pull request. */
+        @JsonProperty("pulls")
+        public Boolean pulls;
+        /** Even those that are drafts. */
+        @JsonProperty("drafts")
+        public Boolean drafts;
+        /** The one that a pull request must have, if any. */
+        @JsonProperty("label")
+        public String label;
+        /** Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none. */
+        @JsonProperty("branches")
+        public List<String> branches;
+        /** A pattern such as `v*-rc*`. Only the newest version has a preview. */
+        @JsonProperty("tags")
+        public String tags;
+        /** Each new commit is deployed. If not, it waits for someone. */
+        @JsonProperty("follow")
+        public Boolean follow;
+    }
+
+    /** Only what changes. */
+    public static class PreviewTriggersChange extends Data {
+        @JsonProperty("pulls")
+        public Boolean pulls;
+        @JsonProperty("drafts")
+        public Boolean drafts;
+        /** Empty for any pull request. */
+        @JsonProperty("label")
+        public String label;
+        /** Replaces the whole list. */
+        @JsonProperty("branches")
+        public List<String> branches;
+        /** Empty for none. */
+        @JsonProperty("tags")
+        public String tags;
+        @JsonProperty("follow")
+        public Boolean follow;
+    }
+
+    /** One of the three. */
+    public static class PreviewStart extends Data {
+        @JsonProperty("branch")
+        public String branch;
+        @JsonProperty("tag")
+        public String tag;
+        /** Its 40 characters. */
+        @JsonProperty("commit")
+        public String commit;
+    }
+
+    public static class PreviewDatabase extends Data {
+        /** The app of the catalog that it is, or `compose/` and the name of a service. */
+        @JsonProperty("name")
+        public String name;
+        /** `postgresql` or `mariadb`, which also stands for MySQL. */
+        @JsonProperty("engine")
+        public String engine;
+        /** One of: empty, production, staging, staging-copy, script. */
+        @JsonProperty("mode")
+        public String mode;
+        /** The app of the catalog that holds the staging data. */
+        @JsonProperty("from")
+        public String from;
+        /** It begins again with each version, instead of staying from one commit to the next. */
+        @JsonProperty("renew")
+        public Boolean renew;
+        /** Where the SQL script is in the repository. */
+        @JsonProperty("script")
+        public String script;
+        /** The SQL that a copy goes through before the preview can read it. */
+        @JsonProperty("clean")
+        public String clean;
+        /** The largest database that is copied, in bytes. */
+        @JsonProperty("limit")
+        public Long limit;
+    }
+
+    /** Only what changes. Another mode also gives `renew` the value that is usual for it. */
+    public static class PreviewDatabaseChange extends Data {
+        @JsonProperty("name")
+        public String name;
+        /** One of: empty, production, staging, staging-copy, script. */
+        @JsonProperty("mode")
+        public String mode;
+        /** An app of the same project and of the same kind, that no other app uses. */
+        @JsonProperty("from")
+        public String from;
+        @JsonProperty("renew")
+        public Boolean renew;
+        @JsonProperty("script")
+        public String script;
+        @JsonProperty("clean")
+        public String clean;
+        /** 5 GiB when it is 0. */
+        @JsonProperty("limit")
+        public Long limit;
     }
 
     public static class PreviewsPassword extends Data {
@@ -5788,6 +6086,12 @@ public final class Types {
     public static class DeleteAppOptions {
         /** Keep the volumes created for its container. */
         public Boolean keepVolumes;
+    }
+
+    /** What {@link VirtualFleet#startPreview} also accepts. */
+    public static class StartPreviewOptions {
+        /** Fill its databases again, as for a new preview. */
+        public Boolean fresh;
     }
 
     /** What {@link VirtualFleet#listImages} also accepts. */

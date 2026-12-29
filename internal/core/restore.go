@@ -392,7 +392,14 @@ func (s *Service) planInPlace(ctx context.Context, out *restorePlan, req Restore
 	case seen.actual == instance.Absent:
 		out.warnings = append(out.warnings, fmt.Sprintf("the %s of %s no longer exists: there is nothing to save first", kind, i.Name))
 	default:
-		b := newBackup(i, out.backup.DestinationID, instance.StopMode, time.Now().UTC().Truncate(time.Millisecond))
+		to, far, err := s.safetyPlace(ctx, out.backup.DestinationID)
+		if err != nil {
+			return err
+		}
+		if far {
+			out.warnings = append(out.warnings, fmt.Sprintf("%s stays stopped until what it holds now has reached the S3 storage", i.Name))
+		}
+		b := newBackup(i, to, instance.StopMode, time.Now().UTC().Truncate(time.Millisecond))
 		b.Reason = store.SafetyBackup
 		out.safety, out.params.Safety = &b, b.ID
 		out.actions = append(out.actions, fmt.Sprintf("save what it holds now, for %d days", int(safetyKept/day)))
@@ -410,6 +417,28 @@ func (s *Service) planInPlace(ctx context.Context, out *restorePlan, req Restore
 	out.warnings = append(out.warnings, m.Warnings...)
 	out.target, out.spec = i, spec
 	return nil
+}
+
+// safetyPlace chooses where to save what a restore is about to replace: with the backup,
+// or in a directory of the node when that one is far, since the instance waits.
+func (s *Service) safetyPlace(ctx context.Context, from string) (id string, far bool, err error) {
+	list, err := s.store.Destinations(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	at := slices.IndexFunc(list, func(d store.Destination) bool { return d.ID == from })
+	if at < 0 || list[at].Bucket == nil {
+		return from, false, nil
+	}
+	for _, d := range list {
+		if d.Bucket != nil {
+			continue
+		}
+		if _, err := s.agent.VaultRoom(ctx, s.vault(d)); err == nil {
+			return d.ID, false, nil
+		}
+	}
+	return from, true, nil
 }
 
 // warnApp tells that the program of an app goes back too.

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { fromMenu } from "@/test/menu";
 import { routine, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -90,7 +91,7 @@ test("writes a routine, runs it, reads its log, then deletes it", async () => {
   await button("Annuler l'exécution 1").click();
   await expect.element(page.getByText("Annulée")).toBeVisible();
 
-  await button("Supprimer la routine menage").click();
+  await (await fromMenu("Supprimer")).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect.element(page.getByText("Aucune routine")).toBeVisible();
 });
@@ -127,7 +128,7 @@ test("lists the routines, and changes one that ran in an instance", async () => 
   expect(server.asked.at(-1)?.body).toMatchObject({ instance: "web", values: {} });
   expect(server.asked.at(-1)?.body).not.toHaveProperty("schedule");
 
-  await page.getByRole("link", { name: "rappel" }).click();
+  await page.getByRole("main").getByRole("link", { name: "rappel" }).click();
   await expect.element(page.getByText("VirtualFleet était arrêté à cette heure.")).toBeVisible();
   await expect.element(button("Journal de l'exécution 7")).toBeDisabled();
 });
@@ -141,7 +142,7 @@ test("an operator runs a routine but does not write one", async () => {
   await expect
     .element(button("Modifier la routine menage"))
     .toHaveAccessibleDescription(/Il faut le rôle Admin/);
-  await page.getByRole("link", { name: "menage" }).click();
+  await page.getByRole("main").getByRole("link", { name: "menage" }).click();
   await expect.element(page.getByRole("heading", { name: "Historique" })).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Script" })).not.toBeInTheDocument();
 });

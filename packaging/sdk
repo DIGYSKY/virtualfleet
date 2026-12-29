@@ -1,0 +1,36 @@
+#!/bin/sh
+# Makes the packages of the SDKs for npm, PyPI and crates.io: packaging/sdk VERSION DIRECTORY
+# It never publishes. The manifests of sdk/ stay at 0.0.0: the number comes from the tag.
+# It needs npm, cargo and python3 with venv. Guide: docs/publier.md
+set -eu
+[ $# -eq 2 ] || { echo "usage: packaging/sdk VERSION DIRECTORY" >&2; exit 2; }
+version=${1#v}
+echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$' || { echo "$1 is not a version" >&2; exit 2; }
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+[ -z "$(ls -A "$out")" ] || { echo "$out is not empty" >&2; exit 1; }
+cd "$(dirname "$0")/.."
+
+# Copies, so that the version is not written in the repository.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+git ls-files -z --cached --others --exclude-standard sdk/javascript sdk/python sdk/rust | xargs -0 tar -cf - | tar -xf - -C "$work"
+# number FILE LINE: changes this line, which must be there.
+number() {
+	grep -qxF "$2" "$work/$1" || { echo "$1 has no line: $2" >&2; exit 1; }
+	sed "s/0\.0\.0/$version/" "$work/$1" >"$work/new" && mv "$work/new" "$work/$1"
+}
+number sdk/javascript/package.json '  "version": "0.0.0",'
+number sdk/python/pyproject.toml 'version = "0.0.0"'
+number sdk/rust/Cargo.toml 'version = "0.0.0"'
+
+(cd "$work/sdk/javascript" && npm pack --silent --pack-destination "$out")
+{
+	python3 -m venv "$work/venv" &&
+	"$work/venv/bin/pip" install --quiet --disable-pip-version-check build==1.6.1 &&
+	"$work/venv/bin/python" -m build --outdir "$out" "$work/sdk/python"
+} >"$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }
+# Cargo.lock still has 0.0.0 for the crate itself: cargo writes the new number.
+(cd "$work/sdk/rust" && cargo update --quiet --workspace && cargo package --quiet --allow-dirty --no-verify --target-dir "$work/target")
+cp "$work/target/package/virtualfleet-sdk-$version.crate" "$out"
+ls -l "$out"

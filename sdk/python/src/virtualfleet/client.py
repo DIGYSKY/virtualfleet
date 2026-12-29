@@ -1642,7 +1642,7 @@ class Client(Core):
     def list_backup_destinations(
         self,
     ) -> t.BackupDestinationList:
-        """List the directories of the node that receive the backups."""
+        """List where the backups go."""
         return self._json("GET", "/backup-destinations")
 
     def add_backup_destination(
@@ -1650,11 +1650,16 @@ class Client(Core):
         name: str,
         body: t.BackupDestinationCreate,
     ) -> t.BackupDestination:
-        """Make a directory of the node ready for the backups.
+        """Make a directory of the node or an S3 storage ready for the backups.
 
-        It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-        saves nothing if it does not find it later: the disk is then not mounted. The
-        backups that the directory already has come back in the list.
+        A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+        VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+        refused. It then leaves a file in either, and saves nothing if it does not find it
+        later: the disk is then not mounted. The backups that are already there come back in
+        the list.
+
+        On a name that is already an S3 storage, this changes its address, its keys and its
+        limit. The new address must have the same backups.
         """
         return self._json("PUT", f"/backup-destinations/{segment(name)}", body=body)
 
@@ -2189,30 +2194,50 @@ class Client(Core):
         """Change how an app shows its pull requests.
 
         Each open pull request then has a copy of the app at an address of its own,
-        which follows its commits and goes away with it. It has none of the variables,
-        the secrets or the data of the app. To turn the previews off, or to change
+        which follows its commits and goes away with it. `triggers` says what else has one:
+        the branches or the newest tag that match a pattern. A preview has none of the variables or
+        the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
         their domain, deletes those that exist, with their volumes.
         """
         return self._json("PATCH", f"/apps/{segment(name)}/previews", body=body)
 
+    def create_preview(
+        self,
+        name: str,
+        body: t.PreviewStart,
+    ) -> t.Previews:
+        """Make the preview of a branch, of a tag or of a commit.
+
+        Whatever the triggers say. It follows its branch, if it is one, and stays until
+        someone deletes it, or for `days` without a commit. An operator can only ask for
+        a commit that a branch, a tag or the app has: the forges also give those of the
+        strangers.
+        """
+        return self._json("POST", f"/apps/{segment(name)}/previews", body=body)
+
     def start_preview(
         self,
         name: str,
-        number: int,
+        preview: str,
+        *,
+        fresh: bool | None = None,
     ) -> t.Previews:
-        """Deploy the preview of a pull request again, or make it."""
-        return self._json("POST", f"/apps/{segment(name)}/previews/{segment(number)}")
+        """Deploy a preview again, or make the one of a pull request.
+
+        `fresh`: Fill its databases again, as for a new preview.
+        """
+        return self._json("POST", f"/apps/{segment(name)}/previews/{segment(preview)}", query={"fresh": fresh})
 
     def delete_preview(
         self,
         name: str,
-        number: int,
+        preview: str,
     ) -> None:
-        """Delete the preview of a pull request, with its volumes.
+        """Delete a preview, with its volumes.
 
-        The next commit of the pull request brings it back.
+        The next commit brings it back, unless someone had asked for it by hand.
         """
-        self._json("DELETE", f"/apps/{segment(name)}/previews/{segment(number)}")
+        self._json("DELETE", f"/apps/{segment(name)}/previews/{segment(preview)}")
 
     def get_previews_password(
         self,
@@ -2396,6 +2421,41 @@ class Client(Core):
         cannot be read, `error` says why. Nothing is installed.
         """
         return self._json("POST", "/updates/check")
+
+    def get_sharing(
+        self,
+    ) -> t.Sharing:
+        """Tell what this node sends to the project.
+
+        Nothing leaves without the agreement of an administrator. `report` is exactly what
+        the weekly statistics would hold now, and `problem` shows what an error looks like.
+        """
+        return self._json("GET", "/sharing")
+
+    def change_sharing(
+        self,
+        body: t.SharingChange,
+    ) -> t.Sharing:
+        """Agree to send the statistics or the errors, or stop."""
+        return self._json("PATCH", "/sharing", body=body)
+
+    def draft_report(
+        self,
+    ) -> t.ReportDraft:
+        """Prepare a report about a problem.
+
+        It holds the last lines of the log of VirtualFleet, and its last crash. The
+        addresses, the names and the secrets that are recognized are hidden. Read it before
+        you send it: nothing can find them all. Nothing leaves the node.
+        """
+        return self._json("GET", "/report")
+
+    def send_report(
+        self,
+        body: t.Report,
+    ) -> None:
+        """Send a report about a problem to the project."""
+        self._json("POST", "/report", body=body)
 
     def stream_events(
         self,

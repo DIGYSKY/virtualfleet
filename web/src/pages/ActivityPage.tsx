@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
 import type { Actor, AuditEntry, Operation } from "@/api/client";
 import { auditQuery, pastOperationsQuery } from "@/api/queries";
+import { causeText } from "@/app/causes";
 import { actorName } from "@/app/rights";
 import { isSetting, settingLabel, settingText } from "@/app/settingText";
 import { useTitle } from "@/app/title";
@@ -15,9 +16,10 @@ import { EmptyState, Skeleton } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { type Locale, type Messages, useI18n } from "@/i18n/i18n";
 import { formatAt, formatDuration, formatMoment } from "@/lib/format";
+import { usePhone } from "@/lib/phone";
 import { Allowed } from "./Forbidden";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 type View = "activity" | "audit";
 
@@ -38,7 +40,7 @@ export function ActivityPage() {
   useTitle(t.activity.title);
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.activity.title}>
         <SegmentedControl
           label={t.activity.view}
@@ -109,8 +111,8 @@ function Activity() {
     <>
       <Filters
         actors={[...actors.values()]}
-        total={found.length}
-        bad={failed.length}
+        total={list.data && found.length}
+        bad={list.data && failed.length}
         badLabel={t.activity.failures}
       />
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
@@ -132,7 +134,21 @@ function Activity() {
                   ...(o.finished_at
                     ? [{ label: t.activity.lasted, value: formatDuration(o.created_at, o.finished_at) }]
                     : []),
-                  ...(o.error ? [{ label: t.activity.message, value: o.error }] : []),
+                  ...(o.error
+                    ? [
+                        {
+                          label: t.activity.message,
+                          value: (
+                            <>
+                              {causeText(t, o.error)}
+                              {causeText(t, o.error) !== o.error && (
+                                <span className="block text-muted text-sm">{o.error}</span>
+                              )}
+                            </>
+                          ),
+                        },
+                      ]
+                    : []),
                   { label: t.activity.detail.type as string, value: t.type[o.type as keyof typeof t.type] },
                 ]}
               />
@@ -267,6 +283,7 @@ function Lines({ lines, loading, empty }: { lines: readonly Line[]; loading: boo
   const { view } = useSearch({ from: "/activity" });
   const navigate = useNavigate({ from: "/activity" });
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const phone = usePhone();
   const toggle = (line: string) => {
     const next = new Set(open);
     if (!next.delete(line)) next.add(line);
@@ -301,6 +318,47 @@ function Lines({ lines, loading, empty }: { lines: readonly Line[]; loading: boo
     { label: target, width: "w-48" },
     { label: result, width: "w-28" },
   ];
+  if (phone) {
+    return (
+      <ul aria-label={title} className="m-0 list-none p-0">
+        {lines.map((l) => {
+          const shown = open.has(l.id);
+          const details = `${id}-${l.id}`;
+          return (
+            <li key={l.id} className="border-line border-t">
+              <button
+                type="button"
+                aria-expanded={shown}
+                aria-controls={shown ? details : undefined}
+                onClick={() => toggle(l.id)}
+                className="flex min-h-12 w-full items-center gap-3 px-4 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-3"
+              >
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="block">
+                    {l.action} <span className="font-mono text-sm">{l.target}</span>
+                  </span>
+                  <span className="block text-muted text-sm">
+                    {l.time}, {l.who}
+                  </span>
+                </span>
+                <span className={clsx("flex-none font-semibold text-sm", l.tone)}>{l.result}</span>
+                <ChevronRight
+                  aria-hidden
+                  size={16}
+                  className={clsx("flex-none text-muted", shown && "rotate-90")}
+                />
+              </button>
+              {shown && (
+                <div id={details} className="bg-canvas px-4 py-2">
+                  {l.details}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls must be reachable by keyboard
     <section aria-label={title} tabIndex={0} className="overflow-x-auto focus-visible:-outline-offset-3">

@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
+	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/systemd"
@@ -48,8 +50,9 @@ const (
 	stateFile       = statefile.Database
 	historyFile     = "metrics.db"
 	downloadDir     = "downloads"
-	buildsDir       = "builds"   // the code, for the time of a build
-	releasesDir     = "releases" // the logs of the deployments
+	buildsDir       = "builds"    // the code, for the time of a build
+	transfersDir    = "transfers" // the backups on their way to or from an S3 storage
+	releasesDir     = "releases"  // the logs of the deployments
 	firewallFile    = "firewall.nft"
 
 	// trafficGrace is what the requests in progress have left when the server
@@ -66,7 +69,8 @@ func newServeCommand() *cobra.Command {
 		Short: "Run the server and the local agent",
 		Args:  usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			logger, err := newLogger(cmd.ErrOrStderr(), logLevel, logFormat)
+			o.journal = &sharing.Journal{}
+			logger, err := newLogger(io.MultiWriter(cmd.ErrOrStderr(), o.journal), logLevel, logFormat)
 			if err != nil {
 				return usageError{err}
 			}
@@ -89,6 +93,7 @@ type serveOptions struct {
 	socket, listen, stateDir string
 	acmeDirectory, acmeRoots string
 	networks                 string
+	journal                  *sharing.Journal
 }
 
 // near reads the networks of --interface-networks.
@@ -141,6 +146,16 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	if err := os.MkdirAll(stateDir, 0o750); err != nil {
 		return fmt.Errorf("create state directory: %w", err)
 	}
+	// What Go says of a crash goes to the log as well: this is for the reports.
+	crash, crashed, err := core.KeepCrash(stateDir)
+	if err != nil {
+		return err
+	}
+	err = debug.SetCrashOutput(crash, debug.CrashOptions{})
+	_ = crash.Close() // the runtime has its own copy
+	if err != nil {
+		return fmt.Errorf("keep what a crash says: %w", err)
+	}
 	token, err := credentials.Token(stateDir)
 	if err != nil {
 		return err
@@ -191,10 +206,15 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 		},
 	}
 	local.Builds = filepath.Join(stateDir, buildsDir)
+	local.Transfers = filepath.Join(stateDir, transfersDir)
+	if err := os.RemoveAll(local.Transfers); err != nil { // what an interrupted one left
+		return err
+	}
 	local.Firewall.File = filepath.Join(stateDir, firewallFile)
 	local.KeepPorts(kept)
 	service := core.New(state, history, local, authority, version.Version(), logger)
-	service.StateDir, service.ReleaseSite = stateDir, release.Site
+	service.StateDir, service.ReleaseSite, service.ReportSite = stateDir, release.Site, sharing.Site
+	service.Journal, service.Crashed = o.journal, crashed
 	destinations, err := state.Destinations(ctx)
 	if err != nil {
 		return err

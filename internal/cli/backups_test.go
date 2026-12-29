@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3/s3test"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 )
 
@@ -103,6 +104,77 @@ func TestSchedulesFromTheCommandLine(t *testing.T) {
 		if code, _, stderr := h.run("", line); code != ExitUsage || !strings.Contains(stderr, says) {
 			t.Errorf("vfctl %s: exit %d %s", line, code, stderr)
 		}
+	}
+}
+
+func TestBucketFromTheCommandLine(t *testing.T) {
+	dir := t.TempDir()
+	server := s3test.New(t)
+	h := newHost(t)
+	h.ok("add ctr web image=nginx")
+	h.ctrs.Write("web", "precious")
+	keys, wrong, key := filepath.Join(dir, "s3.keys"), filepath.Join(dir, "wrong.keys"), filepath.Join(dir, "backup.key")
+	for name, text := range map[string]string{keys: s3test.AccessKey + "\n" + s3test.SecretKey + "\n", wrong: "one\n"} {
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.ok("backup-key " + key)
+	where := "endpoint=" + server.URL + " bucket=" + s3test.Name + " prefix=vf"
+	for line, says := range map[string]string{
+		"add destination cloud " + where + " path=/mnt/nas":      "a directory of the node",
+		"add destination cloud endpoint=" + server.URL:           "bucket=",
+		"add destination cloud " + where + " keys-file=" + wrong: "two lines",
+		"add destination cloud " + where:                         "access key",
+		"add destination cloud " + where + " limit=fast":         "invalid number",
+		"add schedule x for=all to=a,b,c":                        "one destination or two",
+	} {
+		if code, _, stderr := h.run("", line); code != ExitUsage || !strings.Contains(stderr, says) {
+			t.Errorf("vfctl %s: exit %d %s", line, code, stderr)
+		}
+	}
+	code, out, stderr := h.run("", "add destination cloud "+where+" keys-file="+keys+" limit=1000")
+	if code != ExitOK || !strings.Contains(out, "could write, read and delete") || strings.Contains(out+stderr, s3test.SecretKey) {
+		t.Fatalf("add destination: exit %d %s %s", code, out, stderr)
+	}
+	h.ok("add destination cloud " + where + " limit=900") // with the keys that it has
+	if out := h.ok("list destination -o json"); !strings.Contains(out, `"upload_limit": 900`) || strings.Contains(out, s3test.SecretKey) || strings.Contains(out, s3test.AccessKey) {
+		t.Errorf("list destination = %s", out)
+	}
+	h.ok("add destination nas path=" + dir)
+	h.ok("add schedule nightly for=all to=nas,cloud")
+	if out := h.ok("list schedule"); !strings.Contains(out, "nas,cloud") {
+		t.Errorf("list schedule = %s", out)
+	}
+	found := backupID.FindStringSubmatch(h.ok("backup web to=cloud"))
+	if found == nil {
+		t.Fatal("the backup has no ID")
+	}
+	h.ctrs.Write("web", "ruined")
+	h.ok("restore " + found[1] + " --yes")
+	if got := h.ctrs.Data("web"); got != "precious" {
+		t.Errorf("web holds %q", got)
+	}
+
+	if code, _, stderr := run(t, "", "fetch-state", filepath.Join(dir, "x"), "path="+dir); code != ExitUsage || !strings.Contains(stderr, "--key") {
+		t.Errorf("without a key: exit %d %s", code, stderr)
+	}
+	// The node is lost: the state comes back from the storage alone.
+	fetch := "fetch-state " + filepath.Join(dir, "virtualfleet.state") + " " + where + " keys-file=" + keys + " --key " + key
+	if code, _, stderr := run(t, "", strings.Fields(fetch)...); code != ExitError || !strings.Contains(stderr, "no such state") {
+		t.Errorf("without a state: exit %d %s", code, stderr)
+	}
+	h.ok("backup-state to=cloud")
+	if code, out, stderr := run(t, "", strings.Fields(fetch)...); code != ExitOK || !strings.Contains(out, "vfctl restore-state") {
+		t.Fatalf("fetch-state: exit %d %s %s", code, out, stderr)
+	}
+	back := filepath.Join(dir, "state")
+	restore := "restore-state " + filepath.Join(dir, "virtualfleet.state") + " --yes --key " + key + " --state-dir " + back
+	if code, _, stderr := run(t, "", strings.Fields(restore)...); code != ExitOK {
+		t.Errorf("restore-state: exit %d %s", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(back, statefile.Database)); err != nil {
+		t.Error(err)
 	}
 }
 

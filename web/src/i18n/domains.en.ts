@@ -65,6 +65,7 @@ export const domainsEn: typeof domainsFr = {
     known: "VirtualFleet already manages this subdomain.",
     domain: "Domain",
     other: "Another domain",
+    noneManaged: "VirtualFleet does not manage any domain yet.",
     records: "Address",
     whereTo: "Which machine?",
     used: "Used by",

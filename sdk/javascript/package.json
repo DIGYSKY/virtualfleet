@@ -1,9 +1,24 @@
 {
   "name": "@virtualfleet/sdk",
   "version": "0.0.0",
-  "private": true,
   "description": "Client of the API of VirtualFleet",
   "license": "MIT",
+  "homepage": "https://virtualfleet.fr",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DIGYSKY/virtualfleet.git",
+    "directory": "sdk/javascript"
+  },
+  "keywords": [
+    "virtualfleet",
+    "docker",
+    "kvm",
+    "api",
+    "sdk"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -43,6 +43,10 @@ func (s *Service) setLinks(ctx context.Context, a *store.App, list *[]AppLinkReq
 		return invalid("too many links: %d at most", maxLinks)
 	}
 	from := map[string]string{} // the app that gives each variable
+	apps, err := s.store.Apps(ctx)
+	if err != nil {
+		return err
+	}
 	for _, req := range *list {
 		target, err := s.findApp(ctx, req.App)
 		if err != nil {
@@ -51,6 +55,10 @@ func (s *Service) setLinks(ctx context.Context, a *store.App, list *[]AppLinkReq
 		switch {
 		case target.ProjectID != a.ProjectID:
 			return invalid("%q is in the project %q: an app is only linked to those of its own project", target.Name, target.Project)
+		case target.Config.Serves != nil:
+			return invalid("%q was made for a preview, and goes away with it", target.Name)
+		case len(stagedBy(target.ID, apps)) > 0:
+			return invalid("%q holds the staging data of the previews, which write in it: an app cannot use it too", target.Name)
 		case target.Config.Template == "":
 			return invalid("%q does not come from the catalog: there is nothing to receive from it", target.Name)
 		case req.Prefix != "" && !prefixPattern.MatchString(req.Prefix):
@@ -79,6 +87,9 @@ func (s *Service) checkUnlinked(ctx context.Context, a store.App) error {
 	list, err := s.store.Apps(ctx)
 	if err != nil {
 		return err
+	}
+	if by := stagedBy(a.ID, list); len(by) > 0 {
+		return invalid("%q holds the staging data of the previews of %s: choose another way to fill them first", a.Name, strings.Join(by, ", "))
 	}
 	if by := usersOf(a, list); len(by) > 0 {
 		return invalid("%q is used by %s: take away the link first", a.Name, strings.Join(by, ", "))

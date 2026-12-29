@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter, useSearch } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type App, api, ask, type Operation, type Release, type Schemas } from "@/api/client";
-import { appDeletionQuery, appQuery, nodeQuery, projectsQuery, releasesQuery } from "@/api/queries";
+import { appDeletionQuery, appQuery, previewsQuery, projectsQuery, releasesQuery } from "@/api/queries";
 import { actionIcons, useErrorText, useFollow } from "@/app/actions";
 import { ChangeApp } from "@/app/ChangeApp";
+import { causeText } from "@/app/causes";
 import { ReleaseBadge, useDeployments } from "@/app/deployments";
 import { useManaged } from "@/app/HostField";
 import { AccessCard, CatalogUpdates, ChangeInstalled, useTemplate } from "@/app/InstalledApp";
 import { LinksCard } from "@/app/LinksCard";
 import { type LogsStatus, useReleaseLog } from "@/app/logs";
-import { PreviewOf, PreviewsCard, PreviewsOffer } from "@/app/PreviewsCard";
+import { PreviewOf, PreviewsBrief, PreviewsCard, PreviewsOffer } from "@/app/PreviewsCard";
 import { appHref, asksOf, isOver, projectHref, type Right, shortCommit } from "@/app/projects";
 import { AppReach } from "@/app/Reach";
 import { actorName, useRights } from "@/app/rights";
@@ -22,10 +23,13 @@ import { Card, Facts } from "@/components/Card";
 import { ConfirmDialog } from "@/components/Dialog";
 import { CheckboxField } from "@/components/Field";
 import { LogView } from "@/components/LogView";
-import { Breadcrumbs } from "@/components/Navigation";
+import type { MenuAction } from "@/components/Menu";
+import { MoreMenu } from "@/components/MoreMenu";
+import { Breadcrumbs, NavTabs } from "@/components/Navigation";
 import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { StateBadge, Tag } from "@/components/State";
 import { type Column, Table } from "@/components/Table";
+import { Tile, Tiles } from "@/components/Tiles";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatDuration, formatMoment } from "@/lib/format";
@@ -35,18 +39,24 @@ import { EntrypointsCard } from "./EntrypointsCard";
 import { LoadFailure } from "./LoadFailure";
 import { NotFoundPage } from "./NotFoundPage";
 
-export const readAppSearch = (search: Record<string, unknown>): { version?: number } => {
+const views = ["versions", "previews", "entrypoints", "log", "configuration"] as const;
+type View = (typeof views)[number];
+
+/** A version alone leads to its log: such links were given before there were tabs. */
+export const readAppSearch = (search: Record<string, unknown>): { view?: View; version?: number } => {
   const version = Number(search.version);
-  return Number.isInteger(version) && version > 0 ? { version } : {};
+  const view = views.find((v) => v === search.view);
+  return { ...(view && { view }), ...(Number.isInteger(version) && version > 0 && { version }) };
 };
+
+const viewHref = (app: App, view: View) => `${appHref(app.name)}?view=${view}`;
 
 const inText = "text-accent underline-offset-3 hover:underline";
 
 export function AppPage() {
   const { t } = useI18n();
   const { name } = useParams({ from: "/apps/$name" });
-  const { version } = useSearch({ from: "/apps/$name" });
-  const node = useQuery(nodeQuery);
+  const { version, view = version ? "log" : undefined } = useSearch({ from: "/apps/$name" });
   const list = useQuery(projectsQuery);
   const own = list.data?.items.flatMap((p) => p.apps).find((a) => a.name === name);
   // The previews are not among the apps of their project.
@@ -58,7 +68,6 @@ export function AppPage() {
     <>
       <Breadcrumbs
         items={[
-          { label: node.data?.name ?? t.nav.node, href: "/" },
           { label: t.projects.title, href: "/projects" },
           ...(app ? [{ label: app.project, href: projectHref(app.project) }] : []),
           ...(app?.preview ? [{ label: app.preview.app, href: appHref(app.preview.app) }] : []),
@@ -66,17 +75,32 @@ export function AppPage() {
         ]}
       />
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
-      {app ? <Details key={name} app={app} version={version} /> : !list.isError && <Skeleton lines={6} />}
+      {app ? (
+        <Details key={name} app={app} view={view} version={version} />
+      ) : (
+        !list.isError && <Skeleton lines={6} />
+      )}
     </>
   );
 }
 
-function Details({ app, version }: { app: App; version?: number }) {
+function Details({ app, view, version }: { app: App; view?: View; version?: number }) {
   const { t } = useI18n();
   const { denied } = useRights();
   const deployments = useDeployments(app);
   const shown = version ?? app.latest?.number;
   const template = useTemplate(app);
+  const deletion = useDeletion(app);
+  // Only an app that is built from its repository has pull requests, and links to others.
+  const own = !app.template && !app.script && !app.preview;
+  const tabs: [View, string][] = [
+    ["versions", t.apps.versions],
+    ...(own || app.previews ? [["previews", t.apps.previews] satisfies [View, string]] : []),
+    ["entrypoints", t.traffic.title],
+    ["log", t.apps.log],
+    ["configuration", t.configuration.title],
+  ];
+  const current = tabs.find(([v]) => v === view)?.[0];
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3.5">
@@ -92,7 +116,7 @@ function Details({ app, version }: { app: App; version?: number }) {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:[&>button:not(:last-child)]:flex-1">
           <Button
             variant="primary"
             busy={deployments.busy === "deploy"}
@@ -106,35 +130,105 @@ function Details({ app, version }: { app: App; version?: number }) {
           ) : (
             !app.preview && <ChangeApp app={app} />
           )}
-          <Deletion app={app} />
+          <MoreMenu actions={[deletion.action]} />
         </div>
       </header>
+      {deletion.window}
       {app.preview && <PreviewOf of={app.preview} />}
-      <Progress app={app} deployments={deployments} />
+      <Progress app={app} deployments={deployments} read={current === "log"} />
       <UpdateNotices app={app} deployments={deployments} />
-      <Suggestions app={app} />
-      <CatalogUpdates app={app} />
-      <AppReach app={app} />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="flex min-w-0 flex-col gap-5">
-          {app.previews && <PreviewsCard app={app} />}
-          {app.compose && <Services app={app} />}
+      <NavTabs
+        label={t.apps.views}
+        tabs={[
+          { label: t.detail.summary, href: appHref(app.name), current: !current },
+          ...tabs.map(([v, label]) => ({ label, href: viewHref(app, v), current: current === v })),
+        ]}
+      />
+      {current === "versions" ? (
+        <Versions app={app} deployments={deployments} />
+      ) : current === "previews" ? (
+        app.previews ? (
+          <PreviewsCard app={app} />
+        ) : (
+          <PreviewsOffer app={app} />
+        )
+      ) : current === "entrypoints" ? (
+        <>
+          <AppReach app={app} />
           <EntrypointsCard app={app} />
-          <Versions app={app} shown={shown} deployments={deployments} />
-          {!!shown && <VersionLog key={shown} app={app} number={shown} asked={!!version} />}
-        </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          {app.template && <AccessCard app={app} />}
+        </>
+      ) : current === "log" ? (
+        shown ? (
+          <VersionLog key={shown} app={app} number={shown} />
+        ) : (
+          <Card title={t.apps.log}>
+            <p className="m-0 text-muted">{t.apps.noVersions}</p>
+          </Card>
+        )
+      ) : current === "configuration" ? (
+        <>
           {app.template ? <Installed app={app} /> : <Choices app={app} />}
-          {!app.template && !app.script && !app.preview && (
-            <>
-              <LinksCard app={app} />
-              {!app.previews && <PreviewsOffer app={app} />}
-            </>
-          )}
-        </div>
-      </div>
+          {own && <LinksCard app={app} />}
+        </>
+      ) : (
+        <>
+          <Suggestions app={app} />
+          <CatalogUpdates app={app} />
+          <AppReach app={app} />
+          <KeyFigures app={app} />
+          {app.template && <AccessCard app={app} />}
+          {app.compose && <Services app={app} />}
+          <Versions app={app} deployments={deployments} brief />
+          {app.previews && <PreviewsBrief app={app} />}
+        </>
+      )}
     </>
+  );
+}
+
+/** What is online, where, and what makes the next version. */
+function KeyFigures({ app }: { app: App }) {
+  const { t, locale } = useI18n();
+  const follows = useFollows();
+  const { data: previews } = useQuery({ ...previewsQuery(app.name), enabled: !!app.previews });
+  const { live } = app;
+  return (
+    <Tiles label={t.apps.key}>
+      <Tile
+        label={t.apps.status.live}
+        note={
+          live && [formatMoment(live.created_at, locale), actorName(live.actor, t)].filter(Boolean).join(", ")
+        }
+      >
+        {live ? t.apps.version(live.number) : t.apps.noVersion}
+      </Tile>
+      <Tile label={t.apps.address}>
+        <span className="block text-base">
+          <Addresses app={app} />
+        </span>
+      </Tile>
+      {!app.preview && (
+        <Tile label={t.apps.updates} note={follows(app)}>
+          {t.apps.mode[app.paused ? "paused" : app.trigger === "manual" ? "manual" : "auto"]}
+        </Tile>
+      )}
+      {!!app.used_by?.length && (
+        <Tile label={t.catalog.usedBy}>
+          <span className="flex flex-wrap gap-x-3 text-base">
+            {app.used_by.map((name) => (
+              <Link key={name} href={appHref(name)} className={inText}>
+                {name}
+              </Link>
+            ))}
+          </span>
+        </Tile>
+      )}
+      {previews && (
+        <Tile label={t.apps.previews} note={t.apps.previewsNote}>
+          {t.apps.previewsOnline(previews.items.filter((r) => r.app).length, previews.max)}
+        </Tile>
+      )}
+    </Tiles>
   );
 }
 
@@ -142,7 +236,7 @@ type Service = Schemas["AppService"];
 type Deployments = ReturnType<typeof useDeployments>;
 
 /** Where the last version stands, unless it is simply online. */
-function Progress({ app, deployments }: { app: App; deployments: Deployments }) {
+function Progress({ app, deployments, read }: { app: App; deployments: Deployments; read: boolean }) {
   const { t } = useI18n();
   const { denied } = useRights();
   const { latest: last, live } = app;
@@ -153,16 +247,23 @@ function Progress({ app, deployments }: { app: App; deployments: Deployments }) 
       <Notice
         title={t.apps.progress[status](number)}
         actions={
-          // The script of a VM runs then: it is still time.
-          (status !== "deploying" || !!app.script) && (
-            <Button
-              busy={deployments.busy === `cancel ${number}`}
-              denied={denied("operator")}
-              onClick={() => deployments.cancel(number)}
-            >
-              {t.apps.cancel}
-            </Button>
-          )
+          <>
+            {!read && (
+              <Link href={appHref(app.name, number)} className={buttonClass()}>
+                {t.apps.seeLog}
+              </Link>
+            )}
+            {/* The script of a VM runs then: it is still time. */}
+            {(status !== "deploying" || !!app.script) && (
+              <Button
+                busy={deployments.busy === `cancel ${number}`}
+                denied={denied("operator")}
+                onClick={() => deployments.cancel(number)}
+              >
+                {t.apps.cancel}
+              </Button>
+            )}
+          </>
         }
       >
         {live && (app.script ? t.script.progress(live.number) : t.apps.progressHint(live.number))}
@@ -184,7 +285,7 @@ function Progress({ app, deployments }: { app: App; deployments: Deployments }) 
         </Link>
       }
     >
-      <p className="m-0 break-words">{last.error}</p>
+      <p className="m-0 break-words">{causeText(t, last.error ?? "")}</p>
       {status === "failed" && live && <p className="m-0 mt-1">{t.apps.stillLive(live.number)}</p>}
     </Notice>
   );
@@ -349,11 +450,9 @@ function Services({ app }: { app: App }) {
       width: "12rem",
       cell: (s) => (
         <span className="flex flex-col items-start">
-          {s.state && <StateBadge state={s.state} />}
-          {s.state === "running" && s.health && (
-            <span className={s.health === "unhealthy" ? "text-danger text-sm" : "text-muted text-sm"}>
-              {t.compose.health[s.health]}
-            </span>
+          {s.state && <StateBadge state={s.state} health={s.health} />}
+          {s.state === "running" && s.health && s.health !== "unhealthy" && (
+            <span className="text-muted text-sm">{t.compose.health[s.health]}</span>
           )}
         </span>
       ),
@@ -397,18 +496,6 @@ function Installed({ app }: { app: App }) {
         value: q.option ? (value === "true" ? t.catalog.yes : t.catalog.no) : value,
       };
     }),
-    !!app.used_by?.length && {
-      label: t.catalog.usedBy,
-      value: (
-        <span className="flex flex-wrap gap-x-3">
-          {app.used_by.map((name) => (
-            <Link key={name} href={appHref(name)} className={inText}>
-              {name}
-            </Link>
-          ))}
-        </span>
-      ),
-    },
     { label: t.apps.keep, value: app.keep },
   ];
   return (
@@ -484,7 +571,10 @@ function Choices({ app }: { app: App }) {
   );
 }
 
-function Versions({ app, shown, deployments }: { app: App; shown?: number; deployments: Deployments }) {
+const few = 3;
+
+/** Its versions, newest first. The summary only shows the last ones. */
+function Versions({ app, deployments, brief }: { app: App; deployments: Deployments; brief?: boolean }) {
   const { t, locale } = useI18n();
   const { denied } = useRights();
   const list = useQuery(releasesQuery(app.name));
@@ -497,12 +587,7 @@ function Versions({ app, shown, deployments }: { app: App; shown?: number; deplo
       width: "11rem",
       cell: (r) => (
         <span className="flex flex-col items-start">
-          <Link
-            href={appHref(app.name, r.number)}
-            aria-label={t.apps.logOf(r.number)}
-            aria-current={r.number === shown || undefined}
-            className={`${inText} aria-[current]:font-semibold`}
-          >
+          <Link href={appHref(app.name, r.number)} aria-label={t.apps.logOf(r.number)} className={inText}>
             {t.apps.version(r.number)}
           </Link>
           <ReleaseBadge status={r.status} />
@@ -570,7 +655,18 @@ function Versions({ app, shown, deployments }: { app: App; shown?: number; deplo
   return (
     <>
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
-      <Card title={t.apps.versions} flush>
+      <Card
+        title={brief ? t.apps.lastVersions : t.apps.versions}
+        actions={
+          brief &&
+          (list.data?.items.length ?? 0) > few && (
+            <Link href={viewHref(app, "versions")} className={inText}>
+              {t.apps.allVersions}
+            </Link>
+          )
+        }
+        flush
+      >
         {list.isPending ? (
           <div className="px-5 pb-5">
             <Skeleton />
@@ -579,7 +675,7 @@ function Versions({ app, shown, deployments }: { app: App; shown?: number; deplo
           <Table
             label={t.apps.versions}
             columns={columns}
-            rows={list.data.items}
+            rows={brief ? list.data.items.slice(0, few) : list.data.items}
             rowKey={(r) => String(r.number)}
             minWidth={520}
           />
@@ -610,13 +706,8 @@ function Versions({ app, shown, deployments }: { app: App; shown?: number; deplo
 }
 
 /** The clone, the build and the start of a version, as they go. */
-function VersionLog({ app, number, asked }: { app: App; number: number; asked: boolean }) {
+function VersionLog({ app, number }: { app: App; number: number }) {
   const { t } = useI18n();
-  const box = useRef<HTMLDivElement>(null);
-  // It stands below the versions: who chose one wants to see it.
-  useEffect(() => {
-    if (asked) box.current?.scrollIntoView({ block: "nearest" });
-  }, [asked]);
   const errorText = useErrorText();
   const { lines, status, error, retry } = useReleaseLog(app.name, number);
   if (status === "refused") {
@@ -633,15 +724,22 @@ function VersionLog({ app, number, asked }: { app: App; number: number; asked: b
     ended: "",
   };
   return (
-    <div ref={box}>
-      <Card title={t.apps.logOf(number)} note={<span role="status">{notes[status]}</span>}>
-        <LogView label={t.apps.logOf(number)} lines={lines} times empty={t.apps.logEmpty} />
-      </Card>
-    </div>
+    <Card
+      title={t.apps.logOf(number)}
+      note={<span role="status">{notes[status]}</span>}
+      actions={
+        <Link href={viewHref(app, "versions")} className={inText}>
+          {t.apps.allVersions}
+        </Link>
+      }
+    >
+      <LogView label={t.apps.logOf(number)} lines={lines} times empty={t.apps.logEmpty} />
+    </Card>
   );
 }
 
-function Deletion({ app }: { app: App }) {
+/** Deleting an app: what asks for it, and its window. */
+function useDeletion(app: App): { action: MenuAction; window: ReactNode } {
   const { t } = useI18n();
   const router = useRouter();
   const client = useQueryClient();
@@ -674,19 +772,18 @@ function Deletion({ app }: { app: App }) {
       setBusy(false);
     }
   };
-  return (
-    <>
-      <Button
-        className="text-danger!"
-        icon={actionIcons.delete}
-        denied={denied("admin")}
-        onClick={() => {
-          setKeep(false);
-          setOpen(true);
-        }}
-      >
-        {t.apps.remove}
-      </Button>
+  return {
+    action: {
+      label: t.apps.remove,
+      icon: actionIcons.delete,
+      danger: true,
+      denied: denied("admin"),
+      onSelect: () => {
+        setKeep(false);
+        setOpen(true);
+      },
+    },
+    window: (
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
@@ -711,6 +808,6 @@ function Deletion({ app }: { app: App }) {
           )}
         </div>
       </ConfirmDialog>
-    </>
-  );
+    ),
+  };
 }

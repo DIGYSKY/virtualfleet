@@ -18,6 +18,7 @@ import {
   instanceQuery,
   instancesQuery,
   operationsQuery,
+  projectsQuery,
 } from "@/api/queries";
 import { ConfirmDialog } from "@/components/Dialog";
 import { CheckboxField } from "@/components/Field";
@@ -30,6 +31,7 @@ import { CloneDialog } from "./CloneDialog";
 import { CreateDialog } from "./CreateDialog";
 import { listening } from "./entrypoints";
 import { type Action, actionsFor, byName, childrenOf, instanceKey, isLost } from "./instances";
+import { type Impact, impactOf } from "./orders";
 import { roleFor, useRights } from "./rights";
 
 /** What our words say in full. */
@@ -102,7 +104,7 @@ type ActOnAll = (all: readonly Instance[], action: Order, onSent?: () => void) =
 type Force = (i: Instance) => void;
 const ActionsContext = createContext<{ run: Act; runAll: ActOnAll; force: Force } | null>(null);
 
-/** What is asked at once, unless other instances stop with it. */
+/** What is asked at once, once the person has agreed to a stop. */
 type Order = Extract<Action, "start" | "stop" | "restart">;
 
 /** Opens the window that creates an instance, on the node or in another instance. */
@@ -138,6 +140,7 @@ export function ActionsProvider({
 }) {
   const { t } = useI18n();
   const toast = useToast();
+  const client = useQueryClient();
   const errorText = useErrorText();
   const follow = useFollow();
   // The target outlives the dialog, which still shows its name while closing.
@@ -161,11 +164,13 @@ export function ActionsProvider({
     setCreation((now) => ({ key: now.key + 1, type, parent }));
     setCreating(true);
   };
-  /** Orders that stop several instances, or what runs inside one, until the person agrees. */
+  /** Orders that stop instances, until the person agrees. */
   const [order, setOrder] = useState<{
-    action: Order;
+    action: Exclude<Order, "start">;
     targets: readonly Instance[];
     plan: Stops;
+    /** Absent when it could not be read. */
+    impact?: Impact;
     onSent?: () => void;
   }>();
   const [ordering, setOrdering] = useState(false);
@@ -249,13 +254,23 @@ export function ActionsProvider({
         return;
       }
     }
-    if (targets.length > 1 || plan.names.length || plan.more) {
-      setOrder({ action, targets, plan, onSent });
-      setOrdering(true);
-    } else {
-      for (const i of targets) carryOut(i, action);
-      onSent?.();
-    }
+    if (!targets.length) return;
+    const impact = await Promise.all([
+      client.fetchQuery(entrypointsQuery),
+      client.fetchQuery(projectsQuery),
+      client.fetchQuery(instancesQuery),
+    ]).then(
+      ([entrypoints, projects, instances]) =>
+        impactOf([...targets.map((i) => i.name), ...plan.names], {
+          entrypoints: entrypoints.items,
+          projects: projects.items,
+          instances: instances.items,
+        }),
+      // It is not a reason to refuse a stop: the window says that it does not know.
+      () => undefined,
+    );
+    setOrder({ action, targets, plan, impact, onSent });
+    setOrdering(true);
   };
 
   const run: Act = (i, action) => {
@@ -305,6 +320,7 @@ export function ActionsProvider({
         onOpenChange={setOrdering}
         title={order?.action === "restart" ? t.inside.confirmRestart(names) : t.inside.confirmStop(names)}
         action={t.actions[order?.action ?? "stop"]}
+        danger={order?.action !== "restart"}
         onConfirm={() => {
           setOrdering(false);
           for (const i of order?.targets ?? []) if (order) carryOut(i, order.action);
@@ -329,6 +345,16 @@ export function ActionsProvider({
             </p>
           )}
           {order?.plan.more && <p className="m-0">{t.inside.unknown}</p>}
+          {order && !order.impact && <p className="m-0">{t.order.unsure}</p>}
+          {!!order?.impact?.down.length && (
+            <p className="m-0 break-words font-medium">{t.order.down[order.action](order.impact.down)}</p>
+          )}
+          {order?.impact?.users.map(({ app, at }) => (
+            <p key={app} className="m-0 break-words font-medium">
+              {t.order.users(app, at)}
+            </p>
+          ))}
+          <p className="m-0 text-muted">{t.order.kept}</p>
         </div>
       </ConfirmDialog>
       <ConfirmDialog

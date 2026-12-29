@@ -1,17 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import clsx from "clsx";
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, api, ask, type Entrypoint, type EntrypointInstance, type Scaling } from "@/api/client";
-import {
-  entrypointHistoryQuery,
-  entrypointQuery,
-  entrypointsQuery,
-  instanceQuery,
-  nodeQuery,
-} from "@/api/queries";
-import { useAct, useErrorText, useFollow } from "@/app/actions";
-import { CreateEntrypoint, Fields } from "@/app/CreateEntrypoint";
+import { entrypointHistoryQuery, entrypointQuery, entrypointsQuery, instanceQuery } from "@/api/queries";
+import { actionIcons, useAct, useErrorText, useFollow } from "@/app/actions";
+import { Fields } from "@/app/CreateEntrypoint";
 import { lookOf, needsRepair } from "@/app/domains";
 import { ChangeEntrypoint, DeleteEntrypoint } from "@/app/EntrypointDialogs";
 import { BalancingFields, CapacityFields, HealthFields, useScaling } from "@/app/EntrypointFields";
@@ -23,6 +17,7 @@ import {
   capacityOf,
   checkBalancing,
   checkCapacity,
+  entrypointHref,
   errorShare,
   flowOf,
   healthOf,
@@ -44,12 +39,13 @@ import { useRenew } from "@/app/renew";
 import { useRepair } from "@/app/repair";
 import { ReadOnly, useRights } from "@/app/rights";
 import { useTitle } from "@/app/title";
-import { Button, buttonClass } from "@/components/Button";
+import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Chart } from "@/components/Chart";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Figure, FigureRow } from "@/components/Figure";
-import { Breadcrumbs } from "@/components/Navigation";
+import { MoreMenu } from "@/components/MoreMenu";
+import { Breadcrumbs, NavTabs } from "@/components/Navigation";
 import { Notice, Skeleton } from "@/components/Notice";
 import { StateBadge } from "@/components/State";
 import { type Column, Table } from "@/components/Table";
@@ -64,27 +60,25 @@ import { PeriodChoice, usePeriod } from "./PeriodChoice";
 export function EntrypointPage() {
   const { t } = useI18n();
   const { name } = useParams({ from: "/traffic/$name" });
-  const node = useQuery(nodeQuery);
+  const { view } = useSearch({ from: "/traffic/$name" });
   const found = useQuery(entrypointQuery(name));
   useTitle(name);
 
   if (found.error instanceof ApiError && found.error.code === "not_found") return <NotFoundPage />;
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: node.data?.name ?? t.nav.node, href: "/" },
-          { label: t.traffic.title, href: "/traffic" },
-          { label: name },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: t.traffic.title, href: "/traffic" }, { label: name }]} />
       {found.isError && <LoadFailure error={found.error} retry={found.refetch} />}
-      {found.data ? <Details key={name} e={found.data} /> : found.isPending && <Skeleton lines={6} />}
+      {found.data ? (
+        <Details key={name} e={found.data} view={view} />
+      ) : (
+        found.isPending && <Skeleton lines={6} />
+      )}
     </>
   );
 }
 
-function Details({ e }: { e: Entrypoint }) {
+function Details({ e, view }: { e: Entrypoint; view?: "configuration" }) {
   const { t, locale } = useI18n();
   const { vm, scaling } = useScaling(e.target);
   const navigate = useNavigate();
@@ -92,13 +86,16 @@ function Details({ e }: { e: Entrypoint }) {
   const [deleting, setDeleting] = useState(false);
   const { denied } = useRights();
   const mono = "break-all font-mono text-sm";
+  const health = healthOf(e, t, locale);
+  const href = entrypointHref(e.name);
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-3.5">
         <div className="min-w-0">
           <h1 className="heading m-0 break-words text-2xl">{e.name}</h1>
           <div className="mt-1 text-muted">
-            {t.traffic.lead[e.protocol]}, <span className={mono}>{listening(e)}</span> {t.traffic.to}{" "}
+            <StateBadge state={health.look}>{health.text}</StateBadge> {t.traffic.lead[e.protocol]},{" "}
+            <span className={mono}>{listening(e)}</span> {t.traffic.to}{" "}
             <Link
               href={`/instances/${encodeURIComponent(e.target)}`}
               className={`${mono} text-accent underline-offset-3 hover:underline`}
@@ -115,24 +112,40 @@ function Details({ e }: { e: Entrypoint }) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/traffic" className={buttonClass()}>
-            {t.traffic.seeAll}
-          </Link>
-          <Button denied={denied("admin")} onClick={() => setListen(true)}>
+          <Button icon={actionIcons.change} denied={denied("admin")} onClick={() => setListen(true)}>
             {t.traffic.changeListen}
           </Button>
-          <Button className="text-danger!" denied={denied("admin")} onClick={() => setDeleting(true)}>
-            {t.traffic.delete}
-          </Button>
-          <CreateEntrypoint />
+          <MoreMenu
+            actions={[
+              {
+                label: t.traffic.delete,
+                icon: actionIcons.delete,
+                danger: true,
+                denied: denied("admin"),
+                onSelect: () => setDeleting(true),
+              },
+            ]}
+          />
         </div>
       </header>
       <Problems e={e} scaling={scaling} />
-      <Figures e={e} />
-      <Live e={e} />
-      <ReadOnly need="admin">
-        <Choices e={e} vm={vm} scaling={scaling} onCertificate={() => setListen(true)} />
-      </ReadOnly>
+      <NavTabs
+        label={t.traffic.views}
+        tabs={[
+          { label: t.detail.summary, href, current: !view },
+          { label: t.configuration.title, href: `${href}?view=configuration`, current: !!view },
+        ]}
+      />
+      {view ? (
+        <ReadOnly need="admin">
+          <Choices e={e} vm={vm} scaling={scaling} onCertificate={() => setListen(true)} />
+        </ReadOnly>
+      ) : (
+        <>
+          <Figures e={e} />
+          <Live e={e} />
+        </>
+      )}
       <ChangeEntrypoint e={e} open={listen} onOpenChange={setListen} />
       <DeleteEntrypoint
         e={e}

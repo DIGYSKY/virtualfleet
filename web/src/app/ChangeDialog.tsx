@@ -15,7 +15,6 @@ import { useErrorText, useFollow } from "./actions";
 import { isAdvanced, Level } from "./CreateDialog";
 import { check, draftOf, toChange, toSetCommand } from "./draft";
 import { type Edit, InstanceForm } from "./InstanceForm";
-import { settingKeys, settingValue } from "./settings";
 import { changedNames, settingLabel, settingText } from "./settingText";
 
 type Props = { target: Instance; open: boolean; onOpenChange: (open: boolean) => void };
@@ -81,7 +80,6 @@ function ChangeForm({ i, onOpenChange }: { i: InstanceDetail; onOpenChange: (ope
   const recreates = effects.has("recreate");
   const interrupts = some && !waiting ? (plan.data?.interrupts ?? []) : [];
   const chooses = effects.has("restart") && runs && i.type === "vm";
-  const edited = new Set(settingKeys.filter((key) => settingValue(key, draft) !== settingValue(key, before)));
   const edit: Edit = (next) => {
     setRefusal(undefined);
     setDraft((d) => ({ ...d, ...next }));
@@ -155,7 +153,6 @@ function ChangeForm({ i, onOpenChange }: { i: InstanceDetail; onOpenChange: (ope
             wrong={wrong}
             advanced={advanced}
             before={before}
-            edited={edited}
             first={first}
           />
         </form>

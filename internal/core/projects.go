@@ -88,6 +88,7 @@ type App struct {
 	Preview  *store.AppPreview // the pull request that it is the preview of
 	Address  string            // of a preview
 	Parent   string            // the app that it is a preview of
+	serves   bool              // it was made for a preview
 
 	Instance *Instance // nil until the first release is online, or once deleted
 	Live     *Release  // the one online
@@ -192,7 +193,7 @@ func (s *Service) Projects(ctx context.Context) ([]Project, error) {
 			one.VM = &v.instances[i]
 		}
 		for _, a := range apps {
-			if a.Project == p.Name && a.Preview == nil { // the app says which previews it has
+			if a.Project == p.Name && a.Preview == nil && !a.serves { // the app says which previews it has
 				one.Apps = append(one.Apps, a)
 			}
 		}
@@ -249,6 +250,7 @@ func (s *Service) apps(ctx context.Context, name string) ([]App, error) {
 			Name: a.Name, Project: a.Project, Repository: c.Repository.URL, Branch: c.Branch, Compose: c.Compose, Service: c.Service, Script: c.Script, Machine: c.Machine, Dockerfile: c.Dockerfile, Context: c.Context,
 			Target: c.Target, Args: c.Args, SecretNames: slices.Sorted(maps.Keys(c.Secrets)), Shared: c.Shared, Port: c.Port, Keep: c.Keep, CreatedAt: a.CreatedAt,
 		}
+		one.serves = c.Serves != nil
 		if one.Previews, one.Preview = shows(a), c.Preview; c.Preview != nil {
 			one.Address, one.Args, one.SecretNames = c.Domain, nil, nil // their values never come out
 			if i := slices.IndexFunc(list, func(o store.App) bool { return o.ID == c.Preview.AppID }); i >= 0 {
@@ -989,10 +991,16 @@ func (s *Service) DeleteApp(ctx context.Context, name string, keepVolumes bool) 
 		if _, err := s.deleteApp(ctx, child.Name, false); err != nil {
 			return Operation{}, of(child.Name, err)
 		}
+		if err := s.dropServers(ctx, child.ID); err != nil {
+			return Operation{}, of(child.Name, err)
+		}
 	}
 	op, err := s.deleteApp(ctx, name, keepVolumes)
 	if is := a.Config.Preview; err == nil && is != nil {
-		s.previewer.leave(ctx, is.AppID, is.Number, is.Commit)
+		s.previewer.leave(ctx, is.AppID, is.Key(), is.Commit)
+		if err := s.dropServers(ctx, a.ID); err != nil { // the next round tries again
+			s.monitor.log.Warn("a database of a preview stays for now", "app", a.Name, "error", err)
+		}
 		s.watcher.wake() // another one may take its place
 	}
 	return op, err

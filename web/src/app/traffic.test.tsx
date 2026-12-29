@@ -6,6 +6,7 @@ import type { Entrypoint } from "@/api/client";
 import { newQueryClient } from "@/api/queries";
 import { fr } from "@/i18n/fr";
 import { accessible } from "@/test/accessible";
+import { fromMenu } from "@/test/menu";
 import { entrypoint, instance, startServer, subdomain } from "@/test/server";
 import { App, newRouter } from "./App";
 import { reachOf } from "./Reach";
@@ -137,6 +138,7 @@ test("leads to a VM, which has no replicas", async () => {
   await expect.element(heading("domotique-in")).toBeVisible();
   expect(router.state.location.pathname).toBe("/traffic/domotique-in");
   expect(server.changes[0]).not.toHaveProperty("scaling");
+  await page.getByRole("link", { name: "Configuration" }).click();
   await expect.element(heading("Répartition et protection")).toBeVisible();
   await expect.element(heading("Capacité")).not.toBeInTheDocument();
   await accessible();
@@ -311,10 +313,6 @@ test("shows an entrypoint, and takes an instance out", async () => {
   await expect.element(heading("web-in")).toBeVisible();
   await expect.element(text("sur 100 possibles")).toBeVisible();
   await expect.element(text("120 /s, 50 %").first()).toBeVisible();
-  await expect.element(text("Dépassé : 82 %")).toBeVisible();
-  await expect.element(text("Actuellement 31")).toBeVisible();
-  await expect.element(text("exemple.fr, valable jusqu'au 14 mars 2027, renouvelé seul")).toBeVisible();
-  await expect.element(text("À jour")).toBeVisible();
   await accessible();
 
   await button("Retirer web-replica-0 du trafic").click();
@@ -322,10 +320,17 @@ test("shows an entrypoint, and takes an instance out", async () => {
   await expect.element(button("Retirer web du trafic")).toBeDisabled();
   await button("Remettre web-replica-0 dans le trafic").click();
   await expect.element(button("Retirer web du trafic")).toBeEnabled();
+
+  await page.getByRole("link", { name: "Configuration" }).click();
+  await expect.element(text("Dépassé : 82 %")).toBeVisible();
+  await expect.element(text("Actuellement 31")).toBeVisible();
+  await expect.element(text("exemple.fr, valable jusqu'au 14 mars 2027, renouvelé seul")).toBeVisible();
+  await expect.element(text("À jour")).toBeVisible();
+  await accessible();
 });
 
 test("changes the capacity and the balancing together", async () => {
-  visit("/traffic/web-in");
+  visit("/traffic/web-in?view=configuration");
   const most = page.getByLabelText("Au plus", { exact: true });
   await expect.element(most).toHaveValue("5");
   await most.fill("0");
@@ -358,7 +363,7 @@ test("says why the redirect from HTTP does not work", async () => {
 });
 
 test("changes where it listens, then its certificate", async () => {
-  visit("/traffic/web-in");
+  visit("/traffic/web-in?view=configuration");
   await button("Modifier l'écoute").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabelText("Domaine").fill("autre.exemple.fr");
@@ -400,7 +405,7 @@ test("starts what an entrypoint needs, and deletes it", async () => {
   const router = visit("/traffic/base-in");
   await button("Démarrer tableur").click();
   await expect.element(text("tableur est démarrée")).toBeVisible();
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   await accessible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect.element(text("base-in est supprimé")).toBeVisible();
@@ -412,7 +417,7 @@ test("tells on a container what leads to it, and what goes with it", async () =>
   const card = region("Trafic et réplicas");
   await expect.element(card.getByRole("link", { name: "web-in" })).toBeVisible();
   await expect.element(card.getByText("2, entre 1 et 5 selon la charge")).toBeVisible();
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   await expect
     .element(text("Son réplica part avec lui. Plus rien ne répondra sur exemple.fr:443."))
     .toBeVisible();
@@ -424,11 +429,14 @@ test("tells on a container what leads to it, and what goes with it", async () =>
 
 test("fits a phone", async () => {
   await page.viewport(375, 812);
-  visit("/traffic/web-in");
+  visit("/traffic/web-in?view=configuration");
   await expect.element(heading("Capacité")).toBeVisible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
-  await button("Plus").click();
-  await page.getByRole("menuitem", { name: "Trafic" }).click();
+  await page
+    .getByRole("navigation", { name: "Navigation principale" })
+    .getByRole("link", { name: "Plus" })
+    .click();
+  await page.getByRole("link", { name: /^Points d'entrée/ }).click();
   await expect.element(heading("Points d'entrée")).toBeVisible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
 });

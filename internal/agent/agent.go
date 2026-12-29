@@ -130,15 +130,27 @@ type Agent interface {
 	// Connections counts those of a PostgreSQL that runs in a container of its official
 	// image. The user must be one of its administrators.
 	Connections(ctx context.Context, target instance.Managed, user, database string) (Connections, error)
+	// CopyDatabase replaces what a database has by what another one has, which is only
+	// read. Both run in a container of their official image. EmptyDatabase takes away
+	// all that one has, and RunSQL carries out a script in one.
+	CopyDatabase(ctx context.Context, order DatabaseCopy) (size int64, err error)
+	EmptyDatabase(ctx context.Context, target instance.Managed, engine DatabaseEngine) error
+	RunSQL(ctx context.Context, target instance.Managed, engine DatabaseEngine, script string) error
+	// ReadCode gives a file of a commit.
+	ReadCode(ctx context.Context, order LookOrder) (string, error)
 	// Apply carries out an order. Applying it twice is harmless.
 	Apply(ctx context.Context, order Order) error
-	// PrepareVault makes a directory of the node ready for backups, under this ID or the
-	// one that it already has. VaultRoom says what is left there, and fails when the
-	// directory is not the right one.
-	PrepareVault(ctx context.Context, path, id string) (string, error)
+	// PrepareVault makes a place ready for backups, under this ID or the one that it
+	// already has. When known is true, it must already have this one. VaultRoom says what
+	// is left there, and fails when the place does not answer or is not the right one.
+	PrepareVault(ctx context.Context, place backup.Place, id string, known bool) (backup.Place, string, error)
 	VaultRoom(ctx context.Context, v Vault) (Room, error)
 	// Backup saves an instance. progress is told how much was read, and may be nil.
 	Backup(ctx context.Context, order BackupOrder, progress func(bytes int64)) (backup.Manifest, error)
+	// CopyArchive gives a second destination a backup of its own, under this ID, without
+	// reading the instance again. The error is a backup.ErrSource when the first backup
+	// is what cannot be read.
+	CopyArchive(ctx context.Context, from Archive, to Vault, id string, progress func(bytes int64)) (backup.Manifest, error)
 	// StoreState puts the state of the server, that fill writes, with the backups.
 	StoreState(ctx context.Context, v Vault, m backup.Manifest, fill func(io.Writer) error) (backup.Manifest, error)
 	// Archives reads what a destination holds, and counts what it cannot read.
@@ -410,6 +422,10 @@ type Local struct {
 	// Builds is the directory where the code goes for the time of a build. What it
 	// holds is deleted.
 	Builds string
+
+	// Transfers is the directory of the backups on their way to or from an S3 storage.
+	// Without it, they go with the temporary files of the system.
+	Transfers string
 
 	building sync.Mutex
 	looking  sync.Mutex

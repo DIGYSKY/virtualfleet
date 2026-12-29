@@ -13,6 +13,8 @@ export const popup =
   "flex flex-col overflow-hidden rounded-xl bg-canvas text-ink shadow-dialog outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-98 data-starting-style:opacity-0 data-ending-style:scale-98 data-ending-style:opacity-0";
 const viewport = "fixed inset-0 z-40 flex items-center justify-center";
 
+const content = "min-h-0 flex-1 overflow-y-auto p-6 max-sm:p-4 focus-visible:-outline-offset-3";
+
 export type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,7 +60,7 @@ export function Dialog({
                 : "max-h-[90dvh] w-[min(36rem,calc(100vw-2rem))]",
             )}
           >
-            <header className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-line border-b bg-surface py-2.5 pr-3 pl-6">
+            <header className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-line border-b bg-surface py-2.5 pr-3 pl-6 max-sm:pl-4">
               <div className="min-w-0 flex-1">
                 <BaseDialog.Title className="heading m-0 text-xl">{title}</BaseDialog.Title>
                 {description && (
@@ -77,7 +79,7 @@ export function Dialog({
               />
             </header>
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls must be reachable by keyboard */}
-            <div tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-6 focus-visible:-outline-offset-3">
+            <div tabIndex={0} className={content}>
               {children}
             </div>
             {footer && (
@@ -113,9 +115,14 @@ export function ConfirmDialog({ open, onOpenChange, ...rest }: ConfirmDialogProp
     <BaseAlert.Root open={open} onOpenChange={(next) => (next || !rest.busy) && onOpenChange(next)}>
       <BaseAlert.Portal>
         <BaseAlert.Backdrop className={backdrop} />
-        <BaseAlert.Viewport className={viewport}>
+        <BaseAlert.Viewport className={clsx(viewport, "max-sm:items-end")}>
           <BaseAlert.Popup
-            className={clsx(popup, "max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] bg-surface")}
+            className={clsx(
+              popup,
+              "max-h-[90dvh] w-[min(30rem,calc(100vw-2rem))] bg-surface",
+              // On a phone, it comes from the bottom, under the thumb.
+              "max-sm:w-screen max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)]",
+            )}
           >
             <ConfirmBody {...rest} />
           </BaseAlert.Popup>
@@ -159,7 +166,7 @@ function ConfirmBody({
           onValueChange={setTyped}
         />
       )}
-      <div className="flex flex-wrap justify-end gap-2.5">
+      <div className="flex flex-wrap justify-end gap-2.5 max-sm:flex-col-reverse">
         <BaseAlert.Close render={<Button>{t.cancel}</Button>} />
         <Button type="submit" variant={danger ? "danger" : "primary"} disabled={!ready} busy={busy}>
           {action}

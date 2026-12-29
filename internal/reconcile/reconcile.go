@@ -378,7 +378,7 @@ func (r *Reconciler) archive(ctx context.Context, id string) (agent.Archive, err
 	if n < 0 {
 		return agent.Archive{}, instance.Errorf(instance.CodeNotFound, "the destination of the backup %s has just been deleted", id)
 	}
-	return agent.Archive{Vault: agent.Vault{Path: list[n].Path, ID: list[n].ID, Key: r.BackupKey}, Owner: b.InstanceID, ID: b.ID}, nil
+	return agent.Archive{Vault: agent.Vault{Place: list[n].Place(), ID: list[n].ID, Key: r.BackupKey}, Owner: b.InstanceID, ID: b.ID}, nil
 }
 
 // stop waits for a clean stop, until someone wants to force it.

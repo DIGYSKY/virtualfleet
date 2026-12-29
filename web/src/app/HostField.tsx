@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { type Ref, useState } from "react";
-import { domainsQuery } from "@/api/queries";
+import { dnsAccessesQuery, domainsQuery } from "@/api/queries";
 import { SelectField, TextField } from "@/components/Field";
 import { useI18n } from "@/i18n/i18n";
-import { domainOf, hostIn, nameIn } from "./domains";
+import { Link } from "@/lib/link";
+import { domainOf, domainsHref, hostIn, nameIn } from "./domains";
+import { useRights } from "./rights";
 
 const plain = { autoComplete: "off", autoCapitalize: "off", spellCheck: false } as const;
 
@@ -41,6 +43,10 @@ export function HostField({
   const { t } = useI18n();
   const { data } = useQuery(domainsQuery);
   const domains = data?.items ?? [];
+  // An access without a domain: without a word, nothing tells why there is no list.
+  const admin = useRights().can("admin");
+  const accesses = useQuery({ ...dnsAccessesQuery, enabled: admin && data?.items.length === 0 });
+  const waits = admin && data?.items.length === 0 && !!accesses.data?.items.length;
   const [chosen, setChosen] = useState<string>();
   // An empty choice is a domain that VirtualFleet does not manage.
   const domain = chosen ?? (value ? (domainOf(value, domains) ?? "") : (domains[0]?.name ?? ""));
@@ -57,7 +63,19 @@ export function HostField({
   const full = (
     <TextField
       {...field}
-      hint={says}
+      hint={
+        waits ? (
+          <>
+            {says && `${says} `}
+            {t.subdomains.noneManaged}{" "}
+            <Link href={domainsHref} className="text-accent underline underline-offset-3 hover:no-underline">
+              {t.domains.add}
+            </Link>
+          </>
+        ) : (
+          says
+        )
+      }
       value={value}
       onValueChange={(host) => onValueChange(host.trim().toLowerCase())}
     />

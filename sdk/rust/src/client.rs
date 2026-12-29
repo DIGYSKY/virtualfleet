@@ -1157,16 +1157,21 @@ impl Client {
         self.json("POST", &format!("/backups/{}/check", segment(id)), Query::new(), None::<&()>)
     }
 
-    /// List the directories of the node that receive the backups.
+    /// List where the backups go.
     pub fn list_backup_destinations(&self) -> Result<BackupDestinationList, Error> {
         self.json("GET", "/backup-destinations", Query::new(), None::<&()>)
     }
 
-    /// Make a directory of the node ready for the backups.
+    /// Make a directory of the node or an S3 storage ready for the backups.
     ///
-    /// It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-    /// saves nothing if it does not find it later: the disk is then not mounted. The
-    /// backups that the directory already has come back in the list.
+    /// A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+    /// VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+    /// refused. It then leaves a file in either, and saves nothing if it does not find it
+    /// later: the disk is then not mounted. The backups that are already there come back in
+    /// the list.
+    ///
+    /// On a name that is already an S3 storage, this changes its address, its keys and its
+    /// limit. The new address must have the same backups.
     pub fn add_backup_destination(&self, name: &str, body: &BackupDestinationCreate) -> Result<BackupDestination, Error> {
         self.json("PUT", &format!("/backup-destinations/{}", segment(name)), Query::new(), Some(body))
     }
@@ -1562,23 +1567,36 @@ impl Client {
     /// Change how an app shows its pull requests.
     ///
     /// Each open pull request then has a copy of the app at an address of its own,
-    /// which follows its commits and goes away with it. It has none of the variables,
-    /// the secrets or the data of the app. To turn the previews off, or to change
+    /// which follows its commits and goes away with it. `triggers` says what else has one:
+    /// the branches or the newest tag that match a pattern. A preview has none of the variables or
+    /// the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
     /// their domain, deletes those that exist, with their volumes.
     pub fn change_previews(&self, name: &str, body: &PreviewsChange) -> Result<Previews, Error> {
         self.json("PATCH", &format!("/apps/{}/previews", segment(name)), Query::new(), Some(body))
     }
 
-    /// Deploy the preview of a pull request again, or make it.
-    pub fn start_preview(&self, name: &str, number: i64) -> Result<Previews, Error> {
-        self.json("POST", &format!("/apps/{}/previews/{}", segment(name), number), Query::new(), None::<&()>)
+    /// Make the preview of a branch, of a tag or of a commit.
+    ///
+    /// Whatever the triggers say. It follows its branch, if it is one, and stays until
+    /// someone deletes it, or for `days` without a commit. An operator can only ask for
+    /// a commit that a branch, a tag or the app has: the forges also give those of the
+    /// strangers.
+    pub fn create_preview(&self, name: &str, body: &PreviewStart) -> Result<Previews, Error> {
+        self.json("POST", &format!("/apps/{}/previews", segment(name)), Query::new(), Some(body))
     }
 
-    /// Delete the preview of a pull request, with its volumes.
+    /// Deploy a preview again, or make the one of a pull request.
+    pub fn start_preview(&self, name: &str, preview: &str, options: &StartPreviewOptions) -> Result<Previews, Error> {
+        let mut query = Query::new();
+        query.add("fresh", options.fresh.as_ref());
+        self.json("POST", &format!("/apps/{}/previews/{}", segment(name), segment(preview)), query, None::<&()>)
+    }
+
+    /// Delete a preview, with its volumes.
     ///
-    /// The next commit of the pull request brings it back.
-    pub fn delete_preview(&self, name: &str, number: i64) -> Result<(), Error> {
-        self.nothing("DELETE", &format!("/apps/{}/previews/{}", segment(name), number), Query::new(), None::<&()>)
+    /// The next commit brings it back, unless someone had asked for it by hand.
+    pub fn delete_preview(&self, name: &str, preview: &str) -> Result<(), Error> {
+        self.nothing("DELETE", &format!("/apps/{}/previews/{}", segment(name), segment(preview)), Query::new(), None::<&()>)
     }
 
     /// Give the password of the previews.
@@ -1713,6 +1731,33 @@ impl Client {
     /// cannot be read, `error` says why. Nothing is installed.
     pub fn check_updates(&self) -> Result<Updates, Error> {
         self.json("POST", "/updates/check", Query::new(), None::<&()>)
+    }
+
+    /// Tell what this node sends to the project.
+    ///
+    /// Nothing leaves without the agreement of an administrator. `report` is exactly what
+    /// the weekly statistics would hold now, and `problem` shows what an error looks like.
+    pub fn get_sharing(&self) -> Result<Sharing, Error> {
+        self.json("GET", "/sharing", Query::new(), None::<&()>)
+    }
+
+    /// Agree to send the statistics or the errors, or stop.
+    pub fn change_sharing(&self, body: &SharingChange) -> Result<Sharing, Error> {
+        self.json("PATCH", "/sharing", Query::new(), Some(body))
+    }
+
+    /// Prepare a report about a problem.
+    ///
+    /// It holds the last lines of the log of VirtualFleet, and its last crash. The
+    /// addresses, the names and the secrets that are recognized are hidden. Read it before
+    /// you send it: nothing can find them all. Nothing leaves the node.
+    pub fn draft_report(&self) -> Result<ReportDraft, Error> {
+        self.json("GET", "/report", Query::new(), None::<&()>)
+    }
+
+    /// Send a report about a problem to the project.
+    pub fn send_report(&self, body: &Report) -> Result<(), Error> {
+        self.nothing("POST", "/report", Query::new(), Some(body))
     }
 
     /// Follow changes as they happen.

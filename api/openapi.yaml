@@ -2003,7 +2003,7 @@ paths:
   /backup-destinations:
     get:
       operationId: listBackupDestinations
-      summary: List the directories of the node that receive the backups
+      summary: List where the backups go
       responses:
         "200":
           description: The destinations, by name
@@ -2017,11 +2017,16 @@ paths:
       - { $ref: "#/components/parameters/Name" }
     put:
       operationId: addBackupDestination
-      summary: Make a directory of the node ready for the backups
+      summary: Make a directory of the node or an S3 storage ready for the backups
       description: |
-        It must exist, and may be where a NAS is mounted. VirtualFleet leaves a file there, and
-        saves nothing if it does not find it later: the disk is then not mounted. The
-        backups that the directory already has come back in the list.
+        A directory must exist, and may be where a NAS is mounted. A bucket must exist too:
+        VirtualFleet writes, reads, lists and deletes a small file there, and says what is
+        refused. It then leaves a file in either, and saves nothing if it does not find it
+        later: the disk is then not mounted. The backups that are already there come back in
+        the list.
+
+        On a name that is already an S3 storage, this changes its address, its keys and its
+        limit. The new address must have the same backups.
       requestBody:
         required: true
         content:
@@ -2749,8 +2754,9 @@ paths:
       summary: Change how an app shows its pull requests
       description: |
         Each open pull request then has a copy of the app at an address of its own,
-        which follows its commits and goes away with it. It has none of the variables,
-        the secrets or the data of the app. To turn the previews off, or to change
+        which follows its commits and goes away with it. `triggers` says what else has one:
+        the branches or the newest tag that match a pattern. A preview has none of the variables or
+        the secrets of the app, and none of its data unless `databases` asks for a copy. To turn the previews off, or to change
         their domain, deletes those that exist, with their volumes.
       requestBody:
         required: true
@@ -2760,21 +2766,42 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Previews" }
         default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createPreview
+      summary: Make the preview of a branch, of a tag or of a commit
+      description: |
+        Whatever the triggers say. It follows its branch, if it is one, and stays until
+        someone deletes it, or for `days` without a commit. An operator can only ask for
+        a commit that a branch, a tag or the app has: the forges also give those of the
+        strangers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewStart" }
+      responses:
+        "200": { $ref: "#/components/responses/Previews" }
+        default: { $ref: "#/components/responses/Error" }
 
-  /apps/{name}/previews/{number}:
+  /apps/{name}/previews/{preview}:
     parameters:
       - { $ref: "#/components/parameters/Name" }
-      - { $ref: "#/components/parameters/PullNumber" }
+      - { $ref: "#/components/parameters/PreviewKey" }
     post:
       operationId: startPreview
-      summary: Deploy the preview of a pull request again, or make it
+      summary: Deploy a preview again, or make the one of a pull request
+      parameters:
+        - name: fresh
+          in: query
+          description: Fill its databases again, as for a new preview.
+          schema: { type: boolean }
       responses:
         "200": { $ref: "#/components/responses/Previews" }
         default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deletePreview
-      summary: Delete the preview of a pull request, with its volumes
-      description: The next commit of the pull request brings it back.
+      summary: Delete a preview, with its volumes
+      description: The next commit brings it back, unless someone had asked for it by hand.
       responses:
         "204": { description: The preview is gone }
         default: { $ref: "#/components/responses/Error" }
@@ -3016,6 +3043,55 @@ paths:
         "200": { $ref: "#/components/responses/Updates" }
         default: { $ref: "#/components/responses/Error" }
 
+  /sharing:
+    get:
+      operationId: getSharing
+      summary: Tell what this node sends to the project
+      description: |
+        Nothing leaves without the agreement of an administrator. `report` is exactly what
+        the weekly statistics would hold now, and `problem` shows what an error looks like.
+      responses:
+        "200": { $ref: "#/components/responses/Sharing" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: changeSharing
+      summary: Agree to send the statistics or the errors, or stop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SharingChange" }
+      responses:
+        "200": { $ref: "#/components/responses/Sharing" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /report:
+    get:
+      operationId: draftReport
+      summary: Prepare a report about a problem
+      description: |
+        It holds the last lines of the log of VirtualFleet, and its last crash. The
+        addresses, the names and the secrets that are recognized are hidden. Read it before
+        you send it: nothing can find them all. Nothing leaves the node.
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportDraft" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: sendReport
+      summary: Send a report about a problem to the project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Report" }
+      responses:
+        "204": { description: It was received }
+        default: { $ref: "#/components/responses/Error" }
+
   /events:
     get:
       operationId: streamEvents
@@ -3076,12 +3152,12 @@ components:
       description: The number of a version, or of a script.
       required: true
       schema: { type: integer }
-    PullNumber:
-      name: number
+    PreviewKey:
+      name: preview
       in: path
-      description: The number of a pull request.
+      description: The number of a pull request, or the `key` of a preview.
       required: true
-      schema: { type: integer }
+      schema: { type: string, maxLength: 100 }
     Name:
       name: name
       in: path
@@ -3154,6 +3230,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Updates" }
+    Sharing:
+      description: What this node sends to the project
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Sharing" }
     History:
       description: The measures, at regular times
       content:
@@ -3757,6 +3838,7 @@ components:
         routine: { type: string }
         execution: { type: integer, description: The number of the one that failed. }
         schedule: { type: string, description: "Of the backups. Alone, it is the schedule that cannot run." }
+        destination: { type: string, description: Where the backup was going. }
         release: { type: integer, description: The version that failed. }
         host: { type: string, description: Of a subdomain. }
         critical: { type: boolean, description: "The storage is about to be full, there is no valid certificate, or a database is about to refuse connections." }
@@ -3810,6 +3892,79 @@ components:
         automatic: { type: boolean, description: Whether the node looks for a new version every day. }
         checked_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: When the last version was read. }
         error: { type: string, description: Why the last look failed. }
+    Sharing:
+      type: object
+      required: [statistics, errors, ask, published, site, report, problem]
+      properties:
+        statistics:
+          type: string
+          enum: [undecided, "on", "off"]
+          x-enum-varnames: [SharingUndecided, SharingOn, SharingOff]
+          description: Undecided until an administrator answers, and again if more is sent than what was agreed to.
+        errors: { type: boolean, description: Whether the errors of VirtualFleet itself are sent without asking. }
+        ask: { type: boolean, description: "Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week." }
+        published:
+          type: boolean
+          description: False for a version built by hand. It sends nothing.
+        site: { type: string, description: Who receives them. }
+        report: { $ref: "#/components/schemas/StatisticsReport" }
+        problem: { $ref: "#/components/schemas/ProblemReport" }
+        sent_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: When the last statistics left. }
+        error: { type: string, description: Why the last statistics did not leave. }
+        installations: { type: integer, description: "How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet." }
+    SharingChange:
+      type: object
+      minProperties: 1
+      properties:
+        statistics: { type: boolean, x-go-type-skip-optional-pointer: false }
+        errors: { type: boolean, x-go-type-skip-optional-pointer: false }
+    StatisticsReport:
+      type: object
+      description: All that the weekly statistics hold. No identifier, no name, no address.
+      required: [format, version, system, architecture, vms, containers, apps, features, first]
+      properties:
+        format: { type: integer }
+        version: { type: string }
+        system: { type: string, description: "Such as debian 13, or other for a rare one." }
+        architecture: { type: string }
+        vms: { type: string, description: "A range: 0, 1-5, 6-20 or 20+." }
+        containers: { type: string }
+        apps: { type: string }
+        features:
+          type: array
+          items: { type: string }
+          description: "Those in use, among git, catalog, backups, groups, routines and internet."
+        first: { type: boolean, description: Whether this node never sent any. }
+    ProblemReport:
+      type: object
+      description: All that an error holds when it is sent without anyone reading it. No message, no line of the log.
+      required: [format, version, system, architecture, kind, where]
+      properties:
+        format: { type: integer }
+        version: { type: string }
+        system: { type: string }
+        architecture: { type: string }
+        kind: { type: string, description: "One of a fixed list, such as nil-pointer." }
+        where:
+          type: array
+          items: { type: string }
+          description: Places in the code of VirtualFleet, or the operation that failed.
+    ReportDraft:
+      type: object
+      required: [version, system, architecture, details]
+      properties:
+        version: { type: string }
+        system: { type: string }
+        architecture: { type: string }
+        details: { type: string }
+    Report:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 10, maxLength: 5000, description: What happened. }
+        details: { type: string, maxLength: 20000, description: "Those of the draft, as you changed them." }
+        email: { type: string, maxLength: 254, description: "To get an answer. The project uses it for nothing else." }
+        language: { type: string, enum: [fr, en], x-enum-varnames: [ReportFr, ReportEn] }
     InterfaceAccess:
       type: object
       description: |
@@ -5088,10 +5243,11 @@ components:
       required: [name, path, backups, size, schedules, created_at]
       properties:
         name: { type: string }
-        path: { type: string }
+        path: { type: string, description: "The directory, or the address of the bucket: `s3://host/bucket/directory`." }
+        s3: { $ref: "#/components/schemas/S3Storage", x-go-type-skip-optional-pointer: false }
         problem: { type: string, description: Why nothing can go there now. }
         mount: { type: string, description: "Where its disk is mounted. `/` is the disk of the system." }
-        free: { type: integer, format: int64 }
+        free: { type: integer, format: int64, description: An S3 storage does not tell it. }
         capacity: { type: integer, format: int64 }
         backups: { type: integer }
         size: { type: integer, format: int64, description: Of all its backups. }
@@ -5108,10 +5264,33 @@ components:
         key_saved: { type: boolean, description: "Someone took a copy of the key. Until then, losing the node means losing the backups." }
     BackupDestinationCreate:
       type: object
-      required: [path]
+      description: Either `path` or `s3`.
       additionalProperties: false
       properties:
         path: { type: string, description: "The whole path of a directory of the node, such as /mnt/backups." }
+        s3: { $ref: "#/components/schemas/S3StorageChange", x-go-type-skip-optional-pointer: false }
+    S3Storage:
+      type: object
+      description: How to reach a bucket. Its keys are never given back.
+      required: [endpoint, region, bucket]
+      properties:
+        endpoint: { type: string }
+        region: { type: string }
+        bucket: { type: string }
+        prefix: { type: string }
+        upload_limit: { type: integer }
+    S3StorageChange:
+      type: object
+      required: [endpoint, bucket]
+      additionalProperties: false
+      properties:
+        endpoint: { type: string, description: "The address of the storage, such as https://s3.example.org. Without http:// it uses TLS." }
+        region: { type: string, description: "VirtualFleet asks the storage for it when it is absent." }
+        bucket: { type: string }
+        prefix: { type: string, description: "A directory in the bucket, which it may share with other programs or other nodes." }
+        access_key: { type: string, description: "The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own." }
+        secret_key: { type: string, format: password }
+        upload_limit: { type: integer, minimum: 0, maximum: 100000, description: "In megabits per second. There is none when it is absent or zero." }
     BackupScan:
       type: object
       required: [found, unreadable]
@@ -5128,6 +5307,7 @@ components:
       additionalProperties: false
       properties:
         destination: { type: string, description: Not needed when there is only one. }
+        copy_to: { type: string, description: "A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other." }
         all: { type: boolean, description: "Save every instance, even those to come." }
         except: { type: array, items: { type: string }, description: Instances to leave out of `all`. }
         groups: { type: array, items: { type: string } }
@@ -5145,6 +5325,7 @@ components:
       properties:
         name: { type: string }
         destination: { type: string }
+        copy_to: { type: string, description: "The second destination, if any." }
         all: { type: boolean }
         except: { type: array, items: { type: string } }
         groups: { type: array, items: { type: string } }
@@ -6028,23 +6209,26 @@ components:
           allOf: [{ $ref: "#/components/schemas/Release" }]
     PreviewOf:
       type: object
-      description: The pull request that this app is the preview of. VirtualFleet looks after it.
-      required: [app, number, title, address]
+      description: What this app is the preview of. VirtualFleet looks after it.
+      required: [app, key, kind, number, title, address]
       properties:
-        app: { type: string, description: The name of the app that shows its pull requests. }
-        number: { type: integer }
-        title: { type: string }
+        app: { type: string, description: The name of the app that has previews. }
+        key: { type: string, description: What names it among the previews of the app. }
+        kind: { $ref: "#/components/schemas/PreviewKind" }
+        number: { type: integer, description: "Of the pull request, or 0." }
+        title: { type: string, description: "Of the pull request, or the name of the branch or of the tag, or the start of the commit." }
         author: { type: string }
         url: { type: string, description: Of its page at the forge. }
         address: { type: string, description: "Where the preview is, once a version is online." }
     Previews:
       type: object
-      required: [enabled, domain, max, days, variables, missing, items]
+      required: [enabled, domain, max, days, triggers, variables, missing, databases, items]
       properties:
         enabled: { type: boolean }
         domain: { type: string, description: "Their addresses are right under it: `app-12.preview.example.org`." }
         max: { type: integer, description: "How many previews the app has at the same time, at most." }
         days: { type: integer, description: How long a preview stays without a commit. }
+        triggers: { $ref: "#/components/schemas/PreviewTriggers" }
         variables:
           type: array
           description: The names of those of the previews. Their values never come out.
@@ -6056,6 +6240,10 @@ components:
         group: { type: string, description: "The one of their instances, isolated. Absent in the VM of a project." }
         error: { type: string, description: Why the pull requests cannot be read. Nothing is deleted meanwhile. }
         looked_at: { type: string, format: date-time, description: "The last time that VirtualFleet read the pull requests, since it started.", x-go-type-skip-optional-pointer: false }
+        databases:
+          type: array
+          description: "The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each."
+          items: { $ref: "#/components/schemas/PreviewDatabase" }
         subdomain: { $ref: "#/components/schemas/Subdomain", x-go-type-skip-optional-pointer: false }
         certificate:
           description: "The one of all the addresses. Absent until the first preview is online."
@@ -6063,19 +6251,24 @@ components:
           allOf: [{ $ref: "#/components/schemas/EntrypointCertificate" }]
         items:
           type: array
-          description: "The open pull requests, the last changed first."
+          description: "The open pull requests, and what else has a preview or is about to, the last changed first."
           items: { $ref: "#/components/schemas/PullRequest" }
     PullRequest:
       type: object
-      required: [number, title, branch, commit, fork, updated_at]
+      description: An open pull request, or the branch, the tag or the commit of a preview.
+      required: [key, kind, number, title, branch, commit, fork, manual, waiting, updated_at]
       properties:
-        number: { type: integer }
-        title: { type: string }
+        key: { type: string, description: "What names it among the previews of the app: the number of a pull request, or such as `b-develop`." }
+        kind: { $ref: "#/components/schemas/PreviewKind" }
+        number: { type: integer, description: "Of the pull request, or 0." }
+        title: { type: string, description: "Of the pull request, or the name of the branch or of the tag, or the start of the commit." }
         author: { type: string }
         url: { type: string, description: Of its page at the forge. }
-        branch: { type: string }
+        branch: { type: string, description: Empty for a tag and for a commit. }
         commit: { type: string }
         fork: { type: boolean, description: It comes from another repository. }
+        manual: { type: boolean, description: "Someone asked for this preview, which no trigger would make." }
+        waiting: { type: boolean, description: "The preview has an older commit: this one waits for someone to deploy it." }
         updated_at: { type: string, format: date-time }
         app:
           description: Its preview.
@@ -6088,9 +6281,10 @@ components:
           description: |
             Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
             something on this node. `limit`: there are enough of them. `idle`: no commit for
-            a while. `left`: it was deleted, or too old, until the next commit.
-          enum: [soon, fork, limit, idle, left]
-          x-enum-varnames: [PreviewSoon, PreviewOfFork, PreviewTooMany, PreviewIdle, PreviewLeft]
+            a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+            `label`: the triggers do not want it. `manual`: only by hand.
+          enum: [soon, fork, limit, idle, left, draft, label, manual]
+          x-enum-varnames: [PreviewSoon, PreviewOfFork, PreviewTooMany, PreviewIdle, PreviewLeft, PreviewOfDraft, PreviewNoLabel, PreviewByHand]
         problem: { type: string, description: Why the preview could not be made or changed. }
     PreviewsChange:
       type: object
@@ -6101,6 +6295,7 @@ components:
         domain: { type: string, maxLength: 253, description: "Under a domain that VirtualFleet manages, and only for the previews.", x-go-type-skip-optional-pointer: false }
         max: { type: integer, minimum: 1, maximum: 20, x-go-type-skip-optional-pointer: false }
         days: { type: integer, minimum: 1, maximum: 90, x-go-type-skip-optional-pointer: false }
+        triggers: { $ref: "#/components/schemas/PreviewTriggersChange", x-go-type-skip-optional-pointer: false }
         variables:
           type: object
           description: |
@@ -6108,6 +6303,87 @@ components:
             others stay.
           writeOnly: true
           additionalProperties: { type: string, nullable: true }
+        databases:
+          type: array
+          description: Those that change. The others stay as they are.
+          maxItems: 50
+          items: { $ref: "#/components/schemas/PreviewDatabaseChange" }
+    PreviewKind:
+      type: string
+      enum: [pull, branch, tag, commit]
+      x-enum-varnames: [PreviewKindPull, PreviewKindBranch, PreviewKindTag, PreviewKindCommit]
+    PreviewTriggers:
+      type: object
+      description: What gets a preview by itself.
+      required: [pulls, drafts, label, branches, tags, follow]
+      properties:
+        pulls: { type: boolean, description: Each open pull request. }
+        drafts: { type: boolean, description: Even those that are drafts. }
+        label: { type: string, description: "The one that a pull request must have, if any." }
+        branches:
+          type: array
+          description: "Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none."
+          items: { type: string }
+        tags: { type: string, description: "A pattern such as `v*-rc*`. Only the newest version has a preview." }
+        follow: { type: boolean, description: "Each new commit is deployed. If not, it waits for someone." }
+    PreviewTriggersChange:
+      type: object
+      description: Only what changes.
+      additionalProperties: false
+      properties:
+        pulls: { type: boolean, x-go-type-skip-optional-pointer: false }
+        drafts: { type: boolean, x-go-type-skip-optional-pointer: false }
+        label: { type: string, maxLength: 100, description: Empty for any pull request., x-go-type-skip-optional-pointer: false }
+        branches:
+          type: array
+          description: Replaces the whole list.
+          maxItems: 20
+          x-go-type-skip-optional-pointer: false
+          items: { type: string, maxLength: 100 }
+        tags: { type: string, maxLength: 100, description: Empty for none., x-go-type-skip-optional-pointer: false }
+        follow: { type: boolean, x-go-type-skip-optional-pointer: false }
+    PreviewStart:
+      type: object
+      description: One of the three.
+      additionalProperties: false
+      properties:
+        branch: { type: string, maxLength: 255 }
+        tag: { type: string, maxLength: 255 }
+        commit: { type: string, maxLength: 40, description: Its 40 characters. }
+    PreviewDatabaseMode:
+      type: string
+      description: |
+        What the database of a preview begins with. `empty`: nothing. `production`: a copy
+        of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+        previews share the data of another app, which stay. `staging-copy`: each one has a
+        copy of them. `script`: what an SQL script of the repository puts there.
+      enum: [empty, production, staging, staging-copy, script]
+      x-enum-varnames: [PreviewDatabaseEmpty, PreviewDatabaseProduction, PreviewDatabaseStaging, PreviewDatabaseStagingCopy, PreviewDatabaseScript]
+    PreviewDatabase:
+      type: object
+      required: [name, engine, mode, renew, limit]
+      properties:
+        name: { type: string, description: "The app of the catalog that it is, or `compose/` and the name of a service." }
+        engine: { type: string, description: "`postgresql` or `mariadb`, which also stands for MySQL." }
+        mode: { $ref: "#/components/schemas/PreviewDatabaseMode" }
+        from: { type: string, description: The app of the catalog that holds the staging data. }
+        renew: { type: boolean, description: "It begins again with each version, instead of staying from one commit to the next." }
+        script: { type: string, description: Where the SQL script is in the repository. }
+        clean: { type: string, description: The SQL that a copy goes through before the preview can read it. }
+        limit: { type: integer, format: int64, description: "The largest database that is copied, in bytes." }
+    PreviewDatabaseChange:
+      type: object
+      description: Only what changes. Another mode also gives `renew` the value that is usual for it.
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        mode: { allOf: [{ $ref: "#/components/schemas/PreviewDatabaseMode" }], x-go-type-skip-optional-pointer: false }
+        from: { type: string, maxLength: 63, description: "An app of the same project and of the same kind, that no other app uses.", x-go-type-skip-optional-pointer: false }
+        renew: { type: boolean, x-go-type-skip-optional-pointer: false }
+        script: { type: string, maxLength: 1024, x-go-type-skip-optional-pointer: false }
+        clean: { type: string, maxLength: 65536, x-go-type-skip-optional-pointer: false }
+        limit: { type: integer, format: int64, minimum: 0, description: "5 GiB when it is 0.", x-go-type-skip-optional-pointer: false }
     PreviewsPassword:
       type: object
       additionalProperties: false

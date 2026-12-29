@@ -2,11 +2,15 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +56,9 @@ type App struct {
 func (a App) Group() string {
 	if p := a.Config.Preview; p != nil && a.ProjectVM == "" {
 		return p.Group
+	}
+	if s := a.Config.Serves; s != nil && a.ProjectVM == "" {
+		return s.Group
 	}
 	return a.Project
 }
@@ -111,6 +118,8 @@ type AppConfig struct {
 	// what this app is the preview of.
 	Previews *AppPreviews `json:"previews,omitempty"`
 	Preview  *AppPreview  `json:"preview,omitempty"`
+	// Serves says that this app of the catalog was made for a preview.
+	Serves *AppServes `json:"serves,omitempty"`
 	// Spec has the settings of its instance, for the time when there is none.
 	Spec instance.Spec `json:"spec"`
 }
@@ -126,11 +135,117 @@ type AppPreviews struct {
 	Values map[string]string `json:"values,omitempty"`
 	// Left holds the commit of each pull request whose preview went away before it was
 	// closed: only another commit brings it back.
-	Left map[int]string `json:"left,omitempty"`
+	Left map[string]string `json:"left,omitempty"`
+	PreviewTriggers
+	// Databases says how to fill those of the previews. The key is LinkedDatabase or
+	// ComposeDatabase. One that is not there begins empty.
+	Databases map[string]PreviewDatabase `json:"databases,omitempty"`
+}
+
+// PreviewTriggers says what gets a preview. The zero value is each pull request, which
+// follows its commits.
+type PreviewTriggers struct {
+	NoPulls  bool     `json:"no_pulls,omitempty"`
+	NoDrafts bool     `json:"no_drafts,omitempty"`
+	Label    string   `json:"label,omitempty"`     // that a pull request must have
+	Branches []string `json:"branches,omitempty"`  // patterns
+	Tags     string   `json:"tags,omitempty"`      // a pattern, of which the newest tag counts
+	OnDemand bool     `json:"on_demand,omitempty"` // a new commit waits for someone
+}
+
+// PreviewKind is what a preview shows.
+type PreviewKind string
+
+// The kinds. A pull request has none, as before there were others.
+const (
+	PullPreview   PreviewKind = ""
+	BranchPreview PreviewKind = "branch"
+	TagPreview    PreviewKind = "tag"
+	CommitPreview PreviewKind = "commit"
+)
+
+const (
+	maxSlug = 20 // the name of an instance has little room
+	slugSum = 4
+)
+
+var notInSlug = regexp.MustCompile("[^a-z0-9]+")
+
+// PreviewKey names a preview among those of its app: the number of a pull request, or the
+// start of the kind and what remains of a name in an address. Two names never have the
+// same one, but by chance.
+func PreviewKey(kind PreviewKind, number int, ref string) string {
+	switch kind {
+	case PullPreview:
+		return strconv.Itoa(number)
+	case CommitPreview:
+		return "c-" + ref[:min(len(ref), 12)]
+	}
+	slug := strings.Trim(notInSlug.ReplaceAllString(strings.ToLower(ref), "-"), "-")
+	if slug != ref || len(slug) > maxSlug {
+		sum := sha256.Sum256([]byte(ref))
+		slug = strings.Trim(slug[:min(len(slug), maxSlug-slugSum-1)], "-")
+		slug = strings.TrimPrefix(slug+"-", "-") + hex.EncodeToString(sum[:])[:slugSum]
+	}
+	return string(kind[:1]) + "-" + slug
+}
+
+// Key names it among the previews of its app.
+func (p AppPreview) Key() string { return PreviewKey(p.Kind, p.Number, p.Ref) }
+
+// PreviewData is what the database of a preview begins with.
+type PreviewData string
+
+// The ways to fill the database of a preview.
+const (
+	EmptyData      PreviewData = "empty"
+	ProductionData PreviewData = "production"   // a copy of the one of the app
+	StagingData    PreviewData = "staging"      // the one of all the previews, which stays
+	StagingCopy    PreviewData = "staging-copy" // a copy of it for each preview
+	ScriptData     PreviewData = "script"       // of the repository, in SQL
+)
+
+// PreviewDatabase says how to fill a database of the previews.
+type PreviewDatabase struct {
+	Mode PreviewData `json:"mode"`
+	From string      `json:"from,omitempty"` // the ID of the app that holds the staging data
+	// Renew begins again with each version. When nobody chose, a copy stays.
+	Renew  *bool  `json:"renew,omitempty"`
+	Script string `json:"script,omitempty"` // where it is in the repository
+	Clean  string `json:"clean,omitempty"`  // the SQL that a copy goes through before use
+	Limit  int64  `json:"limit,omitempty"`  // of what is copied, in bytes
+}
+
+// Copies says whether it takes the data of another database.
+func (d PreviewDatabase) Copies() bool { return d.Mode == ProductionData || d.Mode == StagingCopy }
+
+// Renews says whether each version begins again.
+func (d PreviewDatabase) Renews() bool {
+	if d.Renew != nil {
+		return *d.Renew
+	}
+	return !d.Copies()
+}
+
+// LinkedDatabase names a database that an app is linked to.
+func LinkedDatabase(appID string) string { return "app " + appID }
+
+// ComposeDatabase names a database that is a service of the file of an app.
+func ComposeDatabase(service string) string { return "service " + service }
+
+// AppServes is the preview that an app of the catalog works for.
+type AppServes struct {
+	AppID  string `json:"app_id"` // the preview
+	Origin string `json:"origin"` // the app that it stands for
+	Group  string `json:"group"`
 }
 
 // AppPreview is the pull request that an app shows.
 type AppPreview struct {
+	Kind PreviewKind `json:"kind,omitempty"`
+	Ref  string      `json:"ref,omitempty"` // the branch, the tag or the commit
+	// Manual says that someone asked for it: only they, or time, take it away.
+	Manual   bool      `json:"manual,omitempty"`
 	AppID    string    `json:"app_id"` // the app that it is a preview of
 	Group    string    `json:"group"`
 	Number   int       `json:"number"`
@@ -139,6 +254,9 @@ type AppPreview struct {
 	URL      string    `json:"url,omitempty"`
 	Commit   string    `json:"commit,omitempty"` // the last one that was asked for
 	PushedAt time.Time `json:"pushed_at"`        // when it was seen
+	// Filled says how each of its databases was filled, and Fresh that all must be again.
+	Filled map[string]string `json:"filled,omitempty"`
+	Fresh  bool              `json:"fresh,omitempty"`
 }
 
 // Needs is what a Dockerfile, and the example of variables next to it, ask of an app.

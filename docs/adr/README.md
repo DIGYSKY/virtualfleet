@@ -58,8 +58,12 @@ Format et règles : voir [ADR-0001](0001-consigner-les-decisions.md). Un ADR acc
 | [0052](0052-connexions-postgresql.md) | Connexions des bases PostgreSQL | Proposé, complète 0014 et 0040 |
 | [0053](0053-points-d-entree-udp.md) | Points d'entrée UDP | Accepté, complète 0016 et 0056 |
 | [0054](0054-onze-fournisseurs-dns-de-plus.md) | Onze fournisseurs DNS de plus | Accepté, complète 0047 |
-| [0055](0055-sdk-de-l-api.md) | SDK de l'API | Proposé, complète 0004 |
+| [0055](0055-sdk-de-l-api.md) | SDK de l'API | Accepté, complète 0004 |
 | [0056](0056-proteger-un-point-d-entree.md) | Protéger un point d'entrée : mot de passe et adresses IP | Accepté, complète 0016 et 0043 |
 | [0057](0057-cle-des-paquets.md) | Clé qui signe les paquets | Accepté, complète 0044 |
 | [0058](0058-savoir-qu-une-mise-a-jour-existe.md) | Savoir qu'une mise à jour existe | Proposé, complète 0044 |
 | [0059](0059-pont-du-noeud.md) | Pont du nœud créé par VirtualFleet | Accepté, à confirmer par Lilyan, modifie 0021 |
+| [0060](0060-statistiques-et-rapports.md) | Statistiques avec accord et rapports de problème | Accepté |
+| [0061](0061-sauvegardes-vers-s3.md) | Sauvegardes vers un stockage S3 | Accepté, confirmé par Lilyan, complète 0035 |
+| [0062](0062-bases-des-apercus.md) | Bases de données des aperçus | Accepté, complète 0043 |
+| [0063](0063-declencheurs-des-apercus.md) | Déclencheurs des aperçus | Accepté, complète 0043 |

@@ -5,6 +5,7 @@ export const catalogEn: typeof catalogFr = {
     title: "Catalog",
     hint: "Apps that are ready to install. VirtualFleet sets them up and creates their passwords.",
     install: "Install an app",
+    installShort: "Install",
     see: "See the catalog",
     project: "Project",
     projectHint: "The apps of one project reach each other by their name.",

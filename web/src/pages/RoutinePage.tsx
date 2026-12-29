@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, api, ask, type Execution, type Routine } from "@/api/client";
-import { executionsQuery, nodeQuery, routineQuery, routinesQuery } from "@/api/queries";
+import { executionsQuery, routineQuery, routinesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
 import { useExecutionLog } from "@/app/logs";
 import { RoutineActions } from "@/app/RoutineActions";
@@ -28,20 +28,13 @@ import { NotFoundPage } from "./NotFoundPage";
 export function RoutinePage() {
   const { t } = useI18n();
   const { name } = useParams({ from: "/routines/$name" });
-  const node = useQuery(nodeQuery);
   const found = useQuery(routineQuery(name));
   useTitle(name);
 
   if (found.error instanceof ApiError && found.error.code === "not_found") return <NotFoundPage />;
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: node.data?.name ?? t.nav.node, href: "/" },
-          { label: t.routines.title, href: "/routines" },
-          { label: name },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: t.routines.title, href: "/routines" }, { label: name }]} />
       {found.isError && <LoadFailure error={found.error} retry={found.refetch} />}
       {found.data ? <Details key={name} r={found.data} /> : found.isPending && <Skeleton lines={6} />}
     </>

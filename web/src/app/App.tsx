@@ -24,16 +24,19 @@ import { readProjectsSearch } from "@/pages/ForgesCard";
 import { GroupsPage, readGroupsSearch } from "@/pages/GroupsPage";
 import { InstancePage } from "@/pages/InstancePage";
 import { InstancesPage, readInstancesSearch } from "@/pages/InstancesPage";
+import { MorePage } from "@/pages/MorePage";
 import { NetworksPage, readNetworksSearch } from "@/pages/NetworksPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import { ProjectPage } from "@/pages/ProjectPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
+import { ReportPage } from "@/pages/ReportPage";
 import { RoutinePage } from "@/pages/RoutinePage";
 import { RoutinesPage } from "@/pages/RoutinesPage";
 import { ScriptsPage } from "@/pages/ScriptsPage";
 import { SecretsPage } from "@/pages/SecretsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { SharingPage } from "@/pages/SharingPage";
 import { readStorageSearch, StoragePage } from "@/pages/StoragePage";
 import { SummaryPage } from "@/pages/SummaryPage";
 import { TokensPage } from "@/pages/TokensPage";
@@ -42,6 +45,7 @@ import { UpdatesPage } from "@/pages/UpdatesPage";
 import { type View, views } from "./instances";
 import { LocaleProvider } from "./locale";
 import { Root } from "./Shell";
+import { ReportLink } from "./sharing";
 
 const root = createRootRoute({ component: Root, notFoundComponent: NotFoundPage });
 
@@ -80,7 +84,13 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => root, path: "/domains", component: DomainsPage }),
-  createRoute({ getParentRoute: () => root, path: "/traffic/$name", component: EntrypointPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: "/traffic/$name",
+    component: EntrypointPage,
+    validateSearch: (search): { view?: "configuration" } =>
+      search.view === "configuration" ? { view: "configuration" } : {},
+  }),
   createRoute({
     getParentRoute: () => root,
     path: "/projects",
@@ -105,7 +115,10 @@ const routes = [
   createRoute({ getParentRoute: () => root, path: "/settings/secrets", component: SecretsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/scripts", component: ScriptsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/updates", component: UpdatesPage }),
+  createRoute({ getParentRoute: () => root, path: "/settings/sharing", component: SharingPage }),
+  createRoute({ getParentRoute: () => root, path: "/report", component: ReportPage }),
   createRoute({ getParentRoute: () => root, path: "/account", component: AccountPage }),
+  createRoute({ getParentRoute: () => root, path: "/more", component: MorePage }),
   createRoute({
     getParentRoute: () => root,
     path: "/activity",
@@ -155,7 +168,7 @@ export function App({ router, client }: { router: ReturnType<typeof newRouter>; 
       <LocaleProvider>
         <ThemeProvider>
           <QueryClientProvider client={client}>
-            <ToastProvider>
+            <ToastProvider internal={<ReportLink />}>
               <RouterProvider router={router} />
             </ToastProvider>
           </QueryClientProvider>

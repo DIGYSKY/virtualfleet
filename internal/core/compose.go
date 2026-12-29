@@ -176,7 +176,7 @@ func (d *deployer) read(ctx context.Context, a store.App, r Release) (compose.Pl
 		return compose.Plan{}, err
 	}
 	plan, err := compose.Read(ctx, bundle, o)
-	if err == nil && a.Config.Preview != nil {
+	if err == nil && (a.Config.Preview != nil || a.Config.Serves != nil) {
 		err = d.boundServices(ctx, a, &plan)
 	}
 	if err == nil {
@@ -259,6 +259,9 @@ func (d *deployer) putServices(ctx context.Context, a store.App, r *Release, out
 	if err := d.checkVolumes(ctx, a, h, plan); err != nil {
 		return main, a, err
 	}
+	if err := d.fillLinked(ctx, a, r, out); err != nil {
+		return main, a, err
+	}
 	// Remember how things are, before anything changes.
 	for _, known := range a.Config.Services {
 		if known.Before != nil || !slices.ContainsFunc(plan.Services, func(s compose.Service) bool { return s.Name == known.Name }) {
@@ -275,12 +278,22 @@ func (d *deployer) putServices(ctx context.Context, a store.App, r *Release, out
 			return main, a, err
 		}
 	}
-	for _, service := range plan.Services {
+	for _, service := range databasesFirst(a, plan.Services) {
 		if service.Name == front.Name {
 			service.Rollout.Port = a.Config.Port
 		}
 		out.say("=> put " + service.Name + " online")
-		if a, err = d.putService(ctx, a, h, service); err != nil {
+		filling, err := d.fillingOf(ctx, a, service)
+		if err == nil && filling.due && !filling.rule.Copies() {
+			a, err = d.renewService(ctx, a, service.Name)
+		}
+		if err == nil {
+			a, err = d.putService(ctx, a, h, service)
+		}
+		if err == nil {
+			a, err = d.fillService(ctx, a, r, service.Name, filling, out)
+		}
+		if err != nil {
 			if ctx.Err() != nil || errors.Is(err, store.ErrNotFound) {
 				return main, a, err
 			}

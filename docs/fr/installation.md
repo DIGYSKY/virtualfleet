@@ -117,7 +117,7 @@ L'onglet « Mise à jour » des réglages dit quelle version est installée et s
 sudo apt update && sudo apt upgrade
 ```
 
-**De la 1.0 à la 1.1, relancez d'abord la commande d'installation**, une seule fois : la clé qui signe les paquets change, et `apt` refuse la nouvelle version tant qu'il ne la connaît pas (« Missing key » ou « NO_PUBKEY »). Vos réglages et vos instances ne changent pas. Les clés suivantes arriveront avec les mises à jour.
+**De la 1.0 à une version plus récente, relancez d'abord la commande d'installation**, une seule fois : la clé qui signe les paquets a changé avec la 1.1, et `apt` refuse la nouvelle version tant qu'il ne la connaît pas (« Missing key » ou « NO_PUBKEY »). Vos réglages et vos instances ne changent pas. Les clés suivantes arriveront avec les mises à jour.
 
 ```sh
 curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh
@@ -163,6 +163,24 @@ La commande regarde le système, le service, Docker, libvirt, la virtualisation,
 | ✗ | VirtualFleet ne peut pas travailler |
 
 Le journal du service se lit avec `sudo journalctl -u virtualfleet -n 100`. Le code d'installation n'y est pas : `sudo vfctl setup --show` le donne, tant qu'il n'y a pas de compte.
+
+## Aider le projet
+
+Rien ne quitte votre nœud sans votre décision, dans l'onglet « Partage » des réglages ou en ligne de commande. Aucune fonction n'en dépend.
+
+| Quoi | Quand | Ce qui part |
+| --- | --- | --- |
+| Statistiques anonymes | Une fois par semaine, si vous l'acceptez. L'interface le demande une seule fois, une semaine après l'installation | La version, le système, le nombre de VM, de conteneurs et d'applications par tranches, les fonctions utilisées |
+| Erreurs de VirtualFleet | Quand il y en a une, si vous l'activez | La version, le système, le type d'erreur, l'endroit dans le code. Ni message, ni ligne de journal |
+| Un signalement | Quand vous l'envoyez | Ce que vous avez écrit, et les détails que vous avez relus et modifiés |
+
+```sh
+vfctl stats show                           # exactement ce qui partirait
+vfctl stats on                             # ou off
+vfctl report probleme.txt                  # écrit un fichier à relire, puis à envoyer
+```
+
+Ni les statistiques ni les erreurs ne contiennent de nom, d'adresse ou d'identifiant : le site les ajoute à ses [totaux publics](https://virtualfleet.fr/statistiques). Dans un signalement, VirtualFleet masque les secrets, les adresses et les noms qu'il reconnaît. **Il peut en oublier : relisez avant d'envoyer.** Les signalements sont effacés au bout de six mois ([ADR-0060](../adr/0060-statistiques-et-rapports.md)).
 
 ## Désinstaller
 

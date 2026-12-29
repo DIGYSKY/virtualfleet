@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { create, fromMenu } from "@/test/menu";
 import { instance, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -46,7 +47,7 @@ function visit(address: string) {
 
 const known = (name: string) => server.instances.find((i) => i.name === name);
 const main = () => page.getByRole("main");
-const tree = () => page.getByRole("navigation", { name: "Ressources" });
+const tree = () => page.getByRole("navigation", { name: "Contenu : Instances" });
 const dialog = () => page.getByRole("dialog");
 const alert = () => page.getByRole("alertdialog");
 
@@ -64,6 +65,7 @@ test("creates a container in a VM", async () => {
   await dialog().getByRole("combobox", { name: "Image" }).fill("nginx:1.29");
   await userEvent.keyboard("{Tab}");
   await dialog().getByRole("button", { name: "Avancé", exact: true }).click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await expect
     .element(dialog().getByRole("checkbox", { name: "Docker dans ce conteneur" }))
     .not.toBeInTheDocument();
@@ -77,18 +79,20 @@ test("creates a container in a VM", async () => {
 
 test("creates what runs others", async () => {
   visit("/");
-  await page.getByRole("button", { name: "Créer une VM", exact: true }).click();
+  await create("Machine virtuelle");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("labo");
   await dialog().getByRole("button", { name: "Avancé", exact: true }).click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByRole("checkbox", { name: "Gérer des conteneurs dans cette VM" }).click();
   await dialog().getByRole("checkbox", { name: "Gérer des VM dans cette VM" }).click();
   await expect.element(dialog().getByText(/inside=ctr,vm/)).toBeVisible();
   await dialog().getByRole("button", { name: "Créer la VM" }).click();
   await expect.poll(() => server.created[0]?.inside).toEqual(["ctr", "vm"]);
 
-  await page.getByRole("button", { name: "Créer un conteneur", exact: true }).click();
+  await create("Conteneur");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("ci");
   await dialog().getByRole("button", { name: "Avancé", exact: true }).click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByRole("checkbox", { name: "Docker dans ce conteneur" }).click();
   await expect.element(dialog().getByText(/ce conteneur a tous les droits/)).toBeVisible();
   await expect.element(dialog().getByRole("checkbox", { name: "Mode privilégié" })).not.toBeInTheDocument();
@@ -108,7 +112,7 @@ test("says what stops with an instance", async () => {
   await expect.poll(() => server.requests).toContain("POST /instances/domotique/stop?type=vm");
 
   Object.assign(known("domotique/mqtt") ?? {}, { state: "stopped" });
-  await main().getByRole("button", { name: "Supprimer", exact: true }).click();
+  await (await fromMenu("Supprimer")).click();
   await expect.element(alert().getByText(/Seront supprimées aussi.*domotique\/mqtt/)).toBeVisible();
 });
 
@@ -201,7 +205,7 @@ test("explains a parent that is stopped or silent", async () => {
 test("copies an instance next to the original", async () => {
   Object.assign(known("domotique/mqtt") ?? {}, { state: "stopped" });
   visit("/instances/domotique%2Fmqtt");
-  await main().getByRole("button", { name: "Cloner", exact: true }).click();
+  await (await fromMenu("Cloner")).click();
   await expect.element(dialog().getByRole("textbox", { name: "Nom de la copie" })).toHaveValue("mqtt-copie");
   await dialog().getByRole("button", { name: "Cloner", exact: true }).click();
   await expect
@@ -220,7 +224,7 @@ test("forgets an instance whose engine is gone", async () => {
   });
   Object.assign(known("domotique/mqtt") ?? {}, { state: "unknown" });
   visit("/instances/domotique%2Fmqtt");
-  await main().getByRole("button", { name: "Supprimer", exact: true }).click();
+  await (await fromMenu("Supprimer")).click();
   await expect.element(alert().getByText(/VirtualFleet va seulement oublier cette instance/)).toBeVisible();
   await expect.element(alert().getByRole("checkbox")).not.toBeInTheDocument();
   await accessible();
@@ -234,6 +238,6 @@ test("warns when nobody knows what goes away with an instance", async () => {
     engines: [{ type: "ctr", engine: "docker", state: "failed", error: "gone" }],
   });
   visit("/instances/domotique");
-  await main().getByRole("button", { name: "Supprimer", exact: true }).click();
+  await (await fromMenu("Supprimer")).click();
   await expect.element(alert().getByText(/Un moteur à l'intérieur ne répond pas/)).toBeVisible();
 });

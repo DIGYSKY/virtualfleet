@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/sigv4"
 )
 
 const (
@@ -88,7 +89,7 @@ func (r *route53) ask(ctx context.Context, method, path string, body, into any) 
 		if data != nil {
 			req.Header.Set("Content-Type", "text/xml")
 		}
-		signAWS(req, data, r.account.AccessKeyID, r.account.SecretAccessKey, route53Region, "route53", time.Now())
+		sigv4.Sign(req, sigv4.Sum(data), sigv4.Keys{ID: r.account.AccessKeyID, Secret: r.account.SecretAccessKey}, route53Region, "route53", time.Now())
 	})
 	if err != nil || into == nil {
 		return err
@@ -115,7 +116,7 @@ func (r *route53) public(ctx context.Context) ([]route53Zone, error) {
 			Truncated bool          `xml:"IsTruncated"`
 			Next      string        `xml:"NextMarker"`
 		}
-		if err := r.ask(ctx, http.MethodGet, "/hostedzone?"+awsQuery(query), nil, &got); err != nil {
+		if err := r.ask(ctx, http.MethodGet, "/hostedzone?"+sigv4.Query(query), nil, &got); err != nil {
 			return nil, err
 		}
 		for _, z := range got.Zones {
@@ -229,7 +230,7 @@ func (r *route53) read(ctx context.Context, domain, name string, _ []Type) ([]se
 			ID        string       `xml:"NextRecordIdentifier"`
 		}
 		err := r.zones.on(ctx, domain, func(zone string) error {
-			return r.ask(ctx, http.MethodGet, route53Records(zone)+"?"+awsQuery(query), nil, &got)
+			return r.ask(ctx, http.MethodGet, route53Records(zone)+"?"+sigv4.Query(query), nil, &got)
 		})
 		if err != nil {
 			return nil, err

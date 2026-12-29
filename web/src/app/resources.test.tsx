@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { fr } from "@/i18n/fr";
 import { accessible } from "@/test/accessible";
+import { create } from "@/test/menu";
 import { entrypoint, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -51,7 +52,7 @@ test("shows the networks, their instances and the open ports", async () => {
   await expect.element(ports.getByText("Point d'entrée web-in")).toBeVisible();
   await expect.element(ports.getByText("Le nœud seulement")).toBeVisible();
   await accessible();
-  await page.getByRole("searchbox").first().fill("domotique");
+  await page.getByRole("main").getByRole("searchbox").first().fill("domotique");
   await expect.element(region("default")).toBeVisible();
   await expect.element(region("bridge")).not.toBeInTheDocument();
 });
@@ -397,8 +398,9 @@ test("names the usual pool after the machine", async () => {
     uses: [{ engine: "libvirt", name: "noeud-1" }],
   });
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   const pool = dialog().getByRole("combobox", { name: "Pool" });
   await expect.element(pool.getByText(/^noeud-1, 39.Go libres$/)).toBeVisible();
 });

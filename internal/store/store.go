@@ -153,6 +153,8 @@ type Store interface {
 	Destinations(ctx context.Context) ([]Destination, error)
 	// AddDestination returns ErrNameTaken when another one has the name or the path.
 	AddDestination(ctx context.Context, d Destination) error
+	// ChangeDestination changes the place of a destination, and nothing else.
+	ChangeDestination(ctx context.Context, d Destination) error
 	// DeleteDestination also forgets the backups that it holds. It returns ErrNotEmpty
 	// while a schedule uses it, and ErrBusy while a backup goes there.
 	DeleteDestination(ctx context.Context, id string) error
@@ -252,6 +254,7 @@ type Store interface {
 	// ForgetBuildCache forgets what deleted apps left on an engine, except these steps.
 	ForgetBuildCache(ctx context.Context, engine string, except []string) error
 
+	Accounts(ctx context.Context) ([]Account, error)
 	// Setting reads what the user chose into a value that holds the defaults.
 	Setting(ctx context.Context, key string, into any) error
 	SetSetting(ctx context.Context, key string, value any) error

@@ -28,12 +28,13 @@ export function ChangeApp({ app }: { app: App }) {
       <Button
         icon={actionIcons.change}
         denied={denied("admin")}
+        aria-label={t.apps.edit}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {t.apps.edit}
+        {t.actions.change}
       </Button>
       <Change key={round} app={app} open={open} onOpenChange={setOpen} />
     </>

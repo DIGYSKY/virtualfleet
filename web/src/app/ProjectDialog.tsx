@@ -1,18 +1,19 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { api, ask, type Project, type Schemas } from "@/api/client";
 import { groupsQuery, projectsQuery } from "@/api/queries";
 import { Button, type ButtonVariant } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Dialog } from "@/components/Dialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "@/components/Field";
+import type { MenuAction } from "@/components/Menu";
 import { Notice } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { quote } from "@/lib/commandLine";
 import { formatNumber, formatSize } from "@/lib/format";
-import { useErrorText } from "./actions";
+import { actionIcons, useErrorText } from "./actions";
 import { Fields } from "./CreateEntrypoint";
 import { isKey, stops } from "./draft";
 import { focusFirstError } from "./passwords";
@@ -31,11 +32,9 @@ import { useRights } from "./rights";
 
 /** Creates a project, or changes one: what it is for, and its rights. The button and its window. */
 export function ProjectDialog({
-  edited,
   known = [],
   variant = "primary",
 }: {
-  edited?: Project;
   known?: readonly Project[];
   variant?: ButtonVariant;
 }) {
@@ -46,18 +45,38 @@ export function ProjectDialog({
   return (
     <>
       <Button
-        variant={edited ? "secondary" : variant}
+        variant={variant}
         denied={denied("admin")}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {edited ? t.projects.edit : t.projects.create}
+        {t.projects.create}
       </Button>
-      <Window key={round} edited={edited} known={known} open={open} onOpenChange={setOpen} />
+      <Window key={round} known={known} open={open} onOpenChange={setOpen} />
     </>
   );
+}
+
+/** Changing a project: what asks for it, and its window. */
+export function useEditProject(p: Project): { action: MenuAction; window: ReactNode } {
+  const { t } = useI18n();
+  const { denied } = useRights();
+  const [open, setOpen] = useState(false);
+  const [round, setRound] = useState(0);
+  return {
+    action: {
+      label: t.projects.edit,
+      icon: actionIcons.change,
+      denied: denied("admin"),
+      onSelect: () => {
+        setRound(round + 1);
+        setOpen(true);
+      },
+    },
+    window: <Window key={round} edited={p} known={[]} open={open} onOpenChange={setOpen} />,
+  };
 }
 
 function Window({

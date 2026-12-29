@@ -85,23 +85,30 @@ func (w *sentinel) judgeOperations(f *findings, failed []store.Operation) {
 // judgeBackups reports what has no good backup since the last failure, the backups that
 // are damaged, and the schedules that cannot run.
 func judgeBackups(f *findings, other facts) {
-	judged := map[string]bool{}
+	judged, saved := map[string]bool{}, map[string]bool{}
 	for _, b := range other.backups {
 		if !b.Done() || b.Reason == store.SafetyBackup {
 			continue // the restore itself tells what went wrong
 		}
-		data := AlertData{Kind: BackupAlert, Instance: b.Instance, Type: b.Kind, Schedule: b.Schedule, Error: b.Error}
+		data := AlertData{Kind: BackupAlert, Instance: b.Instance, Type: b.Kind, Schedule: b.Schedule, Destination: b.Destination, Error: b.Error}
 		if b.Status == store.BackupSucceeded && b.Error != "" {
 			key := alertSubject(BackupAlert, b.ID)
 			f.found[key], f.since[key] = data, b.VerifiedAt
 			continue
 		}
-		if judged[b.Series] {
+		place := b.Series + " " + b.DestinationID
+		if judged[place] {
 			continue
 		}
-		judged[b.Series] = true
-		if b.Status == store.BackupFailed && (b.Exists || b.StateBackup()) {
-			key := alertSubject(BackupAlert, b.Series)
+		judged[place] = true
+		if b.Status == store.BackupSucceeded {
+			saved[b.Series] = true
+			continue
+		}
+		// A good backup elsewhere is enough, unless a schedule still counts on this place.
+		expected := slices.ContainsFunc(other.schedules, func(o Schedule) bool { return o.ID == b.ScheduleID && sendsTo(o.Schedule, b.DestinationID) })
+		if (b.Exists || b.StateBackup()) && (expected || !saved[b.Series]) {
+			key := alertSubject(BackupAlert, place)
 			f.found[key], f.since[key] = data, b.FinishedAt
 		}
 	}

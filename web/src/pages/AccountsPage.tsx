@@ -19,14 +19,15 @@ import { useI18n } from "@/i18n/i18n";
 import { formatAt, formatMoment } from "@/lib/format";
 import { Allowed } from "./Forbidden";
 import { LoadFailure } from "./LoadFailure";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 export function AccountsPage() {
   const { t } = useI18n();
   useTitle(t.accounts.title, t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       <Allowed need="admin" title={t.accounts.title}>
         <Accounts />
       </Allowed>
@@ -194,7 +195,7 @@ function AccountTable({
     {
       id: "role",
       header: t.roles.label,
-      width: "12rem",
+      width: "11rem",
       cell: (a) => (
         <SelectField
           quietLabel
@@ -209,7 +210,7 @@ function AccountTable({
     {
       id: "totp",
       header: t.accounts.totp,
-      width: "10rem",
+      width: "8rem",
       cell: (a) =>
         a.state !== "active" ? (
           <span className="text-muted">{t.accounts.totpStates.waiting}</span>
@@ -222,7 +223,7 @@ function AccountTable({
     {
       id: "login",
       header: t.accounts.lastLogin,
-      width: "12rem",
+      width: "9rem",
       cell: (a) => (
         <>
           {a.last_login_at ? formatMoment(a.last_login_at, locale) : a.state === "active" && t.accounts.never}
@@ -263,7 +264,7 @@ function AccountTable({
       <Table
         label={t.accounts.title}
         fixed
-        minWidth={940}
+        minWidth={820}
         columns={columns}
         rows={items}
         rowKey={(a) => a.name}

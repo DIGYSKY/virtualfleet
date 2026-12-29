@@ -87,7 +87,7 @@ export const composeEn: typeof composeFr = {
     service: "Service",
     container: "Container",
     state: "State",
-    health: { starting: "Starting", healthy: "Healthy", unhealthy: "Not healthy" },
+    health: { starting: "Starting", healthy: "Healthy" },
     main: "Published",
     noContainer: "None yet",
     removeBody:

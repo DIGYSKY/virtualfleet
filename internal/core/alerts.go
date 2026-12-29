@@ -115,9 +115,12 @@ type AlertData struct {
 	Action     instance.Action `json:"action,omitempty"`    // that failed
 	Operation  string          `json:"operation,omitempty"` // its ID
 	Schedule   string          `json:"schedule,omitempty"`  // of a backup
-	Channel    string          `json:"channel,omitempty"`   // of notifications
-	Error      string          `json:"error,omitempty"`     // what went wrong, in English
-	ExpiresAt  time.Time       `json:"expires_at,omitzero"` // of a certificate
+	// Destination is where the backup was going.
+	Destination string `json:"destination,omitempty"`
+
+	Channel   string    `json:"channel,omitempty"`   // of notifications
+	Error     string    `json:"error,omitempty"`     // what went wrong, in English
+	ExpiresAt time.Time `json:"expires_at,omitzero"` // of a certificate
 
 	// Suggested names what a repository asks for.
 	Suggested string `json:"suggested,omitempty"`
@@ -540,7 +543,7 @@ func (w *sentinel) judgeReleases(ctx context.Context, f *findings, v view) error
 		return err
 	}
 	for _, a := range apps {
-		if a.Config.Preview != nil { // its author sees it on the page of the app
+		if a.Config.Preview != nil || a.Config.Serves != nil { // its author sees it on the page of the app
 			continue
 		}
 		var last store.Release

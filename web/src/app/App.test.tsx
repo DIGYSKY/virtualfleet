@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
-import { group, instance, startServer } from "@/test/server";
+import { create, fromMenu } from "@/test/menu";
+import { entrypoint, group, instance, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
 
@@ -83,13 +84,13 @@ test("sums up the node", async () => {
   visit("/");
   await expect.element(heading("À traiter")).toBeVisible();
   await expect.element(page.getByText("no socket")).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "1 alerte" })).toBeVisible();
-  await expect.element(heading("noeud-1 tient la charge, une instance s'est arrêtée")).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "1 à traiter", exact: true })).toBeVisible();
+  await expect.element(heading("noeud-1 tient la charge, une chose à traiter")).toBeVisible();
   await expect.element(page.getByText("8 cœurs, 2,8 utilisés")).toBeVisible();
   await expect.element(page.getByText("36 Mbit/s reçus, 12 Mbit/s envoyés")).toBeVisible();
   await expect.element(page.getByText("87 %, 87 Go sur 100 Go")).toBeVisible();
   await accessible();
-  expect(document.title).toBe("Résumé · noeud-1 · VirtualFleet");
+  expect(document.title).toBe("Accueil · noeud-1 · VirtualFleet");
 });
 
 test("tells who takes the machine", async () => {
@@ -118,13 +119,23 @@ test("reads a chart from the keyboard, and changes its period", async () => {
   expect(localStorage.getItem("virtualfleet.period")).toBe("1h");
 });
 
-test("hides an alert that was seen, and shows it again", async () => {
+test("starts from the home page what has stopped, and counts once everywhere", async () => {
   visit("/");
+  const waiting = page.getByRole("region", { name: "À traiter" });
+  await expect.element(waiting.getByRole("link", { name: /^Voir les journaux : sauvegarde/ })).toBeVisible();
+  const rail = page.getByRole("navigation", { name: "Rubriques" });
+  await expect.element(rail.getByRole("link", { name: "Instances (1 à traiter)" })).toBeVisible();
+  await expect.element(heading("Dernières tâches")).toBeVisible();
+  await waiting.getByRole("button", { name: "Démarrer sauvegarde" }).click();
+  await expect.poll(() => server.requests).toContain("POST /instances/sauvegarde/start?type=ctr");
+});
+
+test("hides an alert that was seen, and shows it again", async () => {
+  visit("/alerts");
   await button(/^Vu : sauvegarde s'est arrêtée/).click();
   await expect.element(page.getByText("Rien à traiter.")).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "1 alerte" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "1 à traiter", exact: true })).not.toBeInTheDocument();
   await expect.poll(() => document.activeElement?.textContent).toBe("Rien à traiter.");
-  await page.getByRole("link", { name: "Toutes les alertes" }).click();
   await expect.element(heading("Déjà vues")).toBeVisible();
   await accessible();
   await button(/^Afficher à nouveau/).click();
@@ -180,7 +191,7 @@ test("words every kind of alert", async () => {
     /media s'est arrêtée .*, puis a redémarré seule/,
     "Son programme s'est terminé sur une erreur (code 3).",
     "Création de nouvelle : échec",
-    "no such image",
+    "Cette image ou cette version n'existe pas.",
     "Démarrage de web : échec",
     "Le point d'entrée boutique n'a pas de certificat",
     "Le certificat de blog expire le 2 janvier 2027",
@@ -190,8 +201,8 @@ test("words every kind of alert", async () => {
     await expect.element(page.getByText(text)).toBeVisible();
   // An external instance needs its type in the address.
   await expect
-    .element(page.getByRole("link", { name: /^Comprendre : media/ }))
-    .toHaveAttribute("href", "/instances/media?type=ctr");
+    .element(page.getByRole("link", { name: /^Voir les journaux : media/ }))
+    .toHaveAttribute("href", "/instances/media?type=ctr&view=logs");
   await expect
     .element(page.getByRole("link", { name: /^Voir l'activité : Création de nouvelle/ }))
     .toHaveAttribute("href", "/activity");
@@ -370,13 +381,57 @@ test("keeps the main pages at the bottom of a phone", async () => {
   await page.viewport(390, 844);
   const router = visit("/");
   const bar = page.getByRole("navigation", { name: "Navigation principale" });
-  await expect.element(bar.getByRole("link", { name: "Alertes 1" })).toBeVisible();
+  await expect.element(bar.getByRole("link", { name: "À traiter 1" })).toBeVisible();
   await accessible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-  await bar.getByRole("button", { name: "Plus" }).click();
-  await page.getByRole("menuitem", { name: "Réglages" }).click();
+  await bar.getByRole("link", { name: "Plus" }).click();
+  await expect.element(heading("Réseau")).toBeVisible();
+  await accessible();
+  await page.getByRole("main").getByRole("link", { name: "Général" }).click();
   await expect.poll(() => router.state.location.pathname).toBe("/settings");
+  // Nothing takes more than the width, and what is open leads back to its list.
+  await page.viewport(320, 640);
+  for (const address of ["/instances", "/instances/web", "/traffic", "/storage", "/backups", "/more"]) {
+    router.history.push(address);
+    await expect.poll(() => router.state.location.pathname).toBe(address);
+    await expect
+      .poll(() => document.documentElement.scrollWidth, { message: address })
+      .toBeLessThanOrEqual(320);
+  }
   await page.viewport(1280, 900);
+});
+
+test("acts on an instance from the list of a phone", async () => {
+  await page.viewport(390, 844);
+  const router = visit("/instances");
+  const list = page.getByRole("region", { name: "Instances", exact: true });
+  await expect.element(list.getByRole("link", { name: /web En marche/ })).toBeVisible();
+  await expect.element(page.getByRole("table")).not.toBeInTheDocument();
+  for (const line of document.querySelectorAll("main li button"))
+    expect((line as HTMLElement).offsetHeight, line.textContent ?? "").toBeGreaterThanOrEqual(44);
+  await accessible();
+  await list.getByRole("button", { name: "Arrêter web" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Arrêter" }).click();
+  await expect.element(list.getByRole("button", { name: "Démarrer web" })).toBeVisible();
+  await list.getByRole("button", { name: "Actions pour web" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await list.getByRole("link", { name: /^\S+ web/ }).click();
+  await expect.poll(() => router.state.location.pathname).toBe("/instances/web");
+  await accessible();
+  await page.getByRole("banner").getByRole("link", { name: "Instances" }).click();
+  await expect.poll(() => router.state.location.pathname).toBe("/instances");
+  await page.viewport(1280, 900);
+});
+
+test("opens an instance on what matters, then what happened to it", async () => {
+  visit("/instances/web");
+  const key = page.getByRole("region", { name: "En bref" });
+  await expect.element(key.getByText("Dernière sauvegarde")).toBeVisible();
+  await expect.element(key.getByText("Mémoire utilisée")).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Tâches et événements" })).toBeVisible();
+  await accessible();
 });
 
 test("lists instances by group, and filters them", async () => {
@@ -388,37 +443,119 @@ test("lists instances by group, and filters them", async () => {
   }
   await accessible();
 
-  await button(/À traiter/).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: /À traiter/ })
+    .click();
   await expect.element(heading("maison")).not.toBeInTheDocument();
   expect(router.state.location.search).toEqual({ show: "attention" });
-  await page.getByRole("searchbox").fill("nothing");
+  await page.getByRole("main").getByRole("searchbox").fill("nothing");
   await expect.element(page.getByText("Aucune instance ne correspond")).toBeVisible();
   await button("Tout afficher").click();
   await expect.element(heading("maison")).toBeVisible();
 
   await page
-    .getByRole("navigation", { name: "Ressources" })
+    .getByRole("navigation", { name: "Contenu : Instances" })
     .getByRole("link", { name: /maison/ })
     .click();
   await expect.element(page.getByText("Seul le groupe maison est affiché.")).toBeVisible();
   await expect.element(heading("default")).not.toBeInTheDocument();
 });
 
+/** Every stop asks first. */
+const agree = (action = "Arrêter") =>
+  page.getByRole("alertdialog").getByRole("button", { name: action }).click();
+
+test("shows first what needs attention, with its cause, then the groups", async () => {
+  const stopped = instance({ name: "tombee", group: "maison", state: "failed" });
+  server.instances.push(stopped);
+  server.alerts = [
+    {
+      id: "stopped/tombee",
+      kind: "stopped",
+      critical: false,
+      instance: "tombee",
+      type: "ctr",
+      reason: "out_of_memory",
+      since: new Date().toISOString(),
+    },
+  ];
+  visit("/instances");
+  const table = page.getByRole("main").getByRole("table");
+  const rows = table.getByRole("row");
+  await expect.element(table.getByText("Mémoire insuffisante")).toBeVisible();
+  // One header for the columns, then what needs attention, above the first group.
+  await expect.element(rows.nth(1).getByRole("link", { name: "tombee" })).toBeVisible();
+  await expect.element(rows.nth(2).getByRole("heading", { name: "default" })).toBeVisible();
+  await expect.element(table.getByText(/dont 1 à traiter plus haut/)).toBeVisible();
+  await expect.element(table.getByRole("columnheader", { name: "Nom" })).toBeVisible();
+  // A whole group is chosen from its line.
+  await page.getByRole("checkbox", { name: "Tout sélectionner dans maison" }).click();
+  await expect.element(page.getByRole("checkbox", { name: "Sélectionner tombee" })).not.toBeChecked();
+  await expect.element(page.getByText(/sélectionnée/)).toBeVisible();
+  // Sorted by name, the groups stay in place.
+  await table.getByRole("button", { name: "Nom" }).click();
+  await expect.element(rows.nth(1).getByRole("link", { name: "tombee" })).toBeVisible();
+  await accessible();
+});
+
 test("stops an instance and tells the end", async () => {
   visit("/instances");
   await button("Arrêter web").click();
+  const dialog = page.getByRole("alertdialog", { name: "Arrêter web ?" });
+  await expect.element(dialog.getByText("Les données sont gardées.")).toBeVisible();
+  await accessible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(server.requests).toEqual([]);
+  await button("Arrêter web").click();
+  await agree();
   await expect.element(page.getByText("web est arrêtée").first()).toBeVisible();
   await expect.element(button("Démarrer web")).toBeVisible();
   expect(server.requests).toEqual(["POST /instances/web/stop?type=ctr"]);
   const tasks = page.getByRole("region", { name: "Tâches" }).first();
-  await expect.element(tasks.getByText("Réussie")).toBeVisible();
+  await expect.element(tasks.getByRole("img", { name: "Réussie" })).toBeVisible();
+});
+
+test("says which entrypoints go down with an instance", async () => {
+  server.entrypoints = [
+    entrypoint({ name: "web-in", host: "site.example.org", port: 443, target: "web" }),
+    entrypoint({ name: "other", host: "autre.example.org", port: 443, target: "domotique" }),
+  ];
+  visit("/instances");
+  await button("Arrêter web").click();
+  const dialog = page.getByRole("alertdialog", { name: "Arrêter web ?" });
+  await expect
+    .element(dialog.getByText("Plus rien ne répondra sur site.example.org:443 pendant l'arrêt."))
+    .toBeVisible();
+  await expect.element(dialog.getByText(/autre.example.org/)).not.toBeInTheDocument();
+  await accessible();
+});
+
+test("the tasks stay on one line, and lead to what failed", async () => {
+  const base = { instance: "web", type: "ctr", created_at: new Date().toISOString() } as const;
+  server.operations = [
+    { ...base, id: "op-1", action: "start", status: "succeeded" },
+    { ...base, id: "op-2", action: "restart", status: "failed", error: "the engine refused" },
+  ];
+  visit("/instances");
+  const tasks = page.getByRole("region", { name: "Tâches" }).first();
+  await expect.element(tasks.getByRole("button", { name: "1 échec" })).toBeVisible();
+  await expect.element(tasks.getByRole("table")).not.toBeInTheDocument();
+  await tasks.getByRole("button", { name: "1 échec" }).click();
+  await expect.element(tasks.getByRole("table")).toBeVisible();
+  await expect.element(tasks.getByText("Redémarrage")).toBeVisible();
+  await expect.element(tasks.getByText("Démarrage", { exact: true })).not.toBeInTheDocument();
+  await accessible();
 });
 
 test("follows a task through a short cut", async () => {
   visit("/instances");
   await expect.element(button("Arrêter web")).toBeVisible();
-  server.cuts = 1;
   await button("Arrêter web").click();
+  await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  server.cuts = 1;
+  await agree();
   await expect.element(page.getByText("web est arrêtée").first()).toBeVisible();
 });
 
@@ -428,11 +565,9 @@ test("keeps a very long name inside the table", async () => {
   await page.viewport(1366, 768);
   visit("/instances");
   await expect.element(page.getByText("Externe", { exact: true }).first()).toBeVisible();
-  const tables = [...document.querySelectorAll("main section[tabindex]")];
-  for (const table of tables) expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);
-  // The columns of all the groups line up.
-  const columns = tables.map((x) => [...x.querySelectorAll("thead th")].map((h) => h.clientWidth).join());
-  expect(new Set(columns).size).toBe(1);
+  const [table, ...others] = document.querySelectorAll("main section[tabindex]");
+  expect(others).toEqual([]);
+  expect(table?.scrollWidth).toBeLessThanOrEqual(table?.clientWidth ?? 0);
   await page.viewport(1280, 900);
 });
 
@@ -522,7 +657,7 @@ test("acts on several instances at once, but never on an external one", async ()
 
 test("deletes only after the name was typed", async () => {
   const router = visit("/instances/domotique");
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   const dialog = page.getByRole("alertdialog", { name: "Supprimer domotique ?" });
   await expect.element(dialog.getByRole("button", { name: "Supprimer" })).toBeDisabled();
   await expect.element(dialog.getByText("Sera effacé aussi : domotique-disk.qcow2.")).toBeVisible();
@@ -539,7 +674,7 @@ test("deletes only after the name was typed", async () => {
 test("says that a deletion keeps what VirtualFleet did not create", async () => {
   server.owned = [];
   visit("/instances/domotique");
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   const dialog = page.getByRole("alertdialog", { name: "Supprimer domotique ?" });
   await expect
     .element(dialog.getByText("Ses disques seront gardés : VirtualFleet ne les a pas créés."))
@@ -696,7 +831,7 @@ test("keeps the application around a page that crashes", async () => {
   await expect.element(page.getByRole("alert").getByText("Cette page a rencontré une erreur")).toBeVisible();
   await expect.element(button("Recharger la page")).toBeVisible();
   await accessible();
-  await page.getByRole("link", { name: "VirtualFleet Core", exact: true }).click();
+  await page.getByRole("link", { name: /^VirtualFleet Core/ }).click();
   await expect.element(page.getByText("Cette page a rencontré une erreur")).not.toBeInTheDocument();
 });
 
@@ -820,27 +955,56 @@ test("does not call an engine that is not installed a failure", async () => {
   await expect.element(page.getByText("no socket")).not.toBeInTheDocument();
 });
 
-test("opens the tree on a phone", async () => {
-  await page.viewport(390, 844);
-  visit("/");
-  const tree = page.getByRole("navigation", { name: "Ressources" });
-  await expect.element(heading("À traiter")).toBeVisible();
+test("leads to every section from any page", async () => {
+  const router = visit("/instances/web");
+  const rail = page.getByRole("navigation", { name: "Rubriques" });
+  await expect
+    .element(rail.getByRole("link", { name: /^Instances/ }))
+    .toHaveAttribute("aria-current", "true");
+  const sections = {
+    Accueil: "/",
+    Applis: "/projects",
+    Réseau: "/traffic",
+    Données: "/storage",
+    Suivi: "/alerts",
+    Réglages: "/settings",
+    Instances: "/instances",
+  };
+  for (const [name, address] of Object.entries(sections)) {
+    await rail.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect.poll(() => router.state.location.pathname).toBe(address);
+    await expect
+      .element(rail.getByRole("link", { name: new RegExp(`^${name}`) }))
+      .toHaveAttribute("aria-current", "page");
+    // The home page lists nothing on the side.
+    const tree = page.getByRole("navigation", { name: `Contenu : ${name}` });
+    if (address === "/") await expect.element(tree).not.toBeInTheDocument();
+    else await expect.element(tree).toBeVisible();
+    await accessible();
+  }
+});
+
+test("opens the tree on a tablet", async () => {
+  await page.viewport(800, 1000);
+  visit("/instances");
+  const tree = page.getByRole("navigation", { name: "Contenu : Instances" });
+  await expect.element(heading("Instances")).toBeVisible();
   await expect.element(tree).not.toBeInTheDocument();
-  await button("Afficher les ressources").click();
+  await button("Afficher le contenu de la rubrique").click();
   await tree.getByRole("link", { name: "En marche web" }).click();
   await expect.element(heading("web")).toBeVisible();
   await expect.element(tree).not.toBeInTheDocument();
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(800);
   await accessible();
   await page.viewport(1280, 900);
 });
 
 test("creates a container, once the mistakes are fixed", async () => {
   const router = visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   const dialog = page.getByRole("dialog", { name: "Créer un conteneur" });
-  const create = dialog.getByRole("button", { name: "Créer le conteneur" });
-  await create.click();
+  const submit = dialog.getByRole("button", { name: "Créer le conteneur" });
+  await submit.click();
   await expect.element(dialog.getByText("2 champs sont à corriger.")).toBeVisible();
   await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toHaveFocus();
   await accessible();
@@ -851,6 +1015,8 @@ test("creates a container, once the mistakes are fixed", async () => {
   await userEvent.keyboard("{Tab}"); // closes the suggestions
 
   await button("Avancé").click();
+
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog.getByRole("button", { name: "Ajouter un port" }).click();
   await expect.element(dialog.getByLabelText("Port du nœud")).toHaveFocus();
   await userEvent.keyboard("8080{Tab}2368");
@@ -867,10 +1033,10 @@ test("creates a container, once the mistakes are fixed", async () => {
   await accessible();
 
   server.refusal = "no space left";
-  await create.click();
+  await submit.click();
   await expect.element(dialog.getByText(/no space left/)).toBeVisible();
   server.refusal = "";
-  await create.click();
+  await submit.click();
   await expect.element(heading("blog")).toBeVisible();
   expect(router.state.location.pathname).toBe("/instances/blog");
   await expect.element(page.getByText("blog est créée").first()).toBeVisible();
@@ -886,13 +1052,13 @@ test("creates a container, once the mistakes are fixed", async () => {
 
 test("creates a VM, and keeps what was typed when the window closes", async () => {
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   const dialog = page.getByRole("dialog", { name: "Créer une VM" });
   await expect.element(dialog.getByText(/Sans clé ni mot de passe, personne/)).toBeVisible();
   await dialog.getByRole("textbox", { name: "Nom" }).fill("essai");
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog).not.toBeInTheDocument();
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toHaveValue("essai");
   await dialog.getByRole("slider", { name: "Mémoire" }).fill("4");
   await dialog.getByLabelText("Clés SSH publiques").fill("ssh-ed25519 AAAA camille");
@@ -927,7 +1093,7 @@ test("creates a VM, and keeps what was typed when the window closes", async () =
 
 test("suggests container images, then their versions", async () => {
   visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   const dialog = page.getByRole("dialog", { name: "Créer un conteneur" });
   const image = dialog.getByRole("combobox", { name: "Image" });
   const option = (name: string | RegExp) => page.getByRole("option", { name });
@@ -967,7 +1133,7 @@ test("suggests container images, then their versions", async () => {
   await expect.element(image).toHaveValue("redis");
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog).not.toBeInTheDocument();
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   await expect.element(image).toHaveValue("redis");
   await image.fill("redis:");
   await userEvent.keyboard("{Tab}");
@@ -978,7 +1144,7 @@ test("suggests container images, then their versions", async () => {
 
 test("offers the catalog for a VM, or an image of one's own", async () => {
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   const dialog = page.getByRole("dialog", { name: "Créer une VM" });
   const image = dialog.getByRole("combobox", { name: "Image" });
   await expect.element(dialog.getByText("Sans nom, le compte de l'image : debian.")).toBeVisible();
@@ -1002,7 +1168,7 @@ test("offers the catalog for a VM, or an image of one's own", async () => {
 
 test("explains a failed creation, and keeps the settings", async () => {
   visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   const dialog = page.getByRole("dialog", { name: "Créer un conteneur" });
   await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toHaveFocus();
   await userEvent.keyboard("blog");
@@ -1011,7 +1177,7 @@ test("explains a failed creation, and keeps the settings", async () => {
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByText(/rouvrez la fenêtre de création/)).toBeVisible();
   await accessible();
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   await expect.element(dialog.getByRole("combobox", { name: "Image" })).toHaveValue("ghost:6");
   await dialog.getByRole("button", { name: "Créer le conteneur" }).click();
   await expect.element(heading("blog")).toBeVisible();
@@ -1021,12 +1187,13 @@ test("lists networks and volumes", async () => {
   visit("/networks");
   await expect.element(page.getByText(/172\.17\.0\.0\/16/)).toBeVisible();
   await accessible();
-  const tree = page.getByRole("navigation", { name: "Ressources" });
+  await page.getByRole("navigation", { name: "Rubriques" }).getByRole("link", { name: "Données" }).click();
+  const tree = page.getByRole("navigation", { name: "Contenu : Données" });
   await tree.getByRole("link", { name: "nvme" }).click();
   await expect.element(heading("Stockage et images")).toBeVisible();
   await expect.element(page.getByText("domotique.qcow2")).toBeVisible();
   await expect.element(page.getByText("donnees-blog")).not.toBeInTheDocument();
-  await page.getByRole("searchbox").fill("nothing");
+  await page.getByRole("main").getByRole("searchbox").fill("nothing");
   await expect.element(page.getByText("Aucun volume ne correspond")).toBeVisible();
   await button("Tout afficher").click();
   await expect.element(page.getByText("donnees-blog")).toBeVisible();
@@ -1034,21 +1201,21 @@ test("lists networks and volumes", async () => {
 });
 
 test("keeps the tasks and the tree as they were left", async () => {
-  visit("/");
+  visit("/instances");
   const tasks = page.getByRole("region", { name: "Tâches" }).first();
-  const tree = page.getByRole("navigation", { name: "Ressources" });
-  await tasks.getByRole("button", { name: "Réduire" }).click();
+  const tree = page.getByRole("navigation", { name: "Contenu : Instances" });
+  await tasks.getByRole("button", { name: "Afficher" }).click();
   await tree.getByRole("button", { name: "Replier maison" }).click();
   root.unmount();
 
-  visit("/");
-  await expect.element(tasks.getByRole("button", { name: "Afficher" })).toBeVisible();
+  visit("/instances");
+  await expect.element(tasks.getByRole("button", { name: "Réduire" })).toBeVisible();
   await tree.getByRole("button", { name: "Déplier maison" }).click();
-  await tasks.getByRole("button", { name: "Afficher" }).click();
+  await tasks.getByRole("button", { name: "Réduire" }).click();
   root.unmount();
 
-  visit("/");
-  await expect.element(tasks.getByRole("button", { name: "Réduire" })).toBeVisible();
+  visit("/instances");
+  await expect.element(tasks.getByRole("button", { name: "Afficher" })).toBeVisible();
   await expect.element(tree.getByRole("button", { name: "Replier maison" })).toBeVisible();
 });
 

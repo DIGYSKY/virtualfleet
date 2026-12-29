@@ -5,6 +5,7 @@ import { page } from "vitest/browser";
 import type { Script } from "@/api/client";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { create } from "@/test/menu";
 import { instance, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import { newDraft, toCommand, toRequest } from "./draft";
@@ -141,7 +142,7 @@ test("an operator does not see the scripts", async () => {
 test("a new VM runs the chosen scripts, in the chosen order", async () => {
   server.scripts = [docker, site];
   visit("/instances");
-  await button("Créer une VM").first().click();
+  await create("Machine virtuelle");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("neuve");
   await dialog().getByRole("checkbox", { name: "docker" }).click();
   await dialog().getByRole("checkbox", { name: "site" }).click();

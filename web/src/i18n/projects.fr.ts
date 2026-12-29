@@ -322,6 +322,16 @@ export const projectsFr = {
     logRefused: "Ce journal n'a pas pu être lu",
     seeLog: "Voir le journal",
 
+    views: "Vues de l'application",
+    previews: "Aperçus",
+    log: "Journal",
+    lastVersions: "Dernières versions",
+    allVersions: "Toutes les versions",
+    key: "En bref",
+    mode: { auto: "Automatiques", manual: "À la main", paused: "En pause" },
+    previewsOnline: (n: number, most: number) => `${n} sur ${most}`,
+    previewsNote: "en ligne en même temps",
+
     details: "Réglages",
     instance: "Conteneur",
     noInstance: "Aucun pour l'instant",

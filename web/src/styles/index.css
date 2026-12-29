@@ -44,6 +44,53 @@
   /* biome-ignore-end lint/complexity/noImportantStyles: end */
 }
 
+/*
+ * On a phone, each row of a table is a block, and each value has its header next to it:
+ * nothing is out of sight on the right.
+ */
+@utility stacks {
+  container-type: inline-size;
+  @container (width < 36rem) {
+    table,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+      width: auto;
+      min-width: 0;
+      height: auto;
+    }
+    thead {
+      display: none;
+    }
+    tbody > tr {
+      padding: 0.5rem 1rem;
+      border-top: 1px solid var(--line);
+    }
+    tbody > tr > * {
+      padding: 0.1875rem 0;
+      border: 0;
+      text-align: left;
+    }
+    tbody > tr > *:empty {
+      display: none;
+    }
+    td[data-label] {
+      display: flow-root;
+      padding-left: 7.75rem;
+    }
+    td[data-label]::before {
+      float: left;
+      width: 7rem;
+      margin-left: -7.75rem;
+      color: var(--muted);
+      content: attr(data-label);
+      font-size: 0.875rem;
+    }
+  }
+}
+
 @utility heading {
   font-stretch: 108%;
   font-weight: 650;

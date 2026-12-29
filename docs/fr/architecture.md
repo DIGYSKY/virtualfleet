@@ -45,6 +45,9 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `internal/firewall` | Pare-feu des VM, dans une table nftables à part |
 | `internal/nodebridge` | Pont Linux du nœud : le petit service root qui change le réseau, et ce que le serveur lui demande |
 | `internal/certs` | Certificats obtenus par ACME, ou fournis |
+| `internal/backup` | Format des sauvegardes : compression, chiffrement, lecture et écriture dans un dossier ou un stockage S3 |
+| `internal/s3` | Client S3, réduit à ce que demandent les sauvegardes |
+| `internal/sigv4` | Signature des requêtes S3 et AWS |
 | `internal/units` | Tailles lisibles, `512M` ou `2G` |
 | `internal/server` | Cycle de vie du serveur, socket Unix et HTTPS |
 | `internal/session` | Accès par HTTPS : jeton d'administration ou session du navigateur |
@@ -80,6 +83,7 @@ Pour l'interface ([ADR-0012](../adr/0012-interface-web-v1-react.md), [ADR-0013](
 make web-deps                 # une fois, et après un changement de dépendances
 make web-check                # format, types, exemples et accessibilité, catalogue
 make web-browsers             # les mêmes essais dans Firefox et dans WebKit, le moteur de Safari
+make web-e2e                  # quelques parcours dans un navigateur, contre un vrai serveur (Linux ; VF_VMS=no sans libvirt)
 cd web && pnpm dev            # avec l'API de « vfctl serve » sur le port 7443
 cd web && pnpm storybook      # le catalogue des composants, sur http://localhost:6006
 ```

@@ -14,7 +14,7 @@ import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { InterfaceCard } from "./InterfaceCard";
 import { LoadFailure } from "./LoadFailure";
-import { SettingsHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 /** The settings as the fields show them, numbers being typed. */
 type Form = {
@@ -97,7 +97,8 @@ export function SettingsPage() {
   useTitle(t.settings.title);
   return (
     <>
-      <SettingsHeader />
+      <SectionTabs />
+      <PageHeader title={t.settings.title} />
       {settings.data && <InterfaceCard access={settings.data.interface} />}
       {settings.isError && <LoadFailure error={settings.error} retry={settings.refetch} />}
       {settings.data ? (

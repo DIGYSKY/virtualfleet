@@ -11,6 +11,8 @@
 7. [Routines](routines.md): scripts at fixed times or when something happens
 8. [Accounts, roles and access](accounts.md)
 
+The web interface has seven sections, always on the left: Home, Instances, Apps, Network, Data, Monitoring and Settings. Next to them, a list shows what the open section holds. "Create", at the top, offers everything that can be made. On a phone, the bar at the bottom leads to the home page, the instances, what needs attention, and the rest.
+
 "Search", at the top of each page of the interface, finds an instance, an app, a network or a page, and runs the actions that your role allows. The shortcut: Ctrl + K, or Cmd + K on a Mac.
 
 References: [every command](../cli.md), [the API](api.md), [the SDKs](sdk.md), [the architecture](architecture.md), [the decisions](../adr/README.md) (in French), [contributing](../../CONTRIBUTING.md), [security](../../SECURITY.md).

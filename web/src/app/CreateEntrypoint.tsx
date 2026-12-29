@@ -112,6 +112,26 @@ export function CreateEntrypoint({
   );
 }
 
+/** The same window, asked for from elsewhere. */
+export function EntrypointWindow({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [draft, setDraft] = useState(() => newDraft());
+  return (
+    <Creation
+      open={open}
+      onOpenChange={onOpenChange}
+      draft={draft}
+      onDraft={setDraft}
+      onDone={() => setDraft(newDraft())}
+    />
+  );
+}
+
 function Creation({
   open,
   onOpenChange,

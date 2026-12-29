@@ -1,0 +1,112 @@
+# Publishes the SDKs of a version on npm, PyPI and crates.io, from the same tag as release.yaml,
+# once someone approves the environment "sdk". No password is kept: each registry trusts this file
+# and this environment by name.
+name: SDKs
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions: {}
+
+concurrency: sdk
+
+jobs:
+  build:
+    name: Try and build
+    if: github.repository == 'DIGYSKY/virtualfleet'
+    runs-on: ubuntu-latest
+    container: node:22-trixie@sha256:797b650165d4bcb42a5b09cf1322cd75269a46d9aa4c7dcfae4442f30b0380ea
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: test/sdk/tools
+      - run: make sdk-check
+      - run: packaging/sdk "$GITHUB_REF_NAME" dist/sdk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk
+          path: dist/sdk/
+          if-no-files-found: error
+
+  # Each one can run again: a version that is already there is left alone.
+  npm:
+    name: npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: sdk
+    permissions:
+      id-token: write
+    steps:
+      # npm 11, which knows how to publish without a password.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          [ -z "$(npm view "@virtualfleet/sdk@$version" version 2>/dev/null)" ] || exit 0
+          case "$version" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish --tag "$tag" "./virtualfleet-sdk-$version.tgz"
+
+  pypi:
+    name: PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: sdk
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk
+      - run: mkdir dist && mv virtualfleet_sdk-* dist/
+      - uses: pypa/gh-action-pypi-publish@aef6c9b6e301dc803e1bc9133e9ce67ae9b0906b # v1.14.3
+        with:
+          skip-existing: true
+
+  crates:
+    name: crates.io
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: sdk
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk
+      - id: there
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          status=$(curl -s -o versions -w '%{http_code}' https://index.crates.io/vi/rt/virtualfleet-sdk)
+          case "$status" in 200 | 404) ;; *) echo "crates.io answers $status" >&2; exit 1 ;; esac
+          ! grep -qF "\"vers\":\"$version\"" versions || echo yes=true >>"$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: ${{ !steps.there.outputs.yes }}
+        id: auth
+      # The job before compiled it: nothing else runs next to the token.
+      - if: ${{ !steps.there.outputs.yes }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          tar -xzf "virtualfleet-sdk-${GITHUB_REF_NAME#v}.crate"
+          cd "virtualfleet-sdk-${GITHUB_REF_NAME#v}"
+          mv Cargo.toml.orig Cargo.toml
+          cargo publish --no-verify

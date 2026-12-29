@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { create, fromMenu } from "@/test/menu";
 import { startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
@@ -42,11 +43,12 @@ const change = (name: string, over: Partial<(typeof server.instances)[number]>) 
 
 test("creates a container with advanced settings", async () => {
   visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("blog");
   await dialog().getByRole("combobox", { name: "Image" }).fill("ghost:6");
   await userEvent.keyboard("{Tab}");
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByLabelText("Étiquettes").fill("site, public");
   await dialog().getByRole("checkbox", { name: "Mode privilégié" }).click();
   await expect.element(dialog().getByText("Ce conteneur pourra prendre le contrôle du nœud")).toBeVisible();
@@ -60,9 +62,10 @@ test("creates a container with advanced settings", async () => {
 
 test("creates a VM with advanced settings", async () => {
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("labo");
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await accessible();
   await inside("Ajouter un disque").click();
   await dialog().getByRole("textbox", { name: "Taille", exact: true }).fill("beaucoup");
@@ -83,7 +86,7 @@ test("warns that no firewall protects a VM on a card of the node", async () => {
     members: [],
   });
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await dialog().getByRole("combobox", { name: "Réseau" }).click();
   await page.getByRole("option", { name: /maison/ }).click();
   await expect.element(dialog().getByText("Aucun pare-feu ne protège cette VM")).toBeVisible();
@@ -92,9 +95,10 @@ test("warns that no firewall protects a VM on a card of the node", async () => {
 
 test("opens ports in the firewall of a VM", async () => {
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("dns");
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByLabelText("Adresse IPv6 fixe").fill("2001:db8::9/64");
   const ports = dialog().getByLabelText("Ports ouverts dans le pare-feu");
   await ports.fill("ssh");
@@ -115,7 +119,7 @@ test("asks which ports to open where others reach the VM", async () => {
     members: [],
   });
   visit("/");
-  await button("Créer une VM").click();
+  await create("Machine virtuelle");
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("dns");
   await expect.element(dialog().getByText(/son pare-feu ferme tout/)).not.toBeInTheDocument();
   await dialog().getByRole("combobox", { name: "Réseau" }).click();
@@ -131,7 +135,7 @@ test("puts a new container where others reach it by name", async () => {
   const first = server.networks[0];
   if (first) server.networks.push({ ...first, name: "virtualfleet", default: false, ownership: "managed" });
   visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   const network = dialog().getByRole("combobox", { name: "Réseau" });
   await expect.element(network).toHaveTextContent("Par défaut : les conteneurs s'y joignent par leur nom");
   await network.click();
@@ -141,8 +145,9 @@ test("puts a new container where others reach it by name", async () => {
 
 test("puts a new container on several networks", async () => {
   visit("/");
-  await button("Créer un conteneur").click();
+  await create("Conteneur");
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByRole("textbox", { name: "Nom", exact: true }).fill("blog");
   await dialog().getByRole("combobox", { name: "Image" }).fill("ghost:6");
   await userEvent.keyboard("{Escape}");
@@ -182,6 +187,7 @@ test("starts from what the instance is now", async () => {
   change("web", { settings: { image: "nginx:1.29", description: "Neuf" } });
   await button("Modifier").click();
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await expect.element(dialog().getByLabelText("Description")).toHaveValue("Neuf");
 });
 
@@ -199,6 +205,7 @@ test("shows the mistakes that the standard mode hides", async () => {
   visit("/instances/domotique");
   await button("Modifier").click();
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await inside("Ajouter un port").click();
   await userEvent.keyboard("8080");
   await inside("Standard").click();
@@ -274,6 +281,7 @@ test("says why a change is refused", async () => {
   visit("/instances/web");
   await button("Modifier").click();
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await dialog().getByLabelText("Description").fill("Le site");
   await expect.element(dialog().getByText(/port 80 is taken/)).toBeVisible();
   await expect.element(inside("Enregistrer")).toHaveAttribute("aria-disabled", "true");
@@ -281,7 +289,7 @@ test("says why a change is refused", async () => {
 
 test("stops an instance, then copies it", async () => {
   visit("/instances/web");
-  await button("Cloner").click();
+  await (await fromMenu("Cloner")).click();
   await expect.element(inside("Cloner")).toHaveAttribute("aria-disabled", "true");
   await accessible();
   await inside("Arrêter puis continuer").click();
@@ -337,13 +345,13 @@ test("keeps what is protected, and what a reader may not do", async () => {
   change("web", { protected: true, tags: ["site"] });
   visit("/instances/web");
   await expect.element(page.getByText("Protégée")).toBeVisible();
-  await expect.element(button("Supprimer")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(await fromMenu("Supprimer")).toHaveAttribute("aria-disabled", "true");
   server.role = "operator";
   root.unmount();
   visit("/instances/web");
   await expect.element(button("Redémarrer")).not.toHaveAttribute("aria-disabled", "true");
-  for (const name of ["Modifier", "Cloner"])
-    await expect.element(button(name)).toHaveAttribute("aria-disabled", "true");
+  await expect.element(button("Modifier")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(await fromMenu("Cloner")).toHaveAttribute("aria-disabled", "true");
 });
 
 test("keeps the address of a VM", async () => {
@@ -381,4 +389,43 @@ test("sends to the router for the address of a VM on a bridge", async () => {
     .element(page.getByText(/elle se réserve dans le routeur, pour la carte 52:54:00:00:00:01/))
     .toBeVisible();
   await expect.element(button("Garder cette adresse")).not.toBeInTheDocument();
+});
+
+test("shows wherever it is named that an instance fails its health check", async () => {
+  change("web", { health: "unhealthy" });
+  visit("/instances");
+  const tree = page.getByRole("navigation", { name: "Contenu : Instances" });
+  await expect.element(tree.getByRole("link", { name: "Santé en échec web" })).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /web Santé en échec/ })).toBeVisible();
+  await accessible();
+  root.unmount();
+  visit("/instances/web");
+  await expect.element(page.getByRole("main").getByText("Santé en échec")).toBeVisible();
+});
+
+test("counts nothing until the server has answered", async () => {
+  const answering = window.fetch;
+  window.fetch = async (input, init) =>
+    /\/(instances|operations)$/.test(new URL(new Request(input, init).url).pathname)
+      ? Response.json({ code: "internal", message: "", details: {} }, { status: 500 })
+      : answering(input, init);
+  visit("/instances");
+  await expect.element(page.getByText("Chargement impossible")).toBeVisible();
+  await expect.element(button("Toutes")).toBeVisible();
+  await expect.element(page.getByText("Liste indisponible pour le moment.")).toBeVisible();
+  await expect.element(page.getByText(/0 en cours/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("Aucune tâche pour l'instant.")).not.toBeInTheDocument();
+  window.fetch = answering;
+  await button("Réessayer").click();
+  await expect.element(button(`Toutes ${server.instances.length}`)).toBeVisible();
+});
+
+test("writes the key figures larger than their unit on a phone", async () => {
+  await page.viewport(390, 844);
+  visit("/");
+  const unit = page.getByRole("region", { name: "Ressources du nœud" }).getByText("%").first();
+  await expect.element(unit).toBeVisible();
+  const size = (e: Element | null) => Number.parseFloat(getComputedStyle(e as Element).fontSize);
+  expect(size(unit.element().parentElement)).toBeGreaterThan(size(unit.element()));
+  await page.viewport(1280, 900);
 });

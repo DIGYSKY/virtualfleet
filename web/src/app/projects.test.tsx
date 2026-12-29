@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
+import { fromMenu } from "@/test/menu";
 import {
   app,
   domain,
@@ -202,7 +203,7 @@ test("creates an entrypoint from the page of an app, for the service that is cho
     instance({ name: "panier-db", group: "boutique" }),
   );
   server.entrypoints = [entrypoint({ name: "panier-web-in", target: "web", host: "autre.exemple.fr" })];
-  const router = visit("/apps/panier");
+  const router = visit("/apps/panier?view=entrypoints");
   const card = region("Points d'entrée");
   await expect.element(card.getByText("Aucun point d'entrée ne mène à cette application")).toBeVisible();
   await accessible();
@@ -238,7 +239,7 @@ test("creates an entrypoint from the page of an app, for the service that is cho
 test("changes then deletes an entrypoint without leaving the page of the app", async () => {
   withApp();
   server.entrypoints.push(entrypoint({ name: "autre-in", target: "web", host: "autre.exemple.fr" }));
-  const router = visit("/apps/panier");
+  const router = visit("/apps/panier?view=entrypoints");
   const card = region("Points d'entrée");
   await expect
     .element(card.getByRole("link", { name: "panier.exemple.fr" }))
@@ -289,7 +290,7 @@ test("opens a private entrypoint to the Internet after a warning, and closes it 
       certificate: undefined,
     }),
   ];
-  visit("/apps/panier");
+  visit("/apps/panier?view=entrypoints");
   const card = region("Points d'entrée");
   await expect.element(card.getByText("Privé (ce serveur seulement)")).toBeVisible();
   await button("Modifier panier-in").click();
@@ -332,7 +333,7 @@ test("opens a private entrypoint to the Internet after a warning, and closes it 
 
 test("protects an entrypoint with a password and a list of addresses, then removes them", async () => {
   withApp();
-  visit("/apps/panier");
+  visit("/apps/panier?view=entrypoints");
   const card = region("Points d'entrée");
   await button("Modifier panier-in").click();
   await dialog().getByRole("checkbox", { name: "Demander un mot de passe aux visiteurs" }).click();
@@ -390,14 +391,14 @@ test("leaves the password of a preview to the previews", async () => {
 test("keeps the entrypoints of an app for the administrators, and waits for a version", async () => {
   const shop = withApp();
   server.role = "operator";
-  visit("/apps/panier");
+  visit("/apps/panier?view=entrypoints");
   for (const name of ["Créer un point d'entrée", "Modifier panier-in", "Supprimer panier-in"]) {
     await expect.element(page.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
   }
   root.unmount();
   document.body.innerHTML = "";
   Object.assign(shop, { instance: undefined, state: undefined, live: undefined, latest: undefined });
-  visit("/apps/panier");
+  visit("/apps/panier?view=entrypoints");
   await expect.element(page.getByText("Une version doit d'abord être en ligne.")).toBeVisible();
   await expect.element(button("Créer un point d'entrée")).not.toBeInTheDocument();
 });
@@ -409,6 +410,7 @@ test("the rarer choices show with the advanced mode, and when one is wrong", asy
   await field("Adresse du dépôt").fill("https://git.exemple.fr/moi/stock");
   await expect.element(field("Versions précédentes à garder")).not.toBeInTheDocument();
   await inside("Avancé").click();
+  await page.getByRole("button", { name: "Tout déplier" }).click();
   await field("Versions précédentes à garder").fill("99");
   await inside("Ajouter un secret").click();
   await dialog().getByRole("group", { name: "Secret 1" }).getByLabelText("Nom").fill("NPM_TOKEN");
@@ -425,7 +427,9 @@ test("the rarer choices show with the advanced mode, and when one is wrong", asy
 test("follows a version, then its log says that it is complete", async () => {
   withApp();
   visit("/apps/panier");
-  await expect.element(region("Réglages").getByRole("link", { name: "panier.exemple.fr" })).toBeVisible();
+  await expect.element(region("En bref").getByRole("link", { name: "panier.exemple.fr" })).toBeVisible();
+  await accessible();
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
   await expect.element(region("Journal de la version 2").first()).toBeVisible();
   await accessible();
   await button("Déployer").click();
@@ -439,9 +443,37 @@ test("follows a version, then its log says that it is complete", async () => {
   await expect.poll(() => server.streams().some((url) => url.includes("/log"))).toBe(false);
   await expect.element(page.getByText("Step 1/4 : FROM node")).toBeVisible();
 
+  await page.getByRole("link", { name: "Toutes les versions" }).click();
   await button("Annuler la version 3").click();
   await expect.element(page.getByText("La version 3 est annulée")).toBeVisible();
   await expect.element(page.getByText("La version 3 se construit")).not.toBeInTheDocument();
+});
+
+test("each view of an app has its address, and the summary only shows the last versions", async () => {
+  withApp();
+  server.releases = { panier: [5, 4, 3, 2, 1].map((number) => release({ number, status: "previous" })) };
+  const router = visit("/apps/panier");
+  const views = page.getByRole("navigation", { name: "Vues de l'application" });
+  await expect.element(views.getByRole("link", { name: "Résumé" })).toHaveAttribute("aria-current", "page");
+  await expect.element(region("Dernières versions").getByText("Version 3")).toBeVisible();
+  await expect.element(page.getByText("Version 1", { exact: true })).not.toBeInTheDocument();
+  await page.getByRole("link", { name: "Toutes les versions" }).click();
+  await expect.element(region("Versions").getByText("Version 1", { exact: true })).toBeVisible();
+  expect(router.state.location.href).toBe("/apps/panier?view=versions");
+  await accessible();
+  for (const [name, view] of [
+    ["Aperçus", "previews"],
+    ["Points d'entrée", "entrypoints"],
+    ["Configuration", "configuration"],
+  ] as const) {
+    await views.getByRole("link", { name }).click();
+    await expect.poll(() => router.state.location.href).toBe(`/apps/panier?view=${view}`);
+    await expect.element(views.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    await accessible();
+  }
+  // A link of before still leads to the log of its version.
+  router.history.push("/apps/panier?version=4");
+  await expect.element(region("Journal de la version 4").first()).toBeVisible();
 });
 
 test("puts an earlier version back online, after a confirmation", async () => {
@@ -630,7 +662,7 @@ test("changes a variable of a file of Compose, and keeps its secrets", async () 
 test("changes the rights of a project", async () => {
   withApp();
   visit("/projects/boutique");
-  await button("Modifier le projet").click();
+  await (await fromMenu("Modifier le projet")).click();
   await expect.element(inside("Enregistrer")).toBeDisabled();
   await dialog().getByRole("checkbox", { name: "Ports du nœud" }).click();
   await dialog().getByRole("checkbox", { name: "Docker du nœud" }).click();
@@ -648,7 +680,7 @@ test("changes the rights of a project", async () => {
 test("deletes an app with its data once its name is typed", async () => {
   withApp();
   const router = visit("/apps/panier");
-  await button("Supprimer").click();
+  await (await fromMenu("Supprimer")).click();
   await expect.element(alertDialog().getByText(/panier-data/)).toBeVisible();
   const confirm = alertDialog().getByRole("button", { name: "Supprimer" });
   await expect.element(confirm).toBeDisabled();
@@ -657,7 +689,7 @@ test("deletes an app with its data once its name is typed", async () => {
   await expect.element(page.getByText("Aucune application dans ce projet")).toBeVisible();
   expect(router.state.location.pathname).toBe("/projects/boutique");
   expect(server.requests).toContain("DELETE /apps/panier?keep_volumes=true");
-  await button("Supprimer le projet").click();
+  await (await fromMenu("Supprimer le projet")).click();
   await alertDialog().getByRole("button", { name: "Supprimer le projet" }).click();
   await expect.element(page.getByText("Aucun projet")).toBeVisible();
 });
@@ -666,7 +698,7 @@ test("an operator deploys but does not change, and the container leads to its ap
   withApp();
   server.role = "operator";
   visit("/instances/panier");
-  await region("Réglages").getByRole("link", { name: "panier" }).click();
+  await region("Utilisée par").getByRole("link", { name: "panier" }).click();
   await expect.element(button("Déployer")).toBeEnabled();
   await expect
     .element(page.getByRole("button", { name: /^Modifier la construction/ }))
@@ -786,7 +818,7 @@ test("adds several repositories of an account at once", async () => {
   withApp();
   withForge();
   visit("/projects/boutique");
-  await button("Ajouter plusieurs dépôts").click();
+  await (await fromMenu("Ajouter plusieurs dépôts")).click();
   await inside("Ajouter et déployer").click();
   await expect.element(dialog().getByText("Choisissez au moins un dépôt.")).toBeVisible();
   await expect.element(dialog().getByText("Déjà déployé : panier")).toBeVisible();
@@ -865,7 +897,7 @@ test("deploys the version that waits for an agreement", async () => {
 test("resumes the updates after a pause, and gives the address of the webhook", async () => {
   const shop = withApp();
   shop.paused = true;
-  visit("/apps/panier");
+  visit("/apps/panier?view=configuration");
   await expect.element(page.getByText("Les mises à jour automatiques sont en pause")).toBeVisible();
   await accessible();
   await button("Reprendre").click();
@@ -935,7 +967,7 @@ test("accepts that a script asks for a larger VM", async () => {
     error: "deploy-vm.sh asks for more than what you accepted: mem 8G instead of 2G",
     asks_more: true,
   });
-  visit("/apps/panier");
+  visit("/apps/panier?view=configuration");
   await expect
     .element(page.getByText("La version 3 demande une VM plus grande que celle acceptée"))
     .toBeVisible();
@@ -963,7 +995,7 @@ test("a new project has a network of its own, unless its group was there", async
   await expect.element(dialog().getByText("vfctl add project boutique isolated=off")).toBeVisible();
   await accessible();
   await inside("Créer le projet").click();
-  await expect.element(button("Isoler ce projet")).toBeVisible();
+  await expect.element(await fromMenu("Isoler ce projet")).toBeVisible();
   expect(server.asked.at(-1)?.body).toEqual({ name: "boutique", description: "", isolated: false });
 });
 
@@ -972,13 +1004,14 @@ test("isolates a project that exists, once it is known what stops", async () => 
   server.projects[0].isolated = false;
   server.groups.push(group({ name: "boutique", project: true }));
   visit("/projects/boutique");
-  await button("Isoler ce projet").click();
+  await (await fromMenu("Isoler ce projet")).click();
   await expect.element(alertDialog().getByText("panier", { exact: true })).toBeVisible();
   await accessible();
   expect(server.asked).toEqual([]);
   await alertDialog().getByRole("button", { name: "Isoler et redémarrer" }).click();
   await expect.element(page.getByText("Réseau isolé", { exact: true })).toBeVisible();
-  await expect.element(button("Isoler ce projet")).not.toBeInTheDocument();
+  await expect.element(await fromMenu("Supprimer le projet")).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Isoler ce projet" })).not.toBeInTheDocument();
   expect(server.asked).toEqual([{ path: "/groups/boutique?restart=true", body: { isolated: true } }]);
 });
 
@@ -1039,7 +1072,7 @@ test("says that the VM of a project cannot contain others, and what goes away wi
     .element(dialog().getByText("La VM boutique-vm ne peut pas en contenir d'autres"))
     .toBeVisible();
   await inside("Annuler").click();
-  await button("Supprimer le projet").click();
+  await (await fromMenu("Supprimer le projet")).click();
   await expect.element(alertDialog().getByText(/Sa VM boutique-vm disparaît avec lui/)).toBeVisible();
 });
 

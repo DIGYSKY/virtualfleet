@@ -41,9 +41,9 @@ export function Figure({ label, value, unit, note, children }: FigureProps) {
     unit === undefined ? (/^(.*)\s(\S+)$/.exec(value) ?? []) : ["", value, unit];
   return (
     <div className="flex min-w-0 flex-col shadow-[1px_1px_0_var(--line)]">
-      <div className="px-5 pt-4.5 pb-2">
+      <div className="px-5 pt-4.5 pb-2 max-sm:px-4 max-sm:pt-3.5">
         <h2 className="m-0 font-semibold text-base">{label}</h2>
-        <div className="heading whitespace-nowrap text-3xl sm:text-4xl">
+        <div className="heading whitespace-nowrap text-2xl sm:text-4xl">
           {number}
           {end && <span className="text-xl"> {end}</span>}
         </div>

@@ -20,9 +20,9 @@ export const updatesFr = {
     current: "VirtualFleet est à jour",
     manual: "Cette version ne peut pas être comparée",
     manualHint:
-      "Elle a été installée à la main, sans numéro de version. La commande ci-dessous installe la dernière version publiée, puis laisse apt suivre les suivantes.",
+      "La commande ci-dessous installe la dernière version publiée, puis laisse apt suivre les suivantes.",
     manualRisk:
-      "Si votre version est plus récente que la dernière publiée, attendez la suivante : la base de données pourrait ne plus s'ouvrir.",
+      "Cette version a été installée à la main : elle est peut-être plus récente que la dernière publiée. Revenir à une version plus ancienne peut empêcher la base de données de s'ouvrir. Dans le doute, attendez la version suivante, et sauvegardez /var/lib/virtualfleet avant d'installer.",
     offline: "Impossible de chercher une mise à jour",
     offlineHint:
       "Le serveur n'a pas pu lire la liste des versions. Il lui faut un accès à apt.virtualfleet.fr.",

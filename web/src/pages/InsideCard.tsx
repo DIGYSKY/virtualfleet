@@ -64,7 +64,7 @@ export function InsideCard({ i }: { i: InstanceDetail }) {
               {c.ownership !== "managed" && (
                 <Tag>{c.ownership === "orphan" ? t.instances.orphanTag : t.instances.externalTag}</Tag>
               )}
-              <StateBadge state={c.state} />
+              <StateBadge state={c.state} health={c.health} />
             </li>
           ))}
         </ul>

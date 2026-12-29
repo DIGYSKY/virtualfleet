@@ -16,7 +16,7 @@ import { useI18n } from "@/i18n/i18n";
 import { formatNumber, formatSize } from "@/lib/format";
 import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
-import { NodeTabs, PageHeader } from "./PageHeader";
+import { PageHeader, SectionTabs } from "./PageHeader";
 
 export type GroupsSearch = { q?: string };
 export const readGroupsSearch = (search: Record<string, unknown>): GroupsSearch =>
@@ -36,7 +36,7 @@ export function GroupsPage() {
   );
   return (
     <>
-      <NodeTabs />
+      <SectionTabs />
       <PageHeader title={t.groups.title}>
         <CreateGroup />
       </PageHeader>

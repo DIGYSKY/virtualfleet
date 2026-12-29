@@ -306,13 +306,19 @@ Roles:
   admin     does everything
 
 Parameters of a destination for the backups:
-  path=  a directory of the node that exists, such as /mnt/backups, where a NAS may be mounted
+  path=       a directory of the node that exists, such as /mnt/backups, where a NAS may be mounted
+  endpoint=   or the address of an S3 storage, such as https://s3.example.org, with the parameters below
+  bucket=     a bucket of this storage, which exists
+  prefix=     a directory in the bucket, when it has other things
+  region=     not needed when the storage can tell it
+  keys-file=  a file with the access key on one line and the secret key on the next one, or /dev/stdin
+  limit=      what the backups may use of the network, in megabits per second; no limit by default
 
 Parameters of a schedule of backups. Adding it again replaces it:
   for=     all, or instances and groups: web,db,group:shop
   except=  instances to leave out of all: cache,tests
   state=   yes to save the state of VirtualFleet too
-  to=      the destination, not needed when there is only one
+  to=      the destination, not needed when there is only one, or two of them: nas,cloud
   at=      02:00 (default), in the time of the node
   days=    sat,sun; every day by default
   keep=    14 (default) backups of each instance, 30d for thirty days, or 7,30d to keep those that either holds; all keeps everything
@@ -791,6 +797,25 @@ Flags:
   -y, --yes             do not show the differences first
 ```
 
+## vfctl fetch-state
+
+Copy the last state of VirtualFleet out of a destination, when the node that saved it is lost.
+
+```text
+vfctl fetch-state FILE KEY=VALUE...
+
+Copy the last state of VirtualFleet out of a destination into a new file, that "vfctl restore-state" reads. It needs no server: neither the lost one, nor a new one.
+The destination is described as for "vfctl add destination".
+
+Examples:
+  vfctl fetch-state virtualfleet.state endpoint=https://s3.example.org bucket=backups keys-file=s3.keys --key virtualfleet-backup.key
+  vfctl fetch-state virtualfleet.state path=/mnt/nas/virtualfleet --key virtualfleet-backup.key
+
+Flags:
+      --backup string   the end of the ID of an older one, rather than the last one
+      --key string      file that holds the key of the backups
+```
+
 ## vfctl history
 
 Show what an instance used, the traffic of an entrypoint, or the node without a name.
@@ -942,34 +967,62 @@ Flags:
 
 ## vfctl previews
 
-Show each open pull request of an app at an address of its own.
+Show each open pull request, branch or tag of an app at an address of its own.
 
 ```text
-vfctl previews APP [on|off|set|deploy|delete|password] [NUMBER|key=value...]
+vfctl previews APP [on|off|set|deploy|delete|password] [PREVIEW [fresh]|key=value...]
 
 Give each open pull request of an app a copy of it, at an address of its own such as
 https://shop-12.preview.example.org, which follows its commits and goes away with it.
 
-A preview has nothing of the app: neither its variables, nor its secrets, nor its data. A variable that the
-app has and the previews do not stops them, until it gets a value here. The pull requests that come from
-another repository never have one.
+A preview has neither the variables nor the secrets of the app. A variable that the app has and the previews
+do not stops them, until it gets a value here. What the app is linked to, such as a database, is new and
+empty in each preview, unless a setting below asks for data. The pull requests that come from another
+repository never have a preview.
+
+The settings below say what else has a preview: some branches, the newest tag. You can also ask for any
+branch, tag or commit: that preview stays until you delete it, or for as many days without a commit as
+the others. PREVIEW is the number of a pull request, or what the list gives, such as b-develop.
 
   on [key=value...]     start to show them
   off                   stop, and delete the previews with their volumes
   set key=value...      change the settings below
-  deploy NUMBER         deploy one again, or make it
-  delete NUMBER         delete one with its volumes, until the next commit of its pull request
+  deploy PREVIEW [fresh]
+                        deploy one again, or make it. fresh also fills its databases again
+  deploy branch=NAME    make one by hand, or tag=NAME, or commit=HASH with its 40 characters
+  delete PREVIEW        delete one with its volumes, until the next commit if it was not made by hand
   password [new|password-file=FILE]
                         show the password that opens the previews of the project, or change it
 
 Settings:
-  domain=  preview.example.org, under a domain that VirtualFleet manages: each one is right under it
-  max=     3, how many at the same time
-  days=    7, how long one stays without a commit  var.NAME=          a variable of the previews, for the program and for the build (repeatable). var.NAME-= takes it away
+  domain=    preview.example.org, under a domain that VirtualFleet manages: each one is right under it
+  max=       3, how many at the same time
+  days=      7, how long one stays without a commit
+  pulls=     yes or no: a preview for each open pull request (yes)
+  drafts=    yes or no: even for the drafts (yes)
+  label=     preview, only for the pull requests that have this label. label=none for all of them
+  branches=  develop,feat/*, a preview for each branch like these. branches=none for no branch
+  tags=      v*-rc*, a preview for the newest tag like this. tags=none for no tag
+  follow=    yes or no: deploy each new commit (yes), or wait for "deploy"  var.NAME=          a variable of the previews, for the program and for the build (repeatable). var.NAME-= takes it away
   secret-file.NAME=  the same, from a file: a command stays in the history of the terminal
+  db.NAME=           what a database of the app begins with in the previews. NAME is the app of the catalog that it is,
+                     or compose/ and the name of a service (repeatable):
+                       empty         nothing, again with each version (this is the default)
+                       production    a copy of the data of the app: whoever pushes a branch can then read them
+                       staging       all the previews share the database of db-from.NAME, which stays
+                       staging-copy  a copy of it for each preview
+                       script        what the SQL script db-script.NAME of the repository puts there
+  db-from.NAME=      staging, an app of the catalog in the same project that no other app uses
+  db-script.NAME=    db/seed.sql, where the script is in the repository
+  db-renew.NAME=     yes or no: begin again with each version. A copy stays unless you say yes
+  db-clean-file.NAME=clean.sql, SQL that a copy goes through before the preview can read it. Empty takes it away
+  db-limit.NAME=     5G, the largest database that is copied
 
 Examples:
   vfctl previews shop on domain=preview.example.org var.MODE=test secret-file.API_KEY=test-key.txt
+  vfctl previews shop set db.data=staging db-from.data=staging
+  vfctl previews shop set branches=develop,feat/* tags=v*-rc*
+  vfctl previews shop deploy branch=try
   vfctl previews shop
   vfctl previews shop password
 
@@ -1039,6 +1092,38 @@ Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl report
+
+Report a problem to the project.
+
+```text
+vfctl report [FILE]
+
+Write a report about a problem in FILE, for you to complete, then send it.
+
+It holds the version, the system, the last crash and the last lines of the log of VirtualFleet. The names,
+the addresses and the secrets that it recognizes are hidden, but nothing can find them all: read it first.
+
+With --automatic=on, the errors of VirtualFleet itself also leave without asking. They hold no message and no
+line of the log, only a kind of error and a place in the code of VirtualFleet.
+
+For a vulnerability: https://github.com/DIGYSKY/virtualfleet/security/advisories/new
+
+Examples:
+  vfctl report problem.txt
+  vfctl report --send=problem.txt --email=me@example.org
+  vfctl report --automatic=on
+
+Flags:
+      --automatic string   on to send the errors of VirtualFleet without asking, or off
+      --config string      how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --email string       your address, to get an answer
+  -o, --output format      output format: text, json or yaml (default text)
+      --send string        send this file, once you have completed it
+      --socket string      Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes                send without asking to confirm
 ```
 
 ## vfctl repositories
@@ -1122,7 +1207,8 @@ Put back what VirtualFleet knew, while its server is stopped.
 ```text
 vfctl restore-state FILE
 
-Put back what "vfctl backup-state" or a schedule saved. In a destination, it is the file virtualfleet-state/ID/1-state.zst.age.
+Put back what "vfctl backup-state" or a schedule saved. In a destination, it is the file virtualfleet-state/ID/0-state.zst.age,
+which "vfctl fetch-state" copies out of an S3 storage.
 The server must be stopped. The files that are there move to a directory next to them: nothing is lost. The instances do not change.
 
 Examples:
@@ -1627,6 +1713,29 @@ Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
       --dry-run         show what would be done, change nothing
       --no-wait         do not wait for the end of the operation
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl stats
+
+See or share anonymous statistics with the project.
+
+```text
+vfctl stats [show|on|off]
+
+Help the project to know what is used. Nothing leaves without your agreement.
+
+Once a week, the server sends the few lines that "vfctl stats" shows: no identifier, no name, no address.
+The totals are public: https://virtualfleet.fr/en/statistics
+
+Examples:
+  vfctl stats        # exactly what would leave
+  vfctl stats on
+  vfctl stats off
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```

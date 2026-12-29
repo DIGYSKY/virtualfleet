@@ -40,6 +40,7 @@ import { appHref, projectHref } from "./projects";
 import { useRights } from "./rights";
 import { routineHref } from "./routines";
 import { type Searchable, search } from "./search";
+import { sectionsOf } from "./sections";
 
 type Entry = Searchable & PaletteItem;
 
@@ -208,7 +209,7 @@ function useEntries(open: boolean): (Entry & { first?: boolean })[] {
       label: i.name,
       words: [i.image, i.description, i.group, t.type[i.type], ...(i.addresses ?? []), ...(i.tags ?? [])],
       note: [t.type[i.type], i.parent ?? i.group ?? t.instances.external].filter(Boolean).join(", "),
-      icon: <StateIcon state={i.state} />,
+      icon: <StateIcon state={i.state} health={i.health} />,
       ...go(instanceHref(i)),
     })),
     ...(projects?.items ?? []).flatMap((p) => [
@@ -291,19 +292,9 @@ function useEntries(open: boolean): (Entry & { first?: boolean })[] {
         }))
       : []),
     ...(instances?.items ?? []).flatMap(doing),
-    ...page(t.nav.summary, "/"),
-    ...page(t.nav.instances, "/instances"),
-    ...page(t.groups.title, "/groups"),
-    ...page(t.projects.title, "/projects"),
-    ...page(t.catalog.title, "/catalog"),
-    ...page(t.traffic.title, "/traffic"),
-    ...page(t.domains.title, "/domains"),
-    ...page(t.nav.storage, "/storage"),
-    ...page(t.backups.title, "/backups"),
-    ...page(t.routines.title, "/routines"),
-    ...page(t.nav.networks, "/networks"),
-    ...page(t.activity.title, "/activity"),
-    ...page(t.alerts.title, "/alerts"),
+    ...sectionsOf(t)
+      .filter((s) => s.id !== "settings")
+      .flatMap((s) => s.pages.flatMap((p) => page(p.label, p.href))),
     ...page(t.settings.title, "/settings"),
     ...page(t.channels.title, "/settings/notifications", "viewer", false),
     ...page(t.accounts.title, "/settings/accounts", "admin", false),

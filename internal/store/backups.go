@@ -8,14 +8,33 @@ import (
 
 	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/s3"
 )
 
-// Destination is a directory of the node that receives backups.
+// Destination is a directory of the node, or a bucket, that receives backups.
 type Destination struct {
 	ID        string
 	Name      string
-	Path      string
+	Path      string     // the address of the bucket when it is one
+	Bucket    *s3.Bucket // nil for a directory
 	CreatedAt time.Time
+}
+
+// Place is where the files go.
+func (d Destination) Place() backup.Place { return backup.Place{Path: d.Path, Bucket: d.Bucket} }
+
+func bucketUse(id string) string { return "destination " + id }
+
+// sealBucket keeps the keys of a bucket out of the sight of who reads the database.
+func (s *SQLite) sealBucket(d Destination) (string, error) {
+	if d.Bucket == nil {
+		return "", nil
+	}
+	config, err := json.Marshal(d.Bucket) //nolint:gosec // sealed just below
+	if err != nil {
+		return "", err
+	}
+	return s.vault.Seal(bucketUse(d.ID), config), nil
 }
 
 // Schedule makes backups at fixed times.
@@ -23,6 +42,7 @@ type Schedule struct {
 	ID            string
 	Name          string
 	DestinationID string
+	CopyToID      string // a second destination, empty without one
 	Config        ScheduleConfig
 	CreatedAt     time.Time
 	LastRunAt     time.Time // zero until the first one
@@ -90,6 +110,7 @@ type Backup struct {
 	Size          int64  // in the destination
 	Consistency   backup.Consistency
 	Warnings      []string
+	CopyOf        string // the backup to copy, rather than to read the instance again
 	CreatedAt     time.Time
 	FinishedAt    time.Time
 	ExpiresAt     time.Time // zero when only the schedule counts
@@ -103,17 +124,31 @@ func (b Backup) Done() bool { return b.Status == BackupSucceeded || b.Status == 
 func (s *SQLite) Destinations(ctx context.Context) ([]Destination, error) {
 	return queryAll(ctx, s.db, func(rows *sql.Rows) (Destination, error) {
 		var d Destination
+		var sealed string
 		var created int64
-		err := rows.Scan(&d.ID, &d.Name, &d.Path, &created)
+		if err := rows.Scan(&d.ID, &d.Name, &d.Path, &sealed, &created); err != nil {
+			return d, err
+		}
 		d.CreatedAt = time.UnixMilli(created).UTC()
-		return d, err
-	}, `SELECT id, name, path, created_at FROM backup_destinations ORDER BY name`)
+		if sealed == "" {
+			return d, nil
+		}
+		config, err := s.vault.Open(bucketUse(d.ID), sealed)
+		if err != nil {
+			return d, err
+		}
+		return d, json.Unmarshal(config, &d.Bucket)
+	}, `SELECT id, name, path, config, created_at FROM backup_destinations ORDER BY name`)
 }
 
 // AddDestination implements Store.
 func (s *SQLite) AddDestination(ctx context.Context, d Destination) error {
+	config, err := s.sealBucket(d)
+	if err != nil {
+		return err
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO backup_destinations (id, name, path, created_at) VALUES (?, ?, ?, ?)`, d.ID, d.Name, d.Path, d.CreatedAt.UnixMilli())
+		_, err := tx.ExecContext(ctx, `INSERT INTO backup_destinations (id, name, path, config, created_at) VALUES (?, ?, ?, ?, ?)`, d.ID, d.Name, d.Path, config, d.CreatedAt.UnixMilli())
 		if isUnique(err) {
 			return ErrNameTaken
 		}
@@ -121,11 +156,22 @@ func (s *SQLite) AddDestination(ctx context.Context, d Destination) error {
 	})
 }
 
+// ChangeDestination implements Store.
+func (s *SQLite) ChangeDestination(ctx context.Context, d Destination) error {
+	config, err := s.sealBucket(d)
+	if err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		return one(tx.ExecContext(ctx, `UPDATE backup_destinations SET path = ?, config = ? WHERE id = ?`, d.Path, config, d.ID))
+	})
+}
+
 // DeleteDestination implements Store.
 func (s *SQLite) DeleteDestination(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		var schedules, open int
-		if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM backup_schedules WHERE destination_id = ?1),
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM backup_schedules WHERE destination_id = ?1 OR copy_to_id = ?1),
 			(SELECT count(*) FROM backups WHERE destination_id = ?1 AND status IN ('waiting', 'running'))`, id).Scan(&schedules, &open); err != nil {
 			return err
 		}
@@ -146,12 +192,12 @@ func (s *SQLite) Schedules(ctx context.Context) ([]Schedule, error) {
 		var config string
 		var created int64
 		var last sql.NullInt64
-		if err := rows.Scan(&out.ID, &out.Name, &out.DestinationID, &config, &created, &last); err != nil {
+		if err := rows.Scan(&out.ID, &out.Name, &out.DestinationID, &out.CopyToID, &config, &created, &last); err != nil {
 			return out, err
 		}
 		out.CreatedAt, out.LastRunAt = time.UnixMilli(created).UTC(), optional(last)
 		return out, json.Unmarshal([]byte(config), &out.Config)
-	}, `SELECT id, name, destination_id, config, created_at, last_run_at FROM backup_schedules ORDER BY name`)
+	}, `SELECT id, name, destination_id, coalesce(copy_to_id, ''), config, created_at, last_run_at FROM backup_schedules ORDER BY name`)
 }
 
 // PutSchedule implements Store.
@@ -161,9 +207,10 @@ func (s *SQLite) PutSchedule(ctx context.Context, schedule Schedule) error {
 		return err
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO backup_schedules (id, name, destination_id, config, created_at, last_run_at) VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET destination_id = excluded.destination_id, config = excluded.config, last_run_at = excluded.last_run_at`,
-			schedule.ID, schedule.Name, schedule.DestinationID, string(config), schedule.CreatedAt.UnixMilli(), nullable(schedule.LastRunAt))
+		_, err := tx.ExecContext(ctx, `INSERT INTO backup_schedules (id, name, destination_id, copy_to_id, config, created_at, last_run_at)
+			VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET destination_id = excluded.destination_id, copy_to_id = excluded.copy_to_id, config = excluded.config, last_run_at = excluded.last_run_at`,
+			schedule.ID, schedule.Name, schedule.DestinationID, schedule.CopyToID, string(config), schedule.CreatedAt.UnixMilli(), nullable(schedule.LastRunAt))
 		if isUnique(err) {
 			return ErrNameTaken
 		}
@@ -212,14 +259,14 @@ func (s *SQLite) backups(ctx context.Context, where string, args ...any) ([]Back
 		var created int64
 		var finished, expires, verified sql.NullInt64
 		if err := rows.Scan(&b.ID, &b.InstanceID, &b.Instance, &b.Kind, &b.Group, &b.DestinationID, &b.ScheduleID, &b.Series, &b.Reason, &b.Mode, &b.Status,
-			&b.Error, &b.OperationID, &b.Size, &b.Consistency, &warnings, &created, &finished, &expires, &verified); err != nil {
+			&b.Error, &b.OperationID, &b.Size, &b.Consistency, &warnings, &b.CopyOf, &created, &finished, &expires, &verified); err != nil {
 			return b, err
 		}
 		b.CreatedAt = time.UnixMilli(created).UTC()
 		b.FinishedAt, b.ExpiresAt, b.VerifiedAt = optional(finished), optional(expires), optional(verified)
 		return b, json.Unmarshal([]byte(warnings), &b.Warnings)
 	}, `SELECT id, instance_id, instance, kind, group_name, destination_id, schedule_id, series, reason, mode, status, error, operation_id, size, consistency,
-		warnings, created_at, finished_at, expires_at, verified_at FROM backups `+where, args...)
+		warnings, copy_of, created_at, finished_at, expires_at, verified_at FROM backups `+where, args...)
 }
 
 func insertBackup(ctx context.Context, tx *sql.Tx, b Backup) error {
@@ -228,10 +275,10 @@ func insertBackup(ctx context.Context, tx *sql.Tx, b Backup) error {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO backups (id, instance_id, instance, kind, group_name, destination_id, schedule_id, series, reason, mode, status, error,
-			operation_id, size, consistency, warnings, created_at, finished_at, expires_at, verified_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+			operation_id, size, consistency, warnings, copy_of, created_at, finished_at, expires_at, verified_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
 		b.ID, b.InstanceID, b.Instance, b.Kind, b.Group, b.DestinationID, b.ScheduleID, b.Series, b.Reason, b.Mode, b.Status, b.Error, b.OperationID, b.Size,
-		b.Consistency, string(warnings), b.CreatedAt.UnixMilli(), nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt))
+		b.Consistency, string(warnings), b.CopyOf, b.CreatedAt.UnixMilli(), nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt))
 	return err
 }
 
@@ -248,8 +295,8 @@ func (s *SQLite) UpdateBackup(ctx context.Context, b Backup) error {
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		return one(tx.ExecContext(ctx, `UPDATE backups SET instance = ?, group_name = ?, status = ?, error = ?, operation_id = ?, size = ?, consistency = ?,
-			warnings = ?, created_at = ?, finished_at = ?, expires_at = ?, verified_at = ? WHERE id = ?`,
-			b.Instance, b.Group, b.Status, b.Error, b.OperationID, b.Size, b.Consistency, string(warnings), b.CreatedAt.UnixMilli(),
+			warnings = ?, copy_of = ?, created_at = ?, finished_at = ?, expires_at = ?, verified_at = ? WHERE id = ?`,
+			b.Instance, b.Group, b.Status, b.Error, b.OperationID, b.Size, b.Consistency, string(warnings), b.CopyOf, b.CreatedAt.UnixMilli(),
 			nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt), b.ID))
 	})
 }

@@ -122,7 +122,7 @@ func TestLifeOfAPreview(t *testing.T) {
 	}
 
 	n.previews(PreviewsRequest{Values: map[string]*string{"NPM": new("test-key"), "THEME": new(""), "DEBUG": new("1")}})
-	if _, err := n.StartPreview(ctx, "web", 12); err != nil {
+	if _, err := n.StartPreview(ctx, "web", "12", false); err != nil {
 		t.Fatal(err)
 	}
 	a = n.settled("web-pr-12", 2)
@@ -280,16 +280,16 @@ func TestWhichPullRequestsHaveAPreview(t *testing.T) {
 			t.Errorf("%d: %+v", number, one)
 		}
 	}
-	_, err := n.StartPreview(ctx, "web", 3)
+	_, err := n.StartPreview(ctx, "web", "3", false)
 	n.refuses(instance.CodeInvalid, "another repository", err)
-	_, err = n.StartPreview(ctx, "web", 1)
+	_, err = n.StartPreview(ctx, "web", "1", false)
 	n.refuses(instance.CodeInvalid, "allow more", err)
-	_, err = n.StartPreview(ctx, "web", 9)
+	_, err = n.StartPreview(ctx, "web", "9", false)
 	n.refuses(instance.CodeNotFound, "no open pull request 9", err)
 
 	// One that is taken away leaves its place, and comes back with another commit.
 	n.settled("web-pr-2", 1)
-	if err := n.DeletePreview(ctx, "web", 2); err != nil {
+	if err := n.DeletePreview(ctx, "web", "2"); err != nil {
 		t.Fatal(err)
 	}
 	if one := n.pulled(1); one.App == nil {
@@ -304,7 +304,7 @@ func TestWhichPullRequestsHaveAPreview(t *testing.T) {
 	if one := n.pulled(2); one.App == nil {
 		t.Errorf("another commit: %+v", one)
 	}
-	if _, err := n.StartPreview(ctx, "web", 4); err != nil { // asked for: its age does not matter
+	if _, err := n.StartPreview(ctx, "web", "4", false); err != nil { // asked for: its age does not matter
 		t.Error(err)
 	}
 	n.settled("web-pr-4", 1)

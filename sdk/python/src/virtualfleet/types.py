@@ -100,6 +100,12 @@ Right: TypeAlias = Literal["privileged", "host_paths", "docker_socket", "host_ne
 # more fails, with what it lacks in `missing`.
 Rights: TypeAlias = list[Right]
 AppHealth: TypeAlias = Literal["starting", "healthy", "unhealthy"]
+PreviewKind: TypeAlias = Literal["pull", "branch", "tag", "commit"]
+# What the database of a preview begins with. `empty`: nothing. `production`: a copy
+# of the data of the app, that whoever pushes a branch can then read. `staging`: all the
+# previews share the data of another app, which stay. `staging-copy`: each one has a
+# copy of them. `script`: what an SQL script of the repository puts there.
+PreviewDatabaseMode: TypeAlias = Literal["empty", "production", "staging", "staging-copy", "script"]
 # `previous` was online, `skipped` waited until a later one took its place.
 ReleaseStatus: TypeAlias = Literal["waiting", "building", "deploying", "live", "previous", "failed", "skipped", "canceled"]
 
@@ -527,6 +533,8 @@ class Alert(TypedDict):
     execution: NotRequired[int]
     # Of the backups. Alone, it is the schedule that cannot run.
     schedule: NotRequired[str]
+    # Where the backup was going.
+    destination: NotRequired[str]
     # The version that failed.
     release: NotRequired[int]
     # Of a subdomain.
@@ -598,6 +606,80 @@ class Updates(TypedDict):
     checked_at: NotRequired[str]
     # Why the last look failed.
     error: NotRequired[str]
+
+
+class Sharing(TypedDict):
+    # Undecided until an administrator answers, and again if more is sent than what was agreed to.
+    statistics: Literal["undecided", "on", "off"]
+    # Whether the errors of VirtualFleet itself are sent without asking.
+    errors: bool
+    # Whether it is time to ask about the statistics: nobody answered, and the node has been in use for a week.
+    ask: bool
+    # False for a version built by hand. It sends nothing.
+    published: bool
+    # Who receives them.
+    site: str
+    report: StatisticsReport
+    problem: ProblemReport
+    # When the last statistics left.
+    sent_at: NotRequired[str]
+    # Why the last statistics did not leave.
+    error: NotRequired[str]
+    # How many nodes sent theirs in the last full week. Absent when they are too few to tell, or not known yet.
+    installations: NotRequired[int]
+
+
+class SharingChange(TypedDict):
+    statistics: NotRequired[bool]
+    errors: NotRequired[bool]
+
+
+class StatisticsReport(TypedDict):
+    """All that the weekly statistics hold. No identifier, no name, no address."""
+
+    format: int
+    version: str
+    # Such as debian 13, or other for a rare one.
+    system: str
+    architecture: str
+    # A range: 0, 1-5, 6-20 or 20+.
+    vms: str
+    containers: str
+    apps: str
+    # Those in use, among git, catalog, backups, groups, routines and internet.
+    features: list[str]
+    # Whether this node never sent any.
+    first: bool
+
+
+class ProblemReport(TypedDict):
+    """All that an error holds when it is sent without anyone reading it. No message, no line of the log."""
+
+    format: int
+    version: str
+    system: str
+    architecture: str
+    # One of a fixed list, such as nil-pointer.
+    kind: str
+    # Places in the code of VirtualFleet, or the operation that failed.
+    where: list[str]
+
+
+class ReportDraft(TypedDict):
+    version: str
+    system: str
+    architecture: str
+    details: str
+
+
+class Report(TypedDict):
+    # What happened.
+    message: str
+    # Those of the draft, as you changed them.
+    details: NotRequired[str]
+    # To get an answer. The project uses it for nothing else.
+    email: NotRequired[str]
+    language: NotRequired[Literal["fr", "en"]]
 
 
 class InterfaceAccess(TypedDict):
@@ -2154,11 +2236,14 @@ class BackupRestore(TypedDict):
 
 class BackupDestination(TypedDict):
     name: str
+    # The directory, or the address of the bucket: `s3://host/bucket/directory`.
     path: str
+    s3: NotRequired[S3Storage]
     # Why nothing can go there now.
     problem: NotRequired[str]
     # Where its disk is mounted. `/` is the disk of the system.
     mount: NotRequired[str]
+    # An S3 storage does not tell it.
     free: NotRequired[int]
     capacity: NotRequired[int]
     backups: int
@@ -2178,8 +2263,36 @@ class BackupDestinationList(TypedDict):
 
 
 class BackupDestinationCreate(TypedDict):
+    """Either `path` or `s3`."""
+
     # The whole path of a directory of the node, such as /mnt/backups.
-    path: str
+    path: NotRequired[str]
+    s3: NotRequired[S3StorageChange]
+
+
+class S3Storage(TypedDict):
+    """How to reach a bucket. Its keys are never given back."""
+
+    endpoint: str
+    region: str
+    bucket: str
+    prefix: NotRequired[str]
+    upload_limit: NotRequired[int]
+
+
+class S3StorageChange(TypedDict):
+    # The address of the storage, such as https://s3.example.org. Without http:// it uses TLS.
+    endpoint: str
+    # VirtualFleet asks the storage for it when it is absent.
+    region: NotRequired[str]
+    bucket: str
+    # A directory in the bucket, which it may share with other programs or other nodes.
+    prefix: NotRequired[str]
+    # The ID of the key. Absent together with `secret_key`, a storage that is already known keeps its own.
+    access_key: NotRequired[str]
+    secret_key: NotRequired[str]
+    # In megabits per second. There is none when it is absent or zero.
+    upload_limit: NotRequired[int]
 
 
 class BackupScan(TypedDict):
@@ -2194,6 +2307,8 @@ BackupScheduleChange = TypedDict(
     {
         # Not needed when there is only one.
         "destination": "NotRequired[str]",
+        # A second destination, which receives the same backups. Each one keeps as many, and one that fails does not stop the other.
+        "copy_to": "NotRequired[str]",
         # Save every instance, even those to come.
         "all": "NotRequired[bool]",
         # Instances to leave out of `all`.
@@ -2221,6 +2336,8 @@ BackupSchedule = TypedDict(
     {
         "name": "str",
         "destination": "str",
+        # The second destination, if any.
+        "copy_to": "NotRequired[str]",
         "all": "bool",
         "except": "list[str]",
         "groups": "list[str]",
@@ -2978,11 +3095,16 @@ class App(TypedDict):
 
 
 class PreviewOf(TypedDict):
-    """The pull request that this app is the preview of. VirtualFleet looks after it."""
+    """What this app is the preview of. VirtualFleet looks after it."""
 
-    # The name of the app that shows its pull requests.
+    # The name of the app that has previews.
     app: str
+    # What names it among the previews of the app.
+    key: str
+    kind: PreviewKind
+    # Of the pull request, or 0.
     number: int
+    # Of the pull request, or the name of the branch or of the tag, or the start of the commit.
     title: str
     author: NotRequired[str]
     # Of its page at the forge.
@@ -2999,6 +3121,7 @@ class Previews(TypedDict):
     max: int
     # How long a preview stays without a commit.
     days: int
+    triggers: PreviewTriggers
     # The names of those of the previews. Their values never come out.
     variables: list[str]
     # The variables that the app has and the previews do not. A preview fails until each has a value, even an empty one.
@@ -3009,23 +3132,37 @@ class Previews(TypedDict):
     error: NotRequired[str]
     # The last time that VirtualFleet read the pull requests, since it started.
     looked_at: NotRequired[str]
+    # The databases of the app that VirtualFleet can fill for the previews. The rest of what it is linked to is new and empty in each.
+    databases: list[PreviewDatabase]
     subdomain: NotRequired[Subdomain]
     # The one of all the addresses. Absent until the first preview is online.
     certificate: NotRequired[EntrypointCertificate]
-    # The open pull requests, the last changed first.
+    # The open pull requests, and what else has a preview or is about to, the last changed first.
     items: list[PullRequest]
 
 
 class PullRequest(TypedDict):
+    """An open pull request, or the branch, the tag or the commit of a preview."""
+
+    # What names it among the previews of the app: the number of a pull request, or such as `b-develop`.
+    key: str
+    kind: PreviewKind
+    # Of the pull request, or 0.
     number: int
+    # Of the pull request, or the name of the branch or of the tag, or the start of the commit.
     title: str
     author: NotRequired[str]
     # Of its page at the forge.
     url: NotRequired[str]
+    # Empty for a tag and for a commit.
     branch: str
     commit: str
     # It comes from another repository.
     fork: bool
+    # Someone asked for this preview, which no trigger would make.
+    manual: bool
+    # The preview has an older commit: this one waits for someone to deploy it.
+    waiting: bool
     updated_at: str
     # Its preview.
     app: NotRequired[App]
@@ -3034,8 +3171,9 @@ class PullRequest(TypedDict):
     until: NotRequired[str]
     # Why there is no preview. `soon`: it is about to come. `fork`: anyone could run
     # something on this node. `limit`: there are enough of them. `idle`: no commit for
-    # a while. `left`: it was deleted, or too old, until the next commit.
-    reason: NotRequired[Literal["soon", "fork", "limit", "idle", "left"]]
+    # a while. `left`: it was deleted, or too old, until the next commit. `draft` and
+    # `label`: the triggers do not want it. `manual`: only by hand.
+    reason: NotRequired[Literal["soon", "fork", "limit", "idle", "left", "draft", "label", "manual"]]
     # Why the preview could not be made or changed.
     problem: NotRequired[str]
 
@@ -3048,9 +3186,91 @@ class PreviewsChange(TypedDict):
     domain: NotRequired[str]
     max: NotRequired[int]
     days: NotRequired[int]
+    triggers: NotRequired[PreviewTriggersChange]
     # For the program and for the build. A null value takes the variable away. The
     # others stay.
     variables: NotRequired[dict[str, str | None]]
+    # Those that change. The others stay as they are.
+    databases: NotRequired[list[PreviewDatabaseChange]]
+
+
+class PreviewTriggers(TypedDict):
+    """What gets a preview by itself."""
+
+    # Each open pull request.
+    pulls: bool
+    # Even those that are drafts.
+    drafts: bool
+    # The one that a pull request must have, if any.
+    label: str
+    # Patterns such as `develop` or `feat/*`, where a star does not go over a `/`. A branch that has an open pull request only has the preview of it, and the branch that the app follows has none.
+    branches: list[str]
+    # A pattern such as `v*-rc*`. Only the newest version has a preview.
+    tags: str
+    # Each new commit is deployed. If not, it waits for someone.
+    follow: bool
+
+
+class PreviewTriggersChange(TypedDict):
+    """Only what changes."""
+
+    pulls: NotRequired[bool]
+    drafts: NotRequired[bool]
+    # Empty for any pull request.
+    label: NotRequired[str]
+    # Replaces the whole list.
+    branches: NotRequired[list[str]]
+    # Empty for none.
+    tags: NotRequired[str]
+    follow: NotRequired[bool]
+
+
+class PreviewStart(TypedDict):
+    """One of the three."""
+
+    branch: NotRequired[str]
+    tag: NotRequired[str]
+    # Its 40 characters.
+    commit: NotRequired[str]
+
+
+PreviewDatabase = TypedDict(
+    "PreviewDatabase",
+    {
+        # The app of the catalog that it is, or `compose/` and the name of a service.
+        "name": "str",
+        # `postgresql` or `mariadb`, which also stands for MySQL.
+        "engine": "str",
+        "mode": "PreviewDatabaseMode",
+        # The app of the catalog that holds the staging data.
+        "from": "NotRequired[str]",
+        # It begins again with each version, instead of staying from one commit to the next.
+        "renew": "bool",
+        # Where the SQL script is in the repository.
+        "script": "NotRequired[str]",
+        # The SQL that a copy goes through before the preview can read it.
+        "clean": "NotRequired[str]",
+        # The largest database that is copied, in bytes.
+        "limit": "int",
+    },
+)
+
+
+# Only what changes. Another mode also gives `renew` the value that is usual for it.
+PreviewDatabaseChange = TypedDict(
+    "PreviewDatabaseChange",
+    {
+        "name": "str",
+        "mode": "NotRequired[PreviewDatabaseMode]",
+        # An app of the same project and of the same kind, that no other app uses.
+        "from": "NotRequired[str]",
+        "renew": "NotRequired[bool]",
+        "script": "NotRequired[str]",
+        "clean": "NotRequired[str]",
+        # 5 GiB when it is 0.
+        "limit": "NotRequired[int]",
+    },
+)
 
 
 class PreviewsPassword(TypedDict):

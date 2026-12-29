@@ -1,14 +1,14 @@
 # Les SDK
 
-Un SDK donne à un programme une méthode pour chaque opération de [l'API](api.md), avec ses types et sa documentation dans l'éditeur. Ils sont dans [`sdk/`](../../sdk/README.md) et ne sont pas encore publiés : pour l'instant, copiez le dossier du langage. Leur licence est [MIT](../../sdk/LICENSE) : un programme qui les utilise garde la sienne.
+Un SDK donne à un programme une méthode pour chaque opération de [l'API](api.md), avec ses types et sa documentation dans l'éditeur. Leur numéro est celui du VirtualFleet pour lequel ils sont faits, à partir de la 1.2. Ceux de Java et de PHP ne sont pas encore publiés : copiez leur dossier depuis [`sdk/`](../../sdk/README.md). Leur licence est [MIT](../../sdk/LICENSE) : un programme qui les utilise garde la sienne.
 
-| Langage | Dossier | Version minimale | Dépendances |
+| Langage | Installation | Version minimale | Dépendances |
 |---|---|---|---|
-| JavaScript et TypeScript, dans Node.js | `sdk/javascript` | Node.js 22 | aucune |
-| Python | `sdk/python` | 3.11 | aucune |
-| Rust | `sdk/rust` | 1.85 | `reqwest`, `rustls`, `serde` |
-| Java | `sdk/java` | 17 | Jackson |
-| PHP | `sdk/php` | 8.2, avec `openssl` | aucune |
+| JavaScript et TypeScript, dans Node.js | `npm install @virtualfleet/sdk` | Node.js 22 | aucune |
+| Python | `pip install virtualfleet-sdk` | 3.11 | aucune |
+| Rust | `cargo add virtualfleet-sdk` | 1.85 | `reqwest`, `rustls`, `serde` |
+| Java | copier `sdk/java` | 17 | Jackson |
+| PHP | copier `sdk/php` | 8.2, avec `openssl` | aucune |
 
 ## Premier programme
 

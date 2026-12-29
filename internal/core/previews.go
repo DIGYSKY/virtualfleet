@@ -26,13 +26,13 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/traffic"
 )
 
-// The preview of a pull request is an app of its own, which VirtualFleet makes, follows and
-// deletes with it (ADR-0043). Nothing of the app that it previews is given to it but
+// The preview of a pull request, or of what else previewtriggers.go says, is an app of its
+// own, which VirtualFleet makes, follows and deletes with it (ADR-0043). Nothing of the app that it previews is given to it but
 // the way to build it.
 
 const (
 	previewsSuffix = "-previews" // of their group, after the project
-	previewInfix   = "-pr-"
+	previewInfix   = "-pr-"      // the others have their kind in their key
 
 	defaultPreviews    = 3
 	maxPreviews        = 20
@@ -45,6 +45,8 @@ const (
 	previewsMemory = 4 << 30
 	previewVCPU    = 0.5
 	previewMemory  = 512 << 20
+	// previewHelperVCPU is for what helps a database, such as a PgBouncer.
+	previewHelperVCPU = 0.1
 
 	// addressVariable tells a preview where it is.
 	addressVariable = "VF_URL"
@@ -66,6 +68,8 @@ type Previews struct {
 	Subdomain   *Subdomain
 	Certificate *Certificate
 	Items       []PullPreview // the last changed first
+	Databases   []PreviewDatabase
+	Triggers    store.PreviewTriggers
 }
 
 // PreviewReason says why a pull request has no preview.
@@ -78,11 +82,18 @@ const (
 	PreviewTooMany PreviewReason = "limit" // there is no room
 	PreviewIdle    PreviewReason = "idle"  // no commit for a while
 	PreviewLeft    PreviewReason = "left"  // it was taken away: another commit brings it back
+	PreviewOfDraft PreviewReason = "draft" // the triggers wait for a pull request that is ready
+	PreviewNoLabel PreviewReason = "label" // the triggers want one that it does not have
+	PreviewByHand  PreviewReason = "manual"
+	PreviewUnder   PreviewReason = "pull" // of a branch, which its pull request shows
 )
 
-// PullPreview is an open pull request, and its preview if it has one.
+// PullPreview is an open pull request, or what else can have a preview, with the one that
+// it has.
 type PullPreview struct {
-	forge.PullRequest
+	Shown
+	Manual  bool // someone asked for it
+	Waiting bool // a newer commit waits for someone to deploy it
 	App     *App
 	Address string
 	Until   time.Time // when it goes away, without a commit
@@ -98,6 +109,9 @@ type PreviewsRequest struct {
 	Most   *int
 	Days   *int
 	Values map[string]*string
+	// Databases are those that change, the others stay.
+	Databases []PreviewDatabaseRequest
+	Triggers  PreviewTriggersRequest
 }
 
 // previewer keeps the previews as the pull requests are.
@@ -106,20 +120,21 @@ type previewer struct {
 	log     *slog.Logger
 	lock    sync.Mutex // one change of the previews at a time
 
-	mu   sync.Mutex
-	seen map[string]pulls // by app
+	mu    sync.Mutex
+	seen  map[string]pulls     // by app
+	dates map[string]time.Time // of the commits
 }
 
 // pulls is what the last look at a repository gave.
 type pulls struct {
-	list     []forge.PullRequest
+	list     []Shown
 	at       time.Time
 	failure  string
-	problems map[int]string
+	problems map[string]string // by key
 }
 
 func newPreviewer(s *Service, log *slog.Logger) *previewer {
-	return &previewer{service: s, log: log, seen: map[string]pulls{}}
+	return &previewer{service: s, log: log, seen: map[string]pulls{}, dates: map[string]time.Time{}}
 }
 
 func (p *previewer) known(id string) pulls {
@@ -143,9 +158,7 @@ func previewsOf(apps []store.App, id string) []store.App {
 
 func shows(a store.App) bool { return a.Config.Previews != nil && a.Config.Previews.On }
 
-func previewHost(app string, number int, domain string) string {
-	return app + "-" + strconv.Itoa(number) + "." + domain
-}
+func previewHost(app, key, domain string) string { return app + "-" + key + "." + domain }
 
 // round looks at the pull requests of each repository, then makes the previews what
 // they must be.
@@ -170,9 +183,18 @@ func (p *previewer) round(ctx context.Context) error {
 			defer func() { <-slots }()
 			reading, cancel := context.WithTimeout(ctx, watchTimeout)
 			defer cancel()
-			list, failure := p.read(reading, group[0].Config)
+			var need wants
 			for _, a := range group {
-				if err := p.settle(ctx, a, list, failure); err != nil && ctx.Err() == nil {
+				need = need.with(wantsOf(a, previewsOf(apps, a.ID)))
+			}
+			found, failed := p.read(reading, group[0].Config, need)
+			for _, a := range group {
+				var list []Shown
+				failure := failed
+				if failure == nil {
+					list, failure = p.shown(reading, a, previewsOf(apps, a.ID), found)
+				}
+				if err := p.settle(ctx, a, list, need, failure); err != nil && ctx.Err() == nil {
 					p.log.Error("cannot follow the pull requests", "app", a.Name, "error", err)
 				}
 			}
@@ -180,15 +202,6 @@ func (p *previewer) round(ctx context.Context) error {
 	}
 	wg.Wait()
 	return p.tidy(ctx)
-}
-
-// read lists the open pull requests of a repository.
-func (p *previewer) read(ctx context.Context, c store.AppConfig) ([]forge.PullRequest, error) {
-	client, err := p.service.forgeByID(ctx, c.Forge)
-	if err != nil {
-		return nil, err
-	}
-	return client.PullRequests(ctx, c.Repository.URL)
 }
 
 // tidy takes away the previews of the apps that show none any more, then their group.
@@ -203,6 +216,14 @@ func (p *previewer) tidy(ctx context.Context) error {
 	for _, a := range apps {
 		if shows(a) {
 			used[a.Project+previewsSuffix] = true
+		}
+		if s := a.Config.Serves; s != nil {
+			if stays, err := p.serving(ctx, a, apps); err != nil {
+				return err
+			} else if stays || !p.remove(ctx, a) {
+				used[s.Group] = true
+			}
+			continue
 		}
 		if a.Config.Preview == nil {
 			continue
@@ -228,7 +249,7 @@ func (p *previewer) tidy(ctx context.Context) error {
 }
 
 // settle makes the previews of an app what its pull requests are.
-func (p *previewer) settle(ctx context.Context, before store.App, list []forge.PullRequest, failure error) error {
+func (p *previewer) settle(ctx context.Context, before store.App, list []Shown, read wants, failure error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -240,7 +261,7 @@ func (p *previewer) settle(ctx context.Context, before store.App, list []forge.P
 		return err
 	}
 	at := slices.IndexFunc(apps, func(a store.App) bool { return a.ID == before.ID })
-	if at < 0 || !shows(apps[at]) || apps[at].Config.Repository != before.Config.Repository || apps[at].Config.Forge != before.Config.Forge {
+	if at < 0 || !shows(apps[at]) || apps[at].Config.Repository != before.Config.Repository || apps[at].Config.Forge != before.Config.Forge || !sameTriggers(apps[at], before) {
 		return nil // it changed while the forge answered
 	}
 	a := apps[at]
@@ -250,12 +271,16 @@ func (p *previewer) settle(ctx context.Context, before store.App, list []forge.P
 		p.tell(a, now)
 		return nil
 	}
+	children := previewsOf(apps, a.ID)
+	if read.with(wantsOf(a, children)) != read {
+		return nil // someone has just asked for a preview that this list does not know
+	}
 	watches, err := s.store.Watches(ctx)
 	if err != nil {
 		return err
 	}
-	now := pulls{list: list, at: time.Now().UTC(), problems: map[int]string{}}
-	rest := p.sweep(ctx, a, previewsOf(apps, a.ID), list)
+	now := pulls{list: list, at: time.Now().UTC(), problems: map[string]string{}}
+	rest := p.sweep(ctx, a, children, list)
 	if !watches[a.ID].Paused {
 		p.follow(ctx, a, rest, now)
 	}
@@ -269,10 +294,10 @@ func (p *previewer) tell(a store.App, now pulls) {
 	}
 }
 
-func find(list []forge.PullRequest, number int) (forge.PullRequest, bool) {
-	i := slices.IndexFunc(list, func(r forge.PullRequest) bool { return r.Number == number })
+func find(list []Shown, key string) (Shown, bool) {
+	i := slices.IndexFunc(list, func(r Shown) bool { return r.Key() == key })
 	if i < 0 {
-		return forge.PullRequest{}, false
+		return Shown{}, false
 	}
 	return list[i], true
 }
@@ -283,15 +308,22 @@ func lifetime(rules *store.AppPreviews) time.Duration {
 }
 
 // sweep takes away the previews that have no reason to be, and returns the others.
-func (p *previewer) sweep(ctx context.Context, a store.App, children []store.App, list []forge.PullRequest) []store.App {
+func (p *previewer) sweep(ctx context.Context, a store.App, children []store.App, list []Shown) []store.App {
 	rules := a.Config.Previews
+	old := func(t time.Time) bool { return time.Since(t) > lifetime(rules) }
 	var out []store.App
 	for _, child := range children {
-		is := child.Config.Preview
-		r, open := find(list, is.Number)
-		stale := child.Config.Repository != a.Config.Repository || child.Config.Domain != previewHost(a.Name, is.Number, rules.Domain)
-		idle := open && r.Commit == is.Commit && time.Since(is.PushedAt) > lifetime(rules)
-		if open && !r.Fork && !stale && !idle {
+		is, key := child.Config.Preview, child.Config.Preview.Key()
+		r, open := find(list, key)
+		stale := child.Config.Repository != a.Config.Repository || child.Config.Domain != previewHost(a.Name, key, rules.Domain)
+		// A commit that waits for someone does not make it older than it is.
+		idle := old(is.PushedAt) && (!open || r.Commit == is.Commit || rules.OnDemand && old(r.UpdatedAt))
+		reason := refusedPreview(rules, r)
+		wanted := open && reason == ""
+		if is.Manual { // it stays without a trigger, but not without its pull request
+			wanted = reason != PreviewUnder && !r.Fork && (open || is.Kind != store.PullPreview)
+		}
+		if wanted && !stale && !idle {
 			out = append(out, child)
 			continue
 		}
@@ -299,23 +331,21 @@ func (p *previewer) sweep(ctx context.Context, a store.App, children []store.App
 			out = append(out, child) // it still takes room
 			continue
 		}
-		if idle {
-			p.leave(ctx, a.ID, is.Number, is.Commit)
+		if idle && open {
+			p.leave(ctx, a.ID, key, r.Commit)
 			if rules.Left == nil {
-				rules.Left = map[int]string{}
+				rules.Left = map[string]string{}
 			}
-			rules.Left[is.Number] = is.Commit // what follows must know it
+			rules.Left[key] = r.Commit // what follows must know it
 		}
 	}
-	closed := false
-	for number := range rules.Left {
-		_, open := find(list, number)
-		closed = closed || !open
+	gone := func(key, _ string) bool { _, open := find(list, key); return !open }
+	forget := false
+	for key, commit := range rules.Left {
+		forget = forget || gone(key, commit)
 	}
-	if closed {
-		_, err := p.service.deployer.edit(ctx, a.ID, func(a *store.App) {
-			maps.DeleteFunc(a.Config.Previews.Left, func(number int, _ string) bool { _, open := find(list, number); return !open })
-		})
+	if forget {
+		_, err := p.service.deployer.edit(ctx, a.ID, func(a *store.App) { maps.DeleteFunc(a.Config.Previews.Left, gone) })
 		if err != nil {
 			p.log.Error("cannot forget the closed pull requests", "app", a.Name, "error", err)
 		}
@@ -326,50 +356,52 @@ func (p *previewer) sweep(ctx context.Context, a store.App, children []store.App
 // follow deploys the new commits, then makes the previews that are missing.
 func (p *previewer) follow(ctx context.Context, a store.App, children []store.App, now pulls) {
 	ctx = access.With(ctx, access.Actor{Kind: access.VirtualFleet})
-	have := map[int]bool{}
+	have := map[string]bool{}
 	for _, child := range children {
-		is := child.Config.Preview
-		have[is.Number] = true
-		r, open := find(now.list, is.Number)
+		is, key := child.Config.Preview, child.Config.Preview.Key()
+		have[key] = true
+		r, open := find(now.list, key)
 		var err error
 		switch {
 		case !open:
-		case r.Commit != is.Commit:
+		case r.Commit != is.Commit && !a.Config.Previews.OnDemand:
 			err = p.push(ctx, child, r, now.at)
 		case r.Title != is.Title:
 			_, err = p.service.deployer.edit(ctx, child.ID, func(a *store.App) { a.Config.Preview.Title = r.Title })
 		}
 		if err != nil && ctx.Err() == nil {
-			now.problems[is.Number] = describe(err)
+			now.problems[key] = describe(err)
 		}
 	}
 	list := slices.Clone(now.list)
-	slices.SortStableFunc(list, func(a, b forge.PullRequest) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	slices.SortStableFunc(list, func(a, b Shown) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
 	for _, r := range list {
-		if have[r.Number] || withoutPreview(a.Config.Previews, r) != "" {
+		key := r.Key()
+		if have[key] || withoutPreview(a.Config.Previews, r) != "" {
 			continue
 		}
 		if len(have) >= a.Config.Previews.Most {
 			return
 		}
-		if err := p.create(ctx, a, r, r.UpdatedAt); err != nil {
+		if err := p.create(ctx, a, r, r.UpdatedAt, false); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			now.problems[r.Number] = describe(err)
-			p.log.Warn("cannot make a preview", "app", a.Name, "pull request", r.Number, "error", err)
+			now.problems[key] = describe(err)
+			p.log.Warn("cannot make a preview", "app", a.Name, "of", r, "error", err)
 			continue
 		}
-		have[r.Number] = true
+		have[key] = true
 	}
 }
 
-// withoutPreview says why a pull request is not to have one, if so.
-func withoutPreview(rules *store.AppPreviews, r forge.PullRequest) PreviewReason {
+// withoutPreview says why something is not to have one, if so.
+func withoutPreview(rules *store.AppPreviews, r Shown) PreviewReason {
+	reason := refusedPreview(rules, r)
 	switch {
-	case r.Fork:
-		return PreviewOfFork
-	case rules.Left[r.Number] == r.Commit:
+	case reason != "":
+		return reason
+	case rules.Left[r.Key()] == r.Commit:
 		return PreviewLeft
 	case time.Since(r.UpdatedAt) > lifetime(rules):
 		return PreviewIdle
@@ -378,8 +410,11 @@ func withoutPreview(rules *store.AppPreviews, r forge.PullRequest) PreviewReason
 }
 
 // create makes the app of a preview. Its settings come with each version.
-func (p *previewer) create(ctx context.Context, a store.App, r forge.PullRequest, pushed time.Time) error {
-	name := a.Name + previewInfix + strconv.Itoa(r.Number)
+func (p *previewer) create(ctx context.Context, a store.App, r Shown, pushed time.Time, manual bool) error {
+	name := a.Name + previewInfix + r.Key()
+	if r.Kind != store.PullPreview {
+		name = a.Name + "-" + r.Key()
+	}
 	if err := checkName("name of the preview", name); err != nil {
 		return err
 	}
@@ -393,8 +428,10 @@ func (p *previewer) create(ctx context.Context, a store.App, r forge.PullRequest
 		CreatedAt: time.Now().UTC().Truncate(time.Millisecond),
 		Config: store.AppConfig{
 			Repository: c.Repository, Forge: c.Forge, Branch: r.Branch, Trigger: store.Manual, Compose: c.Compose, Service: c.Service, Dockerfile: c.Dockerfile,
-			Context: c.Context, Target: c.Target, Port: c.Port, Domain: previewHost(a.Name, r.Number, c.Previews.Domain), HTTPS: true,
-			Preview: &store.AppPreview{AppID: a.ID, Group: group, Number: r.Number, Title: r.Title, Author: r.Author, URL: r.URL, PushedAt: pushed},
+			Context: c.Context, Target: c.Target, Port: c.Port, Domain: previewHost(a.Name, r.Key(), c.Previews.Domain), HTTPS: true,
+			Preview: &store.AppPreview{
+				Kind: r.Kind, Ref: r.Ref, Manual: manual, AppID: a.ID, Group: group, Number: r.Number, Title: r.Title, Author: r.Author, URL: r.URL, PushedAt: pushed,
+			},
 		},
 	}
 	if err := p.service.store.PutApp(ctx, child); errors.Is(err, store.ErrNameTaken) {
@@ -403,14 +440,17 @@ func (p *previewer) create(ctx context.Context, a store.App, r forge.PullRequest
 		return err
 	}
 	p.service.publishApp("created", name)
-	p.log.Info("new preview", "app", a.Name, "pull request", r.Number, "commit", r.Commit)
+	p.log.Info("new preview", "app", a.Name, "of", r, "commit", r.Commit)
 	return p.push(ctx, child, r, pushed)
 }
 
-// push deploys the last commit of a pull request. It is written down last: a commit
+// push deploys a commit of what a preview shows. It is written down last: a commit
 // may be deployed twice, but is never forgotten.
-func (p *previewer) push(ctx context.Context, child store.App, r forge.PullRequest, at time.Time) error {
-	if _, err := p.service.addRelease(ctx, child, Release{Branch: r.Branch, Commit: source.Commit{Hash: r.Commit}}); err != nil {
+func (p *previewer) push(ctx context.Context, child store.App, r Shown, at time.Time) error {
+	if err := p.furnish(ctx, child); err != nil {
+		return err
+	}
+	if _, err := p.service.addRelease(ctx, child, Release{Branch: r.Branch, Tag: r.tag(), Commit: source.Commit{Hash: r.Commit}}); err != nil {
 		return err
 	}
 	_, err := p.service.deployer.edit(ctx, child.ID, func(a *store.App) {
@@ -425,6 +465,9 @@ func (p *previewer) push(ctx context.Context, child store.App, r forge.PullReque
 // goes online must end first.
 func (p *previewer) remove(ctx context.Context, child store.App) bool {
 	_, err := p.service.deleteApp(ctx, child.Name, false)
+	if err == nil {
+		err = p.service.dropServers(ctx, child.ID)
+	}
 	if err == nil || instance.CodeOf(err) == instance.CodeNotFound {
 		p.log.Info("preview deleted", "app", child.Name)
 		return true
@@ -435,14 +478,18 @@ func (p *previewer) remove(ctx context.Context, child store.App) bool {
 	return false
 }
 
-// leave remembers that nobody wants the preview of a commit any more.
-func (p *previewer) leave(ctx context.Context, id string, number int, commit string) {
+// leave remembers that nobody wants the preview of a commit any more, nor of the one that
+// waits after it.
+func (p *previewer) leave(ctx context.Context, id, key, commit string) {
+	if r, open := find(p.known(id).list, key); open {
+		commit = r.Commit
+	}
 	_, err := p.service.deployer.edit(ctx, id, func(a *store.App) {
 		if rules := a.Config.Previews; rules != nil {
 			if rules.Left == nil {
-				rules.Left = map[int]string{}
+				rules.Left = map[string]string{}
 			}
-			rules.Left[number] = commit
+			rules.Left[key] = commit
 		}
 	})
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -518,12 +565,14 @@ const previewVariable = "variable of the previews"
 // variablesOf names what an app gives to its containers and to its builds.
 func (s *Service) variablesOf(ctx context.Context, a store.App) ([]string, error) {
 	c := a.Config
+	var now instance.Spec
 	names := slices.Concat(slices.Collect(maps.Keys(c.Args)), slices.Collect(maps.Keys(c.Secrets)), slices.Collect(maps.Keys(c.Shared)))
 	if c.Compose == "" {
 		spec, err := s.specOf(ctx, a)
 		if err != nil {
 			return nil, err
 		}
+		now = spec
 		for _, list := range []map[string]string{spec.Env, spec.EnvSecrets, spec.FileSecrets, c.Next.Env, c.Next.EnvSecrets} {
 			names = slices.AppendSeq(names, maps.Keys(list))
 		}
@@ -533,13 +582,27 @@ func (s *Service) variablesOf(ctx context.Context, a store.App) ([]string, error
 		return nil, err
 	}
 	for _, l := range c.Links {
-		if i := slices.IndexFunc(apps, func(o store.App) bool { return o.ID == l.AppID }); i >= 0 {
-			values, err := linkValues(apps[i], l.Prefix)
-			if err != nil {
-				return nil, err
-			}
-			names = slices.AppendSeq(names, maps.Keys(values))
+		i := slices.IndexFunc(apps, func(o store.App) bool { return o.ID == l.AppID })
+		if i < 0 {
+			continue
 		}
+		values, err := linkValues(apps[i], l.Prefix)
+		if err != nil {
+			return nil, err
+		}
+		if givenByHand(c.Previews, values) {
+			names = slices.AppendSeq(names, maps.Keys(values))
+			continue
+		}
+		// The previews get those of their own. What someone wrote in their place is still
+		// for the previews to give.
+		names = slices.DeleteFunc(names, func(name string) bool {
+			value, ours := values[name]
+			_, argument := c.Args[name]
+			_, secret := c.Secrets[name]
+			_, shared := c.Shared[name]
+			return ours && !argument && !secret && !shared && now.EnvSecrets[name] == "" && (now.Env[name] == "" || now.Env[name] == value || now.Env[name] == c.Given.Env[name])
+		})
 	}
 	slices.Sort(names)
 	return slices.Compact(names), nil
@@ -576,12 +639,16 @@ func (d *deployer) mirror(ctx context.Context, child store.App, out *journal) (s
 	if err != nil {
 		return child, err
 	}
-	address := "https://" + previewHost(a.Name, child.Config.Preview.Number, rules.Domain)
+	links, err := d.previewLinks(ctx, a, child)
+	if err != nil {
+		return child, err
+	}
+	address := "https://" + previewHost(a.Name, child.Config.Preview.Key(), rules.Domain)
 	return d.edit(ctx, child.ID, func(child *store.App) {
 		c, from := &child.Config, a.Config
 		c.Compose, c.Service, c.Dockerfile, c.Context, c.Target, c.Port = from.Compose, from.Service, from.Dockerfile, from.Context, from.Target, from.Port
 		c.Args, c.Secrets = map[string]string{}, map[string]string{}
-		c.Shared, c.Next, c.Given = nil, store.Next{}, store.AppGiven{}
+		c.Shared, c.Next, c.Links = nil, store.Next{}, links
 		rest := maps.Clone(rules.Values)
 		if rest == nil {
 			rest = map[string]string{}
@@ -657,6 +724,12 @@ func (d *deployer) boundServices(ctx context.Context, a store.App, plan *compose
 		return err
 	}
 	for i := range plan.Services {
+		if spec := &plan.Services[i].Spec; a.Config.Serves != nil { // several share the quota of the previews
+			spec.VCPU, spec.Memory = min(cmp.Or(spec.VCPU, previewVCPU), previewVCPU), min(cmp.Or(spec.Memory, previewMemory), previewMemory)
+			if plan.Services[i].Name != a.Config.Service {
+				spec.VCPU = previewHelperVCPU
+			}
+		}
 		boundPreview(&plan.Services[i].Spec, g.Config.Limits)
 	}
 	return nil
@@ -787,7 +860,7 @@ func (s *Service) checkPreviews(ctx context.Context, a store.App, rules *store.A
 	case c.Script != "":
 		return invalid("%q runs in VMs that a script sets up: only a Dockerfile or a file of Compose can have previews", a.Name)
 	case c.Forge == "":
-		return invalid("to see the pull requests, VirtualFleet asks the forge: give %q an access to it", a.Name)
+		return invalid("to see the pull requests and the commits, VirtualFleet asks the forge: give %q an access to it", a.Name)
 	case c.Port == 0:
 		return invalid("give the port of %q first, to publish its previews", a.Name)
 	}
@@ -811,7 +884,7 @@ func (s *Service) checkPreviews(ctx context.Context, a store.App, rules *store.A
 		return invalid("VirtualFleet does not manage the domain of %q: it can get no certificate for the previews", spec.Host)
 	case zone.Name == spec.Host:
 		return invalid("the previews need a name of their own under %s, such as preview.%s: every address under it will lead to them", zone.Name, zone.Name)
-	case len(previewHost(a.Name, 99999, spec.Host)) > maxHost:
+	case len(previewHost(a.Name, "c-0123456789ab", spec.Host)) > maxHost:
 		return invalid("the domain %s is too long for the previews", spec.Host)
 	}
 	rules.Domain = spec.Host
@@ -845,6 +918,12 @@ func (s *Service) ChangePreviews(ctx context.Context, name string, req PreviewsR
 	if rules.Values, err = editVariables(previewVariable, rules.Values, req.Values); err != nil {
 		return Previews{}, err
 	}
+	if rules.Databases, err = s.editDatabases(ctx, a, rules.Databases, req.Databases); err != nil {
+		return Previews{}, err
+	}
+	if rules.PreviewTriggers, err = req.Triggers.apply(rules.PreviewTriggers); err != nil {
+		return Previews{}, err
+	}
 	if rules.On {
 		if err := s.checkPreviews(ctx, a, &rules); err != nil {
 			return Previews{}, err
@@ -853,7 +932,9 @@ func (s *Service) ChangePreviews(ctx context.Context, name string, req PreviewsR
 	if rules.On && !was.On { // better said now than in a minute
 		reading, cancel := context.WithTimeout(ctx, watchTimeout)
 		defer cancel()
-		if _, err := s.previewer.read(reading, a.Config); err != nil {
+		shown := a
+		shown.Config.Previews = &rules
+		if _, err := s.previewer.read(reading, a.Config, wantsOf(shown, nil)); err != nil {
 			return Previews{}, err
 		}
 	}
@@ -875,36 +956,7 @@ func (s *Service) ChangePreviews(ctx context.Context, name string, req PreviewsR
 	return s.Previews(ctx, name)
 }
 
-// StartPreview deploys the preview of a pull request again, or makes one that was taken
-// away.
-func (s *Service) StartPreview(ctx context.Context, name string, number int) (Previews, error) {
-	a, err := s.previewed(ctx, name)
-	if err != nil {
-		return Previews{}, err
-	}
-	if !shows(a) {
-		return Previews{}, invalid("%q does not show its pull requests: turn its previews on first", name)
-	}
-	reading, cancel := context.WithTimeout(ctx, watchTimeout)
-	defer cancel()
-	list, err := s.previewer.read(reading, a.Config)
-	if err != nil {
-		return Previews{}, err
-	}
-	r, open := find(list, number)
-	switch {
-	case !open:
-		return Previews{}, instance.Errorf(instance.CodeNotFound, "the repository has no open pull request %d", number)
-	case r.Fork:
-		return Previews{}, invalid("the pull request %d comes from another repository: anyone could run something here with it", number)
-	}
-	if err := s.previewer.start(ctx, a, r); err != nil {
-		return Previews{}, err
-	}
-	return s.Previews(ctx, name)
-}
-
-func (p *previewer) start(ctx context.Context, a store.App, r forge.PullRequest) error {
+func (p *previewer) start(ctx context.Context, a store.App, r Shown, manual, fresh bool) error {
 	p.lock.Lock()
 	defer p.lock.Unlock()
 	apps, err := p.service.store.Apps(ctx)
@@ -912,7 +964,12 @@ func (p *previewer) start(ctx context.Context, a store.App, r forge.PullRequest)
 		return err
 	}
 	children, now := previewsOf(apps, a.ID), time.Now().UTC()
-	if i := slices.IndexFunc(children, func(c store.App) bool { return c.Config.Preview.Number == r.Number }); i >= 0 {
+	if i := slices.IndexFunc(children, func(c store.App) bool { return c.Config.Preview.Key() == r.Key() }); i >= 0 {
+		if fresh {
+			if _, err := p.service.deployer.edit(ctx, children[i].ID, func(a *store.App) { a.Config.Preview.Fresh = true }); err != nil {
+				return err
+			}
+		}
 		return p.push(ctx, children[i], r, now)
 	}
 	if most := a.Config.Previews.Most; len(children) >= most {
@@ -920,7 +977,7 @@ func (p *previewer) start(ctx context.Context, a store.App, r forge.PullRequest)
 	}
 	a, err = p.service.deployer.edit(ctx, a.ID, func(a *store.App) {
 		if a.Config.Previews != nil {
-			delete(a.Config.Previews.Left, r.Number)
+			delete(a.Config.Previews.Left, r.Key())
 		}
 	})
 	if err != nil {
@@ -929,12 +986,11 @@ func (p *previewer) start(ctx context.Context, a store.App, r forge.PullRequest)
 	if !shows(a) {
 		return invalid("the previews of %q have just been turned off", a.Name)
 	}
-	return p.create(ctx, a, r, now)
+	return p.create(ctx, a, r, now, manual)
 }
 
-// DeletePreview takes away the preview of a pull request. Its next commit brings it
-// back.
-func (s *Service) DeletePreview(ctx context.Context, name string, number int) error {
+// DeletePreview takes away a preview. The next commit brings it back, if a trigger made it.
+func (s *Service) DeletePreview(ctx context.Context, name, key string) error {
 	a, err := s.previewed(ctx, name)
 	if err != nil {
 		return err
@@ -944,12 +1000,12 @@ func (s *Service) DeletePreview(ctx context.Context, name string, number int) er
 		return err
 	}
 	for _, child := range previewsOf(apps, a.ID) {
-		if child.Config.Preview.Number == number {
+		if child.Config.Preview.Key() == key {
 			_, err := s.DeleteApp(ctx, child.Name, false)
 			return err
 		}
 	}
-	return instance.Errorf(instance.CodeNotFound, "the pull request %d of %q has no preview", number, name)
+	return instance.Errorf(instance.CodeNotFound, "%q has no preview %q", name, key)
 }
 
 // Previews describes the pull requests of an app, and their previews.
@@ -968,9 +1024,13 @@ func (s *Service) Previews(ctx context.Context, name string) (Previews, error) {
 	}
 	out := Previews{
 		On: rules.On, Domain: rules.Domain, Most: rules.Most, Days: rules.Days, Names: slices.Sorted(maps.Keys(rules.Values)), Missing: lacking(names, rules.Values),
+		Triggers: rules.PreviewTriggers,
 	}
 	if a.ProjectVM == "" {
 		out.Group = a.Project + previewsSuffix
+	}
+	if out.Databases, err = s.previewDatabases(ctx, a); err != nil {
+		return out, err
 	}
 	all, err := s.apps(ctx, "")
 	if err != nil {
@@ -987,17 +1047,21 @@ func (s *Service) Previews(ctx context.Context, name string) (Previews, error) {
 	for _, child := range all {
 		if is := child.Preview; is != nil && is.AppID == a.ID {
 			room--
-			r, open := find(known.list, is.Number)
-			if !open { // the server has just started, or it is about to go away
-				r = forge.PullRequest{Number: is.Number, Title: is.Title, Author: is.Author, URL: is.URL, Branch: child.Branch, Commit: is.Commit, UpdatedAt: is.PushedAt}
+			r, open := find(known.list, is.Key())
+			if !open { // the server has just started, or the repository says nothing of it
+				r = Shown{
+					PullRequest: forge.PullRequest{Number: is.Number, Title: is.Title, Author: is.Author, URL: is.URL, Branch: child.Branch, Commit: is.Commit, UpdatedAt: is.PushedAt},
+					Kind:        is.Kind, Ref: is.Ref,
+				}
 			}
 			out.Items = append(out.Items, PullPreview{
-				PullRequest: r, App: &child, Address: "https://" + child.Address, Until: is.PushedAt.Add(lifetime(rules)), Problem: known.problems[is.Number],
+				Shown: r, Manual: is.Manual, Waiting: rules.OnDemand && r.Commit != is.Commit, App: &child, Address: "https://" + child.Address,
+				Until: is.PushedAt.Add(lifetime(rules)), Problem: known.problems[is.Key()],
 			})
 		}
 	}
 	for _, r := range known.list {
-		if !rules.On || slices.ContainsFunc(out.Items, func(o PullPreview) bool { return o.Number == r.Number }) {
+		if !rules.On || r.Under != 0 || slices.ContainsFunc(out.Items, func(o PullPreview) bool { return o.Key() == r.Key() }) {
 			continue
 		}
 		reason := withoutPreview(rules, r)
@@ -1007,10 +1071,10 @@ func (s *Service) Previews(ctx context.Context, name string) (Previews, error) {
 				reason = PreviewTooMany
 			}
 		}
-		out.Items = append(out.Items, PullPreview{PullRequest: r, Reason: reason, Problem: known.problems[r.Number]})
+		out.Items = append(out.Items, PullPreview{Shown: r, Reason: reason, Problem: known.problems[r.Key()]})
 	}
 	slices.SortStableFunc(out.Items, func(a, b PullPreview) int {
-		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(b.Number, a.Number))
+		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(b.Number, a.Number), cmp.Compare(a.Ref, b.Ref))
 	})
 	return out, nil
 }

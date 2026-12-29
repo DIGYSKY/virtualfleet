@@ -154,14 +154,14 @@ export function VolumesView({
           value={unused ? "unused" : "all"}
           onValueChange={(next) => onChange({ show: next === "unused" ? "unused" : undefined })}
           segments={[
-            { value: "all", label: t.storage.all, count: items.length },
-            { value: "unused", label: t.storage.unused, count: items.filter(isUnused).length },
+            { value: "all", label: t.storage.all, count: list.data && items.length },
+            { value: "unused", label: t.storage.unused, count: list.data && items.filter(isUnused).length },
           ]}
         />
       </div>
       <Card
         title={t.storage.view.volumes}
-        actions={<AddVolume volumes={list.data?.items ?? []} />}
+        actions={<AddVolume />}
         note={list.data && (free ? t.storage.recoverable(formatSize(free, locale)) : undefined)}
         flush
       >
@@ -209,13 +209,32 @@ export function VolumesView({
   );
 }
 
-function AddVolume({ volumes }: { volumes: readonly Volume[] }) {
+function AddVolume() {
   const { t } = useI18n();
   const { denied } = useRights();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button denied={denied("admin")} onClick={() => setOpen(true)}>
+        {t.storage.add}
+      </Button>
+      <VolumeWindow open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+export function VolumeWindow({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const volumes = useQuery(volumesQuery).data?.items ?? [];
   const client = useQueryClient();
   const toast = useToast();
   const errorText = useErrorText();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [pool, setPool] = useState("");
   const [tried, setTried] = useState(false);
@@ -235,7 +254,7 @@ function AddVolume({ volumes }: { volumes: readonly Volume[] }) {
   const close = (next: boolean) => {
     setTried(false);
     setRefusal(undefined);
-    setOpen(next);
+    onOpenChange(next);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -256,58 +275,53 @@ function AddVolume({ volumes }: { volumes: readonly Volume[] }) {
     }
   };
   return (
-    <>
-      <Button denied={denied("admin")} onClick={() => setOpen(true)}>
-        {t.storage.add}
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={close}
-        busy={busy}
-        title={t.storage.add}
-        description={t.storage.addHint}
-        footer={
-          <>
-            <Button onClick={() => close(false)}>{t.cancel}</Button>
-            <Button type="submit" form={id} variant="primary" busy={busy}>
-              {t.storage.submit}
-            </Button>
-          </>
-        }
-      >
-        <form id={id} ref={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
-          <TextField
-            label={t.storage.name}
-            hint={t.create.nameHint}
-            error={tried ? badName : undefined}
-            mono
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={name}
-            onValueChange={(next) => setName(next.trim())}
-          />
-          <SelectField
-            label={t.storage.pool}
-            hint={pool ? t.storage.poolHint : undefined}
-            options={[
-              { value: "", label: t.storage.noPool },
-              ...usable.map((p) => ({ value: p.name, label: `${p.name} (${p.path})` })),
-            ]}
-            value={pool}
-            onValueChange={setPool}
-          />
-          {refusal !== undefined && (
-            <Notice tone="danger" announce title={t.storage.addFailed}>
-              {errorText(refusal)}
-            </Notice>
-          )}
-          <CodeBlock
-            label={t.create.command}
-            code={`vfctl add volume ${name || "…"}${pool && ` pool=${pool}`}`}
-          />
-        </form>
-      </Dialog>
-    </>
+    <Dialog
+      open={open}
+      onOpenChange={close}
+      busy={busy}
+      title={t.storage.add}
+      description={t.storage.addHint}
+      footer={
+        <>
+          <Button onClick={() => close(false)}>{t.cancel}</Button>
+          <Button type="submit" form={id} variant="primary" busy={busy}>
+            {t.storage.submit}
+          </Button>
+        </>
+      }
+    >
+      <form id={id} ref={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <TextField
+          label={t.storage.name}
+          hint={t.create.nameHint}
+          error={tried ? badName : undefined}
+          mono
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={name}
+          onValueChange={(next) => setName(next.trim())}
+        />
+        <SelectField
+          label={t.storage.pool}
+          hint={pool ? t.storage.poolHint : undefined}
+          options={[
+            { value: "", label: t.storage.noPool },
+            ...usable.map((p) => ({ value: p.name, label: `${p.name} (${p.path})` })),
+          ]}
+          value={pool}
+          onValueChange={setPool}
+        />
+        {refusal !== undefined && (
+          <Notice tone="danger" announce title={t.storage.addFailed}>
+            {errorText(refusal)}
+          </Notice>
+        )}
+        <CodeBlock
+          label={t.create.command}
+          code={`vfctl add volume ${name || "…"}${pool && ` pool=${pool}`}`}
+        />
+      </form>
+    </Dialog>
   );
 }

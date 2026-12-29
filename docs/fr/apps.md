@@ -56,7 +56,43 @@ sudo vfctl previews vitrine password              # le mot de passe qui ouvre le
 sudo vfctl previews vitrine set max=5 days=14     # au plus 5 à la fois, retirés après 14 jours sans commit
 ```
 
-Un aperçu ne reçoit ni les variables, ni les secrets, ni les données de l'application : il a les siens, et sa version s'arrête en nommant ce qui manque. Une pull request venue d'un fork n'en a jamais. Il faut un accès à la forge et un domaine géré par VirtualFleet. Un jeton de Gitea ou de GitLab doit pouvoir lire les pull requests ([ADR-0043](../adr/0043-apercus-par-pull-request.md)).
+Un aperçu ne reçoit ni les variables, ni les secrets de l'application : il a les siens, et sa version s'arrête en nommant ce qui manque. Une pull request venue d'un fork n'en a jamais. Il faut un accès à la forge et un domaine géré par VirtualFleet. Un jeton de Gitea ou de GitLab doit pouvoir lire les pull requests ([ADR-0043](../adr/0043-apercus-par-pull-request.md)).
+
+D'autres déclencheurs peuvent s'ajouter aux pull requests, ou les remplacer :
+
+```sh
+sudo vfctl previews vitrine set drafts=no label=preview          # seulement les pull requests prêtes, avec cette étiquette
+sudo vfctl previews vitrine set 'branches=develop,feat/*'        # un aperçu par branche de ce type, tant qu'elle existe
+sudo vfctl previews vitrine set 'tags=v*-rc*'                    # un aperçu du tag le plus récent de ce type
+sudo vfctl previews vitrine set pulls=no                         # plus rien pour les pull requests
+sudo vfctl previews vitrine set follow=no                        # un nouveau commit attend « deploy »
+sudo vfctl previews vitrine deploy branch=essai                  # à la main : aussi tag=v2.0.0 ou commit=…
+sudo vfctl previews vitrine delete b-essai                       # le nom que donne la liste
+```
+
+VirtualFleet regarde le dépôt chaque minute. Avec le webhook de l'application, il réagit en quelques secondes : sur la forge, cochez les événements de push, de création et de suppression de branches et de tags, de pull request et de leurs étiquettes.
+
+Une branche qui a une pull request suivie n'a que l'aperçu de celle-ci. Un aperçu créé à la main reste jusqu'à ce que quelqu'un le supprime, ou jusqu'à la durée sans commit, comme les autres ([ADR-0063](../adr/0063-declencheurs-des-apercus.md)).
+
+Chaque aperçu a aussi ses propres bases de données, avec leurs propres mots de passe. Pour chacune, vous choisissez ce qu'elle contient au départ :
+
+| Mode | Ce que l'aperçu reçoit | À chaque nouvelle version |
+|---|---|---|
+| `empty` (par défaut) | une base vide | repart de zéro |
+| `production` | une copie des données de l'application | la copie reste |
+| `staging` | la même base de recette pour tous les aperçus | elle reste, et n'est jamais supprimée |
+| `staging-copy` | une copie de la base de recette | la copie reste |
+| `script` | une base remplie par un script SQL du dépôt | repart de zéro |
+
+```sh
+sudo vfctl previews vitrine set db.donnees=production db-clean-file.donnees=nettoyage.sql   # une copie, nettoyée avant usage
+sudo vfctl previews vitrine set db.donnees=staging db-from.donnees=recette                  # une base commune à tous
+sudo vfctl previews vitrine set db.compose/db=script db-script.compose/db=db/exemple.sql    # le service db du fichier Compose
+sudo vfctl previews vitrine set db-renew.donnees=yes db-limit.donnees=10G
+sudo vfctl previews vitrine deploy 12 fresh       # repartir de zéro pour un seul aperçu
+```
+
+Avec `production`, toute personne qui peut pousser une branche peut lire les données copiées : retirez ce qui est personnel avec un script de nettoyage. La vraie base est seulement lue, et n'est pas copiée au-delà de 5 Gio, sauf réglage contraire. La base de recette est une application du catalogue, dans le même projet, dont aucune autre application ne se sert. Les bases PostgreSQL, MariaDB et MySQL sont prises en charge ; les autres services liés, comme Valkey, sont toujours neufs et vides ([ADR-0062](../adr/0062-bases-des-apercus.md)).
 
 Avec un fichier Docker Compose, chaque service a son conteneur :
 

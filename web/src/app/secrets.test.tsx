@@ -234,6 +234,7 @@ test("an app takes the secrets of its project", async () => {
   await expect.element(page.getByText("ailleurs")).not.toBeInTheDocument();
   await accessible();
   await page.getByRole("link", { name: "panier" }).first().click();
+  await page.getByRole("link", { name: "Configuration" }).click();
   await expect.element(page.getByText("TOKEN (api-key)")).toBeVisible();
   await button("Modifier la construction").click();
   await inside("Prendre un secret partagé").click();

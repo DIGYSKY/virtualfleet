@@ -204,6 +204,9 @@ func (s *Service) changeInstalled(ctx context.Context, a store.App, req AppReque
 	if err != nil {
 		return App{}, err
 	}
+	if a.Config.Serves != nil {
+		return App{}, invalid("%q was made for a preview: it follows the settings of the previews", a.Name)
+	}
 	kept := AppRequest{Name: req.Name, Args: req.Args, Keep: req.Keep}
 	if !sameRequest(req, kept) {
 		return App{}, invalid("%q comes from the catalog: only its own settings change", a.Name)
@@ -271,6 +274,9 @@ func (s *Service) UpdateApp(ctx context.Context, req UpdateRequest) (Release, er
 		return Release{}, err
 	}
 	c := a.Config
+	if c.Serves != nil {
+		return Release{}, invalid("%q was made for a preview: a new preview has the version of its app", a.Name)
+	}
 	if c.Template == "" {
 		return Release{}, invalid("%q does not come from the catalog: deploy it instead", a.Name)
 	}

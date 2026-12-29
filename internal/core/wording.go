@@ -92,9 +92,9 @@ func (a AlertData) english() (string, string) {
 		case a.Instance == "":
 			return "The backups of the schedule " + a.Schedule + " cannot run", a.Error
 		case a.Type == "":
-			return "The backup of the state of VirtualFleet failed, or is damaged", a.Error
+			return "The backup of the state of VirtualFleet" + before(" to ", a.Destination) + " failed, or is damaged", a.Error
 		}
-		return "The backup of " + a.Instance + " failed, or is damaged", a.Error
+		return "The backup of " + a.Instance + before(" to ", a.Destination) + " failed, or is damaged", a.Error
 	case ChannelAlert:
 		return "The notifications no longer go through " + a.Channel, a.Error
 	case ConnectionsAlert:
@@ -183,9 +183,9 @@ func (a AlertData) french() (string, string) {
 		case a.Instance == "":
 			return "Les sauvegardes du plan " + a.Schedule + " ne peuvent pas se faire", a.Error
 		case a.Type == "":
-			return "La sauvegarde de l'état de VirtualFleet a échoué, ou est abîmée", a.Error
+			return "La sauvegarde de l'état de VirtualFleet" + before(" vers ", a.Destination) + " a échoué, ou est abîmée", a.Error
 		}
-		return "La sauvegarde de " + a.Instance + " a échoué, ou est abîmée", a.Error
+		return "La sauvegarde de " + a.Instance + before(" vers ", a.Destination) + " a échoué, ou est abîmée", a.Error
 	case ChannelAlert:
 		return "Les notifications ne passent plus par " + a.Channel, a.Error
 	case ConnectionsAlert:
@@ -196,4 +196,12 @@ func (a AlertData) french() (string, string) {
 		return fmt.Sprintf("La base %s a %d connexions sur %d", a.App, a.Used, a.Limit), text
 	}
 	return string(a.Kind), a.Error
+}
+
+// before adds a word to what may be missing.
+func before(word, what string) string {
+	if what == "" {
+		return ""
+	}
+	return word + what
 }
