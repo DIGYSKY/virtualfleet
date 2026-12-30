@@ -15,6 +15,7 @@ test("a new schedule saves everything, every night", () => {
     keep_days: 0,
     mode: "pause",
     paused: false,
+    trial: false,
     all: true,
     except: [],
   });
@@ -51,10 +52,11 @@ test("what a schedule had comes back in its form", () => {
     keep_days: 30,
     mode: "stop",
     paused: true,
+    trial: true,
   };
   const f = formOf(s);
   expect(toChange(f)).toMatchObject({ groups: ["maison"], days: ["monday", "sunday"], keep_days: 30 });
   expect(scheduleCommand(f)).toBe(
-    "vfctl add schedule nuit for=web,group:maison to=nas at=03:30 days=mon,sun keep=7,30d mode=stop paused=yes",
+    "vfctl add schedule nuit for=web,group:maison to=nas at=03:30 days=mon,sun keep=7,30d mode=stop trial=yes paused=yes",
   );
 });

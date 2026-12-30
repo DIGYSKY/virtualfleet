@@ -1,20 +1,22 @@
 #!/bin/sh
 set -e
+units="virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket virtualfleet-update-recover.service virtualfleet-update.socket"
 
 if [ -d /run/systemd/system ]; then
 	systemctl --system daemon-reload
 fi
 case "$1" in
 remove)
-	deb-systemd-helper mask virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket >/dev/null || true
+	deb-systemd-helper mask $units >/dev/null || true
 	if grep -q '"name"' /var/lib/virtualfleet-network/bridges.json 2>/dev/null; then
 		echo "The network of this node keeps the bridge that VirtualFleet made. To remove it, install VirtualFleet again, then: sudo vfctl list bridge"
 	fi
+	rm -rf /var/lib/virtualfleet-update # nothing but the last update
 	echo "The VMs and the containers stay as they are, and so does the state of VirtualFleet in /var/lib/virtualfleet."
 	;;
 purge)
-	deb-systemd-helper purge virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket >/dev/null || true
-	deb-systemd-helper unmask virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket >/dev/null || true
+	deb-systemd-helper purge $units >/dev/null || true
+	deb-systemd-helper unmask $units >/dev/null || true
 	rm -rf /etc/virtualfleet
 	rmdir /etc/systemd/system/systemd-networkd-wait-online.service.d 2>/dev/null || true
 	if [ -d /var/lib/virtualfleet ]; then

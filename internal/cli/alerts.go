@@ -14,6 +14,7 @@ import (
 
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 	"github.com/DIGYSKY/virtualfleet/internal/client"
+	"github.com/DIGYSKY/virtualfleet/internal/units"
 )
 
 func listAlerts(cmd *cobra.Command, c *client.Client, out *output) error {
@@ -100,9 +101,21 @@ func describeAlert(a apiv1.Alert) string {
 		if a.Instance == "" {
 			return fmt.Sprintf("the backups of the schedule %s cannot run: %s", a.Schedule, a.Error)
 		}
+		if a.Trial {
+			return fmt.Sprintf("a copy of %s made from its backup, without any network, does not work: %s", a.Instance, a.Error)
+		}
+		if a.Export {
+			return fmt.Sprintf("the last backup of %s has no export: %s", a.Instance, a.Error)
+		}
 		return fmt.Sprintf("the last backup of %s failed, or is damaged: %s", a.Instance, a.Error)
 	case apiv1.AlertChannel:
 		return fmt.Sprintf("the notifications no longer go through %s: %s", a.Channel, a.Error)
+	case apiv1.AlertImage:
+		text := fmt.Sprintf("a newer version exists for %s, used by %s", strings.Join(a.Images, ", "), strings.Join(a.Containers, ", "))
+		if len(a.Images) > 0 {
+			text += fmt.Sprintf(": \"vfctl update-image %s\" replaces them", a.Images[0])
+		}
+		return text
 	case apiv1.AlertConnections:
 		text := fmt.Sprintf("the database %s has %d of its %d connections", a.App, a.Used, a.Limit)
 		if !a.Pooled {
@@ -231,6 +244,11 @@ var settings = []setting{
 		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.Alerts.Backup, v) },
 	},
 	{
+		"image-alert", "on or off; while on, the registries are asked once a day",
+		func(s apiv1.Settings) string { return onOff(s.Alerts.Image) },
+		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.Alerts.Image, v) },
+	},
+	{
 		"history", "30d, 1y; what is older is erased at once",
 		func(s apiv1.Settings) string { return strconv.Itoa(s.HistoryDays) + "d" },
 		func(c *apiv1.SettingsChange, v string) error {
@@ -251,6 +269,38 @@ var settings = []setting{
 		"update-check", "on to look for a new version of VirtualFleet every day, or off",
 		func(s apiv1.Settings) string { return onOff(s.CheckUpdates) },
 		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.CheckUpdates, v) },
+	},
+	{
+		"build-cache-limit", "10G, the room that the cache of the builds of VirtualFleet may take on each engine; off for no limit",
+		func(s apiv1.Settings) string { return cacheLimit(s.BuildCacheLimit) },
+		func(c *apiv1.SettingsChange, v string) error { return setCacheLimit(&c.BuildCacheLimit, v) },
+	},
+	{
+		"heartbeat-file", "a file that holds the address that a monitor outside the node gave, or /dev/stdin", nil,
+		func(c *apiv1.SettingsChange, v string) error {
+			address, err := readSecret(v)
+			if err != nil {
+				return err
+			}
+			setHeartbeat(c).Url = &address
+			return nil
+		},
+	},
+	{
+		"heartbeat", "off to no longer send a sign of life; heartbeat-file= gives its address",
+		func(s apiv1.Settings) string { return describeHeartbeat(s.Heartbeat) },
+		func(c *apiv1.SettingsChange, v string) error {
+			if v != "off" {
+				return errors.New("use heartbeat=off, or heartbeat-file= to give the address")
+			}
+			setHeartbeat(c).Url = new(string)
+			return nil
+		},
+	},
+	{
+		"heartbeat-every", "5m, between two signs of life",
+		func(s apiv1.Settings) string { return strconv.Itoa(s.Heartbeat.EveryMinutes) + "m" },
+		func(c *apiv1.SettingsChange, v string) error { return setMinutes(&setHeartbeat(c).EveryMinutes, v) },
 	},
 	{
 		"domain", "of the web interface, on port 443; nothing after = to have none",
@@ -298,6 +348,25 @@ var settings = []setting{
 			return setPEM(c, v, func(s *apiv1.CertificateSource) *string { return &s.Key })
 		},
 	},
+}
+
+func setHeartbeat(c *apiv1.SettingsChange) *apiv1.HeartbeatChange {
+	if c.Heartbeat == nil {
+		c.Heartbeat = &apiv1.HeartbeatChange{}
+	}
+	return c.Heartbeat
+}
+
+// describeHeartbeat says where the sign of life goes, and whether it goes.
+func describeHeartbeat(h apiv1.Heartbeat) string {
+	switch {
+	case h.Host == "":
+		return "off"
+	case h.Error != "":
+		return h.Host + ", failing since " + moment(h.FailingSince) + ": " + clean(h.Error)
+	default:
+		return h.Host + ", sent " + moment(h.SentAt)
+	}
 }
 
 func setInterface(c *apiv1.SettingsChange, set func(*apiv1.InterfaceChange)) error {
@@ -374,6 +443,25 @@ func setPercent(target **int, value string) error {
 		return errors.New("use a percentage, such as 85")
 	}
 	*target = &n
+	return nil
+}
+
+func cacheLimit(bytes int64) string {
+	if bytes == 0 {
+		return "off"
+	}
+	return units.FormatSize(bytes)
+}
+
+func setCacheLimit(target **int64, value string) error {
+	var bytes int64
+	if value != "off" {
+		var err error
+		if bytes, err = units.ParseSize(value); err != nil || bytes < 1<<30 {
+			return errors.New("use a size of 1G at least, such as 10G, or off")
+		}
+	}
+	*target = &bytes
 	return nil
 }
 

@@ -243,7 +243,8 @@ func newAddCommand() *cobra.Command {
 			"  vfctl add account dora role=operator\n  vfctl add token ci role=operator expires=1y\n" +
 			"  vfctl add destination nas path=/mnt/nas/virtualfleet && vfctl add schedule nightly for=all state=yes at=03:00 keep=7,30d\n" +
 			"  vfctl add routine tidy file=tidy.sh at=03:00 days=sun role=viewer\n  vfctl add routine wake file=wake.sh on=alert-opened alerts=stopped only=web role=operator\n" +
-			"  vfctl add channel team type=discord url-file=webhook.txt alerts=backup,deployment language=fr",
+			"  vfctl add channel team type=discord url-file=webhook.txt alerts=backup,deployment language=fr\n" +
+			"  vfctl add channel phone type=ntfy url-file=topic.txt",
 		Args: usageArgs(cobra.MinimumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var command []string

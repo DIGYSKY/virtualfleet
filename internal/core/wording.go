@@ -94,9 +94,17 @@ func (a AlertData) english() (string, string) {
 		case a.Type == "":
 			return "The backup of the state of VirtualFleet" + before(" to ", a.Destination) + " failed, or is damaged", a.Error
 		}
+		if a.Trial {
+			return "A copy of " + a.Instance + " made from its backup does not work", "The copy had no network and nothing of the node, which may be why: " + a.Error
+		}
+		if a.Export {
+			return "The backup of " + a.Instance + " has no export", "Its files were copied, but not what it should have exported before: " + a.Error
+		}
 		return "The backup of " + a.Instance + before(" to ", a.Destination) + " failed, or is damaged", a.Error
 	case ChannelAlert:
 		return "The notifications no longer go through " + a.Channel, a.Error
+	case ImageAlert:
+		return "A newer version exists for " + a.Images, "Nothing changes unless you update " + a.Containers + "."
 	case ConnectionsAlert:
 		text := "Beyond that, it refuses the next ones."
 		if !a.Pooled {
@@ -185,9 +193,17 @@ func (a AlertData) french() (string, string) {
 		case a.Type == "":
 			return "La sauvegarde de l'état de VirtualFleet" + before(" vers ", a.Destination) + " a échoué, ou est abîmée", a.Error
 		}
+		if a.Trial {
+			return "Une copie de " + a.Instance + " faite depuis sa sauvegarde ne marche pas", "La copie n'avait ni réseau ni accès au nœud, ce qui peut suffire à l'expliquer : " + a.Error
+		}
+		if a.Export {
+			return "La sauvegarde de " + a.Instance + " n'a pas d'export", "Ses fichiers ont été copiés, mais pas l'export qui devait se faire avant : " + a.Error
+		}
 		return "La sauvegarde de " + a.Instance + before(" vers ", a.Destination) + " a échoué, ou est abîmée", a.Error
 	case ChannelAlert:
 		return "Les notifications ne passent plus par " + a.Channel, a.Error
+	case ImageAlert:
+		return "Une version plus récente existe pour " + a.Images, "Rien ne change sans votre accord. Concernés : " + a.Containers + "."
 	case ConnectionsAlert:
 		text := "Au-delà, elle refuse les suivantes."
 		if !a.Pooled {

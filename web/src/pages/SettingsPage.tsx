@@ -29,6 +29,7 @@ type Form = {
   certificate: boolean;
   entrypoint: boolean;
   backup: boolean;
+  image: boolean;
   days: string;
   console: string;
 };
@@ -45,6 +46,7 @@ const toForm = ({ alerts, history_days, console_idle_minutes }: Settings): Form 
   certificate: alerts.certificate,
   entrypoint: alerts.entrypoint,
   backup: alerts.backup,
+  image: alerts.image,
   days: String(history_days),
   console: String(console_idle_minutes),
 });
@@ -86,6 +88,7 @@ const changes: Record<
     body: (f) => ({ entrypoint: f.entrypoint }),
   },
   backup: { word: (f) => `backup-alert=${onOff(f.backup)}`, body: (f) => ({ backup: f.backup }) },
+  image: { word: (f) => `image-alert=${onOff(f.image)}`, body: (f) => ({ image: f.image }) },
   days: { word: (f) => `history=${f.days}d`, body: () => ({}) },
   console: { word: (f) => `console-idle=${+f.console}m`, body: () => ({}) },
 };
@@ -250,6 +253,12 @@ function SettingsForm({ saved }: { saved: Settings }) {
               label={t.backups.alertSetting}
               checked={form.backup}
               onCheckedChange={(backup) => change({ backup })}
+            />
+            <CheckboxField
+              label={t.settings.image}
+              hint={t.settings.imageHint}
+              checked={form.image}
+              onCheckedChange={(image) => change({ image })}
             />
           </div>
         </Card>

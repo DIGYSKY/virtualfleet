@@ -65,6 +65,9 @@ type ScheduleConfig struct {
 
 	Mode   instance.BackupMode `json:"mode,omitempty"`
 	Paused bool                `json:"paused,omitempty"`
+	// Trial restores a backup of each instance in a copy from time to time, to see whether
+	// it starts.
+	Trial bool `json:"trial,omitempty"`
 	// Since is when someone last changed it: what was to run before does not count.
 	Since time.Time `json:"since"`
 }
@@ -110,7 +113,8 @@ type Backup struct {
 	Size          int64  // in the destination
 	Consistency   backup.Consistency
 	Warnings      []string
-	CopyOf        string // the backup to copy, rather than to read the instance again
+	Export        *backup.Exported // nil when none was asked for
+	CopyOf        string           // the backup to copy, rather than to read the instance again
 	CreatedAt     time.Time
 	FinishedAt    time.Time
 	ExpiresAt     time.Time // zero when only the schedule counts
@@ -255,30 +259,45 @@ func (s *SQLite) Backup(ctx context.Context, id string) (Backup, error) {
 func (s *SQLite) backups(ctx context.Context, where string, args ...any) ([]Backup, error) {
 	return queryAll(ctx, s.db, func(rows *sql.Rows) (Backup, error) {
 		var b Backup
-		var warnings string
+		var warnings, export string
 		var created int64
 		var finished, expires, verified sql.NullInt64
 		if err := rows.Scan(&b.ID, &b.InstanceID, &b.Instance, &b.Kind, &b.Group, &b.DestinationID, &b.ScheduleID, &b.Series, &b.Reason, &b.Mode, &b.Status,
-			&b.Error, &b.OperationID, &b.Size, &b.Consistency, &warnings, &b.CopyOf, &created, &finished, &expires, &verified); err != nil {
+			&b.Error, &b.OperationID, &b.Size, &b.Consistency, &warnings, &b.CopyOf, &created, &finished, &expires, &verified, &export); err != nil {
 			return b, err
 		}
 		b.CreatedAt = time.UnixMilli(created).UTC()
 		b.FinishedAt, b.ExpiresAt, b.VerifiedAt = optional(finished), optional(expires), optional(verified)
+		if export != "" {
+			if err := json.Unmarshal([]byte(export), &b.Export); err != nil {
+				return b, err
+			}
+		}
 		return b, json.Unmarshal([]byte(warnings), &b.Warnings)
 	}, `SELECT id, instance_id, instance, kind, group_name, destination_id, schedule_id, series, reason, mode, status, error, operation_id, size, consistency,
-		warnings, copy_of, created_at, finished_at, expires_at, verified_at FROM backups `+where, args...)
+		warnings, copy_of, created_at, finished_at, expires_at, verified_at, export FROM backups `+where, args...)
+}
+
+// details gives what a backup says of itself, as the table keeps it.
+func (b Backup) details() (warnings, export string, err error) {
+	data, err := json.Marshal(b.Warnings)
+	if err != nil || b.Export == nil {
+		return string(data), "", err
+	}
+	more, err := json.Marshal(b.Export)
+	return string(data), string(more), err
 }
 
 func insertBackup(ctx context.Context, tx *sql.Tx, b Backup) error {
-	warnings, err := json.Marshal(b.Warnings)
+	warnings, export, err := b.details()
 	if err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO backups (id, instance_id, instance, kind, group_name, destination_id, schedule_id, series, reason, mode, status, error,
-			operation_id, size, consistency, warnings, copy_of, created_at, finished_at, expires_at, verified_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+			operation_id, size, consistency, warnings, copy_of, created_at, finished_at, expires_at, verified_at, export)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
 		b.ID, b.InstanceID, b.Instance, b.Kind, b.Group, b.DestinationID, b.ScheduleID, b.Series, b.Reason, b.Mode, b.Status, b.Error, b.OperationID, b.Size,
-		b.Consistency, string(warnings), b.CopyOf, b.CreatedAt.UnixMilli(), nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt))
+		b.Consistency, warnings, b.CopyOf, b.CreatedAt.UnixMilli(), nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt), export)
 	return err
 }
 
@@ -289,15 +308,15 @@ func (s *SQLite) AddBackups(ctx context.Context, backups ...Backup) error {
 
 // UpdateBackup implements Store.
 func (s *SQLite) UpdateBackup(ctx context.Context, b Backup) error {
-	warnings, err := json.Marshal(b.Warnings)
+	warnings, export, err := b.details()
 	if err != nil {
 		return err
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		return one(tx.ExecContext(ctx, `UPDATE backups SET instance = ?, group_name = ?, status = ?, error = ?, operation_id = ?, size = ?, consistency = ?,
-			warnings = ?, copy_of = ?, created_at = ?, finished_at = ?, expires_at = ?, verified_at = ? WHERE id = ?`,
-			b.Instance, b.Group, b.Status, b.Error, b.OperationID, b.Size, b.Consistency, string(warnings), b.CopyOf, b.CreatedAt.UnixMilli(),
-			nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt), b.ID))
+			warnings = ?, copy_of = ?, created_at = ?, finished_at = ?, expires_at = ?, verified_at = ?, export = ? WHERE id = ?`,
+			b.Instance, b.Group, b.Status, b.Error, b.OperationID, b.Size, b.Consistency, warnings, b.CopyOf, b.CreatedAt.UnixMilli(),
+			nullable(b.FinishedAt), nullable(b.ExpiresAt), nullable(b.VerifiedAt), export, b.ID))
 	})
 }
 

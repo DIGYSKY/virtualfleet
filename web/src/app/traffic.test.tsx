@@ -483,3 +483,17 @@ test("shows that someone came from the Internet", async () => {
   visit("/traffic/web-in");
   await expect.element(page.getByText(/^Joignable depuis Internet, dernière visite à/)).toBeVisible();
 });
+
+test("fills the live bar when there is less than one request a second", async () => {
+  const [web] = server.entrypoints;
+  if (!web) throw new Error("no entrypoint");
+  for (const i of web.instances) i.traffic.requests = 0.1 / web.instances.length;
+  visit("/traffic/web-in");
+  await expect.element(heading("web-in")).toBeVisible();
+  const [first] = web.instances;
+  const part = () => document.querySelector<HTMLElement>(`[title^="${first?.name}, "]`);
+  await expect.poll(part).not.toBeNull();
+  const bar = part()?.parentElement;
+  const taken = [...(bar?.children ?? [])].reduce((n, c) => n + c.getBoundingClientRect().width, 0);
+  expect(taken).toBeGreaterThan((bar?.getBoundingClientRect().width ?? 0) * 0.95);
+});

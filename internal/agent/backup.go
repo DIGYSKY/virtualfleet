@@ -233,18 +233,48 @@ func (l *Local) saveTo(
 	}
 	guard := l.guard(place)
 	stop := follow(ctx, w.Written, progress)
-	saved, err := s.Save(ctx, o.Target, driver.Saving{
-		ID: o.ID, Spec: o.Spec, Mode: o.Mode, Again: o.Again, Running: o.Running, Timeout: o.StopTimeout,
-		Put: func(part backup.Part, fill func(io.Writer) error) error {
-			return w.Put(ctx, part, func(to io.Writer) error { return fill(guard(to)) })
-		},
-	})
+	put := func(part backup.Part, fill func(io.Writer) error) error {
+		return w.Put(ctx, part, func(to io.Writer) error { return fill(guard(to)) })
+	}
+	list := l.newList(o, key)
+	defer list.close()
+	putVolume := func(part backup.Part, fill func(io.Writer) error) error {
+		if part.Kind == backup.Volume {
+			fill = list.follow(part, fill)
+		}
+		return put(part, fill)
+	}
+	var exported *backup.Exported
+	var saved driver.Saved
+	exports := o.Spec.Exports() && o.Target.Kind() == instance.Container
+	if exports && o.Running { // before anything stops
+		if o.Again { // an earlier attempt may have left it paused, or stopped
+			_, err = s.Save(ctx, o.Target, driver.Saving{ID: o.ID, Spec: o.Spec, Mode: o.Mode, Again: true, Running: true, Timeout: o.StopTimeout})
+		}
+		if err == nil {
+			exported, err = l.export(ctx, o, put)
+		}
+	}
+	if err == nil {
+		saved, err = s.Save(ctx, o.Target, driver.Saving{
+			ID: o.ID, Spec: o.Spec, Mode: o.Mode, Again: o.Again, Running: o.Running, Timeout: o.StopTimeout, Put: putVolume,
+		})
+	}
+	if err == nil {
+		err = list.keep(put)
+	}
+	switch {
+	case exported != nil && exported.Error != "":
+		saved.Warnings = append(saved.Warnings, "the export failed: "+exported.Error)
+	case exports && exported == nil:
+		saved.Warnings = append(saved.Warnings, "there is no export: "+o.Target.Name()+" was stopped")
+	}
 	stop()
 	var m backup.Manifest
 	if err == nil {
 		m, err = w.Finish(ctx, backup.Manifest{
 			ID: o.ID, CreatedAt: o.CreatedAt, Version: o.Version, InstanceID: o.Target.ID(), Name: o.Target.Name(), Kind: o.Target.Kind(), Group: o.Group,
-			Spec: o.Spec, Consistency: saved.Consistency, Warnings: saved.Warnings,
+			Spec: o.Spec, Consistency: saved.Consistency, Warnings: saved.Warnings, Export: exported,
 		})
 	}
 	if err != nil {
@@ -382,6 +412,9 @@ func (l *Local) CheckRecover(ctx context.Context, o Order) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
+	if o.File != "" {
+		return l.checkPlacing(ctx, a, o)
+	}
 	return s.CheckLoad(ctx, o.Target, loading(ctx, a, o))
 }
 
@@ -440,6 +473,12 @@ func (l *Local) recover(ctx context.Context, o Order) error {
 	}
 	defer done()
 	load := loading(ctx, a, o)
+	switch {
+	case o.Export:
+		return l.loadExport(ctx, s, d, a, o)
+	case o.File != "":
+		return l.placeFiles(ctx, a, o)
+	}
 	if err := s.CheckLoad(ctx, o.Target, load); err != nil {
 		return err
 	}
@@ -463,7 +502,7 @@ func (l *Local) recover(ctx context.Context, o Order) error {
 		return restart(err)
 	}
 	if o.Safety != nil && !gone {
-		if err := l.saveBefore(ctx, o); err != nil {
+		if err := l.saveBefore(ctx, o, instance.StopMode); err != nil {
 			return restart(fmt.Errorf("nothing was replaced, since what is there could not be saved first: %w", err))
 		}
 	}
@@ -483,7 +522,7 @@ func (l *Local) recover(ctx context.Context, o Order) error {
 // saveBefore keeps what an instance holds before a restore. One that was made by an
 // attempt that was interrupted is better: the instance may already have lost
 // something.
-func (l *Local) saveBefore(ctx context.Context, o Order) error {
+func (l *Local) saveBefore(ctx context.Context, o Order, mode instance.BackupMode) error {
 	_, err := o.Safety.open(ctx)
 	if err == nil {
 		return nil
@@ -492,7 +531,7 @@ func (l *Local) saveBefore(ctx context.Context, o Order) error {
 		return err
 	}
 	_, err = l.Backup(ctx, BackupOrder{
-		ID: o.Safety.ID, Vault: o.Safety.Vault, Target: o.Target, Group: o.Group, Spec: o.Before, Mode: instance.StopMode, Again: true,
+		ID: o.Safety.ID, Vault: o.Safety.Vault, Target: o.Target, Group: o.Group, Spec: o.Before, Mode: mode, Again: true, Running: o.Running && mode == instance.PauseMode,
 		StopTimeout: o.StopTimeout, CreatedAt: time.Now().UTC().Truncate(time.Millisecond),
 	}, nil)
 	return err

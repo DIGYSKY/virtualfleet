@@ -111,11 +111,13 @@ Pour piloter le nœud depuis un autre ordinateur, voir [la ligne de commande à 
 
 ## Mettre à jour
 
-L'onglet « Mise à jour » des réglages dit quelle version est installée et si une plus récente est publiée. Il donne alors la commande à lancer sur le nœud ; VirtualFleet ne se met jamais à jour tout seul. La même chose en ligne de commande : `vfctl version --check`.
+L'onglet « Mise à jour » des réglages dit quelle version est installée et si une plus récente est publiée. VirtualFleet ne se met jamais à jour tout seul. Deux façons de l'installer : le bouton « Mettre à jour », ou la commande sur le nœud.
 
 ```sh
 sudo apt update && sudo apt upgrade
 ```
+
+Savoir s'il y a une nouvelle version en ligne de commande : `vfctl version --check`.
 
 **De la 1.0 à une version plus récente, relancez d'abord la commande d'installation**, une seule fois : la clé qui signe les paquets a changé avec la 1.1, et `apt` refuse la nouvelle version tant qu'il ne la connaît pas (« Missing key » ou « NO_PUBKEY »). Vos réglages et vos instances ne changent pas. Les clés suivantes arriveront avec les mises à jour.
 
@@ -129,7 +131,25 @@ Vos instances continuent de tourner. Les visiteurs de vos points d'entrée atten
 
 Avant un changement de format, VirtualFleet copie sa base à côté, dans `/var/lib/virtualfleet/virtualfleet.db.before-…`.
 
+### Avec le bouton
+
+Le bouton « Mettre à jour » apparaît aux administrateurs quand une version plus récente est publiée. Il faut être connecté avec un compte, et redonner son mot de passe, puis un code si la double authentification est active. Les jetons d'API et les routines ne peuvent pas le faire.
+
+1. Le nœud télécharge la nouvelle version et celle qui est installée, depuis `apt.virtualfleet.fr` seulement, et vérifie leur signature.
+2. Il installe la nouvelle. La page se reconnecte toute seule et dit comment cela s'est terminé.
+3. **Si la nouvelle version ne répond pas au bout de 5 minutes, l'ancienne revient toute seule**, avec la base d'avant la mise à jour. Vos instances ne sont pas touchées.
+
+Pendant ce temps, rien d'autre ne peut être modifié. La mise à jour ne commence pas si une tâche, une sauvegarde, un déploiement ou une routine est en cours, s'il reste moins de 1 Go libre, ou si le paquet est retenu par `apt-mark hold`. Le clic et le résultat sont dans l'audit.
+
+Le bouton n'est pas là si VirtualFleet n'a pas été installé avec son paquet. Le travail est fait par un petit service à part, qui tourne avec `root` et ne sait rien faire d'autre ([ADR-0064](../adr/0064-installer-une-mise-a-jour.md)). S'il s'arrête en route, le nœud finit ou revient en arrière au démarrage suivant. Son journal :
+
+```sh
+sudo journalctl -u virtualfleet-update -u virtualfleet-update-recover
+```
+
 ### Revenir à la version d'avant
+
+Une version qui répond, mais ne vous convient pas, se retire à la main :
 
 ```sh
 apt list --all-versions virtualfleet
@@ -137,13 +157,13 @@ sudo apt install --allow-downgrades virtualfleet=1.0.0
 sudo apt-mark hold virtualfleet            # « unhold » pour reprendre les mises à jour
 ```
 
-Si le journal dit alors que la base est trop récente, remettez la copie faite avant la mise à jour. Ce qui a été changé dans VirtualFleet depuis est perdu, pas vos instances :
+Si le journal dit alors que la base est trop récente, remettez la copie faite avant la mise à jour. Une mise à jour en laisse une par changement de format : prenez celle qui porte le plus petit numéro parmi celles de cette mise à jour, `before-0026-…` pour revenir de la 1.3 à la 1.2. Après une mise à jour avec le bouton, il y en a aussi une dans `/var/lib/virtualfleet/updates`, au nom de la date : les trois dernières sont gardées. Ce qui a été changé dans VirtualFleet depuis est perdu, pas vos instances :
 
 ```sh
 sudo systemctl stop virtualfleet
 cd /var/lib/virtualfleet
 sudo mkdir recente && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recente/    # les deux derniers peuvent manquer
-sudo cp -a virtualfleet.db.before-0023-… virtualfleet.db    # la copie la plus récente
+sudo cp -a virtualfleet.db.before-0026-… virtualfleet.db    # celle de votre mise à jour
 sudo systemctl start virtualfleet
 ```
 
@@ -204,8 +224,11 @@ Les VM et les conteneurs restent et tournent toujours. Deux choses s'arrêtent :
 | `virtualfleet-firewall.service` | Remet le pare-feu des VM au démarrage, avant elles |
 | `virtualfleet-network.service` | Crée ou supprime [un pont du nœud](network.md#un-pont-entre-le-nœud-et-ses-vm), à la demande seulement. Il tourne avec `root`, le temps du changement |
 | `virtualfleet-network-recover.service` | Au démarrage, remet le réseau du nœud comme avant si le courant a manqué pendant qu'un pont était gardé |
+| `virtualfleet-update.service` | Installe [une mise à jour](#avec-le-bouton) demandée dans l'interface, et remet l'ancienne version si la nouvelle ne répond pas. Il tourne avec `root`, le temps de la mise à jour |
+| `virtualfleet-update-recover.service` | Finit une mise à jour interrompue, ou revient en arrière |
 | `/etc/virtualfleet/environment` | L'adresse de l'interface, écrite par `vfctl setup`, et les réseaux qui peuvent l'ouvrir |
 | `/var/lib/virtualfleet` | L'état : base, clés, certificat, historique |
+| `/var/lib/virtualfleet-update` | L'état de la dernière mise à jour, écrit par `root` seulement |
 | `/run/virtualfleet/virtualfleet.sock` | La porte de la ligne de commande |
 
 Le compte `virtualfleet` est membre des groupes `docker` et `libvirt`. Il évite des accidents, mais ne protège pas le nœud de VirtualFleet lui-même : qui commande Docker peut tout faire ([ADR-0044](../adr/0044-installation-et-mises-a-jour.md)).

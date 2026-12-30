@@ -55,7 +55,8 @@ func toInstance(i core.Instance) apiv1.Instance {
 		Project: i.Project, Image: i.Image, Vcpu: i.VCPU, Memory: i.Memory, Addresses: i.Addresses,
 		Ports: mapSlice(i.Ports, toPort), Drift: i.Drift, Health: apiv1.InstanceHealth(i.Health), CreatedAt: optionalTime(i.CreatedAt),
 		Origin: i.Origin, Description: i.Description, Tags: i.Tags, Protected: i.Protected, Pending: i.Pending, Holder: i.Holder, Parent: i.Within,
-		Inside: mapSlice(i.Runs, func(k instance.Kind) apiv1.InstanceType { return apiv1.InstanceType(k) }),
+		Exportable: apiv1.DatabaseEngine(i.Exportable()),
+		Inside:     mapSlice(i.Runs, func(k instance.Kind) apiv1.InstanceType { return apiv1.InstanceType(k) }),
 	}
 }
 
@@ -65,7 +66,7 @@ func toDetail(d core.InstanceDetails) apiv1.InstanceDetail {
 		Name: i.Name, Type: i.Type, Ownership: i.Ownership, State: i.State, Group: i.Group, Id: i.Id,
 		EngineId: i.EngineId, Project: i.Project, Image: i.Image, Vcpu: i.Vcpu, Memory: i.Memory,
 		Addresses: i.Addresses, Ports: i.Ports, Drift: i.Drift, Health: apiv1.InstanceDetailHealth(i.Health), CreatedAt: i.CreatedAt,
-		Origin: i.Origin, Description: i.Description, Tags: i.Tags, Protected: i.Protected, Pending: i.Pending, Holder: i.Holder, Parent: i.Parent, Inside: i.Inside, Engines: mapSlice(d.Inside, toInnerEngine),
+		Origin: i.Origin, Description: i.Description, Tags: i.Tags, Protected: i.Protected, Pending: i.Pending, Holder: i.Holder, Parent: i.Parent, Inside: i.Inside, Exportable: i.Exportable, Engines: mapSlice(d.Inside, toInnerEngine),
 
 		WantedState: apiv1.InstanceState(d.Wanted),
 		StartedAt:   optionalTime(d.Details.StartedAt),

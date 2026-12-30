@@ -71,15 +71,38 @@ func (s *SQLite) init(ctx context.Context, path string, migrations fs.FS) error 
 	if err := f.Close(); err != nil {
 		return err
 	}
+	if s.db, err = connect(path); err != nil {
+		return err
+	}
+	return migrate(ctx, s.db, path, migrations)
+}
+
+func connect(path string) (*sql.DB, error) {
 	dsn := url.URL{Scheme: "file", Opaque: (&url.URL{Path: path}).EscapedPath(), RawQuery: url.Values{
 		"_pragma": {"busy_timeout(5000)", "journal_mode(WAL)", "synchronous(FULL)", "foreign_keys(1)"},
 		"_txlock": {"immediate"},
 	}.Encode()}
-	if s.db, err = sql.Open("sqlite", dsn.String()); err != nil {
+	db, err := sql.Open("sqlite", dsn.String())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // a single writer (ADR-0007)
+	return db, nil
+}
+
+// CopyClosed copies the database of a server that does not run to a new file, as it is:
+// this version may not know its schema, and changes nothing in it.
+func CopyClosed(ctx context.Context, path, to string) error {
+	free, err := Lock(path)
+	if err != nil {
 		return err
 	}
-	s.db.SetMaxOpenConns(1) // a single writer (ADR-0007)
-	return migrate(ctx, s.db, path, migrations)
+	defer free()
+	db, err := connect(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(copyDatabase(ctx, db, to), db.Close())
 }
 
 func lockFile(path string) (*os.File, error) {

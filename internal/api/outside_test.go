@@ -130,7 +130,7 @@ func TestADomainOpenToTheInternet(t *testing.T) {
 func TestSettingsTellWhetherTheInterfaceIsOpen(t *testing.T) {
 	out := toSettings(core.Settings{}, core.InterfaceAccess{
 		InterfaceSettings: core.InterfaceSettings{Host: "virtualfleet.example.org", Open: true}, Reach: &core.Reach{State: core.ReachNowhere},
-	})
+	}, core.Heartbeat{})
 	if !out.Interface.Open || out.Interface.Reach == nil || out.Interface.Reach.Addresses == nil {
 		t.Errorf("interface = %+v", out.Interface)
 	}

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/units"
@@ -114,22 +116,49 @@ func (s *Service) PlanClearBuildCache(ctx context.Context, req CacheRequest) (Pl
 	if size == 0 {
 		return Plan{Actions: []string{"nothing: there is no such cache on " + req.place()}}, nil
 	}
-	return Plan{
+	plan := Plan{
 		Actions:  []string{"delete " + what, "free " + units.FormatSize(size) + " at most: what is in use stays"},
 		Warnings: []string{"the next builds will take longer: they have to do these steps again"},
-	}, nil
+	}
+	if use.Discard {
+		plan.Warnings = append(plan.Warnings, discardWarning)
+	}
+	return plan, nil
 }
 
+const discardWarning = `the disk of Docker is mounted with "discard": deleting a lot at once may slow this server for hours. The documentation on the cache of the builds says how to change that`
+
+// clearWait is how long a request waits for an engine, which may take long to delete
+// gigabytes. Browsers and proxies give up after a few minutes: it then goes on alone.
+const clearWait = 45 * time.Second
+
 // ClearBuildCache deletes what the builds left on an engine. The images and the
-// versions online stay.
-func (s *Service) ClearBuildCache(ctx context.Context, req CacheRequest) error {
+// versions online stay. It says when the engine is still at it: the room that it frees
+// shows in BuildCaches.
+func (s *Service) ClearBuildCache(ctx context.Context, req CacheRequest) (going bool, err error) {
 	in, steps, err := s.cacheAt(ctx, req)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err := s.agent.ClearCache(ctx, in, steps, req.All); err != nil {
-		return err
+	done := make(chan error, 1)
+	var alone atomic.Bool
+	go func() {
+		err := s.agent.ClearCache(context.WithoutCancel(ctx), in, steps, req.All)
+		if err == nil {
+			s.publish(StorageEvent, "build cache cleared")
+		} else if alone.Load() {
+			s.monitor.log.Error("cannot clear the build cache", "place", req.place(), "error", err)
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		return false, err
+	case <-time.After(s.clearWait):
+		alone.Store(true)
+		return true, nil
+	case <-ctx.Done():
+		alone.Store(true)
+		return false, ctx.Err()
 	}
-	s.publish(StorageEvent, "build cache cleared")
-	return nil
 }

@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -17,7 +18,7 @@ import (
 const (
 	cachePrefix  = "virtualfleet-" // of what only the builds of one owner share
 	cacheTimeout = 30 * time.Second
-	pruneTimeout = 5 * time.Minute // it may delete gigabytes
+	pruneTimeout = 30 * time.Minute // it may delete gigabytes, on a slow disk
 	// BuildKit dates what a build used when it lets go of it: a moment after the end,
 	// or later when the build was canceled.
 	cacheMargin  = time.Second
@@ -137,12 +138,116 @@ func (d *Driver) DeleteCache(ctx context.Context, steps []instance.CacheStep) (b
 	if len(useless) == 0 { // without a filter, it would delete everything
 		return busy, nil
 	}
-	filter := make([]string, len(useless))
-	for i, id := range useless {
+	// It keeps the steps that others come from.
+	return busy, prune(ctx, builder, useless)
+}
+
+// TrimCache implements driver.Builder.
+func (d *Driver) TrimCache(ctx context.Context, steps []instance.CacheStep, limit int64) (freed int64, err error) {
+	ctx, cancel := context.WithTimeout(ctx, pruneTimeout)
+	defer cancel()
+	builder, err := d.buildkit(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = builder.Close() }()
+	list, err := builder.DiskUsage(ctx)
+	if err != nil {
+		return 0, translate(err)
+	}
+	old, freed := oldest(list, steps, limit)
+	if len(old) == 0 { // without a filter, it would delete everything
+		return 0, nil
+	}
+	if err := prune(ctx, builder, old); err != nil {
+		return 0, err
+	}
+	return freed, nil
+}
+
+// prune deletes these records, but not those that others come from.
+func prune(ctx context.Context, builder *client.Client, ids []string) error {
+	filter := make([]string, len(ids))
+	for i, id := range ids {
 		filter[i] = "id==" + id
 	}
-	// It keeps the steps that others come from.
-	return busy, translate(builder.Prune(ctx, nil, client.PruneAll, client.WithFilter(filter)))
+	return translate(builder.Prune(ctx, nil, client.PruneAll, client.WithFilter(filter)))
+}
+
+// oldest picks what to delete so that what DeleteCache would free takes no more than
+// limit: what was used the longest ago goes first, and a step never goes before those
+// that come from it.
+func oldest(list []*client.UsageInfo, steps []instance.CacheStep, limit int64) (ids []string, freed int64) {
+	useless, _ := unused(list, steps)
+	ours := make(map[string]bool, len(useless))
+	for _, id := range useless {
+		ours[id] = true
+	}
+	var total int64
+	from := map[string][]*client.UsageInfo{} // the steps that come from each one
+	for _, r := range list {
+		if ours[r.ID] {
+			total += room(r)
+		}
+		for _, id := range r.Parents {
+			from[id] = append(from[id], r)
+		}
+	}
+	if total <= limit {
+		return nil, 0
+	}
+	// A step is as recent as what comes from it, and cannot go while one of those stays.
+	type rank struct {
+		used   time.Time
+		height int
+		free   bool
+	}
+	ranks := map[string]rank{}
+	var rankOf func(r *client.UsageInfo) rank
+	rankOf = func(r *client.UsageInfo) rank {
+		if found, ok := ranks[r.ID]; ok {
+			return found
+		}
+		out := rank{used: lastUse(r), free: ours[r.ID]}
+		for _, child := range from[r.ID] {
+			under := rankOf(child)
+			out.free = out.free && under.free
+			out.height = max(out.height, under.height+1)
+			if under.used.After(out.used) {
+				out.used = under.used
+			}
+		}
+		ranks[r.ID] = out
+		return out
+	}
+	free := slices.DeleteFunc(slices.Clone(list), func(r *client.UsageInfo) bool { return !rankOf(r).free })
+	slices.SortFunc(free, func(a, b *client.UsageInfo) int {
+		x, y := ranks[a.ID], ranks[b.ID]
+		return cmp.Or(x.used.Compare(y.used), cmp.Compare(x.height, y.height), cmp.Compare(a.ID, b.ID))
+	})
+	for _, r := range free {
+		if total-freed <= limit {
+			break
+		}
+		ids = append(ids, r.ID)
+		freed += room(r)
+	}
+	return ids, freed
+}
+
+// room is what a record takes on its own.
+func room(r *client.UsageInfo) int64 {
+	if r.Shared { // an image holds it too
+		return 0
+	}
+	return max(r.Size, 0)
+}
+
+func lastUse(r *client.UsageInfo) time.Time {
+	if r.LastUsedAt != nil {
+		return *r.LastUsedAt
+	}
+	return r.CreatedAt
 }
 
 // CacheUse implements driver.Builder. What an image holds too takes no room of its own.
@@ -164,12 +269,9 @@ func (d *Driver) CacheUse(ctx context.Context, steps []instance.CacheStep) (out 
 func measure(list []*client.UsageInfo, steps []instance.CacheStep) (out instance.CacheUse) {
 	useless, _ := unused(list, steps)
 	for _, r := range list {
-		if r.Shared {
-			continue
-		}
-		out.Size += r.Size
+		out.Size += room(r)
 		if slices.Contains(useless, r.ID) {
-			out.Own += r.Size
+			out.Own += room(r)
 		}
 	}
 	return out
@@ -217,12 +319,8 @@ func unused(list []*client.UsageInfo, steps []instance.CacheStep) (useless, busy
 	}
 	for _, r := range list {
 		at, ours := since[r.ID]
-		last := r.CreatedAt
-		if r.LastUsedAt != nil {
-			last = *r.LastUsedAt
-		}
 		switch {
-		case !ours || last.Truncate(time.Millisecond).After(at) && !kept(r, cachePrefix):
+		case !ours || lastUse(r).Truncate(time.Millisecond).After(at) && !kept(r, cachePrefix):
 		case held[r.ID]:
 			busy = append(busy, r.ID)
 		default:

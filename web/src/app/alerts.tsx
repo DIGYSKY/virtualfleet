@@ -179,6 +179,14 @@ export function useAlertText() {
           href: "/instances?type=vm",
           action: t.alerts.seeInstances,
         };
+      case "image":
+        return {
+          ...look,
+          title: t.images.alert((a.images ?? []).join(", ")),
+          text: t.images.alertText((a.containers ?? []).join(", ")),
+          href: "/storage?view=images",
+          action: t.images.seeAlert,
+        };
       case "storage":
         return {
           ...look,
@@ -239,7 +247,11 @@ export function useAlertText() {
         return {
           ...look,
           title: a.instance
-            ? t.backups.alert(a.type ? name : t.backups.state, a.destination)
+            ? a.trial
+              ? t.backups.alertTrial(name)
+              : a.export
+                ? t.backups.alertExport(name)
+                : t.backups.alert(a.type ? name : t.backups.state, a.destination)
             : t.backups.alertSchedule(a.schedule ?? ""),
           text: a.error ?? "",
           href: a.instance ? `/backups?q=${encodeURIComponent(name)}` : "/backups?view=schedules",

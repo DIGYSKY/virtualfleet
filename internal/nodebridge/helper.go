@@ -2,10 +2,8 @@ package nodebridge
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -15,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 const (
@@ -25,8 +25,6 @@ const (
 	settlePatience = 45 * time.Second
 	undoPatience   = 3 * time.Minute
 	checkPatience  = 30 * time.Second
-	askPatience    = 5 * time.Second
-	maxOrder       = 1 << 10
 	idle           = 20 * time.Second
 	publicMode     = fs.FileMode(0o644)
 )
@@ -70,7 +68,7 @@ func nudge(address string) {
 
 func (h *Helper) records() ([]Record, error) {
 	var out []Record
-	return out, load(filepath.Join(h.State, recordsFile), &out)
+	return out, roothelper.Load(filepath.Join(h.State, recordsFile), &out)
 }
 
 func (h *Helper) saveRecords(list []Record) error {
@@ -78,17 +76,17 @@ func (h *Helper) saveRecords(list []Record) error {
 	for i, r := range list {
 		public[i] = r.Bridge
 	}
-	if err := saveJSON(filepath.Join(h.State, recordsFile), list, privateMode); err != nil {
+	if err := roothelper.SaveJSON(filepath.Join(h.State, recordsFile), list, privateMode); err != nil {
 		return err
 	}
-	return saveJSON(filepath.Join(h.State, bridgesFile), public, publicMode)
+	return roothelper.SaveJSON(filepath.Join(h.State, bridgesFile), public, publicMode)
 }
 
 func (h *Helper) tell(t Trial) {
 	h.mu.Lock()
 	h.trial = &t
 	h.mu.Unlock()
-	if err := saveJSON(filepath.Join(h.Run, trialFile), t, publicMode); err != nil {
+	if err := roothelper.SaveJSON(filepath.Join(h.Run, trialFile), t, publicMode); err != nil {
 		h.Log.Error("cannot tell the state of the trial", "error", err)
 	}
 }
@@ -102,7 +100,7 @@ type keeping struct {
 
 func (h *Helper) keeping() (*keeping, error) {
 	var k *keeping
-	if err := load(filepath.Join(h.State, keepingFile), &k); err != nil || k == nil {
+	if err := roothelper.Load(filepath.Join(h.State, keepingFile), &k); err != nil || k == nil {
 		return nil, err
 	}
 	err := k.Plan.sound()
@@ -125,7 +123,7 @@ func (h *Helper) restore(ctx context.Context, k keeping) error {
 	return nil
 }
 
-func (h *Helper) forgetKeeping() error { return erase(filepath.Join(h.State, keepingFile)) }
+func (h *Helper) forgetKeeping() error { return roothelper.Erase(filepath.Join(h.State, keepingFile)) }
 
 // Boot repairs what a power cut left, before the network of the node starts.
 func (h *Helper) Boot(ctx context.Context) error {
@@ -159,7 +157,7 @@ func (h *Helper) Recover(ctx context.Context) error {
 	var t *Trial
 	var p Plan
 	k, err := h.keeping()
-	if err := errors.Join(err, load(filepath.Join(h.Run, trialFile), &t), load(filepath.Join(h.Run, planFile), &p)); err != nil {
+	if err := errors.Join(err, roothelper.Load(filepath.Join(h.Run, trialFile), &t), roothelper.Load(filepath.Join(h.Run, planFile), &p)); err != nil {
 		return err
 	}
 	switch {
@@ -297,7 +295,7 @@ func (h *Helper) begin(ctx context.Context, o Order) (Answer, error) {
 	}
 	t := Trial{Action: p.Action, Bridge: p.Bridge, Card: p.Card, Phase: Applying, Started: time.Now().UTC()}
 	// The plan first: whoever finds a trial finds how to undo it.
-	if err := errors.Join(saveJSON(filepath.Join(h.Run, planFile), p, privateMode), saveJSON(filepath.Join(h.Run, trialFile), t, publicMode)); err != nil {
+	if err := errors.Join(roothelper.SaveJSON(filepath.Join(h.Run, planFile), p, privateMode), roothelper.SaveJSON(filepath.Join(h.Run, trialFile), t, publicMode)); err != nil {
 		return Answer{}, err
 	}
 	h.trial, h.plan, h.decide, h.done = &t, p, make(chan bool), make(chan struct{})
@@ -363,7 +361,7 @@ func (h *Helper) keep(ctx context.Context, p Plan, m manager) error {
 	// From here to the end of keepingFile, whoever comes next goes back, even after a
 	// power cut. The server learns about the bridge last.
 	k := keeping{Plan: p, Records: before}
-	if err := saveJSON(filepath.Join(h.State, keepingFile), k, privateMode); err != nil {
+	if err := roothelper.SaveJSON(filepath.Join(h.State, keepingFile), k, privateMode); err != nil {
 		return errors.Join(err, h.forgetKeeping())
 	}
 	err = m.keep(ctx, h.Node, p)
@@ -487,12 +485,9 @@ func (h *Helper) end(ctx context.Context, o Order) error {
 	return nil
 }
 
-// Allowed says whether an account may give orders.
-type Allowed func(conn *net.UnixConn) bool
-
 // Serve answers on the socket until nobody asks anything. A trial always goes to its
 // end first.
-func (h *Helper) Serve(ctx context.Context, l *net.UnixListener, allowed Allowed) error {
+func (h *Helper) Serve(ctx context.Context, l *net.UnixListener, allowed roothelper.Allowed) error {
 	h.stop = ctx.Done()
 	if err := h.Recover(ctx); err != nil {
 		return err
@@ -519,43 +514,20 @@ func (h *Helper) Serve(ctx context.Context, l *net.UnixListener, allowed Allowed
 	return nil
 }
 
-func (h *Helper) answer(ctx context.Context, conn *net.UnixConn, allowed Allowed) {
+func (h *Helper) answer(ctx context.Context, conn *net.UnixConn, allowed roothelper.Allowed) {
 	defer func() { _ = conn.Close() }()
 	if !allowed(conn) {
 		h.Log.Warn("an account that may not give orders tried")
 		return
 	}
-	_ = conn.SetDeadline(time.Now().Add(askPatience))
-	var o Order
-	d := json.NewDecoder(io.LimitReader(conn, maxOrder))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&o); err != nil {
-		return
-	}
 	ctx, cancel := context.WithTimeout(ctx, undoPatience)
 	defer cancel()
-	out := h.Handle(ctx, o)
-	_ = conn.SetDeadline(time.Now().Add(askPatience))
-	_ = json.NewEncoder(conn).Encode(out)
+	roothelper.Answer(conn, func(o Order) Answer { return h.Handle(ctx, o) })
 }
 
 // Ask gives an order to the helper of this node.
 func Ask(ctx context.Context, socket string, o Order) (Answer, error) {
-	var out Answer
 	ctx, cancel := context.WithTimeout(ctx, undoPatience)
 	defer cancel()
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "unix", socket)
-	if err != nil {
-		return out, err
-	}
-	defer func() { _ = conn.Close() }()
-	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
-	if err := json.NewEncoder(conn).Encode(o); err != nil {
-		return out, err
-	}
-	if err := json.NewDecoder(io.LimitReader(conn, 1<<16)).Decode(&out); err != nil {
-		return out, err
-	}
-	return out, nil
+	return roothelper.Ask[Answer](ctx, socket, o)
 }

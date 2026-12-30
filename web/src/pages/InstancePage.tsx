@@ -34,6 +34,7 @@ import { canBeSaved } from "@/app/backups";
 import { Changes } from "@/app/ChangeDialog";
 import { causeText } from "@/app/causes";
 import { nextStop } from "@/app/draft";
+import { ExportOffer } from "@/app/ExportOffer";
 import {
   type Action,
   actionsFor,
@@ -237,6 +238,7 @@ function Details({ i, view }: { i: InstanceDetail; view?: View }) {
         <InstanceConfiguration i={i} settings={i.settings ?? {}} />
       ) : backups ? (
         <>
+          <ExportOffer instance={i.name} />
           {i.type === "vm" && <SnapshotsView vm={i.name} possible={canBeSaved(i)} />}
           <BackupsView instance={i.name} savable={canBeSaved(i)} />
         </>

@@ -291,6 +291,33 @@ test("looks for updates, downloads and deletes images", async () => {
   await expect.element(page.getByText("Téléchargement de alpine-3 lancé")).toBeVisible();
 });
 
+test("replaces the containers behind the latest version of an image, once confirmed", async () => {
+  server.images = server.images.map((i) =>
+    i.name === "nginx:1.29" ? { ...i, update: "available", outdated: ["web"] } : i,
+  );
+  server.alerts = [
+    {
+      id: "i1",
+      kind: "image",
+      since: "2026-12-29T12:00:00Z",
+      images: ["nginx:1.29"],
+      containers: ["web"],
+    },
+  ];
+  visit("/alerts");
+  await expect.element(page.getByText("Une version plus récente existe pour nginx:1.29")).toBeVisible();
+  await page.getByText("Voir les images").click();
+  await expect.element(page.getByText("Conteneurs à mettre à jour")).toBeVisible();
+  await button("Mettre à jour nginx:1.29").click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect.element(confirmation.getByText(/puis remplace web/)).toBeVisible();
+  await expect.element(confirmation.getByText("À l'arrêt un moment : web.")).toBeVisible();
+  await accessible();
+  await confirmation.getByRole("button", { name: "Mettre à jour" }).click();
+  await expect.element(page.getByText("Mise à jour de nginx:1.29 lancée")).toBeVisible();
+  await expect.element(page.getByText("Conteneurs à mettre à jour")).not.toBeInTheDocument();
+});
+
 test("deletes the old versions of images at once", async () => {
   const kept = { size: 1024 ** 3, state: "ready", update: "old", used_by: [] as string[] } as const;
   server.images.push(
@@ -318,6 +345,8 @@ test("deletes the old versions of images at once", async () => {
 });
 
 test("clears the build cache", async () => {
+  // The disk of the node is told of each deletion.
+  server.buildCache = server.buildCache.map((c) => (c.project ? c : { ...c, discard: true }));
   visit("/storage?view=images");
   const card = region("Cache de construction").first();
   await expect.element(card.getByRole("row", { name: /Le nœud 3.Go 1.Go/ })).toBeVisible();
@@ -326,17 +355,36 @@ test("clears the build cache", async () => {
   // All of it comes from VirtualFleet: there is nothing to choose.
   await expect.element(question.getByText(/jusqu'à 1.Go/)).toBeVisible();
   await expect.element(question.getByRole("checkbox")).not.toBeInTheDocument();
+  await expect.element(question.getByText(/des heures/)).not.toBeInTheDocument();
   await question.getByRole("button", { name: "Vider" }).click();
   await expect.element(page.getByText("Le cache de construction est vidé")).toBeVisible();
   expect(server.buildCache.map((c) => c.size / 1024 ** 3)).toEqual([3, 0]);
 
   await button("Vider le cache de construction : Le nœud").click();
   await expect.element(question.getByText(/jusqu'à 1.Go/)).toBeVisible();
+  await expect.element(question.getByText("L'effacement peut ralentir le serveur des heures")).toBeVisible();
   await question.getByRole("checkbox").click();
   await expect.element(question.getByText(/jusqu'à 3.Go/)).toBeVisible();
   await accessible();
   await question.getByRole("button", { name: "Vider" }).click();
   await expect.poll(() => server.buildCache.map((c) => c.size)).toEqual([0, 0]);
+});
+
+test("sets the limit of the build cache, and says when docker goes on", async () => {
+  visit("/storage?view=images");
+  const card = region("Cache de construction").first();
+  await card.getByRole("combobox", { name: "Limite automatique" }).click();
+  await page.getByRole("option", { name: "Aucune limite" }).click();
+  await button("Enregistrer la limite").click();
+  await expect.element(page.getByText("La limite est enregistrée")).toBeVisible();
+  expect(server.settings.build_cache_limit).toBe(0);
+  await expect.element(button("Enregistrer la limite")).not.toBeInTheDocument();
+  await accessible();
+
+  server.cacheGoing = true;
+  await button("Vider le cache de construction : Le nœud").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Vider" }).click();
+  await expect.element(page.getByText(/Docker continue d'effacer/)).toBeVisible();
 });
 
 test("a viewer changes nothing", async () => {

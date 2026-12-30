@@ -49,7 +49,7 @@ func (d *Driver) containers(ctx context.Context) (map[string]container.Summary, 
 
 // shown is the name of the instance that a container belongs to.
 func shown(name string) string {
-	return strings.TrimSuffix(strings.TrimSuffix(name, backupSuffix), copierSuffix)
+	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(name, backupSuffix), copierSuffix), lookerSuffix)
 }
 
 func users(all map[string]container.Summary, uses func(container.Summary) bool) []string {

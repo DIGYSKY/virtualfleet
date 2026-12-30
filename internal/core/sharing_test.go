@@ -29,13 +29,19 @@ type project struct {
 func newSettled(t *testing.T, version string) *Service {
 	t.Helper()
 	n := newIdle(t, version)
+	settle(t, n)
+	return n
+}
+
+func settle(t *testing.T, n *Service) {
+	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		var state sharingState
 		if err := n.store.Setting(t.Context(), sharingKey, &state); err != nil {
 			t.Fatal(err)
 		}
 		if !state.Since.IsZero() {
-			return n
+			return
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the server did not note when it began")

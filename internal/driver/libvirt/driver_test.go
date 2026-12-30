@@ -20,6 +20,7 @@ import (
 	"github.com/kdomanski/iso9660"
 	"libvirt.org/go/libvirtxml"
 
+	"github.com/DIGYSKY/virtualfleet/internal/driver"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 )
 
@@ -42,6 +43,15 @@ func newXML(t *testing.T, spec instance.Spec) string {
 		t.Fatal(err)
 	}
 	return text
+}
+
+func TestCopyOfATrialHasNoNetwork(t *testing.T) {
+	for _, alone := range []bool{false, true} {
+		text, err := loadedDomain(target(), driver.Loading{After: instance.Spec{Image: "debian-13"}, Alone: alone}, somewhere(), "svm").Marshal()
+		if err != nil || strings.Contains(text, "<interface") == alone {
+			t.Errorf("alone %v: %v\n%s", alone, err, text)
+		}
+	}
 }
 
 func TestDomainCarriesTheMarker(t *testing.T) {

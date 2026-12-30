@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { api, ask, type Updates } from "@/api/client";
-import { settingsQuery, updatesQuery } from "@/api/queries";
+import { isUpdating, settingsQuery, updatesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
+import { InstallUpdate, UpdateResult } from "@/app/InstallUpdate";
+import { External, News, repository } from "@/app/News";
 import { useRights } from "@/app/rights";
 import { useTitle } from "@/app/title";
 import { Button } from "@/components/Button";
@@ -17,7 +19,6 @@ import { Link } from "@/lib/link";
 import { LoadFailure } from "./LoadFailure";
 import { PageHeader, SectionTabs } from "./PageHeader";
 
-const repository = "https://github.com/DIGYSKY/virtualfleet";
 // The same commands as in internal/cli/version.go.
 const update = "sudo apt update && sudo apt install --only-upgrade virtualfleet";
 const install = "curl -fsSL https://apt.virtualfleet.fr/install.sh | sudo sh";
@@ -33,6 +34,7 @@ export function UpdatesPage() {
       {updates.isError && <LoadFailure error={updates.error} retry={updates.refetch} />}
       {updates.data ? (
         <>
+          {updates.data.attempt && <UpdateResult attempt={updates.data.attempt} />}
           <State u={updates.data} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(26rem,100%),1fr))] items-start gap-5">
             <Version u={updates.data} />
@@ -50,22 +52,12 @@ export function UpdatesPage() {
   );
 }
 
-function External({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-accent underline-offset-3 hover:underline"
-    >
-      {children}
-    </a>
-  );
-}
-
 /** What to do, if anything. */
 function State({ u }: { u: Updates }) {
   const { t } = useI18n();
+  const { can } = useRights();
+  const installable = u.installable && can("admin");
+  if (isUpdating(u)) return null; // every page says how it goes
   return (
     <>
       {u.error && (
@@ -77,9 +69,17 @@ function State({ u }: { u: Updates }) {
       {u.available && u.latest ? (
         <Notice title={t.updates.available(u.latest)}>
           <div className="flex flex-col gap-2.5">
-            <External href={`${repository}/releases/tag/v${u.latest}`}>{t.updates.news}</External>
-            <CodeBlock label={t.updates.howTo} code={u.repository ? update : install} />
+            <News version={u.latest} />
             <p className="m-0">{t.updates.during}</p>
+            {installable && (
+              <div>
+                <InstallUpdate u={{ ...u, latest: u.latest }} />
+              </div>
+            )}
+            <CodeBlock
+              label={installable ? t.updates.orByHand : t.updates.howTo}
+              code={u.repository ? update : install}
+            />
           </div>
         </Notice>
       ) : !u.published ? (

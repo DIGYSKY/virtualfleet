@@ -48,6 +48,20 @@ func (Machine) Holding(path string) (Filesystem, error) {
 	}, nil
 }
 
+// Discards says whether what holds this path is mounted with "discard". A path that
+// does not exist is not.
+func (Machine) Discards(path string) bool {
+	target, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if err == nil {
+		path = target
+	}
+	mounts, err := os.ReadFile("/proc/self/mountinfo")
+	return err == nil && discards(string(mounts), path)
+}
+
 // Boot changes each time the machine starts.
 func (Machine) Boot() string {
 	id, err := os.ReadFile("/proc/sys/kernel/random/boot_id")

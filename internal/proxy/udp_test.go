@@ -97,6 +97,8 @@ func TestUDP(t *testing.T) {
 	if got := one.say(big, 5*time.Second); got != first[:2]+big {
 		t.Errorf("a big datagram came back with %d bytes", len(got))
 	}
+	// An answer is counted just after it has left.
+	until(t, "every byte is counted", func() bool { return reading(p, "r1").Counters.Out >= 7*4+8002 })
 	now := reading(p, "r1")
 	if now.Active != 2 || now.Counters.In != 7*2+8000 || now.Counters.Out != 7*4+8002 {
 		t.Errorf("%d sessions, %d bytes in, %d out", now.Active, now.Counters.In, now.Counters.Out)

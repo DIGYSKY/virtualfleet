@@ -172,7 +172,7 @@ func TestAnInstanceIsNeverLostWhileItIsReplaced(t *testing.T) {
 // reads the data too, and only takes it back when asked.
 func TestTheHelperLeavesNoVolume(t *testing.T) {
 	d, f := fake(t, `[{"Id":"c1","Names":["/web"],`+mine+`}]`)
-	id, remove, err := d.helper(t.Context(), web, "postgres:18", nil)
+	id, remove, err := d.helper(t.Context(), web, copierSuffix, "postgres:18", nil)
 	if err != nil || id != "made" {
 		t.Fatalf("helper = %q, %v", id, err)
 	}
@@ -416,5 +416,25 @@ func TestContainerWithBothAddresses(t *testing.T) {
 	e := &network.EndpointSettings{IPAddress: netip.MustParseAddr("172.17.0.2"), GlobalIPv6Address: netip.MustParseAddr("fd00::2")}
 	if got := addresses(e); !slices.Equal(got, []string{"172.17.0.2", "fd00::2"}) {
 		t.Errorf("addresses = %v", got)
+	}
+}
+
+// Docker says that a container which was in pause fails its check, before the next one.
+func TestHealthAfterAPause(t *testing.T) {
+	good, bad := []*container.HealthcheckResult{{ExitCode: 1}, {ExitCode: 0}}, []*container.HealthcheckResult{{ExitCode: 0}, {ExitCode: 1}}
+	for name, tt := range map[string]struct {
+		health container.Health
+		want   instance.Health
+	}{
+		"which was healthy":   {container.Health{Status: container.Unhealthy, Log: good}, instance.Healthy},
+		"before any check":    {container.Health{Status: container.Unhealthy}, instance.Starting},
+		"which failed before": {container.Health{Status: container.Unhealthy, FailingStreak: 3, Log: bad}, instance.Unhealthy},
+		"which starts":        {container.Health{Status: container.Starting, Log: bad}, instance.Starting},
+	} {
+		var o instance.Observed
+		complete(&o, container.InspectResponse{State: &container.State{Running: true, Health: &tt.health}})
+		if o.Health != tt.want {
+			t.Errorf("%s: %q, want %q", name, o.Health, tt.want)
+		}
 	}
 }

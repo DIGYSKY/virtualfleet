@@ -215,6 +215,8 @@ var params = []param{
 	{key: "dir", field: "directory", hint: "/app", kinds: onlyContainer, read: text},
 	{key: "init", field: "init", hint: "on for a small init that ends lost processes", kinds: onlyContainer, read: toggle},
 	{key: "ro", field: "read_only", hint: "on to only write to the volumes", kinds: onlyContainer, read: toggle},
+	{key: "export", field: "backup_export", hint: "postgresql, mariadb, or a command whose output each backup keeps; none for no export", kinds: onlyContainer, read: text},
+	{key: "exporttime", field: "backup_export_timeout", hint: "3600, the seconds before the export is given up", kinds: onlyContainer, read: inSeconds},
 	{key: "hc", field: "health_check", hint: "\"curl -f http://localhost\", or none", kinds: onlyContainer, set: nested("health_check", "command", text)},
 	{key: "hci", field: "health_check", hint: "30, the seconds between two checks", kinds: onlyContainer, set: nested("health_check", "interval", inSeconds)},
 	{key: "hcr", field: "health_check", hint: "3, the failures before it is unhealthy", kinds: onlyContainer, set: nested("health_check", "retries", whole)},

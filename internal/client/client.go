@@ -242,7 +242,31 @@ func (c *Client) DownloadState(ctx context.Context, to io.Writer) (int64, error)
 	if !ok {
 		return 0, errStream
 	}
-	resp, err := raw.DownloadState(ctx)
+	return download(to, func() (*http.Response, error) { return raw.DownloadState(ctx) })
+}
+
+// DownloadExport copies the export of a backup.
+func (c *Client) DownloadExport(ctx context.Context, backup string, to io.Writer) (int64, error) {
+	raw, ok := c.ClientWithResponsesInterface.(*apiv1.ClientWithResponses)
+	if !ok {
+		return 0, errStream
+	}
+	return download(to, func() (*http.Response, error) { return raw.DownloadBackupExport(ctx, backup) })
+}
+
+// DownloadFile copies a file of a backup, or a directory in a tar archive.
+func (c *Client) DownloadFile(ctx context.Context, backup, path string, to io.Writer) (int64, error) {
+	raw, ok := c.ClientWithResponsesInterface.(*apiv1.ClientWithResponses)
+	if !ok {
+		return 0, errStream
+	}
+	return download(to, func() (*http.Response, error) {
+		return raw.DownloadBackupFile(ctx, backup, &apiv1.DownloadBackupFileParams{Path: path})
+	})
+}
+
+func download(to io.Writer, ask func() (*http.Response, error)) (int64, error) {
+	resp, err := ask()
 	if err != nil {
 		return 0, Check(err, nil, nil)
 	}

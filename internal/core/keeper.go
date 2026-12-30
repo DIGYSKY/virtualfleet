@@ -51,6 +51,8 @@ type keeper struct {
 	failures  map[string]string    // why a schedule cannot run, by ID
 	verifying map[string]bool
 	verifies  chan string
+	trying    string // the backup restored in a copy
+	trials    sync.Mutex
 }
 
 func newKeeper(s *Service, log *slog.Logger) *keeper {
@@ -87,9 +89,13 @@ func (k *keeper) run(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	wg.Go(func() { k.verifyAll(ctx) })
+	wg.Go(func() { k.tryAll(ctx) })
 	wg.Go(func() {
 		for {
 			for _, step := range []func(context.Context) error{k.runSchedules, k.settleSafeties, k.retire, k.retireSnapshots} {
+				if k.service.Updating(ctx) {
+					break
+				}
 				if err := step(ctx); err != nil && ctx.Err() == nil {
 					k.log.Error("cannot look after the backups", "error", err)
 				}
@@ -163,6 +169,9 @@ func (k *keeper) finish(ctx context.Context, op store.Operation, failure string)
 // next makes the backup whose turn has come, if any. An instance that is busy lets
 // the others go first.
 func (k *keeper) next(ctx context.Context) (more bool, err error) {
+	if k.service.Updating(ctx) {
+		return false, nil
+	}
 	list, err := k.service.store.Backups(ctx)
 	if err != nil {
 		return false, err
@@ -649,7 +658,7 @@ func (k *keeper) retire(ctx context.Context) error {
 		if away[b.DestinationID] || slices.ContainsFunc(list, func(o store.Backup) bool { return o.CopyOf == b.ID && !o.Done() }) {
 			continue
 		}
-		if s.notRestoring(ctx, func(o store.Backup) bool { return o.ID == b.ID }) != nil || k.isVerifying(b.ID) {
+		if s.notRestoring(ctx, func(o store.Backup) bool { return o.ID == b.ID }) != nil || k.isVerifying(b.ID) || k.isTrying(b.ID) {
 			continue
 		}
 		if err := s.dropBackup(ctx, b); err != nil {

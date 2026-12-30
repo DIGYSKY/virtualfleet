@@ -215,12 +215,14 @@ test("creates an entrypoint from the page of an app, for the service that is cho
   await expect.element(dialog().getByLabelText("Nom du point d'entrée")).toHaveValue("panier-web-in-2");
   await target.click();
   // Only what the app runs.
-  expect(
-    page
-      .getByRole("option")
-      .elements()
-      .map((o) => o.textContent),
-  ).toEqual(["Choisir une instance", "web (panier-web)", "db (panier-db)"]);
+  await expect
+    .poll(() =>
+      page
+        .getByRole("option")
+        .elements()
+        .map((o) => o.textContent),
+    )
+    .toEqual(["Choisir une instance", "web (panier-web)", "db (panier-db)"]);
   await page.getByRole("option", { name: "db (panier-db)" }).click();
   await dialog().getByLabelText("Port de l'instance").fill("5432");
   await dialog().getByRole("button", { name: "TCP" }).click();
@@ -485,6 +487,64 @@ test("puts an earlier version back online, after a confirmation", async () => {
   await alertDialog().getByRole("button", { name: "Remettre en ligne" }).click();
   await expect.element(page.getByText("Retour à la version 1")).toBeVisible();
   expect(server.requests).toContain("POST /apps/panier/releases/1/restore");
+});
+
+test("tells the versions that come back at once from those to build again", async () => {
+  withApp();
+  server.releases = {
+    panier: [
+      release({ number: 3, status: "live" }),
+      release({ number: 2 }),
+      release({ number: 1, image: undefined }),
+    ],
+  };
+  visit("/apps/panier?view=versions");
+  const row = (number: number) =>
+    region("Versions")
+      .getByRole("row")
+      .filter({ hasText: `Version ${number}` });
+  await expect.element(row(2).getByText("Retour immédiat")).toBeVisible();
+  await expect.element(row(1).getByText("À reconstruire")).toBeVisible();
+  await expect.element(row(3).getByText(/Retour immédiat|À reconstruire/)).not.toBeInTheDocument();
+  await expect
+    .element(
+      page.getByText("Les 5 dernières versions précédentes sont gardées : elles reviennent tout de suite."),
+    )
+    .toBeVisible();
+  await accessible();
+  await button("Changer ce nombre").click();
+  await expect
+    .element(dialog().getByRole("textbox", { name: /^Versions précédentes à garder/ }))
+    .toHaveValue("5");
+});
+
+test("says the same of the VMs of a script", async () => {
+  const shop = withApp();
+  shop.script = "deploy-vm.sh";
+  server.releases = {
+    panier: [
+      release({ number: 3, status: "live" }),
+      release({ number: 2 }),
+      release({ number: 1, image: undefined }),
+    ],
+  };
+  visit("/apps/panier?view=versions");
+  await expect.element(region("Versions").getByText("Retour immédiat")).toBeVisible();
+  await expect.element(region("Versions").getByText("VM à recréer")).toBeVisible();
+});
+
+test("leads to the container from the summary of an app", async () => {
+  withApp();
+  const router = visit("/apps/panier");
+  await region("En bref").getByRole("link", { name: "panier", exact: true }).click();
+  await expect.poll(() => router.state.location.href).toBe("/instances/panier");
+});
+
+test("does not add the container to the summary of a file of Compose, listed below", async () => {
+  withApp().compose = "compose.yaml";
+  visit("/apps/panier");
+  await expect.element(region("En bref")).toBeVisible();
+  await expect.element(region("En bref").getByText("Conteneur")).not.toBeInTheDocument();
 });
 
 test("says why a version failed, and what stays online", async () => {

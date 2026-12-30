@@ -111,11 +111,13 @@ To drive the node from another computer, see [the remote command line](accounts.
 
 ## Update
 
-The tab "Update" of the settings tells which version is installed, and whether a newer one is published. It then gives the command to run on the node; VirtualFleet never updates itself. The same on the command line: `vfctl version --check`.
+The tab "Update" of the settings tells which version is installed, and whether a newer one is published. VirtualFleet never updates itself. There are two ways to install it: the button "Update", or the command on the node.
 
 ```sh
 sudo apt update && sudo apt upgrade
 ```
+
+To know on the command line whether there is a new version: `vfctl version --check`.
 
 **From 1.0 to a newer version, first run the installation command again**, once: the key that signs the packages changed with 1.1, and `apt` refuses the new version as long as it does not know it ("Missing key" or "NO_PUBKEY"). Your settings and your instances do not change. The next keys will come with the updates.
 
@@ -129,7 +131,25 @@ Your instances keep running. The visitors of your entrypoints wait for a few sec
 
 Before a change of format, VirtualFleet copies its database next to it, in `/var/lib/virtualfleet/virtualfleet.db.before-…`.
 
+### With the button
+
+The button "Update" shows to the administrators when a newer version is published. You must be logged in with an account, and give your password again, then a code if the double authentication is on. The API tokens and the routines cannot do it.
+
+1. The node downloads the new version and the installed one, from `apt.virtualfleet.fr` only, and checks their signature.
+2. It installs the new one. The page reconnects by itself and says how it ended.
+3. **If the new version does not answer after 5 minutes, the old one comes back by itself**, with the database from before the update. Your instances are not touched.
+
+Meanwhile, nothing else can be changed. The update does not begin while a task, a backup, a deployment or a routine is in progress, with less than 1 GB free, or when the package is held by `apt-mark hold`. The click and the result are in the audit log.
+
+The button is not there if VirtualFleet was not installed with its package. The work is done by a small separate service, which runs as `root` and can do nothing else ([ADR-0064](../adr/0064-installer-une-mise-a-jour.md)). If it stops on the way, the node ends the work or goes back at the next startup. Its journal:
+
+```sh
+sudo journalctl -u virtualfleet-update -u virtualfleet-update-recover
+```
+
 ### Go back to the previous version
+
+A version that answers, but does not suit you, is removed by hand:
 
 ```sh
 apt list --all-versions virtualfleet
@@ -137,13 +157,13 @@ sudo apt install --allow-downgrades virtualfleet=1.0.0
 sudo apt-mark hold virtualfleet            # "unhold" to get the updates again
 ```
 
-If the log then says that the database is too recent, put back the copy made before the update. What changed in VirtualFleet since then is lost, your instances are not:
+If the log then says that the database is too recent, put back the copy made before the update. An update leaves one for each change of format: take the one with the lowest number among those of this update, `before-0026-…` to go back from 1.3 to 1.2. After an update with the button, there is one in `/var/lib/virtualfleet/updates` too, named after the date: the last three are kept. What changed in VirtualFleet since then is lost, your instances are not:
 
 ```sh
 sudo systemctl stop virtualfleet
 cd /var/lib/virtualfleet
 sudo mkdir recent && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recent/    # the last two may be missing
-sudo cp -a virtualfleet.db.before-0023-… virtualfleet.db    # the most recent copy
+sudo cp -a virtualfleet.db.before-0026-… virtualfleet.db    # that of your update
 sudo systemctl start virtualfleet
 ```
 
@@ -204,8 +224,11 @@ The virtual machines and the containers stay and keep running. Two things stop:
 | `virtualfleet-firewall.service` | Puts back the firewall of the virtual machines at startup, before them |
 | `virtualfleet-network.service` | Creates or deletes [a bridge of the node](network.md#a-bridge-between-the-node-and-its-vms), only on demand. It runs as `root`, for the time of the change |
 | `virtualfleet-network-recover.service` | At startup, puts the network of the node back as it was if the power went out while a bridge was being kept |
+| `virtualfleet-update.service` | Installs [an update](#with-the-button) asked in the interface, and puts the old version back if the new one does not answer. It runs as `root`, for the time of the update |
+| `virtualfleet-update-recover.service` | Ends an update that was interrupted, or goes back |
 | `/etc/virtualfleet/environment` | The address of the interface, written by `vfctl setup`, and the networks that may open it |
 | `/var/lib/virtualfleet` | The state: database, keys, certificate, history |
+| `/var/lib/virtualfleet-update` | The state of the last update, that only `root` writes |
 | `/run/virtualfleet/virtualfleet.sock` | The door of the command line |
 
 The account `virtualfleet` is in the groups `docker` and `libvirt`. It prevents accidents, but it does not protect the node from VirtualFleet itself: whoever drives Docker can do anything ([ADR-0044](../adr/0044-installation-et-mises-a-jour.md)).

@@ -43,8 +43,9 @@ ConsoleMode: TypeAlias = Literal["screen", "serial", "shell"]
 # the notifications no longer go through it, `suggestion`: the
 # Dockerfile of an app asks for settings that it does not have,
 # `connections`: a PostgreSQL of the catalog has almost all those that it
-# accepts.
-AlertKind: TypeAlias = Literal["stopped", "health", "drift", "storage", "memory", "operation", "certificate", "entrypoint", "deployment", "repository", "version", "script", "routine", "subdomain", "firewall", "backup", "channel", "suggestion", "connections"]
+# accepts, `image`: containers do not run the latest version of their
+# images. There is one for all of them.
+AlertKind: TypeAlias = Literal["stopped", "health", "drift", "storage", "memory", "operation", "certificate", "entrypoint", "deployment", "repository", "version", "script", "routine", "subdomain", "firewall", "backup", "channel", "suggestion", "connections", "image"]
 # Cores in use. Absent until there are two measures to compare.
 CpuLoad: TypeAlias = float
 HistoryPeriod: TypeAlias = Literal["1h", "24h", "30d", "1y", "all"]
@@ -69,6 +70,8 @@ VolumeKind: TypeAlias = Literal["volume", "disk", "iso", "image"]
 # container, for an instant for a VM. `stop`: stopped, for the cleanest copy. `live`:
 # nothing stops, and a file that changes meanwhile may be damaged in the copy.
 BackupMode: TypeAlias = Literal["pause", "stop", "live"]
+# `mariadb` stands for MySQL too.
+DatabaseEngine: TypeAlias = Literal["postgresql", "mariadb"]
 # `lost`: libvirt no longer has it. `unknown`: libvirt does not answer.
 SnapshotStatus: TypeAlias = Literal["ready", "busy", "lost", "unknown"]
 Weekday: TypeAlias = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -83,7 +86,7 @@ DnsRegion: TypeAlias = Literal["eu", "ca"]
 # Addresses, or `ipv4` and `ipv6` for those of the node on the Internet, which VirtualFleet follows.
 LeadsTo: TypeAlias = list[str]
 ForgeKind: TypeAlias = Literal["github", "gitea", "gitlab"]
-ChannelType: TypeAlias = Literal["webhook", "discord", "email"]
+ChannelType: TypeAlias = Literal["webhook", "discord", "email", "ntfy", "telegram", "slack"]
 Language: TypeAlias = Literal["en", "fr"]
 # What makes a new version: a `commit` on the branch, a new `tag`, a `release`
 # published on the forge, or only a person with `manual`.
@@ -352,6 +355,9 @@ class Instance(TypedDict):
     protected: NotRequired[bool]
     # Some of its settings wait for its next start.
     pending: NotRequired[bool]
+    # The database of this container, that nothing exports before its backups yet.
+    # Give it to `backup_export`, or `none` to refuse.
+    exportable: NotRequired[DatabaseEngine]
 
 
 class InstanceList(TypedDict):
@@ -398,6 +404,9 @@ class InstanceDetail(TypedDict):
     protected: NotRequired[bool]
     # Some of its settings wait for its next start.
     pending: NotRequired[bool]
+    # The database of this container, that nothing exports before its backups yet.
+    # Give it to `backup_export`, or `none` to refuse.
+    exportable: NotRequired[DatabaseEngine]
     wanted_state: NotRequired[InstanceState]
     # What VirtualFleet was asked for. Only for an administrator, since it may hold secrets.
     settings: NotRequired[InstanceSettings]
@@ -545,8 +554,16 @@ class Alert(TypedDict):
     used: NotRequired[int]
     # Connections that the database accepts.
     limit: NotRequired[int]
+    # Of a backup that ended well: only the export before it failed.
+    export: NotRequired[bool]
+    # Of a backup that ended well: a copy restored from it does not start.
+    trial: NotRequired[bool]
     # PgBouncer already shares the connections of the database.
     pooled: NotRequired[bool]
+    # The images that have a newer version.
+    images: NotRequired[list[str]]
+    # The containers that do not run it.
+    containers: NotRequired[list[str]]
 
 
 class AlertList(TypedDict):
@@ -561,7 +578,12 @@ class Settings(TypedDict):
     console_idle_minutes: int
     # Look for a new version of VirtualFleet every day.
     check_updates: bool
+    # In bytes, the room that what the builds of VirtualFleet left may take on the
+    # node and in the VM of each project: 0 for no limit. After a build, the oldest
+    # steps beyond it are deleted.
+    build_cache_limit: int
     interface: InterfaceAccess
+    heartbeat: Heartbeat
 
 
 class AlertSettings(TypedDict):
@@ -586,6 +608,24 @@ class AlertSettings(TypedDict):
     entrypoint: bool
     # Tell when a backup fails or is damaged.
     backup: bool
+    # Tell when a container does not run the latest version of its
+    # image. While it is on, the registries are asked once a day.
+    image: bool
+
+
+class Heartbeat(TypedDict):
+    """The sign of life that the node sends to a monitor outside of it, which tells when it
+    stops. Nothing about the node goes with it.
+    """
+
+    # Of the address that is called: empty when there is none. The address itself is a secret, and never comes out.
+    host: str
+    every_minutes: int
+    # Of the last call that went through.
+    sent_at: NotRequired[str]
+    # Why the last call did not go through.
+    error: NotRequired[str]
+    failing_since: NotRequired[str]
 
 
 class Updates(TypedDict):
@@ -606,6 +646,38 @@ class Updates(TypedDict):
     checked_at: NotRequired[str]
     # Why the last look failed.
     error: NotRequired[str]
+    # Whether this node can install a new version by itself. It takes the package and systemd.
+    installable: bool
+    attempt: NotRequired[UpdateAttempt]
+
+
+# The update that goes on, or the last one as long as it is news.
+UpdateAttempt = TypedDict(
+    "UpdateAttempt",
+    {
+        "from": "str",
+        "to": "str",
+        # `installing` lasts until the new version answers, and the server is away for a
+        # part of it. `failed` means that nothing has changed, `returned` that the old
+        # version is back, and `broken` that someone has to look at the node.
+        "phase": "Literal['downloading', 'installing', 'returning', 'done', 'failed', 'returned', 'broken']",
+        # Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+        "cause": "NotRequired[Literal['download', 'prepare', 'install', 'silent', 'interrupted', 'replaced']]",
+        # What the node says about it, for the administrators only.
+        "message": "NotRequired[str]",
+        "started_at": "str",
+        "ended_at": "NotRequired[str]",
+    },
+)
+
+
+class UpdateInstall(TypedDict):
+    # The last one that was published, such as 1.3.1: it must still be the last one.
+    version: str
+    # The one of the account. A dry run does not need it.
+    password: NotRequired[str]
+    # Of the authenticator app, or a recovery code. Only with the double authentication.
+    code: NotRequired[str]
 
 
 class Sharing(TypedDict):
@@ -712,6 +784,9 @@ class SettingsChange(TypedDict):
     history_days: NotRequired[int]
     console_idle_minutes: NotRequired[int]
     check_updates: NotRequired[bool]
+    build_cache_limit: NotRequired[int]
+    # The sign of life. A new address is kept once a first call went through.
+    heartbeat: NotRequired[HeartbeatChange]
     # An automatic certificate means accepting the terms of the authority.
     interface: NotRequired[InterfaceChange]
 
@@ -728,6 +803,15 @@ class AlertSettingsChange(TypedDict):
     certificate: NotRequired[bool]
     entrypoint: NotRequired[bool]
     backup: NotRequired[bool]
+    image: NotRequired[bool]
+
+
+class HeartbeatChange(TypedDict):
+    """The sign of life. A new address is kept once a first call went through."""
+
+    # The address to call, with a GET. It is a secret. Empty to stop.
+    url: NotRequired[str]
+    every_minutes: NotRequired[int]
 
 
 class InterfaceChange(TypedDict):
@@ -957,6 +1041,15 @@ class InstanceSettings(TypedDict):
     sysctls: NotRequired[dict[str, str]]
     # Container only. Such as SIGINT.
     stop_signal: NotRequired[str]
+    # Container only. What it runs just before each backup, which keeps what the
+    # command writes to its standard output, with the copy of the volumes.
+    # `postgresql` and `mariadb` export the database that the variables of the
+    # official image name, and VirtualFleet knows how to load them again. Anything
+    # else is a command for the shell of the container. `none` says that no export
+    # is wanted.
+    backup_export: NotRequired[str]
+    # Container only. Seconds before the export is given up, 3600 by default.
+    backup_export_timeout: NotRequired[int]
     # VM only. What it starts from.
     source: NotRequired[Literal["image", "iso", "disk", "network"]]
     # VM only.
@@ -1195,6 +1288,15 @@ class InstanceCreate(TypedDict):
     sysctls: NotRequired[dict[str, str]]
     # Container only. Such as SIGINT.
     stop_signal: NotRequired[str]
+    # Container only. What it runs just before each backup, which keeps what the
+    # command writes to its standard output, with the copy of the volumes.
+    # `postgresql` and `mariadb` export the database that the variables of the
+    # official image name, and VirtualFleet knows how to load them again. Anything
+    # else is a command for the shell of the container. `none` says that no export
+    # is wanted.
+    backup_export: NotRequired[str]
+    # Container only. Seconds before the export is given up, 3600 by default.
+    backup_export_timeout: NotRequired[int]
     # VM only. What it starts from.
     source: NotRequired[Literal["image", "iso", "disk", "network"]]
     # VM only.
@@ -1426,6 +1528,15 @@ class InstanceChange(TypedDict):
     sysctls: NotRequired[dict[str, str] | None]
     # Container only. Such as SIGINT.
     stop_signal: NotRequired[str | None]
+    # Container only. What it runs just before each backup, which keeps what the
+    # command writes to its standard output, with the copy of the volumes.
+    # `postgresql` and `mariadb` export the database that the variables of the
+    # official image name, and VirtualFleet knows how to load them again. Anything
+    # else is a command for the shell of the container. `none` says that no export
+    # is wanted.
+    backup_export: NotRequired[str | None]
+    # Container only. Seconds before the export is given up, 3600 by default.
+    backup_export_timeout: NotRequired[int | None]
     # VM only. What it starts from.
     source: NotRequired[Literal["image", "iso", "disk", "network"] | None]
     # VM only.
@@ -2082,6 +2193,14 @@ class StoredImage(TypedDict):
     update: NotRequired[Literal["current", "available", "old"]]
     # Why the last download failed.
     error: NotRequired[str]
+    # For a container image: those that do not run the latest version of
+    # this name. `updateImage` replaces them.
+    outdated: NotRequired[list[str]]
+
+
+class ImageRenewal(TypedDict):
+    # The image of the containers, such as postgres:18.
+    name: str
 
 
 class StoredImageList(TypedDict):
@@ -2096,9 +2215,15 @@ class BuildCache(TypedDict):
     size: int
     # What clearing the builds of VirtualFleet alone would free.
     own: int
+    # The disk of the cache is mounted with "discard": deleting a lot at once may
+    # slow it for hours. Only known on the node.
+    discard: NotRequired[bool]
 
 
 class BuildCacheList(TypedDict):
+    # In bytes, the room that what the builds of VirtualFleet left may take on each
+    # engine: 0 for no limit. It is a setting.
+    limit: int
     items: list[BuildCache]
     warnings: NotRequired[Warnings]
 
@@ -2165,11 +2290,64 @@ class Backup(TypedDict):
     consistency: NotRequired[Literal["clean", "frozen", "crash", "live"]]
     # What the backup does not have.
     warnings: NotRequired[list[str]]
+    export: NotRequired[BackupExport]
+    trial: NotRequired[BackupTrial]
     created_at: str
     finished_at: NotRequired[str]
     # When VirtualFleet deletes it. Absent when only its schedule decides.
     expires_at: NotRequired[str]
     checked_at: NotRequired[str]
+
+
+class BackupFiles(TypedDict):
+    # `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+    state: Literal["ready", "unread", "reading"]
+    # What there is to read, in bytes.
+    size: NotRequired[int]
+    # What was read so far.
+    read: NotRequired[int]
+    # The directory, as the container has it.
+    path: str
+    # What it has, the directories first. At most 2000.
+    items: list[BackupFile]
+    # How many there are.
+    total: int
+
+
+class BackupFile(TypedDict):
+    path: str
+    # A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+    kind: Literal["file", "directory", "link", "hardlink", "other"]
+    size: NotRequired[int]
+    modified_at: NotRequired[str]
+    # Of a link.
+    target: NotRequired[str]
+
+
+class BackupExport(TypedDict):
+    """What the instance exported just before the backup. Absent when nothing was asked for."""
+
+    # The one that VirtualFleet knows how to load again. Absent when a command of the user made the export.
+    database: NotRequired[DatabaseEngine]
+    # In bytes, before the compression.
+    size: int
+    # Why there is none. The rest of the backup is good.
+    error: NotRequired[str]
+
+
+class BackupTrial(TypedDict):
+    """What became of a copy restored from this backup, which had no network and nothing of
+    the node, and was deleted at once. Absent when it was not the last one to be tried.
+    """
+
+    # `skipped`: the copy could not be made, which says nothing of the backup.
+    status: Literal["running", "succeeded", "failed", "skipped"]
+    # Why the copy does not start, or was not made.
+    error: NotRequired[str]
+    # What to know about it, such as what the copy did without.
+    notes: NotRequired[list[str]]
+    started_at: str
+    finished_at: NotRequired[str]
 
 
 class BackupList(TypedDict):
@@ -2232,6 +2410,12 @@ class BackupRestore(TypedDict):
     safety: NotRequired[bool]
     # Accept that what runs stops for a while.
     restart: NotRequired[bool]
+    # Only load the export of the backup, in a database that runs.
+    export: NotRequired[bool]
+    # Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt.
+    file: NotRequired[str]
+    # With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved.
+    into: NotRequired[str]
 
 
 class BackupDestination(TypedDict):
@@ -2327,6 +2511,8 @@ BackupScheduleChange = TypedDict(
         "keep_days": "NotRequired[int]",
         "mode": "NotRequired[BackupMode]",
         "paused": "NotRequired[bool]",
+        # Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once.
+        "trial": "NotRequired[bool]",
     },
 )
 
@@ -2349,6 +2535,8 @@ BackupSchedule = TypedDict(
         "keep_days": "int",
         "mode": "NotRequired[BackupMode]",
         "paused": "bool",
+        # Backups are restored in a copy from time to time.
+        "trial": "bool",
         # Why it could not run the last time.
         "problem": "NotRequired[str]",
         "last_run_at": "NotRequired[str]",
@@ -2619,10 +2807,12 @@ MailServer = TypedDict(
 
 class ChannelChange(TypedDict):
     type: ChannelType
-    # Of the webhook. It is a secret: who knows it can write there.
+    # Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there.
     url: NotRequired[str]
-    # Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body.
+    # For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot.
     secret: NotRequired[str]
+    # Of Telegram: the number of the discussion, or the @name of a public channel.
+    chat: NotRequired[str]
     mail: NotRequired[MailServer]
     # All of them when empty.
     kinds: NotRequired[list[AlertKind]]
@@ -2635,9 +2825,12 @@ class ChannelChange(TypedDict):
 class Channel(TypedDict):
     name: str
     type: ChannelType
-    # The host of the webhook, or who receives the e-mails.
+    # The host that receives the messages, the discussion of Telegram, or who receives the e-mails.
     target: str
+    # A secret or a token is kept.
     signed: bool
+    # Of Telegram.
+    chat: NotRequired[str]
     mail: NotRequired[MailServer]
     # All of them when empty.
     kinds: list[AlertKind]

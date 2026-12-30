@@ -259,6 +259,18 @@ export const resourcesEn: typeof resourcesFr = {
     size: "Size",
     state: { downloading: "Download in progress", failed: "Download failed" },
     updates: { current: "Up to date", available: "New version published", old: "Old version" },
+    behind: "Containers to update",
+    renewTitle: (name) => `Update ${name}?`,
+    renewBody: (names, several) =>
+      several
+        ? `VirtualFleet downloads the latest version, then replaces ${names}, one after another, with the same settings and volumes. The files outside their volumes are lost.`
+        : `VirtualFleet downloads the latest version, then replaces ${names}, with the same settings and volumes. The files outside its volumes are lost.`,
+    renewStops: (names) => `Stopped for a while: ${names}.`,
+    renewed: (name) => `Update of ${name} started`,
+    renewFailed: "The update did not start",
+    alert: (images) => `A newer version exists for ${images}`,
+    alertText: (names) => `Nothing changes unless you update: ${names}.`,
+    seeAlert: "See the images",
     update: "Update",
     updateOf: (name) => `Update ${name}`,
     retry: "Try again",
@@ -295,6 +307,17 @@ export const resourcesEn: typeof resourcesFr = {
     all: "Also clear the rest of the cache",
     allHint: "What was built without VirtualFleet, or before it kept track of the cache.",
     cleared: "The build cache has been cleared",
+    discardTitle: "Deleting may slow the server for hours",
+    discard:
+      "The disk of Docker is mounted with “discard”: it is told of each piece deleted, one by one. The documentation says how to change that.",
+    going: "Docker is still deleting: the room taken goes down as it does",
+    limit: "Automatic limit",
+    limitHint:
+      "After a build, the oldest steps of VirtualFleet beyond this size are deleted, on the node and in the VM of each project. The images, and so the versions kept, stay.",
+    noLimit: "No limit",
+    saveLimit: "Save the limit",
+    limitSaved: "The limit is saved",
+    limitFailed: "The limit was not saved",
     failed: "The build cache has not been cleared",
   },
   registries: {

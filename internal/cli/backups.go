@@ -106,6 +106,20 @@ var restoreSettings = []keyed[apiv1.BackupRestore]{
 	{"safety", "yes (default) to save first what the instance holds, or no", func(r *apiv1.BackupRestore, v string) error {
 		return yesOrNo(&r.Safety, v)
 	}},
+	{"export", "yes to only load the export of the database, in the instance that runs", func(r *apiv1.BackupRestore, v string) error {
+		var on *bool
+		err := yesOrNo(&on, v)
+		r.Export = on != nil && *on
+		return err
+	}},
+	{"into", "with export=yes, another instance that runs the same kind of database, perhaps in a newer version", func(r *apiv1.BackupRestore, v string) error {
+		r.Into = v
+		return nil
+	}},
+	{"file", "a file or a directory of a container, to only put this one back: file=/data/notes.txt", func(r *apiv1.BackupRestore, v string) error {
+		r.File = v
+		return nil
+	}},
 }
 
 var scheduleSettings = []keyed[apiv1.BackupScheduleChange]{
@@ -131,6 +145,12 @@ var scheduleSettings = []keyed[apiv1.BackupScheduleChange]{
 		var on *bool
 		err := yesOrNo(&on, v)
 		s.State = on != nil && *on
+		return err
+	}},
+	{"trial", "yes to restore a backup of each instance in a copy about once a month, to see whether it starts", func(s *apiv1.BackupScheduleChange, v string) error {
+		var on *bool
+		err := yesOrNo(&on, v)
+		s.Trial = on != nil && *on
 		return err
 	}},
 	{"to", "the destination, not needed when there is only one, or two of them: nas,cloud", func(s *apiv1.BackupScheduleChange, v string) error {
@@ -336,10 +356,38 @@ func listBackups(cmd *cobra.Command, c *client.Client, out *output) error {
 			case b.Read > 0:
 				status += ", " + size(b.Read) + " read"
 			}
-			rows = append(rows, []string{short(b.Id), of, moment(&b.CreatedAt), status, size(b.Size), string(b.Consistency), b.Destination, by})
+			rows = append(rows, []string{short(b.Id), of, moment(&b.CreatedAt), status, size(b.Size), quality(b), b.Destination, by})
 		}
 		table(w, rows)
 	})
+}
+
+// quality says what a backup is worth, whether it has an export, and what became of the
+// copy that was made from it.
+func quality(b apiv1.Backup) string {
+	out := string(b.Consistency)
+	switch {
+	case b.Export == nil:
+	case b.Export.Error != "":
+		out += ", EXPORT FAILED"
+	default:
+		out += ", export"
+	}
+	if b.Trial == nil {
+		return out
+	}
+	switch b.Trial.Status {
+	case apiv1.TrialRunning:
+		return out + ", being tried"
+	case apiv1.TrialSucceeded:
+		return strings.Join(append([]string{out + ", tried"}, b.Trial.Notes...), "; ")
+	case apiv1.TrialFailed:
+		first, _, _ := strings.Cut(b.Trial.Error, "\n")
+		return out + ", TRIAL FAILED: " + first
+	case apiv1.TrialSkipped:
+		return out + ", not tried: " + b.Trial.Error
+	}
+	return out
 }
 
 func listDestinations(cmd *cobra.Command, c *client.Client, out *output) error {
@@ -386,7 +434,11 @@ func listSchedules(cmd *cobra.Command, c *client.Client, out *output) error {
 			if s.Problem != "" {
 				last = "cannot run: " + s.Problem
 			}
-			rows = append(rows, []string{s.Name, saves(s), strings.TrimSuffix(s.Destination+","+s.CopyTo, ","), runsAt(s), keeps(s), next, last})
+			kept := keeps(s)
+			if s.Trial {
+				kept += ", tried"
+			}
+			rows = append(rows, []string{s.Name, saves(s), strings.TrimSuffix(s.Destination+","+s.CopyTo, ","), runsAt(s), kept, next, last})
 		}
 		table(w, rows)
 	})
@@ -535,8 +587,10 @@ func newRestoreCommand() *cobra.Command {
 		Use:   "restore BACKUP [KEY=VALUE...]",
 		Short: "Give the data of a backup back to an instance, or to a new one",
 		Long: "Give the data of a backup back to the instance that it comes from. What this instance holds now is saved first, and kept for a week.\n" +
-			"With as=, or when the instance is gone, the backup makes a new instance.\n\nParameters:\n" + settingHelp(restoreSettings),
-		Example: "  vfctl list backup\n  vfctl restore 1f0c93ab\n  vfctl restore 1f0c93ab as=web-yesterday",
+			"With as=, or when the instance is gone, the backup makes a new instance.\n" +
+			"With export=yes, only the database is replaced, by the export that the instance made just before the backup.\n" +
+			"With file=, only this file or this directory goes back where it was, and the container does not stop.\n\nParameters:\n" + settingHelp(restoreSettings),
+		Example: "  vfctl list backup\n  vfctl restore 1f0c93ab\n  vfctl restore 1f0c93ab as=web-yesterday\n  vfctl restore 1f0c93ab export=yes into=db-18\n  vfctl restore 1f0c93ab file=/data/notes.txt",
 		Args:    usageArgs(cobra.MinimumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var body apiv1.BackupRestore
@@ -559,6 +613,168 @@ func newRestoreCommand() *cobra.Command {
 	c.addFlags(cmd)
 	c.addYes(cmd)
 	return cmd
+}
+
+func newFetchExportCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:   "fetch-export BACKUP FILE",
+		Short: "Copy the export of a backup into a file, to load it elsewhere",
+		Long: "Copy what an instance exported just before a backup into a new file, no longer encrypted. \"vfctl set NAME export=...\" says what is exported.\n" +
+			"pg_restore reads the one of PostgreSQL, and the mariadb or mysql client the one of MariaDB.",
+		Example: "  vfctl set db export=postgresql\n  vfctl backup db\n  vfctl fetch-export 1f0c93ab db.dump",
+		Args:    usageArgs(cobra.ExactArgs(2)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			n, err := saveNew(args[1], func(to io.Writer) (int64, error) { return api.DownloadExport(cmd.Context(), args[0], to) })
+			if err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "the export is in %s, %s\n", args[1], size(n))
+			return nil
+		},
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveDefault
+			}
+			return completeBackups(cmd, &conn)
+		},
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func newFilesCommand() *cobra.Command {
+	var conn connection
+	var out output
+	var read bool
+	cmd := &cobra.Command{
+		Use:   "files BACKUP [PATH]",
+		Short: "List a directory of a backup of a container",
+		Long: "List a directory of a backup of a container. The paths are those that the container has.\n" +
+			"A backup made by VirtualFleet 1.2 or before has no list of its files: --read reads it to its end first, which takes a while.",
+		Example: "  vfctl files 1f0c93ab\n  vfctl files 1f0c93ab /data/photos",
+		Args:    usageArgs(cobra.RangeArgs(1, 2)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			at := append(args, "")[1]
+			look := func() (*apiv1.BackupFiles, error) {
+				resp, err := api.ListBackupFilesWithResponse(cmd.Context(), args[0], &apiv1.ListBackupFilesParams{Path: at})
+				if err != nil {
+					return nil, client.Check(err, nil, nil)
+				}
+				if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+					return nil, err
+				}
+				if resp.JSON200 == nil {
+					return nil, errAnswer
+				}
+				return resp.JSON200, nil
+			}
+			files, err := look()
+			if err != nil {
+				return err
+			}
+			if files.State == apiv1.FilesUnread {
+				if !read {
+					return usageError{fmt.Errorf("this backup has no list of its files: add --read to read it to its end first, %s", size(files.Size))}
+				}
+				resp, err := api.ReadBackupFilesWithResponse(cmd.Context(), args[0])
+				if err != nil {
+					return client.Check(err, nil, nil)
+				}
+				if err := client.Check(nil, resp.HTTPResponse, resp.JSONDefault); err != nil {
+					return err
+				}
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "reading %s\n", size(files.Size))
+			}
+			for files.State != apiv1.FilesReady {
+				if err := pause(cmd.Context(), time.Second); err != nil {
+					return err
+				}
+				if files, err = look(); err != nil {
+					return err
+				}
+				if files.State == apiv1.FilesUnread {
+					return errors.New("the server has stopped reading this backup: try again")
+				}
+			}
+			if more := files.Total - len(files.Items); more > 0 {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%d more are not shown: \"vfctl fetch-file\" can take the whole directory\n", more)
+			}
+			return out.print(cmd.OutOrStdout(), files, func(w io.Writer) { filesTable(w, files.Items) })
+		},
+		ValidArgsFunction: firstBackup(&conn),
+	}
+	conn.addFlags(cmd)
+	out.addFlag(cmd)
+	cmd.Flags().BoolVar(&read, "read", false, "read a backup that has no list of its files, and wait")
+	return cmd
+}
+
+func filesTable(w io.Writer, files []apiv1.BackupFile) {
+	rows := [][]string{{"PATH", "SIZE", "MODIFIED"}}
+	for _, f := range files {
+		name, what, when := f.Path, "", ""
+		switch f.Kind {
+		case apiv1.KindDirectory:
+			name = strings.TrimSuffix(name, "/") + "/"
+		case apiv1.KindLink:
+			what = "link to " + f.Target
+		case apiv1.KindHardLink:
+			what = "same as " + f.Target
+		case apiv1.KindOther:
+			what = "special"
+		case apiv1.KindFile:
+			what = size(f.Size)
+		}
+		if f.ModifiedAt != nil {
+			when = f.ModifiedAt.Local().Format("2006-01-02 15:04")
+		}
+		rows = append(rows, []string{name, what, when})
+	}
+	table(w, rows)
+}
+
+func newFetchFileCommand() *cobra.Command {
+	var conn connection
+	cmd := &cobra.Command{
+		Use:     "fetch-file BACKUP PATH FILE",
+		Short:   "Copy a file of a backup, or a directory in a tar archive",
+		Long:    "Copy a file of a backup of a container into a new file, no longer encrypted. A directory gives a tar archive.",
+		Example: "  vfctl fetch-file 1f0c93ab /data/notes.txt notes.txt\n  vfctl fetch-file 1f0c93ab /data/photos photos.tar",
+		Args:    usageArgs(cobra.ExactArgs(3)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			api, err := conn.open()
+			if err != nil {
+				return err
+			}
+			n, err := saveNew(args[2], func(to io.Writer) (int64, error) { return api.DownloadFile(cmd.Context(), args[0], args[1], to) })
+			if err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s is in %s, %s\n", args[1], args[2], size(n))
+			return nil
+		},
+		ValidArgsFunction: firstBackup(&conn),
+	}
+	conn.addFlags(cmd)
+	return cmd
+}
+
+func firstBackup(conn *connection) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveDefault
+		}
+		return completeBackups(cmd, conn)
+	}
 }
 
 func newVerifyCommand() *cobra.Command {

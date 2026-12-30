@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
-import { api, ask, type InstanceType, type StoredImage } from "@/api/client";
+import { api, ask, type InstanceType, type Schemas, type StoredImage } from "@/api/client";
 import { loadQuery, storedImagesQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
 import { ImageField } from "@/app/ImageField";
@@ -170,10 +170,12 @@ function ImageTable({
     if (i.state === "downloading")
       return <StateBadge state="creating">{t.images.state.downloading}</StateBadge>;
     if (i.state === "failed") return <StateBadge state="failed">{t.images.state.failed}</StateBadge>;
+    if (i.outdated?.length) return <StateBadge state="attention">{t.images.behind}</StateBadge>;
     if (i.update === "available")
       return <StateBadge state="attention">{t.images.updates.available}</StateBadge>;
     return i.update && <span className="text-muted">{t.images.updates[i.update]}</span>;
   };
+  const [renewing, setRenewing] = useState<StoredImage>();
   const columns: Column<StoredImage>[] = [
     {
       id: "name",
@@ -228,7 +230,17 @@ function ImageTable({
         if (i.state === "downloading") return null;
         return (
           <div className="flex flex-wrap justify-end gap-1.5">
-            {(failed || i.update === "available") && (
+            {!failed && !!i.outdated?.length && (
+              <Button
+                size="sm"
+                denied={denied("admin")}
+                aria-label={t.images.updateOf(nameOf(i, t))}
+                onClick={() => setRenewing(i)}
+              >
+                {t.images.update}
+              </Button>
+            )}
+            {(failed || (i.update === "available" && !i.outdated?.length)) && (
               <Button
                 size="sm"
                 busy={starting === i.id}
@@ -256,13 +268,70 @@ function ImageTable({
     },
   ];
   return (
-    <Table
-      label={t.images[type]}
-      minWidth={900}
-      columns={columns}
-      rows={items}
-      rowKey={(i) => `${i.type}/${i.id}/${i.version}`}
-    />
+    <>
+      <Table
+        label={t.images[type]}
+        minWidth={900}
+        columns={columns}
+        rows={items}
+        rowKey={(i) => `${i.type}/${i.id}/${i.version}`}
+      />
+      <RenewDialog image={renewing} onClose={() => setRenewing(undefined)} />
+    </>
+  );
+}
+
+/** Replaces the containers that do not run the latest version of an image, once confirmed. */
+function RenewDialog({ image, onClose }: { image?: StoredImage; onClose: () => void }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const toast = useToast();
+  const errorText = useErrorText();
+  // Kept while the window closes.
+  const [target, setTarget] = useState(image);
+  if (image && image !== target) setTarget(image);
+  const [busy, setBusy] = useState(false);
+  const name = target?.name ?? "";
+  const names = target?.outdated ?? [];
+  const plan = useQuery({
+    queryKey: [...storedImagesQuery.queryKey, "update", name],
+    queryFn: async () =>
+      (await ask<unknown>(
+        api.POST("/stored-images/update", { params: { query: { dry_run: true } }, body: { name } }),
+      )) as Schemas["Plan"],
+    enabled: !!image,
+    gcTime: 0,
+    retry: false,
+  });
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await ask(api.POST("/stored-images/update", { body: { name } }));
+      toast.success(t.images.renewed(name));
+      client.invalidateQueries({ queryKey: storedImagesQuery.queryKey });
+      onClose();
+    } catch (error) {
+      toast.failure(t.images.renewFailed, errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stops = plan.data?.interrupts ?? [];
+  return (
+    <ConfirmDialog
+      open={!!image}
+      onOpenChange={(open) => !open && onClose()}
+      title={t.images.renewTitle(name)}
+      action={t.images.update}
+      busy={busy}
+      onConfirm={confirm}
+    >
+      <div className="flex flex-col gap-2">
+        <span>{t.images.renewBody(names.join(", "), names.length > 1)}</span>
+        {stops.length > 0 && <span>{t.images.renewStops(stops.join(", "))}</span>}
+        {plan.isError && <span className="text-danger">{errorText(plan.error)}</span>}
+      </div>
+    </ConfirmDialog>
   );
 }
 

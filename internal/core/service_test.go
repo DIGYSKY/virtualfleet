@@ -104,6 +104,7 @@ func (n *node) boot() {
 		instance.VM:        func(agent.Dial) (driver.Driver, error) { return n.innerVMs, nil },
 	}
 	local.Builds = n.path + ".builds"
+	local.TrialSteady, local.TrialBegins = 20*time.Millisecond, 60*time.Millisecond
 	n.local = local
 	n.Service = New(state, n.past, local, n.authority, "test", log)
 	if n.names != nil {

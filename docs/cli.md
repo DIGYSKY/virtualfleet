@@ -151,6 +151,8 @@ Parameters:
   dir=               ctr only, /app
   init=              ctr only, on for a small init that ends lost processes
   ro=                ctr only, on to only write to the volumes
+  export=            ctr only, postgresql, mariadb, or a command whose output each backup keeps; none for no export
+  exporttime=        ctr only, 3600, the seconds before the export is given up
   hc=                ctr only, "curl -f http://localhost", or none
   hci=               ctr only, 30, the seconds between two checks
   hcr=               ctr only, 3, the failures before it is unhealthy
@@ -318,6 +320,7 @@ Parameters of a schedule of backups. Adding it again replaces it:
   for=     all, or instances and groups: web,db,group:shop
   except=  instances to leave out of all: cache,tests
   state=   yes to save the state of VirtualFleet too
+  trial=   yes to restore a backup of each instance in a copy about once a month, to see whether it starts
   to=      the destination, not needed when there is only one, or two of them: nas,cloud
   at=      02:00 (default), in the time of the node
   days=    sat,sun; every day by default
@@ -345,9 +348,11 @@ given with value.NAME= or value-file.NAME= for a secret. It also finds VF_EVENT,
 others in its environment when an event starts it.
 
 Parameters of a channel, which tells the alerts. Adding it again replaces it, and keeps the secrets that are absent:
-  type=           webhook, discord or email
-  url-file=       a file that holds the address of the webhook, or /dev/stdin
+  type=           webhook, discord, slack, telegram, ntfy or email
+  url-file=       a file that holds the address of the webhook or of the topic of ntfy, or /dev/stdin
   secret-file=    a file that holds what signs the messages to a webhook
+  token-file=     a file that holds the token of the Telegram bot, or of ntfy if it asks for one
+  chat=           the discussion of Telegram: its number, or @name of a public channel
   server=         smtp.example.org:465, for the e-mails
   security=       tls (default on port 465), starttls (default on the others) or none
   user=           the account on the mail server
@@ -358,7 +363,7 @@ Parameters of a channel, which tells the alerts. Adding it again replaces it, an
   ended=          no to only tell what begins
   language=       en (default) or fr
   paused=         yes to stop it for now
-  VirtualFleet sends a test message before it keeps a channel. The address of a webhook is a secret.
+  VirtualFleet sends a test message before it keeps a channel. Addresses and tokens are secrets.
 
 An automatic certificate means that you accept the terms of Let's Encrypt.
 
@@ -385,6 +390,7 @@ Examples:
   vfctl add routine tidy file=tidy.sh at=03:00 days=sun role=viewer
   vfctl add routine wake file=wake.sh on=alert-opened alerts=stopped only=web role=operator
   vfctl add channel team type=discord url-file=webhook.txt alerts=backup,deployment language=fr
+  vfctl add channel phone type=ntfy url-file=topic.txt
 
 Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
@@ -797,6 +803,44 @@ Flags:
   -y, --yes             do not show the differences first
 ```
 
+## vfctl fetch-export
+
+Copy the export of a backup into a file, to load it elsewhere.
+
+```text
+vfctl fetch-export BACKUP FILE
+
+Copy what an instance exported just before a backup into a new file, no longer encrypted. "vfctl set NAME export=..." says what is exported.
+pg_restore reads the one of PostgreSQL, and the mariadb or mysql client the one of MariaDB.
+
+Examples:
+  vfctl set db export=postgresql
+  vfctl backup db
+  vfctl fetch-export 1f0c93ab db.dump
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl fetch-file
+
+Copy a file of a backup, or a directory in a tar archive.
+
+```text
+vfctl fetch-file BACKUP PATH FILE
+
+Copy a file of a backup of a container into a new file, no longer encrypted. A directory gives a tar archive.
+
+Examples:
+  vfctl fetch-file 1f0c93ab /data/notes.txt notes.txt
+  vfctl fetch-file 1f0c93ab /data/photos photos.tar
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl fetch-state
 
 Copy the last state of VirtualFleet out of a destination, when the node that saved it is lost.
@@ -814,6 +858,27 @@ Examples:
 Flags:
       --backup string   the end of the ID of an older one, rather than the last one
       --key string      file that holds the key of the backups
+```
+
+## vfctl files
+
+List a directory of a backup of a container.
+
+```text
+vfctl files BACKUP [PATH]
+
+List a directory of a backup of a container. The paths are those that the container has.
+A backup made by VirtualFleet 1.2 or before has no list of its files: --read reads it to its end first, which takes a while.
+
+Examples:
+  vfctl files 1f0c93ab
+  vfctl files 1f0c93ab /data/photos
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --read            read a backup that has no list of its files, and wait
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
 ## vfctl history
@@ -1180,16 +1245,23 @@ vfctl restore BACKUP [KEY=VALUE...]
 
 Give the data of a backup back to the instance that it comes from. What this instance holds now is saved first, and kept for a week.
 With as=, or when the instance is gone, the backup makes a new instance.
+With export=yes, only the database is replaced, by the export that the instance made just before the backup.
+With file=, only this file or this directory goes back where it was, and the container does not stop.
 
 Parameters:
   as=      the name of a new instance, next to the one that was saved
   group=   the group of the new instance
   safety=  yes (default) to save first what the instance holds, or no
+  export=  yes to only load the export of the database, in the instance that runs
+  into=    with export=yes, another instance that runs the same kind of database, perhaps in a newer version
+  file=    a file or a directory of a container, to only put this one back: file=/data/notes.txt
 
 Examples:
   vfctl list backup
   vfctl restore 1f0c93ab
   vfctl restore 1f0c93ab as=web-yesterday
+  vfctl restore 1f0c93ab export=yes into=db-18
+  vfctl restore 1f0c93ab file=/data/notes.txt
 
 Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
@@ -1603,9 +1675,14 @@ Show the settings of the server, or change those that are given:
   certificate-alert    on or off
   entrypoint-alert     on or off
   backup-alert         on or off
+  image-alert          on or off; while on, the registries are asked once a day
   history              30d, 1y; what is older is erased at once
   console-idle         30m, before a console that nobody uses is closed
   update-check         on to look for a new version of VirtualFleet every day, or off
+  build-cache-limit    10G, the room that the cache of the builds of VirtualFleet may take on each engine; off for no limit
+  heartbeat-file       a file that holds the address that a monitor outside the node gave, or /dev/stdin
+  heartbeat            off to no longer send a sign of life; heartbeat-file= gives its address
+  heartbeat-every      5m, between two signs of life
   domain               of the web interface, on port 443; nothing after = to have none
   internet             on lets the Internet reach this domain, and asks every account for the double authentication there; off for the local network only
   tls                  auto for a certificate from Let's Encrypt on this domain, or virtualfleet for its own
@@ -1901,6 +1978,30 @@ Flags:
       --no-wait         do not wait for the end
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl update-image
+
+Replace the containers that do not run the latest version of an image.
+
+```text
+vfctl update-image IMAGE
+
+Download the latest version of an image, then replace the containers that do not run it, one after another,
+with the same settings and volumes. The files outside their volumes are lost. A container whose new version
+does not start gets its old one back. "vfctl list image --check" tells which images have a newer version.
+
+Examples:
+  vfctl update-image postgres:18 --dry-run
+  vfctl update-image nginx:1.29 --yes
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what would be done, change nothing
+      --no-wait         do not wait for the end of the operation
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             do not ask for confirmation
 ```
 
 ## vfctl verify

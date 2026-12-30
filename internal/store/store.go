@@ -179,6 +179,13 @@ type Store interface {
 	AddBackups(ctx context.Context, backups ...Backup) error
 	UpdateBackup(ctx context.Context, b Backup) error
 	DeleteBackup(ctx context.Context, id string) error
+	// Trials returns the last trial of each instance in each schedule, oldest first.
+	Trials(ctx context.Context) ([]Trial, error)
+	// PutTrial replaces the one of the same instance in the same schedule.
+	PutTrial(ctx context.Context, t Trial) error
+	DeleteTrial(ctx context.Context, id string) error
+	// ManagedTrial returns the copy of a trial that goes on.
+	ManagedTrial(ctx context.Context, id string) (instance.Managed, error)
 
 	// Forges returns the accesses to the forges, by name.
 	Forges(ctx context.Context) ([]Forge, error)
@@ -419,6 +426,7 @@ type Params struct {
 	Restart     bool           `json:"restart,omitempty"`  // if that is what a change takes
 	Force       bool           `json:"force,omitempty"`    // apply every setting again
 	Reattach    bool           `json:"reattach,omitempty"` // to the network of a container that was replaced
+	Renew       bool           `json:"renew,omitempty"`    // download the image again, and make the container from it
 	Source      string         `json:"source,omitempty"`   // ID of the instance to clone
 	// Origin is what an adopted instance was.
 	Origin *instance.Origin `json:"origin,omitempty"`
@@ -430,6 +438,10 @@ type Params struct {
 	// one to make before.
 	Backup string `json:"backup,omitempty"`
 	Safety string `json:"safety,omitempty"`
+	// Export only loads the export of the backup, in the database of the instance.
+	Export bool `json:"export,omitempty"`
+	// File only puts this file of the backup, or this directory, back in the instance.
+	File string `json:"file,omitempty"`
 	// Snapshot is the ID of the one to make, to go back to or to delete.
 	Snapshot string `json:"snapshot,omitempty"`
 	// Renamed gives the volumes of an instance made of a backup, by their name in it.

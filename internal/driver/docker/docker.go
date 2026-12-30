@@ -156,7 +156,7 @@ func (d *Driver) List(ctx context.Context) ([]instance.Observed, error) {
 		}
 	}
 	kept := out[:0]
-	helpers := []string{backupSuffix, copierSuffix, comingSuffix}
+	helpers := []string{backupSuffix, copierSuffix, lookerSuffix, comingSuffix}
 	for i := range out {
 		if o := out[i]; o.Marker != nil && aside[o.Marker.ID] && slices.ContainsFunc(helpers, func(s string) bool { return strings.HasSuffix(o.Name, s) }) {
 			continue
@@ -230,6 +230,13 @@ func complete(o *instance.Observed, full container.InspectResponse) {
 			o.Health = instance.Healthy
 		case container.Unhealthy:
 			o.Health = instance.Unhealthy
+			// A pause alone makes Docker say so, until the next check: what the last one found counts.
+			if h.FailingStreak == 0 {
+				o.Health = instance.Starting
+				if n := len(h.Log); n > 0 && h.Log[n-1].ExitCode == 0 {
+					o.Health = instance.Healthy
+				}
+			}
 		}
 	}
 }

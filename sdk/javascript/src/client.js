@@ -374,6 +374,14 @@ export class Client extends Core {
     return this.json("DELETE", `/stored-images`, { query: { dry_run: true, type: options.type, id: options.id }, signal: options.signal });
   }
 
+  updateImage(body, options = {}) {
+    return this.json("POST", `/stored-images/update`, { body, signal: options.signal });
+  }
+
+  planUpdateImage(body, options = {}) {
+    return this.json("POST", `/stored-images/update`, { body, query: { dry_run: true }, signal: options.signal });
+  }
+
   deleteOldImages(options = {}) {
     return this.json("DELETE", `/stored-images/old`, { signal: options.signal });
   }
@@ -616,6 +624,22 @@ export class Client extends Core {
 
   planRestoreBackup(id, body, options = {}) {
     return this.json("POST", `/backups/${segment(id)}/restore`, { body, query: { dry_run: true }, signal: options.signal });
+  }
+
+  downloadBackupExport(id, options = {}) {
+    return this.bytes("GET", `/backups/${segment(id)}/export`, { signal: options.signal });
+  }
+
+  listBackupFiles(id, options = {}) {
+    return this.json("GET", `/backups/${segment(id)}/files`, { query: { path: options.path }, signal: options.signal });
+  }
+
+  readBackupFiles(id, options = {}) {
+    return this.json("POST", `/backups/${segment(id)}/files`, { signal: options.signal });
+  }
+
+  downloadBackupFile(id, options = {}) {
+    return this.bytes("GET", `/backups/${segment(id)}/files/content`, { query: { path: options.path }, signal: options.signal });
   }
 
   checkBackup(id, options = {}) {
@@ -940,6 +964,14 @@ export class Client extends Core {
 
   checkUpdates(options = {}) {
     return this.json("POST", `/updates/check`, { signal: options.signal });
+  }
+
+  installUpdate(body, options = {}) {
+    return this.json("POST", `/updates/install`, { body, signal: options.signal });
+  }
+
+  planInstallUpdate(body, options = {}) {
+    return this.json("POST", `/updates/install`, { body, query: { dry_run: true }, signal: options.signal });
   }
 
   getSharing(options = {}) {

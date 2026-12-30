@@ -41,6 +41,7 @@ func toStoredImage(i core.StoredImage) apiv1.StoredImage {
 		Type: apiv1.InstanceType(i.Kind), Id: i.ID, Name: i.Name, Title: i.Title, Version: i.Version, Verified: i.Verified,
 		Size: i.Size, CreatedAt: optionalTime(i.CreatedAt), UsedBy: list(i.UsedBy),
 		State: apiv1.StoredImageState(i.State), Update: apiv1.StoredImageUpdate(i.Update), Error: i.Error,
+		Outdated: i.Outdated,
 	}
 }
 
@@ -210,6 +211,25 @@ func (h *handler) CheckImages(w http.ResponseWriter, r *http.Request) {
 	h.answerStored(w, items, warnings, err)
 }
 
+func (h *handler) UpdateImage(w http.ResponseWriter, r *http.Request, p apiv1.UpdateImageParams) {
+	var body apiv1.ImageRenewal
+	if err := readJSON(w, r, &body); err != nil {
+		h.fail(w, err)
+		return
+	}
+	if p.DryRun {
+		plan, err := h.service.PlanUpdateImage(r.Context(), body.Name)
+		h.answerPlan(w, plan, err)
+		return
+	}
+	operations, err := h.service.UpdateImage(r.Context(), body.Name)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, apiv1.OperationList{Items: mapSlice(operations, toOperation)})
+}
+
 func (h *handler) FetchImage(w http.ResponseWriter, r *http.Request) {
 	var body apiv1.ImageFetch
 	if err := readJSON(w, r, &body); err != nil {
@@ -254,8 +274,13 @@ func (h *handler) ListBuildCache(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, apiv1.BuildCacheList{Warnings: warnings, Items: mapSlice(items, func(c core.BuildCache) apiv1.BuildCache {
-		return apiv1.BuildCache{Project: c.Project, Size: c.Size, Own: c.Own}
+	settings, err := h.service.Settings(r.Context())
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiv1.BuildCacheList{Limit: settings.BuildCacheLimit, Warnings: warnings, Items: mapSlice(items, func(c core.BuildCache) apiv1.BuildCache {
+		return apiv1.BuildCache{Project: c.Project, Size: c.Size, Own: c.Own, Discard: c.Discard}
 	})})
 }
 
@@ -267,7 +292,12 @@ func (h *handler) ClearBuildCache(w http.ResponseWriter, r *http.Request, p apiv
 		h.answerPlan(w, plan, err)
 		return
 	}
-	h.answerGone(w, h.service.ClearBuildCache(r.Context(), req))
+	going, err := h.service.ClearBuildCache(r.Context(), req)
+	if err == nil && going {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	h.answerGone(w, err)
 }
 
 func toRegistry(r core.Registry) apiv1.Registry {

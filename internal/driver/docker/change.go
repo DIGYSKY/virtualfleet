@@ -29,6 +29,7 @@ type imageConfig = dockerspec.DockerOCIImageConfig
 const (
 	backupSuffix = "-vf-old"  // a container that another one is replacing
 	copierSuffix = "-vf-copy" // never runs: it only holds the volumes to fill
+	lookerSuffix = "-vf-look" // nor does this one, which tells what they have meanwhile
 
 	settle     = 3 * time.Second // a program that cannot start fails within it
 	settlePoll = 250 * time.Millisecond
@@ -39,7 +40,7 @@ const (
 
 // isHelper recognizes the containers that never stand for the instance.
 func isHelper(m instance.Managed, s container.Summary) bool {
-	return slices.Contains(s.Names, "/"+m.Name()+copierSuffix) || slices.Contains(s.Names, "/"+m.Name()+comingSuffix)
+	return slices.Contains(s.Names, "/"+m.Name()+copierSuffix) || slices.Contains(s.Names, "/"+m.Name()+lookerSuffix) || slices.Contains(s.Names, "/"+m.Name()+comingSuffix)
 }
 
 func isNotFound(err error) bool { return errdefs.IsNotFound(err) }
@@ -79,7 +80,7 @@ func (d *Driver) Change(ctx context.Context, m instance.Managed, c driver.Change
 		return instance.Errorf(instance.CodeNotFound, "the container of %q no longer exists in docker", m.Name())
 	}
 	changes := instance.Compare(instance.Container, c.Before, c.After)
-	if old == "" && !c.Force && !c.Reattach && instance.Heaviest(changes) == instance.Live {
+	if old == "" && !c.Force && !c.Reattach && !c.Renew && instance.Heaviest(changes) == instance.Live {
 		if err := d.update(ctx, current, c.After, changes); err != nil || !instance.Touches(changes, "nics") {
 			return err
 		}
@@ -96,7 +97,11 @@ func (d *Driver) Change(ctx context.Context, m instance.Managed, c driver.Change
 		return err
 	}
 	err = r.run(ctx, func(from container.InspectResponse) (*blueprint, error) {
-		if err := d.pull(ctx, c.After.Image, c.After.Pull); err != nil {
+		policy := c.After.Pull
+		if c.Renew && policy != "never" {
+			policy = "always"
+		}
+		if err := d.pull(ctx, c.After.Image, policy); err != nil {
 			return nil, err
 		}
 		if err := d.ensureVolumes(ctx, m, c.After.Mounts); err != nil {

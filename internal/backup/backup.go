@@ -103,6 +103,8 @@ const (
 	Volume PartKind = "volume" // a tar archive, whose files are all under one directory
 	Image  PartKind = "image"  // what docker save writes
 	State  PartKind = "state"  // of VirtualFleet, a tar archive
+	Files  PartKind = "files"  // the list of what the volumes have
+	Export PartKind = "export" // what the instance gave of its data itself, just before
 )
 
 // Part is one file of a backup.
@@ -134,6 +136,15 @@ type Manifest struct {
 	Parts       []Part        `json:"parts"`
 	// Warnings say what the backup does not have.
 	Warnings []string `json:"warnings,omitempty"`
+	// Export tells how the one that was asked for went. It is nil without one.
+	Export *Exported `json:"export,omitempty"`
+}
+
+// Exported is what became of an export.
+type Exported struct {
+	Database string `json:"database,omitempty"` // postgresql or mariadb, or empty for a command of the user
+	Size     int64  `json:"size,omitempty"`     // before the compression
+	Error    string `json:"error,omitempty"`    // why the backup has none
 }
 
 // Stored is the room that the backup takes.
@@ -147,7 +158,17 @@ func (m Manifest) Stored() int64 {
 
 // Has says whether the backup has a kind of part.
 func (m Manifest) Has(kind PartKind) bool {
-	return slices.ContainsFunc(m.Parts, func(p Part) bool { return p.Kind == kind })
+	_, there := m.First(kind)
+	return there
+}
+
+// First finds the first part of a kind.
+func (m Manifest) First(kind PartKind) (Part, bool) {
+	i := slices.IndexFunc(m.Parts, func(p Part) bool { return p.Kind == kind })
+	if i < 0 {
+		return Part{}, false
+	}
+	return m.Parts[i], true
 }
 
 // Destination holds backups.

@@ -743,6 +743,23 @@ public final class VirtualFleet extends Core {
     }
 
     /**
+     * Replace the containers that do not run the latest version of an image.
+     * <p>Downloads the latest version, then replaces each of these containers by
+     * another one, made from it, with the same settings and volumes. The files
+     * outside its volumes are lost. The old container comes back if the new one
+     * does not start. Containers that are told never to download their image
+     * are left alone. Only the containers of the node are concerned.
+     */
+    public OperationList updateImage(ImageRenewal body) {
+        return json("POST", "/stored-images/update", new Query(), body, new TypeReference<OperationList>() {});
+    }
+
+    /** Tell what updateImage would do, changing nothing. */
+    public Plan planUpdateImage(ImageRenewal body) {
+        return json("POST", "/stored-images/update", new Query().add("dry_run", true), body, new TypeReference<Plan>() {});
+    }
+
+    /**
      * Delete the old versions of images that no instance uses.
      * <p>Those whose `update` is `old`. An image that was built here is one of them
      * once another build took its name.
@@ -1251,6 +1268,11 @@ public final class VirtualFleet extends Core {
      * instance stops, its present data are saved for a week, and the backup is read to
      * its end before anything goes. When the instance is gone, or when a name says so,
      * the backup makes a new instance.
+     * <p>With `export`, only the database of the instance is replaced, by the export of the
+     * backup. It keeps its settings and goes on, perhaps in a newer version than the one
+     * that was saved.
+     * <p>With `file`, only this file or this directory goes back where it was. The instance
+     * does not stop, and what it made since stays.
      */
     public Operation restoreBackup(String id, BackupRestore body) {
         return json("POST", "/backups/" + segment(id) + "/restore", new Query(), body, new TypeReference<Operation>() {});
@@ -1259,6 +1281,56 @@ public final class VirtualFleet extends Core {
     /** Tell what restoreBackup would do, changing nothing. */
     public Plan planRestoreBackup(String id, BackupRestore body) {
         return json("POST", "/backups/" + segment(id) + "/restore", new Query().add("dry_run", true), body, new TypeReference<Plan>() {});
+    }
+
+    /**
+     * Download the export of a backup.
+     * <p>What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+     */
+    public byte[] downloadBackupExport(String id) {
+        return bytes("GET", "/backups/" + segment(id) + "/export", new Query(), null);
+    }
+
+    /**
+     * List a directory of a backup.
+     * <p>Of a container only. The paths are those that it has. A backup made before
+     * VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+     */
+    public BackupFiles listBackupFiles(String id) {
+        return listBackupFiles(id, new ListBackupFilesOptions());
+    }
+
+    /**
+     * List a directory of a backup.
+     * <p>Of a container only. The paths are those that it has. A backup made before
+     * VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+     */
+    public BackupFiles listBackupFiles(String id, ListBackupFilesOptions options) {
+        return json("GET", "/backups/" + segment(id) + "/files", new Query().add("path", options.path), null, new TypeReference<BackupFiles>() {});
+    }
+
+    /**
+     * Read a backup to its end, to know its files.
+     * <p>It goes on in the background. A server that stops meanwhile forgets it.
+     */
+    public BackupFiles readBackupFiles(String id) {
+        return json("POST", "/backups/" + segment(id) + "/files", new Query(), null, new TypeReference<BackupFiles>() {});
+    }
+
+    /**
+     * Download a file of a backup, or a directory in a tar archive.
+     * <p>No longer encrypted. The answer is cut when the backup is damaged.
+     */
+    public byte[] downloadBackupFile(String id) {
+        return downloadBackupFile(id, new DownloadBackupFileOptions());
+    }
+
+    /**
+     * Download a file of a backup, or a directory in a tar archive.
+     * <p>No longer encrypted. The answer is cut when the backup is damaged.
+     */
+    public byte[] downloadBackupFile(String id, DownloadBackupFileOptions options) {
+        return bytes("GET", "/backups/" + segment(id) + "/files/content", new Query().add("path", options.path), null);
     }
 
     /**
@@ -1886,6 +1958,26 @@ public final class VirtualFleet extends Core {
      */
     public Updates checkUpdates() {
         return json("POST", "/updates/check", new Query(), null, new TypeReference<Updates>() {});
+    }
+
+    /**
+     * Install the last version that was published.
+     * <p>For an administrator who is logged in with their account: neither an API token nor
+     * the script of a routine can. They give their password again, and a code if their
+     * account has the double authentication. The node takes the version from
+     * `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+     * while, and `attempt` in `GET /updates` says how it goes. When the new version does
+     * not answer after 5 minutes, the node goes back to the old one.
+     * <p>It is refused while something works that a restart would interrupt: `busy` in the
+     * details of the error says what. During an update, every other change is refused.
+     */
+    public Updates installUpdate(UpdateInstall body) {
+        return json("POST", "/updates/install", new Query(), body, new TypeReference<Updates>() {});
+    }
+
+    /** Tell what installUpdate would do, changing nothing. */
+    public Plan planInstallUpdate(UpdateInstall body) {
+        return json("POST", "/updates/install", new Query().add("dry_run", true), body, new TypeReference<Plan>() {});
     }
 
     /**

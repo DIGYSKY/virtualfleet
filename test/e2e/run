@@ -24,6 +24,8 @@ cleanup() {
 		[ $status = 0 ] || tail -n 100 "$work/server.log"
 		kill "$server" && wait "$server" || true
 	fi
+	# The files of a version stay for a while after their app.
+	docker volume ls -q --filter "name=$VF_PREFIX-" | xargs -r docker volume rm >/dev/null || true
 	[ "$network" = there ] || docker network rm virtualfleet >/dev/null 2>&1 || true
 	rm -rf "$work"
 }

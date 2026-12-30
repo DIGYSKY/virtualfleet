@@ -384,10 +384,12 @@ func (d *deployer) putService(ctx context.Context, a store.App, h home, service 
 	known, _ := serviceOf(a, service.Name)
 	i, err := s.store.InstanceByID(ctx, known.InstanceID)
 	if errors.Is(err, store.ErrNotFound) {
+		spec := service.Spec.Clone()
+		if a.Config.Template != "" && a.Config.Serves == nil { // of the catalog, and not of a preview
+			spec.BackupExport = string(agent.ExportOf(spec))
+		}
 		op, err := d.patiently(ctx, func() (Operation, error) {
-			return s.Create(ctx, CreateRequest{
-				Name: h.name(service.Instance), Kind: instance.Container, Group: a.Group(), Spec: service.Spec.Clone(), rollout: &service.Rollout,
-			})
+			return s.Create(ctx, CreateRequest{Name: h.name(service.Instance), Kind: instance.Container, Group: a.Group(), Spec: spec, rollout: &service.Rollout})
 		})
 		if err != nil {
 			return a, err

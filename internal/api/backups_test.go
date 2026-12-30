@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
+	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
@@ -120,6 +123,34 @@ func (f *fakeService) SealState(_ context.Context, to io.Writer) error {
 	return err
 }
 
+func (f *fakeService) ReadExport(_ context.Context, _ string, begin func(core.Backup, string) io.Writer) error {
+	if f.err != nil {
+		return f.err
+	}
+	_, err := io.WriteString(begin(oneBackup(), "db.dump"), "the rows")
+	return err
+}
+
+func (f *fakeService) BackupFiles(_ context.Context, id, at string, start bool) (agent.Files, error) {
+	_, err := f.keep("files", fmt.Sprint(id, " ", at, " ", start))
+	if start {
+		return agent.Files{State: agent.ListReading, Size: 10, Read: 4, Path: "/"}, err
+	}
+	return agent.Files{State: agent.ListReady, Path: "/data", Total: 3, Items: []agent.File{
+		{Path: "/data", Kind: backup.Directory},
+		{Path: "/data/a", Size: 3, Modified: time.Unix(1_700_000_000, 0).UTC()},
+		{Path: "/data/b", Kind: backup.HardLink, Target: "/data/a"},
+	}}, err
+}
+
+func (f *fakeService) ReadBackupFiles(_ context.Context, id, at string, begin func(core.Backup, string, int64) io.Writer) error {
+	if _, err := f.keep("read file", id+" "+at); err != nil {
+		return err
+	}
+	_, err := io.WriteString(begin(oneBackup(), "it's \"é\".txt", 5), "a, b!")
+	return err
+}
+
 func TestBackups(t *testing.T) {
 	for _, c := range []struct {
 		method, target, body string
@@ -132,9 +163,16 @@ func TestBackups(t *testing.T) {
 		{"GET", "/backups/b1", "", 200, "", `"exists":true`},
 		{"DELETE", "/backups/b1?dry_run=true", "", 200, "plan delete backup b1", "actions"},
 		{"DELETE", "/backups/b1", "", 204, "delete backup b1", ""},
-		{"POST", "/backups/b1/restore?dry_run=true", `{"name":"copy","group":"lab"}`, 200, "plan restore {b1 copy lab false false}", "actions"},
-		{"POST", "/backups/b1/restore", `{"restart":true}`, 202, "restore {b1   false true}", `"action":"recover"`},
-		{"POST", "/backups/b1/restore", `{"safety":false}`, 202, "restore {b1   true false}", ""},
+		{"POST", "/backups/b1/restore?dry_run=true", `{"name":"copy","group":"lab"}`, 200, "plan restore {b1 copy lab false false false  }", "actions"},
+		{"POST", "/backups/b1/restore", `{"restart":true}`, 202, "restore {b1   false true false  }", `"action":"recover"`},
+		{"POST", "/backups/b1/restore", `{"safety":false}`, 202, "restore {b1   true false false  }", ""},
+		{"POST", "/backups/b1/restore", `{"export":true,"into":"db18"}`, 202, "restore {b1   false false true db18 }", ""},
+		{"POST", "/backups/b1/restore", `{"file":"/data/a"}`, 202, "restore {b1   false false false  /data/a}", ""},
+		{"GET", "/backups/b1/files", "", 200, "files b1  false", `{"kind":"directory","path":"/data"},{"kind":"file","modified_at":"2023-11-14T22:13:20Z","path":"/data/a","size":3},{"kind":"hardlink","path":"/data/b","target":"/data/a"}`},
+		{"GET", "/backups/b1/files?path=/data/c%20d", "", 200, "files b1 /data/c d false", `"state":"ready"`},
+		{"POST", "/backups/b1/files", "", 202, "files b1  true", `"read":4,"size":10,"state":"reading"`},
+		{"GET", "/backups/b1/files/content?path=/data/a", "", 200, "read file b1 /data/a", "a, b!"},
+		{"GET", "/backups/b1/export", "", 200, "", "the rows"},
 		{"POST", "/backups/b1/check", "", 202, "verify b1", `"id":"b1"`},
 		{"GET", "/backup-destinations", "", 200, "", `"key_saved":false`},
 		{"PUT", "/backup-destinations/nas", `{"path":"/mnt/nas"}`, 201, "add destination nas /mnt/nas", `"notes":["careful"]`},
@@ -165,9 +203,19 @@ func TestBackups(t *testing.T) {
 			t.Errorf("%s %s = %d %q %s", c.method, c.target, rec.Code, f.request, rec.Body)
 		}
 	}
-	rec := do(t, newAPI(t, &fakeService{err: errors.New("no room")}), "GET", "/state", "")
-	if rec.Code != http.StatusInternalServerError || rec.Header().Get("Content-Disposition") != "" {
-		t.Errorf("a state that cannot be read = %d %v", rec.Code, rec.Header())
+	for _, target := range []string{"/state", "/backups/b1/export", "/backups/b1/files/content?path=/a"} {
+		rec := do(t, newAPI(t, &fakeService{err: errors.New("no room")}), "GET", target, "")
+		if rec.Code != http.StatusInternalServerError || rec.Header().Get("Content-Disposition") != "" {
+			t.Errorf("%s that cannot be read = %d %v", target, rec.Code, rec.Header())
+		}
+	}
+	rec := do(t, newAPI(t, &fakeService{}), "GET", "/backups/b1/export", "")
+	if got := rec.Header().Get("Content-Disposition"); got != "attachment; filename=db.dump" {
+		t.Errorf("the file is %s", got)
+	}
+	rec = do(t, newAPI(t, &fakeService{}), "GET", "/backups/b1/files/content?path=/data/a", "")
+	if got := rec.Header(); got.Get("Content-Disposition") != "attachment; filename*=utf-8''it%27s%20%22%C3%A9%22.txt" || got.Get("Content-Length") != "5" {
+		t.Errorf("the file is %v", got)
 	}
 }
 

@@ -41,6 +41,7 @@ export const scriptFr = {
     restore:
       "La VM de cette version redémarre telle qu'elle était. Le disque de données, s'il y en a un, reste celui d'aujourd'hui.",
     rebuilt: "Sa VM a été effacée : une neuve sera d'abord créée.",
+    backNew: "VM à recréer",
     removeBody: "Ses VM, ses versions et leurs journaux sont supprimés. Le dépôt n'est pas touché.",
     more: (n: number) => `La version ${n} demande une VM plus grande que celle acceptée`,
     accept: "Accepter et déployer",

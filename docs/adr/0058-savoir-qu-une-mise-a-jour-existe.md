@@ -1,6 +1,6 @@
 # ADR-0058 — Savoir qu'une mise à jour existe
 
-- **Statut** : Proposé, complète [0044](0044-installation-et-mises-a-jour.md)
+- **Statut** : Proposé, complète [0044](0044-installation-et-mises-a-jour.md) ; « ne l'installe pas » est remplacé par [0064](0064-installer-une-mise-a-jour.md)
 - **Date** : 2026-12-28
 - **Décideur** : Lilyan pour l'onglet ; Claude par délégation pour le reste, à confirmer
 

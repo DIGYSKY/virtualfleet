@@ -2,18 +2,98 @@ package cli
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/DIGYSKY/virtualfleet/internal/driver/drivertest"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/s3/s3test"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 )
 
 var backupID = regexp.MustCompile(`backup ([0-9a-f]{8}),`)
+
+func TestExportsFromTheCommandLine(t *testing.T) {
+	dir := t.TempDir()
+	h := newHost(t)
+	var loaded []string
+	h.ctrs.OnStream(func(name string, command []string, in io.Reader, out io.Writer) error {
+		if len(command) > 3 { // an export, with its limit
+			_, err := io.WriteString(out, "the rows")
+			return err
+		}
+		if strings.Contains(command[len(command)-1], "pg_restore") {
+			data, err := io.ReadAll(in)
+			loaded = append(loaded, name+" "+string(data))
+			return err
+		}
+		return nil
+	})
+	h.ok("add ctr db image=postgres:17 export=postgres exporttime=60")
+	h.ok("add ctr db18 image=postgres:18")
+	h.ok("add destination nas path=" + dir)
+	id := backupID.FindStringSubmatch(h.ok("backup db"))[1]
+	if out := h.ok("list backup"); !strings.Contains(out, "crash, export") {
+		t.Errorf("list backup = %s", out)
+	}
+	file := filepath.Join(dir, "db.dump")
+	h.ok("fetch-export " + id + " " + file)
+	if data, err := os.ReadFile(file); err != nil || string(data) != "the rows" {
+		t.Errorf("the file holds %q %v", data, err)
+	}
+	if code, _, _ := h.run("", "fetch-export "+id+" "+file); code == ExitOK {
+		t.Error("a file was overwritten")
+	}
+	if out := h.ok("restore " + id + " export=yes into=db18 --dry-run"); !strings.Contains(out, "replace the database of db18") {
+		t.Errorf("plan = %s", out)
+	}
+	h.ok("restore " + id + " export=yes into=db18 --yes")
+	if !slices.Equal(loaded, []string{"db18 the rows"}) {
+		t.Errorf("loaded = %q", loaded)
+	}
+}
+
+func TestFilesFromTheCommandLine(t *testing.T) {
+	dir := t.TempDir()
+	h := newHost(t)
+	h.ok("add ctr web image=nginx")
+	h.ctrs.Write("web", drivertest.Volume(map[string]string{"notes.txt": "precious", "docs/": "", "docs/a": "a", "last": "-> notes.txt"}))
+	h.ok("add destination nas path=" + dir)
+	id := backupID.FindStringSubmatch(h.ok("backup web"))[1]
+	if out := h.ok("files " + id); !strings.Contains(out, "/data/\n") && !strings.Contains(out, "/data/ ") {
+		t.Errorf("files = %s", out)
+	}
+	if out := h.ok("files " + id + " /data"); !regexp.MustCompile(`(?s)/data/docs/ .*/data/last +link to notes\.txt .*/data/notes\.txt +8B `).MatchString(out) {
+		t.Errorf("files /data = %s", out)
+	}
+	if code, _, _ := h.run("", "files "+id+" /data/nothing"); code != ExitNotFound {
+		t.Errorf("a directory that is not there: exit %d", code)
+	}
+	file := filepath.Join(dir, "notes")
+	h.ok("fetch-file " + id + " /data/notes.txt " + file)
+	if data, err := os.ReadFile(file); err != nil || string(data) != "precious" {
+		t.Errorf("the file holds %q %v", data, err)
+	}
+	if code, _, _ := h.run("", "fetch-file "+id+" /data/nothing "+file+"2"); code != ExitNotFound {
+		t.Errorf("a file that is not there: exit %d", code)
+	}
+	if _, err := os.Stat(file + "2"); err == nil {
+		t.Error("an empty file was left")
+	}
+	h.ctrs.Write("web", drivertest.Volume(map[string]string{"notes.txt": "ruined", "new": "n"}))
+	if out := h.ok("restore " + id + " file=/data/notes.txt --dry-run"); !strings.Contains(out, "put /data/notes.txt back in web") || strings.Contains(out, "would stop") {
+		t.Errorf("plan = %s", out)
+	}
+	h.ok("restore " + id + " file=/data/notes.txt --yes")
+	if got := h.ctrs.Held("web"); got["notes.txt"] != "precious" || got["new"] != "n" {
+		t.Errorf("web holds %q", got)
+	}
+}
 
 func TestBackupsFromTheCommandLine(t *testing.T) {
 	dir := t.TempDir() // before the host: it goes once nothing writes in it any more

@@ -103,6 +103,10 @@ func (m *routines) run(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	for ctx.Err() == nil {
+		if m.service.Updating(ctx) {
+			waitFor(ctx, m.work, routineCheck)
+			continue
+		}
 		err := errors.Join(m.plan(ctx, time.Now()), m.begin(ctx, &wg), m.service.store.TrimExecutions(ctx, executionsKept))
 		if !m.swept {
 			m.swept = m.sweep(ctx) == nil // an engine may be away

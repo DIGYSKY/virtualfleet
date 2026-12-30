@@ -1,15 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { api, ask, type BuildCache } from "@/api/client";
-import { buildCacheQuery, loadQuery } from "@/api/queries";
+import { buildCacheQuery, loadQuery, settingsQuery } from "@/api/queries";
+import { useErrorText } from "@/app/actions";
 import { useRemoval } from "@/app/removal";
 import { useRights } from "@/app/rights";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/Dialog";
-import { CheckboxField } from "@/components/Field";
+import { CheckboxField, SelectField } from "@/components/Field";
 import { Notice, Skeleton } from "@/components/Notice";
 import { type Column, Table } from "@/components/Table";
+import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatSize } from "@/lib/format";
 import { LoadFailure } from "./LoadFailure";
@@ -20,9 +22,14 @@ export function BuildCacheCard() {
   const { denied } = useRights();
   const list = useQuery(buildCacheQuery);
   const [all, setAll] = useState(false);
+  const going = useRef(false); // docker goes on after the answer
   const clearing = useRemoval<BuildCache>({
-    call: ({ project }) => ask(api.DELETE("/build-cache", { params: { query: { project, all } } })),
-    done: () => t.buildCache.cleared,
+    call: async ({ project }) => {
+      const answer = api.DELETE("/build-cache", { params: { query: { project, all } } });
+      await ask(answer);
+      going.current = (await answer).response.status === 202;
+    },
+    done: () => (going.current ? t.buildCache.going : t.buildCache.cleared),
     failed: () => t.buildCache.failed,
     refresh: [buildCacheQuery.queryKey, loadQuery.queryKey],
   });
@@ -87,11 +94,19 @@ export function BuildCacheCard() {
           rowKey={(c) => c.project ?? ""}
         />
       )}
+      {list.data && <Limit saved={list.data.limit} />}
       <ConfirmDialog {...clearing.dialog} title={t.buildCache.clearTitle} action={t.buildCache.clear}>
         <p className="m-0">
           {t.buildCache.body(formatSize((all ? target?.size : target?.own) ?? 0, locale))}{" "}
           {t.buildCache.stays}
         </p>
+        {target?.discard && (
+          <div className="mt-3">
+            <Notice tone="warning" title={t.buildCache.discardTitle}>
+              {t.buildCache.discard}
+            </Notice>
+          </div>
+        )}
         {!!target?.own && target.size > target.own && (
           <CheckboxField
             className="mt-3"
@@ -104,5 +119,57 @@ export function BuildCacheCard() {
         {!target?.own && <p className="m-0 mt-3">{t.buildCache.allHint}</p>}
       </ConfirmDialog>
     </Card>
+  );
+}
+
+const GiB = 1024 ** 3;
+const sizes = [5, 10, 20, 50, 100];
+
+/** The room that the cache of VirtualFleet may take before the oldest steps are deleted. */
+function Limit({ saved }: { saved: number }) {
+  const { t, locale } = useI18n();
+  const { denied } = useRights();
+  const client = useQueryClient();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const [chosen, setChosen] = useState<number>();
+  const [saving, setSaving] = useState(false);
+  const value = chosen ?? saved;
+  // The one that was given on the command line stays in the list.
+  const options = [...new Set([...sizes.map((n) => n * GiB), ...(saved ? [saved] : [])])]
+    .sort((a, b) => a - b)
+    .map((bytes) => ({ value: String(bytes), label: formatSize(bytes, locale) }));
+  const save = async () => {
+    setSaving(true);
+    try {
+      await ask(api.PATCH("/settings", { body: { build_cache_limit: value } }));
+      await Promise.all(
+        [buildCacheQuery, settingsQuery].map((q) => client.invalidateQueries({ queryKey: q.queryKey })),
+      );
+      setChosen(undefined);
+      toast.success(t.buildCache.limitSaved);
+    } catch (failure) {
+      toast.failure(t.buildCache.limitFailed, errorText(failure));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-line border-t px-5 py-4">
+      <div className="min-w-0 flex-1 basis-64">
+        <SelectField
+          label={t.buildCache.limit}
+          hint={t.buildCache.limitHint}
+          options={[...options, { value: "0", label: t.buildCache.noLimit }]}
+          value={String(value)}
+          onValueChange={(next) => setChosen(Number(next))}
+        />
+      </div>
+      {value !== saved && (
+        <Button variant="primary" busy={saving} denied={denied("admin")} onClick={save}>
+          {t.buildCache.saveLimit}
+        </Button>
+      )}
+    </div>
   );
 }

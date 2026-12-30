@@ -34,7 +34,7 @@ VirtualFleet Core adds itself to a Linux machine that you already use. It shows 
 - **Deploy.** From a Git repository, a Docker Compose file or a catalog of apps, with a rollback, and previews of the pull requests, branches and tags, each with its own databases.
 - **Protect.** Encrypted backups to a disk, a NAS or an S3 storage, snapshots, a firewall for the virtual machines, shared secrets, accounts with roles, two-factor authentication and an audit.
 - **Automate.** Scripts that run at fixed times, when something happens or on demand, and SDKs for the API in five languages.
-- **Understand.** Load over a year, logs, consoles, and alerts by e-mail, Discord or webhook.
+- **Understand.** Load over a year, logs, consoles, and alerts by e-mail, Discord, Slack, Telegram, ntfy or webhook.
 
 <table>
   <tr>
@@ -80,7 +80,7 @@ sudo vfctl doctor                   # what is missing, and how to add it
 - **It is young.** Try it on a machine that you can afford to break, and keep backups elsewhere.
 - **An administrator controls the whole machine**, as anyone who can use Docker does. Do not open the interface to the Internet without [reading this](docs/en/installation.md#open-the-interface-elsewhere).
 - **Subdomains are created with thirteen DNS providers**: OVH, Cloudflare, GoDaddy, Hostinger, IONOS, Hetzner, Gandi, Infomaniak, Scaleway, AWS Route 53, Google Cloud DNS, Azure DNS and DigitalOcean. Only OVH was tried with a real account so far. With another provider, create the record yourself.
-- **Some novelties have not been used for real yet**: entrypoints in UDP with visitors from the Internet, the Linux bridge on a real network card, backups to the S3 storage of a hosting company, and what starts a preview with GitHub and GitLab.
+- **Some novelties have not been used for real yet**: entrypoints in UDP with visitors from the Internet, the Linux bridge on a real network card, backups to the S3 storage of a hosting company, what starts a preview with GitHub and GitLab, and alerts to Telegram and Slack.
 - **Statistics only leave if an administrator agrees**, and the interface shows them first: no name, no address, no identifier.
 - Folders of the node that are mounted in a container are not backed up: the backup names them.
 - It drives Docker and KVM, and neither Podman, LXC nor Kubernetes.

@@ -50,7 +50,7 @@ func newRootCommand() *cobra.Command {
 	for _, cmd := range []*cobra.Command{
 		newListCommand(), newStatusCommand(), newAddCommand(), newStartCommand(), newStopCommand(), newRestartCommand(), newDeleteCommand(),
 		newCloneCommand(), newSetupCommand(), newAdoptCommand(), newDriftCommand(),
-		newScriptLogCommand(), newRetryScriptsCommand(), newConsoleCommand(), newLogsCommand(), newRevealCommand(), newRelaunchCommand(), newTopCommand(), newHistoryCommand(), newOperationsCommand(), newAckCommand(), newTestChannelCommand(),
+		newUpdateImageCommand(), newScriptLogCommand(), newRetryScriptsCommand(), newConsoleCommand(), newLogsCommand(), newRevealCommand(), newRelaunchCommand(), newTopCommand(), newHistoryCommand(), newOperationsCommand(), newAckCommand(), newTestChannelCommand(),
 	} {
 		cmd.GroupID = "instances"
 		root.AddCommand(cmd)
@@ -76,7 +76,7 @@ func newRootCommand() *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: "backups", Title: "Snapshots and backups:"})
 	for _, cmd := range []*cobra.Command{
 		newSnapshotCommand(), newRevertCommand(), newBackupCommand(), newRestoreCommand(), newVerifyCommand(), newRunScheduleCommand(), newScanCommand(),
-		newBackupKeyCommand(), newBackupStateCommand(), newFetchStateCommand(), newRestoreStateCommand(),
+		newBackupKeyCommand(), newBackupStateCommand(), newFetchStateCommand(), newFetchExportCommand(), newFilesCommand(), newFetchFileCommand(), newRestoreStateCommand(),
 	} {
 		cmd.GroupID = "backups"
 		root.AddCommand(cmd)
@@ -91,7 +91,7 @@ func newRootCommand() *cobra.Command {
 		cmd.GroupID = "access"
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newVersionCommand(), newStatsCommand(), newReportCommand())
+	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newUpdateHelperCommand(), newVersionCommand(), newStatsCommand(), newReportCommand())
 	return root
 }
 

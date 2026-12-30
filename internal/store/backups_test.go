@@ -54,6 +54,7 @@ func TestBackups(t *testing.T) {
 
 	b.CopyOf = "b0"
 	b.Status, b.Size, b.Consistency, b.Warnings = BackupSucceeded, 42, backup.Crash, []string{"something is missing"}
+	b.Export = &backup.Exported{Database: "postgresql", Size: 7, Error: "cut"}
 	b.FinishedAt, b.ExpiresAt, b.VerifiedAt, b.OperationID = created.Add(time.Minute), created.Add(time.Hour), created.Add(2*time.Minute), "o1"
 	must(t, s.UpdateBackup(ctx, b))
 	must(t, s.AddBackups(ctx, Backup{ID: "b1", DestinationID: "d1", Status: BackupWaiting, CreatedAt: created})) // already known
@@ -172,5 +173,33 @@ func TestInterrupt(t *testing.T) {
 	}
 	if b, err := s.Backup(ctx, "b1"); err != nil || b.Status != BackupFailed {
 		t.Errorf("backup = %+v %v", b, err)
+	}
+}
+
+func TestTrials(t *testing.T) {
+	s, _ := temporary(t)
+	ctx := t.Context()
+	now := time.UnixMilli(1_700_000_000_000).UTC()
+	one := Trial{ID: "11111111-1111-4111-8111-0123456789ab", ScheduleID: "s", InstanceID: "i", Instance: "web", Kind: instance.Container, BackupID: "b", Status: TrialRunning, StartedAt: now}
+	must(t, s.PutTrial(ctx, one))
+	got, err := s.ManagedTrial(ctx, one.ID)
+	if err != nil || got.ID() != one.ID || got.Name() != "vf-trial-0123456789ab" || got.Group() != instance.TrialGroup || got.Kind() != instance.Container {
+		t.Errorf("ManagedTrial() = %+v %v", got, err)
+	}
+	one.Status, one.Error, one.Notes, one.Failure, one.FailedAt, one.FinishedAt = TrialFailed, "no", []string{"without a network"}, "no", now, now
+	must(t, s.PutTrial(ctx, one))
+	if _, err := s.ManagedTrial(ctx, one.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the copy of a trial that has ended can be written to: %v", err)
+	}
+	next := one
+	next.ID, next.StartedAt = "2", now.Add(time.Hour)
+	must(t, s.PutTrial(ctx, next)) // it takes the place of the other
+	list, err := s.Trials(ctx)
+	if err != nil || len(list) != 1 || !reflect.DeepEqual(list[0], next) {
+		t.Errorf("Trials() = %+v %v, want %+v", list, err, next)
+	}
+	must(t, s.DeleteTrial(ctx, "2"))
+	if err := s.DeleteTrial(ctx, "2"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("DeleteTrial() = %v", err)
 	}
 }

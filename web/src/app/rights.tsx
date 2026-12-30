@@ -27,12 +27,15 @@ export function useRights() {
   };
 }
 
-/** Whether a new version waits for this person, who can install it. */
-export function useUpdateWaiting() {
+/** What the administrators, who can install the new versions, know of them on every page. */
+export function useUpdates() {
   const { can } = useRights();
-  const { data } = useQuery({ ...updatesQuery, enabled: can("admin") });
-  return can("admin") && !!data?.available;
+  const query = useQuery({ ...updatesQuery, enabled: can("admin") });
+  return can("admin") ? query : undefined;
 }
+
+/** Whether a new version waits for this person, who can install it. */
+export const useUpdateWaiting = () => !!useUpdates()?.data?.available;
 
 export function actorName(a: Actor, t: Messages) {
   switch (a.kind) {

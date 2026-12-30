@@ -208,6 +208,7 @@ const (
 	AlertEntrypoint  AlertKind = "entrypoint"
 	AlertFirewall    AlertKind = "firewall"
 	AlertHealth      AlertKind = "health"
+	AlertImage       AlertKind = "image"
 	AlertMemory      AlertKind = "memory"
 	AlertOperation   AlertKind = "operation"
 	AlertRepository  AlertKind = "repository"
@@ -240,6 +241,8 @@ func (e AlertKind) Valid() bool {
 	case AlertFirewall:
 		return true
 	case AlertHealth:
+		return true
+	case AlertImage:
 		return true
 	case AlertMemory:
 		return true
@@ -407,6 +410,54 @@ func (e BackupStatus) Valid() bool {
 	}
 }
 
+// Defines values for BackupFileKind.
+const (
+	KindDirectory BackupFileKind = "directory"
+	KindFile      BackupFileKind = "file"
+	KindHardLink  BackupFileKind = "hardlink"
+	KindLink      BackupFileKind = "link"
+	KindOther     BackupFileKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the BackupFileKind enum.
+func (e BackupFileKind) Valid() bool {
+	switch e {
+	case KindDirectory:
+		return true
+	case KindFile:
+		return true
+	case KindHardLink:
+		return true
+	case KindLink:
+		return true
+	case KindOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupFilesState.
+const (
+	FilesReading BackupFilesState = "reading"
+	FilesReady   BackupFilesState = "ready"
+	FilesUnread  BackupFilesState = "unread"
+)
+
+// Valid indicates whether the value is a known member of the BackupFilesState enum.
+func (e BackupFilesState) Valid() bool {
+	switch e {
+	case FilesReading:
+		return true
+	case FilesReady:
+		return true
+	case FilesUnread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupMode.
 const (
 	BackupLive  BackupMode = "live"
@@ -422,6 +473,30 @@ func (e BackupMode) Valid() bool {
 	case BackupPause:
 		return true
 	case BackupStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupTrialStatus.
+const (
+	TrialFailed    BackupTrialStatus = "failed"
+	TrialRunning   BackupTrialStatus = "running"
+	TrialSkipped   BackupTrialStatus = "skipped"
+	TrialSucceeded BackupTrialStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BackupTrialStatus enum.
+func (e BackupTrialStatus) Valid() bool {
+	switch e {
+	case TrialFailed:
+		return true
+	case TrialRunning:
+		return true
+	case TrialSkipped:
+		return true
+	case TrialSucceeded:
 		return true
 	default:
 		return false
@@ -592,9 +667,12 @@ func (e CatalogAppDomain) Valid() bool {
 
 // Defines values for ChannelType.
 const (
-	ChannelDiscord ChannelType = "discord"
-	ChannelEmail   ChannelType = "email"
-	ChannelWebhook ChannelType = "webhook"
+	ChannelDiscord  ChannelType = "discord"
+	ChannelEmail    ChannelType = "email"
+	ChannelNtfy     ChannelType = "ntfy"
+	ChannelSlack    ChannelType = "slack"
+	ChannelTelegram ChannelType = "telegram"
+	ChannelWebhook  ChannelType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ChannelType enum.
@@ -603,6 +681,12 @@ func (e ChannelType) Valid() bool {
 	case ChannelDiscord:
 		return true
 	case ChannelEmail:
+		return true
+	case ChannelNtfy:
+		return true
+	case ChannelSlack:
+		return true
+	case ChannelTelegram:
 		return true
 	case ChannelWebhook:
 		return true
@@ -740,6 +824,24 @@ func (e ConsoleMode) Valid() bool {
 	case Serial:
 		return true
 	case Shell:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEngine.
+const (
+	DatabaseMariaDB    DatabaseEngine = "mariadb"
+	DatabasePostgreSQL DatabaseEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEngine enum.
+func (e DatabaseEngine) Valid() bool {
+	switch e {
+	case DatabaseMariaDB:
+		return true
+	case DatabasePostgreSQL:
 		return true
 	default:
 		return false
@@ -3305,6 +3407,69 @@ func (e Trigger) Valid() bool {
 	}
 }
 
+// Defines values for UpdateAttemptCause.
+const (
+	CauseDownload    UpdateAttemptCause = "download"
+	CauseInstall     UpdateAttemptCause = "install"
+	CauseInterrupted UpdateAttemptCause = "interrupted"
+	CausePrepare     UpdateAttemptCause = "prepare"
+	CauseReplaced    UpdateAttemptCause = "replaced"
+	CauseSilent      UpdateAttemptCause = "silent"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAttemptCause enum.
+func (e UpdateAttemptCause) Valid() bool {
+	switch e {
+	case CauseDownload:
+		return true
+	case CauseInstall:
+		return true
+	case CauseInterrupted:
+		return true
+	case CausePrepare:
+		return true
+	case CauseReplaced:
+		return true
+	case CauseSilent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateAttemptPhase.
+const (
+	UpdateBroken      UpdateAttemptPhase = "broken"
+	UpdateDone        UpdateAttemptPhase = "done"
+	UpdateDownloading UpdateAttemptPhase = "downloading"
+	UpdateFailed      UpdateAttemptPhase = "failed"
+	UpdateInstalling  UpdateAttemptPhase = "installing"
+	UpdateReturned    UpdateAttemptPhase = "returned"
+	UpdateReturning   UpdateAttemptPhase = "returning"
+)
+
+// Valid indicates whether the value is a known member of the UpdateAttemptPhase enum.
+func (e UpdateAttemptPhase) Valid() bool {
+	switch e {
+	case UpdateBroken:
+		return true
+	case UpdateDone:
+		return true
+	case UpdateDownloading:
+		return true
+	case UpdateFailed:
+		return true
+	case UpdateInstalling:
+		return true
+	case UpdateReturned:
+		return true
+	case UpdateReturning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VolumeKind.
 const (
 	VolumeData  VolumeKind = "volume"
@@ -3593,6 +3758,9 @@ type Alert struct {
 	// Channel Of notifications.
 	Channel string `json:"channel,omitempty"`
 
+	// Containers The containers that do not run it.
+	Containers []string `json:"containers,omitempty"`
+
 	// Critical The storage is about to be full, there is no valid certificate, or a database is about to refuse connections.
 	Critical bool `json:"critical,omitempty"`
 
@@ -3613,10 +3781,16 @@ type Alert struct {
 	// ExpiresAt Of a certificate. Absent when there is none.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 
+	// Export Of a backup that ended well: only the export before it failed.
+	Export bool `json:"export,omitempty"`
+
 	// Host Of a subdomain.
-	Host     string `json:"host,omitempty"`
-	Id       string `json:"id"`
-	Instance string `json:"instance,omitempty"`
+	Host string `json:"host,omitempty"`
+	Id   string `json:"id"`
+
+	// Images The images that have a newer version.
+	Images   []string `json:"images,omitempty"`
+	Instance string   `json:"instance,omitempty"`
 
 	// Kind `stopped`: an instance stopped without having been asked to, `health`: its
 	// health check fails, `drift`: it is no longer as asked, `storage`: a storage
@@ -3633,7 +3807,8 @@ type Alert struct {
 	// the notifications no longer go through it, `suggestion`: the
 	// Dockerfile of an app asks for settings that it does not have,
 	// `connections`: a PostgreSQL of the catalog has almost all those that it
-	// accepts.
+	// accepts, `image`: containers do not run the latest version of their
+	// images. There is one for all of them.
 	Kind AlertKind `json:"kind"`
 
 	// LastAt Time of the last stop.
@@ -3657,13 +3832,16 @@ type Alert struct {
 	Routine   string `json:"routine,omitempty"`
 
 	// Schedule Of the backups. Alone, it is the schedule that cannot run.
-	Schedule  string       `json:"schedule,omitempty"`
-	Script    string       `json:"script,omitempty"`
-	SeenAt    *time.Time   `json:"seen_at,omitempty"`
-	Since     time.Time    `json:"since"`
-	Storage   string       `json:"storage,omitempty"`
-	Threshold int          `json:"threshold,omitempty"`
-	Type      InstanceType `json:"type,omitempty"`
+	Schedule  string     `json:"schedule,omitempty"`
+	Script    string     `json:"script,omitempty"`
+	SeenAt    *time.Time `json:"seen_at,omitempty"`
+	Since     time.Time  `json:"since"`
+	Storage   string     `json:"storage,omitempty"`
+	Threshold int        `json:"threshold,omitempty"`
+
+	// Trial Of a backup that ended well: a copy restored from it does not start.
+	Trial bool         `json:"trial,omitempty"`
+	Type  InstanceType `json:"type,omitempty"`
 
 	// Used Connections of the database.
 	Used int `json:"used,omitempty"`
@@ -3687,7 +3865,8 @@ type AlertReason string
 // the notifications no longer go through it, `suggestion`: the
 // Dockerfile of an app asks for settings that it does not have,
 // `connections`: a PostgreSQL of the catalog has almost all those that it
-// accepts.
+// accepts, `image`: containers do not run the latest version of their
+// images. There is one for all of them.
 type AlertKind string
 
 // AlertList defines model for AlertList.
@@ -4093,11 +4272,14 @@ type Backup struct {
 	Exists bool `json:"exists"`
 
 	// ExpiresAt When VirtualFleet deletes it. Absent when only its schedule decides.
-	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
-	FinishedAt *time.Time `json:"finished_at,omitempty"`
-	Group      string     `json:"group,omitempty"`
-	Id         string     `json:"id"`
-	Instance   string     `json:"instance"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Export What the instance exported just before the backup. Absent when nothing was asked for.
+	Export     *BackupExport `json:"export,omitempty"`
+	FinishedAt *time.Time    `json:"finished_at,omitempty"`
+	Group      string        `json:"group,omitempty"`
+	Id         string        `json:"id"`
+	Instance   string        `json:"instance"`
 
 	// Read While it runs, what was read so far.
 	Read int64 `json:"read,omitempty"`
@@ -4114,7 +4296,11 @@ type Backup struct {
 	// State It is the state of VirtualFleet, and has no instance.
 	State  bool         `json:"state"`
 	Status BackupStatus `json:"status"`
-	Type   InstanceType `json:"type,omitempty"`
+
+	// Trial What became of a copy restored from this backup, which had no network and nothing of
+	// the node, and was deleted at once. Absent when it was not the last one to be tried.
+	Trial *BackupTrial `json:"trial,omitempty"`
+	Type  InstanceType `json:"type,omitempty"`
 
 	// Warnings What the backup does not have.
 	Warnings []string `json:"warnings,omitempty"`
@@ -4189,6 +4375,57 @@ type BackupDestinationList struct {
 	KeySaved bool `json:"key_saved"`
 }
 
+// BackupExport What the instance exported just before the backup. Absent when nothing was asked for.
+type BackupExport struct {
+	// Database The one that VirtualFleet knows how to load again. Absent when a command of the user made the export.
+	Database DatabaseEngine `json:"database,omitempty"`
+
+	// Error Why there is none. The rest of the backup is good.
+	Error string `json:"error,omitempty"`
+
+	// Size In bytes, before the compression.
+	Size int64 `json:"size"`
+}
+
+// BackupFile defines model for BackupFile.
+type BackupFile struct {
+	// Kind A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+	Kind       BackupFileKind `json:"kind"`
+	ModifiedAt *time.Time     `json:"modified_at,omitempty"`
+	Path       string         `json:"path"`
+	Size       int64          `json:"size,omitempty"`
+
+	// Target Of a link.
+	Target string `json:"target,omitempty"`
+}
+
+// BackupFileKind A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+type BackupFileKind string
+
+// BackupFiles defines model for BackupFiles.
+type BackupFiles struct {
+	// Items What it has, the directories first. At most 2000.
+	Items []BackupFile `json:"items"`
+
+	// Path The directory, as the container has it.
+	Path string `json:"path"`
+
+	// Read What was read so far.
+	Read int64 `json:"read,omitempty"`
+
+	// Size What there is to read, in bytes.
+	Size int64 `json:"size,omitempty"`
+
+	// State `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+	State BackupFilesState `json:"state"`
+
+	// Total How many there are.
+	Total int `json:"total"`
+}
+
+// BackupFilesState `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+type BackupFilesState string
+
 // BackupKey defines model for BackupKey.
 type BackupKey struct {
 	Key string `json:"key"`
@@ -4206,8 +4443,17 @@ type BackupMode string
 
 // BackupRestore defines model for BackupRestore.
 type BackupRestore struct {
+	// Export Only load the export of the backup, in a database that runs.
+	Export bool `json:"export,omitempty"`
+
+	// File Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt.
+	File string `json:"file,omitempty"`
+
 	// Group Of the new instance.
 	Group string `json:"group,omitempty"`
+
+	// Into With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved.
+	Into string `json:"into,omitempty"`
 
 	// Name Of a new instance. Without it, the data go back to where they come from.
 	Name string `json:"name,omitempty"`
@@ -4255,6 +4501,9 @@ type BackupSchedule struct {
 	Problem string `json:"problem,omitempty"`
 	State   bool   `json:"state"`
 	Time    string `json:"time"`
+
+	// Trial Backups are restored in a copy from time to time.
+	Trial bool `json:"trial"`
 }
 
 // BackupScheduleChange defines model for BackupScheduleChange.
@@ -4293,12 +4542,33 @@ type BackupScheduleChange struct {
 
 	// Time In the time of the node, such as 02:00.
 	Time string `json:"time"`
+
+	// Trial Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once.
+	Trial bool `json:"trial,omitempty"`
 }
 
 // BackupScheduleList defines model for BackupScheduleList.
 type BackupScheduleList struct {
 	Items []BackupSchedule `json:"items"`
 }
+
+// BackupTrial What became of a copy restored from this backup, which had no network and nothing of
+// the node, and was deleted at once. Absent when it was not the last one to be tried.
+type BackupTrial struct {
+	// Error Why the copy does not start, or was not made.
+	Error      string     `json:"error,omitempty"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// Notes What to know about it, such as what the copy did without.
+	Notes     []string  `json:"notes,omitempty"`
+	StartedAt time.Time `json:"started_at"`
+
+	// Status `skipped`: the copy could not be made, which says nothing of the backup.
+	Status BackupTrialStatus `json:"status"`
+}
+
+// BackupTrialStatus `skipped`: the copy could not be made, which says nothing of the backup.
+type BackupTrialStatus string
 
 // BalancingAlgorithm `sticky` keeps a client on the same instance, thanks to a cookie, or to
 // its address in TCP and UDP. It is the default in UDP, and `least-conn` elsewhere.
@@ -4372,6 +4642,10 @@ type BridgeTrialPhase string
 
 // BuildCache defines model for BuildCache.
 type BuildCache struct {
+	// Discard The disk of the cache is mounted with "discard": deleting a lot at once may
+	// slow it for hours. Only known on the node.
+	Discard bool `json:"discard,omitempty"`
+
 	// Own What clearing the builds of VirtualFleet alone would free.
 	Own int64 `json:"own"`
 
@@ -4385,6 +4659,10 @@ type BuildCache struct {
 // BuildCacheList defines model for BuildCacheList.
 type BuildCacheList struct {
 	Items []BuildCache `json:"items"`
+
+	// Limit In bytes, the room that what the builds of VirtualFleet left may take on each
+	// engine: 0 for no limit. It is a setting.
+	Limit int64 `json:"limit"`
 
 	// Warnings Engines that did not answer. The list is then incomplete. One that is not installed is only there when an instance needs it.
 	Warnings Warnings `json:"warnings,omitempty"`
@@ -4492,6 +4770,9 @@ type CertificateSource struct {
 
 // Channel defines model for Channel.
 type Channel struct {
+	// Chat Of Telegram.
+	Chat string `json:"chat,omitempty"`
+
 	// Error Why the last one did not go through. VirtualFleet tries again for a day.
 	Error        string     `json:"error,omitempty"`
 	FailingSince *time.Time `json:"failing_since,omitempty"`
@@ -4506,15 +4787,20 @@ type Channel struct {
 
 	// SentAt Of the last message that went through.
 	SentAt *time.Time `json:"sent_at,omitempty"`
-	Signed bool       `json:"signed"`
 
-	// Target The host of the webhook, or who receives the e-mails.
+	// Signed A secret or a token is kept.
+	Signed bool `json:"signed"`
+
+	// Target The host that receives the messages, the discussion of Telegram, or who receives the e-mails.
 	Target string      `json:"target"`
 	Type   ChannelType `json:"type"`
 }
 
 // ChannelChange defines model for ChannelChange.
 type ChannelChange struct {
+	// Chat Of Telegram: the number of the discussion, or the @name of a public channel.
+	Chat string `json:"chat,omitempty"`
+
 	// Kinds All of them when empty.
 	Kinds    []AlertKind `json:"kinds,omitempty"`
 	Language Language    `json:"language,omitempty"`
@@ -4524,11 +4810,11 @@ type ChannelChange struct {
 	OnlyNew bool `json:"only_new,omitempty"`
 	Paused  bool `json:"paused,omitempty"`
 
-	// Secret Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body.
+	// Secret For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot.
 	Secret string      `json:"secret,omitempty"`
 	Type   ChannelType `json:"type"`
 
-	// Url Of the webhook. It is a secret: who knows it can write there.
+	// Url Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there.
 	Url string `json:"url,omitempty"`
 }
 
@@ -4599,6 +4885,9 @@ type ContainerCheck struct {
 
 // CpuLoad Cores in use. Absent until there are two measures to compare.
 type CpuLoad = float64
+
+// DatabaseEngine `mariadb` stands for MySQL too.
+type DatabaseEngine string
 
 // Deployment defines model for Deployment.
 type Deployment struct {
@@ -5276,6 +5565,21 @@ type HealthCheck struct {
 // HealthCheckKind `tcp` opens the port, `http` also expects an answer under 400. `udp`, for an entrypoint in UDP and its default, only makes sure that the port does not refuse: in UDP, silence is no failure.
 type HealthCheckKind string
 
+// Heartbeat The sign of life that the node sends to a monitor outside of it, which tells when it
+// stops. Nothing about the node goes with it.
+type Heartbeat struct {
+	// Error Why the last call did not go through.
+	Error        string     `json:"error,omitempty"`
+	EveryMinutes int        `json:"every_minutes"`
+	FailingSince *time.Time `json:"failing_since,omitempty"`
+
+	// Host Of the address that is called: empty when there is none. The address itself is a secret, and never comes out.
+	Host string `json:"host"`
+
+	// SentAt Of the last call that went through.
+	SentAt *time.Time `json:"sent_at,omitempty"`
+}
+
 // History defines model for History.
 type History struct {
 	// From Time of the first point.
@@ -5326,6 +5630,12 @@ type ImageList struct {
 	Items []Image `json:"items"`
 }
 
+// ImageRenewal defines model for ImageRenewal.
+type ImageRenewal struct {
+	// Name The image of the containers, such as postgres:18.
+	Name string `json:"name"`
+}
+
 // InnerEngine defines model for InnerEngine.
 type InnerEngine struct {
 	Engine Engine `json:"engine"`
@@ -5369,6 +5679,10 @@ type Instance struct {
 	// its own. It only counts the environment variables, which may be secret.
 	Drift    string `json:"drift,omitempty"`
 	EngineId string `json:"engine_id,omitempty"`
+
+	// Exportable The database of this container, that nothing exports before its backups yet.
+	// Give it to `backup_export`, or `none` to refuse.
+	Exportable DatabaseEngine `json:"exportable,omitempty"`
 
 	// Group Empty for an external instance.
 	Group string `json:"group"`
@@ -5438,6 +5752,17 @@ type InstanceChange struct {
 
 	// Autostart VM only. Start with the node.
 	Autostart *bool `json:"autostart,omitempty"`
+
+	// BackupExport Container only. What it runs just before each backup, which keeps what the
+	// command writes to its standard output, with the copy of the volumes.
+	// `postgresql` and `mariadb` export the database that the variables of the
+	// official image name, and VirtualFleet knows how to load them again. Anything
+	// else is a command for the shell of the container. `none` says that no export
+	// is wanted.
+	BackupExport string `json:"backup_export,omitempty"`
+
+	// BackupExportTimeout Container only. Seconds before the export is given up, 3600 by default.
+	BackupExportTimeout int `json:"backup_export_timeout,omitempty"`
 
 	// Balloon VM only. The node gets back the memory that the VM does not use.
 	Balloon *bool `json:"balloon,omitempty"`
@@ -5805,6 +6130,17 @@ type InstanceCreate struct {
 
 	// Autostart VM only. Start with the node.
 	Autostart *bool `json:"autostart,omitempty"`
+
+	// BackupExport Container only. What it runs just before each backup, which keeps what the
+	// command writes to its standard output, with the copy of the volumes.
+	// `postgresql` and `mariadb` export the database that the variables of the
+	// official image name, and VirtualFleet knows how to load them again. Anything
+	// else is a command for the shell of the container. `none` says that no export
+	// is wanted.
+	BackupExport string `json:"backup_export,omitempty"`
+
+	// BackupExportTimeout Container only. Seconds before the export is given up, 3600 by default.
+	BackupExportTimeout int `json:"backup_export_timeout,omitempty"`
 
 	// Balloon VM only. The node gets back the memory that the VM does not use.
 	Balloon *bool `json:"balloon,omitempty"`
@@ -6188,6 +6524,10 @@ type InstanceDetail struct {
 	// Events Latest engine events since the server started, most recent first.
 	Events []Event `json:"events,omitempty"`
 
+	// Exportable The database of this container, that nothing exports before its backups yet.
+	// Give it to `backup_export`, or `none` to refuse.
+	Exportable DatabaseEngine `json:"exportable,omitempty"`
+
 	// Group Empty for an external instance.
 	Group string `json:"group"`
 
@@ -6328,6 +6668,17 @@ type InstanceSettings struct {
 
 	// Autostart VM only. Start with the node.
 	Autostart *bool `json:"autostart,omitempty"`
+
+	// BackupExport Container only. What it runs just before each backup, which keeps what the
+	// command writes to its standard output, with the copy of the volumes.
+	// `postgresql` and `mariadb` export the database that the variables of the
+	// official image name, and VirtualFleet knows how to load them again. Anything
+	// else is a command for the shell of the container. `none` says that no export
+	// is wanted.
+	BackupExport string `json:"backup_export,omitempty"`
+
+	// BackupExportTimeout Container only. Seconds before the export is given up, 3600 by default.
+	BackupExportTimeout int `json:"backup_export_timeout,omitempty"`
 
 	// Balloon VM only. The node gets back the memory that the VM does not use.
 	Balloon *bool `json:"balloon,omitempty"`
@@ -8061,11 +8412,20 @@ type SettingChangeEffect string
 type Settings struct {
 	Alerts AlertSettings `json:"alerts"`
 
+	// BuildCacheLimit In bytes, the room that what the builds of VirtualFleet left may take on the
+	// node and in the VM of each project: 0 for no limit. After a build, the oldest
+	// steps beyond it are deleted.
+	BuildCacheLimit int64 `json:"build_cache_limit"`
+
 	// CheckUpdates Look for a new version of VirtualFleet every day.
 	CheckUpdates bool `json:"check_updates"`
 
 	// ConsoleIdleMinutes How long a console stays open when nobody uses it.
 	ConsoleIdleMinutes int `json:"console_idle_minutes"`
+
+	// Heartbeat The sign of life that the node sends to a monitor outside of it, which tells when it
+	// stops. Nothing about the node goes with it.
+	Heartbeat Heartbeat `json:"heartbeat"`
 
 	// HistoryDays How long the load is remembered.
 	HistoryDays int `json:"history_days"`
@@ -8096,6 +8456,10 @@ type AlertSettings struct {
 	// Health Tell when a health check fails.
 	Health bool `json:"health"`
 
+	// Image Tell when a container does not run the latest version of its
+	// image. While it is on, the registries are asked once a day.
+	Image bool `json:"image"`
+
 	// MemoryMinutes How long the memory must stay above.
 	MemoryMinutes int `json:"memory_minutes"`
 
@@ -8113,9 +8477,13 @@ type AlertSettings struct {
 // SettingsChange What is absent does not change.
 type SettingsChange struct {
 	Alerts             *AlertSettingsChange `json:"alerts,omitempty"`
+	BuildCacheLimit    *int64               `json:"build_cache_limit,omitempty"`
 	CheckUpdates       *bool                `json:"check_updates,omitempty"`
 	ConsoleIdleMinutes *int                 `json:"console_idle_minutes,omitempty"`
-	HistoryDays        *int                 `json:"history_days,omitempty"`
+
+	// Heartbeat The sign of life. A new address is kept once a first call went through.
+	Heartbeat   *HeartbeatChange `json:"heartbeat,omitempty"`
+	HistoryDays *int             `json:"history_days,omitempty"`
 
 	// Interface An automatic certificate means accepting the terms of the authority.
 	Interface *InterfaceChange `json:"interface,omitempty"`
@@ -8129,11 +8497,20 @@ type AlertSettingsChange struct {
 	Drift              *bool `json:"drift,omitempty"`
 	Entrypoint         *bool `json:"entrypoint,omitempty"`
 	Health             *bool `json:"health,omitempty"`
+	Image              *bool `json:"image,omitempty"`
 	MemoryMinutes      *int  `json:"memory_minutes,omitempty"`
 	MemoryPercent      *int  `json:"memory_percent,omitempty"`
 	Operation          *bool `json:"operation,omitempty"`
 	Stopped            *bool `json:"stopped,omitempty"`
 	StoragePercent     *int  `json:"storage_percent,omitempty"`
+}
+
+// HeartbeatChange The sign of life. A new address is kept once a first call went through.
+type HeartbeatChange struct {
+	EveryMinutes *int `json:"every_minutes,omitempty"`
+
+	// Url The address to call, with a GET. It is a secret. Empty to stop.
+	Url *string `json:"url,omitempty"`
 }
 
 // InterfaceChange An automatic certificate means accepting the terms of the authority.
@@ -8359,11 +8736,15 @@ type StoredImage struct {
 	Id    string `json:"id"`
 
 	// Name Absent when another version has taken it, or when it came from an address.
-	Name  string           `json:"name,omitempty"`
-	Size  int64            `json:"size,omitempty"`
-	State StoredImageState `json:"state"`
-	Title string           `json:"title,omitempty"`
-	Type  InstanceType     `json:"type"`
+	Name string `json:"name,omitempty"`
+
+	// Outdated For a container image: those that do not run the latest version of
+	// this name. `updateImage` replaces them.
+	Outdated []string         `json:"outdated,omitempty"`
+	Size     int64            `json:"size,omitempty"`
+	State    StoredImageState `json:"state"`
+	Title    string           `json:"title,omitempty"`
+	Type     InstanceType     `json:"type"`
 
 	// Update `available` when the node does not have the latest version, `old` when
 	// it also has a newer one. Without a check, only `old` can be there.
@@ -8581,8 +8962,49 @@ type Traffic struct {
 // published on the forge, or only a person with `manual`.
 type Trigger string
 
+// UpdateAttempt The update that goes on, or the last one as long as it is news.
+type UpdateAttempt struct {
+	// Cause Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+	Cause   UpdateAttemptCause `json:"cause,omitempty"`
+	EndedAt *time.Time         `json:"ended_at,omitempty"`
+	From    string             `json:"from"`
+
+	// Message What the node says about it, for the administrators only.
+	Message string `json:"message,omitempty"`
+
+	// Phase `installing` lasts until the new version answers, and the server is away for a
+	// part of it. `failed` means that nothing has changed, `returned` that the old
+	// version is back, and `broken` that someone has to look at the node.
+	Phase     UpdateAttemptPhase `json:"phase"`
+	StartedAt time.Time          `json:"started_at"`
+	To        string             `json:"to"`
+}
+
+// UpdateAttemptCause Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+type UpdateAttemptCause string
+
+// UpdateAttemptPhase `installing` lasts until the new version answers, and the server is away for a
+// part of it. `failed` means that nothing has changed, `returned` that the old
+// version is back, and `broken` that someone has to look at the node.
+type UpdateAttemptPhase string
+
+// UpdateInstall defines model for UpdateInstall.
+type UpdateInstall struct {
+	// Code Of the authenticator app, or a recovery code. Only with the double authentication.
+	Code string `json:"code,omitempty"`
+
+	// Password The one of the account. A dry run does not need it.
+	Password string `json:"password,omitempty"`
+
+	// Version The last one that was published, such as 1.3.1: it must still be the last one.
+	Version string `json:"version"`
+}
+
 // Updates defines model for Updates.
 type Updates struct {
+	// Attempt The update that goes on, or the last one as long as it is news.
+	Attempt *UpdateAttempt `json:"attempt,omitempty"`
+
 	// Automatic Whether the node looks for a new version every day.
 	Automatic bool `json:"automatic"`
 
@@ -8595,6 +9017,9 @@ type Updates struct {
 
 	// Error Why the last look failed.
 	Error string `json:"error,omitempty"`
+
+	// Installable Whether this node can install a new version by itself. It takes the package and systemd.
+	Installable bool `json:"installable"`
 
 	// Latest The last one that was published, such as 1.0.1. Absent until a look succeeds.
 	Latest string `json:"latest,omitempty"`
@@ -8687,6 +9112,9 @@ type DomainName = string
 
 // DryRun defines model for DryRun.
 type DryRun = bool
+
+// FilePath defines model for FilePath.
+type FilePath = string
 
 // HostName defines model for HostName.
 type HostName = string
@@ -8821,6 +9249,18 @@ type ListBackupsParams struct {
 type DeleteBackupParams struct {
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// ListBackupFilesParams defines parameters for ListBackupFiles.
+type ListBackupFilesParams struct {
+	// Path As the container has it, such as /data/notes. By default, where its volumes are.
+	Path FilePath `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// DownloadBackupFileParams defines parameters for DownloadBackupFile.
+type DownloadBackupFileParams struct {
+	// Path As the container has it, such as /data/notes. By default, where its volumes are.
+	Path FilePath `form:"path,omitempty" json:"path,omitempty"`
 }
 
 // RestoreBackupParams defines parameters for RestoreBackup.
@@ -9282,6 +9722,12 @@ type DeleteOldImagesParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
 
+// UpdateImageParams defines parameters for UpdateImage.
+type UpdateImageParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
 // DeleteSubdomainParams defines parameters for DeleteSubdomain.
 type DeleteSubdomainParams struct {
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
@@ -9307,6 +9753,12 @@ type CreateTokenParams struct {
 
 // DeleteTokenParams defines parameters for DeleteToken.
 type DeleteTokenParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// InstallUpdateParams defines parameters for InstallUpdate.
+type InstallUpdateParams struct {
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
@@ -9512,11 +9964,17 @@ type BackUpStateJSONRequestBody = StateBackupCreate
 // FetchImageJSONRequestBody defines body for FetchImage for application/json ContentType.
 type FetchImageJSONRequestBody = ImageFetch
 
+// UpdateImageJSONRequestBody defines body for UpdateImage for application/json ContentType.
+type UpdateImageJSONRequestBody = ImageRenewal
+
 // SetSubdomainJSONRequestBody defines body for SetSubdomain for application/json ContentType.
 type SetSubdomainJSONRequestBody = SubdomainChange
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
+
+// InstallUpdateJSONRequestBody defines body for InstallUpdate for application/json ContentType.
+type InstallUpdateJSONRequestBody = UpdateInstall
 
 // CreateVolumeJSONRequestBody defines body for CreateVolume for application/json ContentType.
 type CreateVolumeJSONRequestBody = VolumeCreate
@@ -10263,12 +10721,48 @@ type ClientInterface interface {
 	// Corresponds with POST /backups/{id}/check (the `CheckBackup` operationId).
 	CheckBackup(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DownloadBackupExport Download the export of a backup
+	//
+	// What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+	//
+	// Corresponds with GET /backups/{id}/export (the `DownloadBackupExport` operationId).
+	DownloadBackupExport(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBackupFiles List a directory of a backup
+	//
+	// Of a container only. The paths are those that it has. A backup made before
+	// VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+	//
+	// Corresponds with GET /backups/{id}/files (the `ListBackupFiles` operationId).
+	ListBackupFiles(ctx context.Context, id BackupId, params *ListBackupFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadBackupFiles Read a backup to its end, to know its files
+	//
+	// It goes on in the background. A server that stops meanwhile forgets it.
+	//
+	// Corresponds with POST /backups/{id}/files (the `ReadBackupFiles` operationId).
+	ReadBackupFiles(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadBackupFile Download a file of a backup, or a directory in a tar archive
+	//
+	// No longer encrypted. The answer is cut when the backup is damaged.
+	//
+	// Corresponds with GET /backups/{id}/files/content (the `DownloadBackupFile` operationId).
+	DownloadBackupFile(ctx context.Context, id BackupId, params *DownloadBackupFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RestoreBackupWithBody Give the data of a backup back
 	//
 	// Without a name, they replace what the instance holds, and so do its settings. The
 	// instance stops, its present data are saved for a week, and the backup is read to
 	// its end before anything goes. When the instance is gone, or when a name says so,
 	// the backup makes a new instance.
+	//
+	// With `export`, only the database of the instance is replaced, by the export of the
+	// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+	// that was saved.
+	//
+	// With `file`, only this file or this directory goes back where it was. The instance
+	// does not stop, and what it made since stays.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10281,6 +10775,13 @@ type ClientInterface interface {
 	// instance stops, its present data are saved for a week, and the backup is read to
 	// its end before anything goes. When the instance is gone, or when a name says so,
 	// the backup makes a new instance.
+	//
+	// With `export`, only the database of the instance is replaced, by the export of the
+	// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+	// that was saved.
+	//
+	// With `file`, only this file or this directory goes back where it was. The instance
+	// does not stop, and what it made since stays.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11811,6 +12312,32 @@ type ClientInterface interface {
 	// Corresponds with DELETE /stored-images/old (the `DeleteOldImages` operationId).
 	DeleteOldImages(ctx context.Context, params *DeleteOldImagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateImageWithBody Replace the containers that do not run the latest version of an image
+	//
+	// Downloads the latest version, then replaces each of these containers by
+	// another one, made from it, with the same settings and volumes. The files
+	// outside its volumes are lost. The old container comes back if the new one
+	// does not start. Containers that are told never to download their image
+	// are left alone. Only the containers of the node are concerned.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+	UpdateImageWithBody(ctx context.Context, params *UpdateImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateImage Replace the containers that do not run the latest version of an image
+	//
+	// Downloads the latest version, then replaces each of these containers by
+	// another one, made from it, with the same settings and volumes. The files
+	// outside its volumes are lost. The old container comes back if the new one
+	// does not start. Containers that are told never to download their image
+	// are left alone. Only the containers of the node are concerned.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+	UpdateImage(ctx context.Context, params *UpdateImageParams, body UpdateImageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListSubdomains List the names that VirtualFleet makes lead somewhere
 	//
 	// Corresponds with GET /subdomains (the `ListSubdomains` operationId).
@@ -11895,6 +12422,40 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdateWithBody Install the last version that was published
+	//
+	// For an administrator who is logged in with their account: neither an API token nor
+	// the script of a routine can. They give their password again, and a code if their
+	// account has the double authentication. The node takes the version from
+	// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+	// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+	// not answer after 5 minutes, the node goes back to the old one.
+	//
+	// It is refused while something works that a restart would interrupt: `busy` in the
+	// details of the error says what. During an update, every other change is refused.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBody(ctx context.Context, params *InstallUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallUpdate Install the last version that was published
+	//
+	// For an administrator who is logged in with their account: neither an API token nor
+	// the script of a routine can. They give their password again, and a code if their
+	// account has the double authentication. The node takes the version from
+	// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+	// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+	// not answer after 5 minutes, the node goes back to the old one.
+	//
+	// It is refused while something works that a restart would interrupt: `busy` in the
+	// details of the error says what. During an update, every other change is refused.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdate(ctx context.Context, params *InstallUpdateParams, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListVolumes List container volumes and VM disks
 	//
@@ -13013,12 +13574,88 @@ func (c *Client) CheckBackup(ctx context.Context, id BackupId, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
+// DownloadBackupExport Download the export of a backup
+//
+// What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+//
+// Corresponds with GET /backups/{id}/export (the `DownloadBackupExport` operationId).
+func (c *Client) DownloadBackupExport(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadBackupExportRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBackupFiles List a directory of a backup
+//
+// Of a container only. The paths are those that it has. A backup made before
+// VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+//
+// Corresponds with GET /backups/{id}/files (the `ListBackupFiles` operationId).
+func (c *Client) ListBackupFiles(ctx context.Context, id BackupId, params *ListBackupFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupFilesRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadBackupFiles Read a backup to its end, to know its files
+//
+// It goes on in the background. A server that stops meanwhile forgets it.
+//
+// Corresponds with POST /backups/{id}/files (the `ReadBackupFiles` operationId).
+func (c *Client) ReadBackupFiles(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadBackupFilesRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadBackupFile Download a file of a backup, or a directory in a tar archive
+//
+// No longer encrypted. The answer is cut when the backup is damaged.
+//
+// Corresponds with GET /backups/{id}/files/content (the `DownloadBackupFile` operationId).
+func (c *Client) DownloadBackupFile(ctx context.Context, id BackupId, params *DownloadBackupFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadBackupFileRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RestoreBackupWithBody Give the data of a backup back
 //
 // Without a name, they replace what the instance holds, and so do its settings. The
 // instance stops, its present data are saved for a week, and the backup is read to
 // its end before anything goes. When the instance is gone, or when a name says so,
 // the backup makes a new instance.
+//
+// With `export`, only the database of the instance is replaced, by the export of the
+// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+// that was saved.
+//
+// With `file`, only this file or this directory goes back where it was. The instance
+// does not stop, and what it made since stays.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13041,6 +13678,13 @@ func (c *Client) RestoreBackupWithBody(ctx context.Context, id BackupId, params 
 // instance stops, its present data are saved for a week, and the backup is read to
 // its end before anything goes. When the instance is gone, or when a name says so,
 // the backup makes a new instance.
+//
+// With `export`, only the database of the instance is replaced, by the export of the
+// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+// that was saved.
+//
+// With `file`, only this file or this directory goes back where it was. The instance
+// does not stop, and what it made since stays.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16421,6 +17065,52 @@ func (c *Client) DeleteOldImages(ctx context.Context, params *DeleteOldImagesPar
 	return c.Client.Do(req)
 }
 
+// UpdateImageWithBody Replace the containers that do not run the latest version of an image
+//
+// Downloads the latest version, then replaces each of these containers by
+// another one, made from it, with the same settings and volumes. The files
+// outside its volumes are lost. The old container comes back if the new one
+// does not start. Containers that are told never to download their image
+// are left alone. Only the containers of the node are concerned.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+func (c *Client) UpdateImageWithBody(ctx context.Context, params *UpdateImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateImageRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateImage Replace the containers that do not run the latest version of an image
+//
+// Downloads the latest version, then replaces each of these containers by
+// another one, made from it, with the same settings and volumes. The files
+// outside its volumes are lost. The old container comes back if the new one
+// does not start. Containers that are told never to download their image
+// are left alone. Only the containers of the node are concerned.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+func (c *Client) UpdateImage(ctx context.Context, params *UpdateImageParams, body UpdateImageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateImageRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListSubdomains List the names that VirtualFleet makes lead somewhere
 //
 // Corresponds with GET /subdomains (the `ListSubdomains` operationId).
@@ -16606,6 +17296,60 @@ func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCheckUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdateWithBody Install the last version that was published
+//
+// For an administrator who is logged in with their account: neither an API token nor
+// the script of a routine can. They give their password again, and a code if their
+// account has the double authentication. The node takes the version from
+// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+// not answer after 5 minutes, the node goes back to the old one.
+//
+// It is refused while something works that a restart would interrupt: `busy` in the
+// details of the error says what. During an update, every other change is refused.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdateWithBody(ctx context.Context, params *InstallUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallUpdate Install the last version that was published
+//
+// For an administrator who is logged in with their account: neither an API token nor
+// the script of a routine can. They give their password again, and a code if their
+// account has the double authentication. The node takes the version from
+// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+// not answer after 5 minutes, the node goes back to the old one.
+//
+// It is refused while something works that a restart would interrupt: `busy` in the
+// details of the error says what. During an update, every other change is refused.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *Client) InstallUpdate(ctx context.Context, params *InstallUpdateParams, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallUpdateRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18777,6 +19521,188 @@ func NewCheckBackupRequest(server string, id BackupId) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadBackupExportRequest constructs an http.Request for the DownloadBackupExport method
+func NewDownloadBackupExportRequest(server string, id BackupId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/backups/" + pathParam0 + "/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBackupFilesRequest constructs an http.Request for the ListBackupFiles method
+func NewListBackupFilesRequest(server string, id BackupId, params *ListBackupFilesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/backups/" + pathParam0 + "/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReadBackupFilesRequest constructs an http.Request for the ReadBackupFiles method
+func NewReadBackupFilesRequest(server string, id BackupId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/backups/" + pathParam0 + "/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadBackupFileRequest constructs an http.Request for the DownloadBackupFile method
+func NewDownloadBackupFileRequest(server string, id BackupId, params *DownloadBackupFileParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/backups/" + pathParam0 + "/files/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25351,6 +26277,69 @@ func NewDeleteOldImagesRequest(server string, params *DeleteOldImagesParams) (*h
 	return req, nil
 }
 
+// NewUpdateImageRequest calls the generic UpdateImage builder with application/json body
+func NewUpdateImageRequest(server string, params *UpdateImageParams, body UpdateImageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateImageRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewUpdateImageRequestWithBody constructs an http.Request for the UpdateImage method, with any body, and a specified content type
+func NewUpdateImageRequestWithBody(server string, params *UpdateImageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/stored-images/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListSubdomainsRequest constructs an http.Request for the ListSubdomains method
 func NewListSubdomainsRequest(server string) (*http.Request, error) {
 	var err error
@@ -25736,6 +26725,69 @@ func NewCheckUpdatesRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewInstallUpdateRequest calls the generic InstallUpdate builder with application/json body
+func NewInstallUpdateRequest(server string, params *InstallUpdateParams, body InstallUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallUpdateRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewInstallUpdateRequestWithBody constructs an http.Request for the InstallUpdate method, with any body, and a specified content type
+func NewInstallUpdateRequestWithBody(server string, params *InstallUpdateParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -26491,12 +27543,56 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /backups/{id}/check (the `CheckBackup` operationId).
 	CheckBackupWithResponse(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*CheckBackupResponse, error)
 
+	// DownloadBackupExportWithResponse Download the export of a backup
+	//
+	// What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /backups/{id}/export (the `DownloadBackupExport` operationId).
+	DownloadBackupExportWithResponse(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*DownloadBackupExportResponse, error)
+
+	// ListBackupFilesWithResponse List a directory of a backup
+	//
+	// Of a container only. The paths are those that it has. A backup made before
+	// VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /backups/{id}/files (the `ListBackupFiles` operationId).
+	ListBackupFilesWithResponse(ctx context.Context, id BackupId, params *ListBackupFilesParams, reqEditors ...RequestEditorFn) (*ListBackupFilesResponse, error)
+
+	// ReadBackupFilesWithResponse Read a backup to its end, to know its files
+	//
+	// It goes on in the background. A server that stops meanwhile forgets it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /backups/{id}/files (the `ReadBackupFiles` operationId).
+	ReadBackupFilesWithResponse(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*ReadBackupFilesResponse, error)
+
+	// DownloadBackupFileWithResponse Download a file of a backup, or a directory in a tar archive
+	//
+	// No longer encrypted. The answer is cut when the backup is damaged.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /backups/{id}/files/content (the `DownloadBackupFile` operationId).
+	DownloadBackupFileWithResponse(ctx context.Context, id BackupId, params *DownloadBackupFileParams, reqEditors ...RequestEditorFn) (*DownloadBackupFileResponse, error)
+
 	// RestoreBackupWithBodyWithResponse Give the data of a backup back
 	//
 	// Without a name, they replace what the instance holds, and so do its settings. The
 	// instance stops, its present data are saved for a week, and the backup is read to
 	// its end before anything goes. When the instance is gone, or when a name says so,
 	// the backup makes a new instance.
+	//
+	// With `export`, only the database of the instance is replaced, by the export of the
+	// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+	// that was saved.
+	//
+	// With `file`, only this file or this directory goes back where it was. The instance
+	// does not stop, and what it made since stays.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26509,6 +27605,13 @@ type ClientWithResponsesInterface interface {
 	// instance stops, its present data are saved for a week, and the backup is read to
 	// its end before anything goes. When the instance is gone, or when a name says so,
 	// the backup makes a new instance.
+	//
+	// With `export`, only the database of the instance is replaced, by the export of the
+	// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+	// that was saved.
+	//
+	// With `file`, only this file or this directory goes back where it was. The instance
+	// does not stop, and what it made since stays.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28215,6 +29318,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /stored-images/old (the `DeleteOldImages` operationId).
 	DeleteOldImagesWithResponse(ctx context.Context, params *DeleteOldImagesParams, reqEditors ...RequestEditorFn) (*DeleteOldImagesResponse, error)
 
+	// UpdateImageWithBodyWithResponse Replace the containers that do not run the latest version of an image
+	//
+	// Downloads the latest version, then replaces each of these containers by
+	// another one, made from it, with the same settings and volumes. The files
+	// outside its volumes are lost. The old container comes back if the new one
+	// does not start. Containers that are told never to download their image
+	// are left alone. Only the containers of the node are concerned.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+	UpdateImageWithBodyWithResponse(ctx context.Context, params *UpdateImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateImageResponse, error)
+
+	// UpdateImageWithResponse Replace the containers that do not run the latest version of an image
+	//
+	// Downloads the latest version, then replaces each of these containers by
+	// another one, made from it, with the same settings and volumes. The files
+	// outside its volumes are lost. The old container comes back if the new one
+	// does not start. Containers that are told never to download their image
+	// are left alone. Only the containers of the node are concerned.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+	UpdateImageWithResponse(ctx context.Context, params *UpdateImageParams, body UpdateImageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateImageResponse, error)
+
 	// ListSubdomainsWithResponse List the names that VirtualFleet makes lead somewhere
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -28313,6 +29442,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error)
+
+	// InstallUpdateWithBodyWithResponse Install the last version that was published
+	//
+	// For an administrator who is logged in with their account: neither an API token nor
+	// the script of a routine can. They give their password again, and a code if their
+	// account has the double authentication. The node takes the version from
+	// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+	// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+	// not answer after 5 minutes, the node goes back to the old one.
+	//
+	// It is refused while something works that a restart would interrupt: `busy` in the
+	// details of the error says what. During an update, every other change is refused.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithBodyWithResponse(ctx context.Context, params *InstallUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
+
+	// InstallUpdateWithResponse Install the last version that was published
+	//
+	// For an administrator who is logged in with their account: neither an API token nor
+	// the script of a routine can. They give their password again, and a code if their
+	// account has the double authentication. The node takes the version from
+	// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+	// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+	// not answer after 5 minutes, the node goes back to the old one.
+	//
+	// It is refused while something works that a restart would interrupt: `busy` in the
+	// details of the error says what. During an update, every other change is refused.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+	InstallUpdateWithResponse(ctx context.Context, params *InstallUpdateParams, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
 
 	// ListVolumesWithResponse List container volumes and VM disks
 	//
@@ -30648,6 +31811,184 @@ func (r CheckBackupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CheckBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DownloadBackupExportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DownloadBackupExportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadBackupExportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadBackupExportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadBackupExportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadBackupExportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBackupFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupFiles
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBackupFilesResponse) GetJSON200() *BackupFiles {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBackupFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBackupFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBackupFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBackupFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBackupFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadBackupFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *BackupFiles
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ReadBackupFilesResponse) GetJSON202() *BackupFiles {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadBackupFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadBackupFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadBackupFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadBackupFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadBackupFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DownloadBackupFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DownloadBackupFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadBackupFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadBackupFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadBackupFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadBackupFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37286,6 +38627,61 @@ func (r DeleteOldImagesResponse) ContentType() string {
 	return ""
 }
 
+type UpdateImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *OperationList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateImageResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r UpdateImageResponse) GetJSON202() *OperationList {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSubdomainsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37719,6 +39115,61 @@ func (r CheckUpdatesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CheckUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Updates
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallUpdateResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r InstallUpdateResponse) GetJSON202() *Updates {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallUpdateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38794,12 +40245,80 @@ func (c *ClientWithResponses) CheckBackupWithResponse(ctx context.Context, id Ba
 	return ParseCheckBackupResponse(rsp)
 }
 
+// DownloadBackupExportWithResponse Download the export of a backup
+//
+// What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /backups/{id}/export (the `DownloadBackupExport` operationId).
+func (c *ClientWithResponses) DownloadBackupExportWithResponse(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*DownloadBackupExportResponse, error) {
+	rsp, err := c.DownloadBackupExport(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadBackupExportResponse(rsp)
+}
+
+// ListBackupFilesWithResponse List a directory of a backup
+//
+// Of a container only. The paths are those that it has. A backup made before
+// VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /backups/{id}/files (the `ListBackupFiles` operationId).
+func (c *ClientWithResponses) ListBackupFilesWithResponse(ctx context.Context, id BackupId, params *ListBackupFilesParams, reqEditors ...RequestEditorFn) (*ListBackupFilesResponse, error) {
+	rsp, err := c.ListBackupFiles(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBackupFilesResponse(rsp)
+}
+
+// ReadBackupFilesWithResponse Read a backup to its end, to know its files
+//
+// It goes on in the background. A server that stops meanwhile forgets it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /backups/{id}/files (the `ReadBackupFiles` operationId).
+func (c *ClientWithResponses) ReadBackupFilesWithResponse(ctx context.Context, id BackupId, reqEditors ...RequestEditorFn) (*ReadBackupFilesResponse, error) {
+	rsp, err := c.ReadBackupFiles(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadBackupFilesResponse(rsp)
+}
+
+// DownloadBackupFileWithResponse Download a file of a backup, or a directory in a tar archive
+//
+// No longer encrypted. The answer is cut when the backup is damaged.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /backups/{id}/files/content (the `DownloadBackupFile` operationId).
+func (c *ClientWithResponses) DownloadBackupFileWithResponse(ctx context.Context, id BackupId, params *DownloadBackupFileParams, reqEditors ...RequestEditorFn) (*DownloadBackupFileResponse, error) {
+	rsp, err := c.DownloadBackupFile(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadBackupFileResponse(rsp)
+}
+
 // RestoreBackupWithBodyWithResponse Give the data of a backup back
 //
 // Without a name, they replace what the instance holds, and so do its settings. The
 // instance stops, its present data are saved for a week, and the backup is read to
 // its end before anything goes. When the instance is gone, or when a name says so,
 // the backup makes a new instance.
+//
+// With `export`, only the database of the instance is replaced, by the export of the
+// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+// that was saved.
+//
+// With `file`, only this file or this directory goes back where it was. The instance
+// does not stop, and what it made since stays.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38818,6 +40337,13 @@ func (c *ClientWithResponses) RestoreBackupWithBodyWithResponse(ctx context.Cont
 // instance stops, its present data are saved for a week, and the backup is read to
 // its end before anything goes. When the instance is gone, or when a name says so,
 // the backup makes a new instance.
+//
+// With `export`, only the database of the instance is replaced, by the export of the
+// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+// that was saved.
+//
+// With `file`, only this file or this directory goes back where it was. The instance
+// does not stop, and what it made since stays.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41634,6 +43160,44 @@ func (c *ClientWithResponses) DeleteOldImagesWithResponse(ctx context.Context, p
 	return ParseDeleteOldImagesResponse(rsp)
 }
 
+// UpdateImageWithBodyWithResponse Replace the containers that do not run the latest version of an image
+//
+// Downloads the latest version, then replaces each of these containers by
+// another one, made from it, with the same settings and volumes. The files
+// outside its volumes are lost. The old container comes back if the new one
+// does not start. Containers that are told never to download their image
+// are left alone. Only the containers of the node are concerned.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+func (c *ClientWithResponses) UpdateImageWithBodyWithResponse(ctx context.Context, params *UpdateImageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateImageResponse, error) {
+	rsp, err := c.UpdateImageWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateImageResponse(rsp)
+}
+
+// UpdateImageWithResponse Replace the containers that do not run the latest version of an image
+//
+// Downloads the latest version, then replaces each of these containers by
+// another one, made from it, with the same settings and volumes. The files
+// outside its volumes are lost. The old container comes back if the new one
+// does not start. Containers that are told never to download their image
+// are left alone. Only the containers of the node are concerned.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /stored-images/update (the `UpdateImage` operationId).
+func (c *ClientWithResponses) UpdateImageWithResponse(ctx context.Context, params *UpdateImageParams, body UpdateImageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateImageResponse, error) {
+	rsp, err := c.UpdateImage(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateImageResponse(rsp)
+}
+
 // ListSubdomainsWithResponse List the names that VirtualFleet makes lead somewhere
 //
 // Returns a wrapper object for the known response body format(s).
@@ -41797,6 +43361,52 @@ func (c *ClientWithResponses) CheckUpdatesWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseCheckUpdatesResponse(rsp)
+}
+
+// InstallUpdateWithBodyWithResponse Install the last version that was published
+//
+// For an administrator who is logged in with their account: neither an API token nor
+// the script of a routine can. They give their password again, and a code if their
+// account has the double authentication. The node takes the version from
+// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+// not answer after 5 minutes, the node goes back to the old one.
+//
+// It is refused while something works that a restart would interrupt: `busy` in the
+// details of the error says what. During an update, every other change is refused.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithBodyWithResponse(ctx context.Context, params *InstallUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdateWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
+}
+
+// InstallUpdateWithResponse Install the last version that was published
+//
+// For an administrator who is logged in with their account: neither an API token nor
+// the script of a routine can. They give their password again, and a code if their
+// account has the double authentication. The node takes the version from
+// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+// not answer after 5 minutes, the node goes back to the old one.
+//
+// It is refused while something works that a restart would interrupt: `busy` in the
+// details of the error says what. During an update, every other change is refused.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
+func (c *ClientWithResponses) InstallUpdateWithResponse(ctx context.Context, params *InstallUpdateParams, body InstallUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error) {
+	rsp, err := c.InstallUpdate(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallUpdateResponse(rsp)
 }
 
 // ListVolumesWithResponse List container volumes and VM disks
@@ -43466,6 +45076,124 @@ func ParseCheckBackupResponse(rsp *http.Response) (*CheckBackupResponse, error) 
 	return response, nil
 }
 
+// ParseDownloadBackupExportResponse parses an HTTP response from a DownloadBackupExportWithResponse call
+func ParseDownloadBackupExportResponse(rsp *http.Response) (*DownloadBackupExportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadBackupExportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBackupFilesResponse parses an HTTP response from a ListBackupFilesWithResponse call
+func ParseListBackupFilesResponse(rsp *http.Response) (*ListBackupFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBackupFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupFiles
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadBackupFilesResponse parses an HTTP response from a ReadBackupFilesWithResponse call
+func ParseReadBackupFilesResponse(rsp *http.Response) (*ReadBackupFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadBackupFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest BackupFiles
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadBackupFileResponse parses an HTTP response from a DownloadBackupFileWithResponse call
+func ParseDownloadBackupFileResponse(rsp *http.Response) (*DownloadBackupFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadBackupFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRestoreBackupResponse parses an HTTP response from a RestoreBackupWithResponse call
 func ParseRestoreBackupResponse(rsp *http.Response) (*RestoreBackupResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43705,6 +45433,9 @@ func ParseClearBuildCacheResponse(rsp *http.Response) (*ClearBuildCacheResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.StatusCode == 202:
+		break // No content-type
 
 	case rsp.StatusCode == 204:
 		break // No content-type
@@ -48130,6 +49861,46 @@ func ParseDeleteOldImagesResponse(rsp *http.Response) (*DeleteOldImagesResponse,
 	return response, nil
 }
 
+// ParseUpdateImageResponse parses an HTTP response from a UpdateImageWithResponse call
+func ParseUpdateImageResponse(rsp *http.Response) (*UpdateImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest OperationList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListSubdomainsResponse parses an HTTP response from a ListSubdomainsWithResponse call
 func ParseListSubdomainsResponse(rsp *http.Response) (*ListSubdomainsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48440,6 +50211,46 @@ func ParseCheckUpdatesResponse(rsp *http.Response) (*CheckUpdatesResponse, error
 	return response, nil
 }
 
+// ParseInstallUpdateResponse parses an HTTP response from a InstallUpdateWithResponse call
+func ParseInstallUpdateResponse(rsp *http.Response) (*InstallUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Updates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListVolumesResponse parses an HTTP response from a ListVolumesWithResponse call
 func ParseListVolumesResponse(rsp *http.Response) (*ListVolumesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48695,6 +50506,18 @@ type ServerInterface interface {
 	// CheckBackup Read a backup again, to make sure that it is not damaged
 	// (POST /backups/{id}/check)
 	CheckBackup(w http.ResponseWriter, r *http.Request, id BackupId)
+	// DownloadBackupExport Download the export of a backup
+	// (GET /backups/{id}/export)
+	DownloadBackupExport(w http.ResponseWriter, r *http.Request, id BackupId)
+	// ListBackupFiles List a directory of a backup
+	// (GET /backups/{id}/files)
+	ListBackupFiles(w http.ResponseWriter, r *http.Request, id BackupId, params ListBackupFilesParams)
+	// ReadBackupFiles Read a backup to its end, to know its files
+	// (POST /backups/{id}/files)
+	ReadBackupFiles(w http.ResponseWriter, r *http.Request, id BackupId)
+	// DownloadBackupFile Download a file of a backup, or a directory in a tar archive
+	// (GET /backups/{id}/files/content)
+	DownloadBackupFile(w http.ResponseWriter, r *http.Request, id BackupId, params DownloadBackupFileParams)
 	// RestoreBackup Give the data of a backup back
 	// (POST /backups/{id}/restore)
 	RestoreBackup(w http.ResponseWriter, r *http.Request, id BackupId, params RestoreBackupParams)
@@ -49106,6 +50929,9 @@ type ServerInterface interface {
 	// DeleteOldImages Delete the old versions of images that no instance uses
 	// (DELETE /stored-images/old)
 	DeleteOldImages(w http.ResponseWriter, r *http.Request, params DeleteOldImagesParams)
+	// UpdateImage Replace the containers that do not run the latest version of an image
+	// (POST /stored-images/update)
+	UpdateImage(w http.ResponseWriter, r *http.Request, params UpdateImageParams)
 	// ListSubdomains List the names that VirtualFleet makes lead somewhere
 	// (GET /subdomains)
 	ListSubdomains(w http.ResponseWriter, r *http.Request)
@@ -49133,6 +50959,9 @@ type ServerInterface interface {
 	// CheckUpdates Look for a new version now
 	// (POST /updates/check)
 	CheckUpdates(w http.ResponseWriter, r *http.Request)
+	// InstallUpdate Install the last version that was published
+	// (POST /updates/install)
+	InstallUpdate(w http.ResponseWriter, r *http.Request, params InstallUpdateParams)
 	// ListVolumes List container volumes and VM disks
 	// (GET /volumes)
 	ListVolumes(w http.ResponseWriter, r *http.Request)
@@ -50611,6 +52440,142 @@ func (siw *ServerInterfaceWrapper) CheckBackup(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadBackupExport operation middleware
+func (siw *ServerInterfaceWrapper) DownloadBackupExport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id BackupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadBackupExport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBackupFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListBackupFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id BackupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBackupFilesParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBackupFiles(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadBackupFiles operation middleware
+func (siw *ServerInterfaceWrapper) ReadBackupFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id BackupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadBackupFiles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadBackupFile operation middleware
+func (siw *ServerInterfaceWrapper) DownloadBackupFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id BackupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DownloadBackupFileParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadBackupFile(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55004,6 +56969,39 @@ func (siw *ServerInterfaceWrapper) DeleteOldImages(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateImage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateImageParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateImage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSubdomains operation middleware
 func (siw *ServerInterfaceWrapper) ListSubdomains(w http.ResponseWriter, r *http.Request) {
 
@@ -55236,6 +57234,39 @@ func (siw *ServerInterfaceWrapper) CheckUpdates(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallUpdate operation middleware
+func (siw *ServerInterfaceWrapper) InstallUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InstallUpdateParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallUpdate(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55543,6 +57574,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/stored-images", wrapper.DeleteImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stored-images", wrapper.ListStoredImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stored-images", wrapper.FetchImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stored-images/update", wrapper.UpdateImage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/stored-images/old", wrapper.DeleteOldImages)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/build-cache", wrapper.ClearBuildCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/build-cache", wrapper.ListBuildCache)
@@ -55587,6 +57619,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/backups/{id}", wrapper.DeleteBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups/{id}", wrapper.GetBackup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backups/{id}/restore", wrapper.RestoreBackup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups/{id}/export", wrapper.DownloadBackupExport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups/{id}/files", wrapper.ListBackupFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backups/{id}/files", wrapper.ReadBackupFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups/{id}/files/content", wrapper.DownloadBackupFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backups/{id}/check", wrapper.CheckBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backup-destinations", wrapper.ListBackupDestinations)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/backup-destinations/{name}", wrapper.DeleteBackupDestination)
@@ -55659,6 +57695,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.ChangeSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates", wrapper.GetUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sharing", wrapper.GetSharing)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/sharing", wrapper.ChangeSharing)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/report", wrapper.DraftReport)

@@ -26,6 +26,12 @@ type RestoreRequest struct {
 	// NoSafety replaces the data without saving first what is there.
 	NoSafety bool
 	Restart  bool // accept that what runs stops for a while
+	// Export only loads the export of the backup, in the database of the instance that it
+	// comes from, or of another one, Into. That one keeps its settings.
+	Export bool
+	Into   string
+	// File only puts this file, or this directory, back where it was in the instance.
+	File string
 }
 
 // restorePlan is a restore that was checked.
@@ -85,6 +91,9 @@ func (s *Service) RestoreBackup(ctx context.Context, req RestoreRequest) (Operat
 		}
 	}
 	steps := []store.Step{{Operation: op, Spec: &p.spec}}
+	if req.Export || req.File != "" {
+		steps[0].Spec = nil
+	}
 	for _, i := range p.sharers {
 		next := newOperation(ctx, *i.record, instance.Restore, store.Params{Reattach: true, Restart: i.runs(), After: []string{op.ID}}, now)
 		steps = append(steps, store.Step{Operation: next})
@@ -111,6 +120,12 @@ func (s *Service) planRestore(ctx context.Context, req RestoreRequest) (restoreP
 		return out, invalid("this is the state of VirtualFleet: restore it with \"vfctl restore-state\", while the server is stopped")
 	case b.Status != store.BackupSucceeded:
 		return out, invalid("this backup did not end well: there is nothing to restore")
+	case req.File != "":
+		return out, s.planFile(ctx, &out, req)
+	case req.Export:
+		return out, s.planLoad(ctx, &out, req)
+	case req.Into != "":
+		return out, invalid("only an export goes into another instance that exists: ask for the export, or give the name of a new instance")
 	}
 	from, err := s.archive(ctx, b.Backup)
 	if err != nil {
@@ -323,6 +338,8 @@ func (s *Service) planInPlace(ctx context.Context, out *restorePlan, req Restore
 	spec.Description, spec.Tags, spec.Protected = i.Spec.Description, i.Spec.Tags, i.Spec.Protected
 	// So is where it stands among the others.
 	spec.After, spec.Delay = i.Spec.After, i.Spec.Delay
+	// An older backup does not turn off what was chosen since.
+	spec.BackupExport, spec.BackupExportTimeout = i.Spec.BackupExport, i.Spec.BackupExportTimeout
 
 	var err error
 	if out.group, err = s.findGroup(ctx, i.Group); err != nil {
@@ -386,23 +403,16 @@ func (s *Service) planInPlace(ctx context.Context, out *restorePlan, req Restore
 		lines, inside, _ := v.touched(seen, instance.Restart)
 		out.actions, out.stops = append(out.actions, lines...), append(out.stops, inside...)
 	}
-	switch {
-	case req.NoSafety:
-		out.warnings = append(out.warnings, fmt.Sprintf("what %s holds now will be lost for good", i.Name))
-	case seen.actual == instance.Absent:
+	if !req.NoSafety && seen.actual == instance.Absent {
 		out.warnings = append(out.warnings, fmt.Sprintf("the %s of %s no longer exists: there is nothing to save first", kind, i.Name))
-	default:
-		to, far, err := s.safetyPlace(ctx, out.backup.DestinationID)
+	} else {
+		far, err := s.planSafety(ctx, out, req, i, instance.StopMode)
 		if err != nil {
 			return err
 		}
 		if far {
 			out.warnings = append(out.warnings, fmt.Sprintf("%s stays stopped until what it holds now has reached the S3 storage", i.Name))
 		}
-		b := newBackup(i, to, instance.StopMode, time.Now().UTC().Truncate(time.Millisecond))
-		b.Reason = store.SafetyBackup
-		out.safety, out.params.Safety = &b, b.ID
-		out.actions = append(out.actions, fmt.Sprintf("save what it holds now, for %d days", int(safetyKept/day)))
 	}
 	out.actions = append(out.actions, fmt.Sprintf("replace its data and its settings by those of the backup made on %s", m.CreatedAt.Format(time.RFC3339)))
 	for _, o := range out.sharers {
@@ -417,6 +427,24 @@ func (s *Service) planInPlace(ctx context.Context, out *restorePlan, req Restore
 	out.warnings = append(out.warnings, m.Warnings...)
 	out.target, out.spec = i, spec
 	return nil
+}
+
+// planSafety asks for a backup of what a restore is about to replace, unless nobody wants
+// it. It says whether that one goes to an S3 storage.
+func (s *Service) planSafety(ctx context.Context, out *restorePlan, req RestoreRequest, i store.Instance, mode instance.BackupMode) (far bool, err error) {
+	if req.NoSafety {
+		out.warnings = append(out.warnings, fmt.Sprintf("what %s holds now will be lost for good", i.Name))
+		return false, nil
+	}
+	to, far, err := s.safetyPlace(ctx, out.backup.DestinationID)
+	if err != nil {
+		return false, err
+	}
+	b := newBackup(i, to, mode, time.Now().UTC().Truncate(time.Millisecond))
+	b.Reason = store.SafetyBackup
+	out.safety, out.params.Safety = &b, b.ID
+	out.actions = append(out.actions, fmt.Sprintf("save what it holds now, for %d days", int(safetyKept/day)))
+	return far, nil
 }
 
 // safetyPlace chooses where to save what a restore is about to replace: with the backup,

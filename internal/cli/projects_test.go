@@ -175,7 +175,7 @@ func TestDeployComposeFromTheCommandLine(t *testing.T) {
 	h, f := newHost(t), sourcetest.New(t)
 	f.Repository("front", map[string]string{
 		"Dockerfile":   "FROM scratch",
-		"compose.yaml": "services:\n  web: {build: ., environment: {KEY: '${KEY}', MODE: '${MODE:-live}'}, ports: ['80:8080'], devices: [/dev/dri]}\n  db: {image: postgres}\n",
+		"compose.yaml": "services:\n  web: {build: ., environment: {KEY: '${KEY}', MODE: '${MODE:-live}'}, ports: ['" + freePort(t) + ":8080'], devices: [/dev/dri]}\n  db: {image: postgres}\n",
 	})
 	h.ok("add project shop")
 	base := "add app front project=shop on=manual repo=" + f.URL + "/front "

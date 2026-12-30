@@ -64,8 +64,9 @@ pub type ConsoleMode = String;
 /// the notifications no longer go through it, `suggestion`: the
 /// Dockerfile of an app asks for settings that it does not have,
 /// `connections`: a PostgreSQL of the catalog has almost all those that it
-/// accepts.
-/// One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections.
+/// accepts, `image`: containers do not run the latest version of their
+/// images. There is one for all of them.
+/// One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
 pub type AlertKind = String;
 
 /// Cores in use. Absent until there are two measures to compare.
@@ -111,6 +112,10 @@ pub type VolumeKind = String;
 /// One of: pause, stop, live.
 pub type BackupMode = String;
 
+/// `mariadb` stands for MySQL too.
+/// One of: postgresql, mariadb.
+pub type DatabaseEngine = String;
+
 /// `lost`: libvirt no longer has it. `unknown`: libvirt does not answer.
 /// One of: ready, busy, lost, unknown.
 pub type SnapshotStatus = String;
@@ -140,7 +145,7 @@ pub type LeadsTo = Vec<String>;
 /// One of: github, gitea, gitlab.
 pub type ForgeKind = String;
 
-/// One of: webhook, discord, email.
+/// One of: webhook, discord, email, ntfy, telegram, slack.
 pub type ChannelType = String;
 
 /// One of: en, fr.
@@ -611,6 +616,10 @@ pub struct Instance {
     /// Some of its settings wait for its next start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<bool>,
+    /// The database of this container, that nothing exports before its backups yet.
+    /// Give it to `backup_export`, or `none` to refuse.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exportable: Option<DatabaseEngine>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -688,6 +697,10 @@ pub struct InstanceDetail {
     /// Some of its settings wait for its next start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<bool>,
+    /// The database of this container, that nothing exports before its backups yet.
+    /// Give it to `backup_export`, or `none` to refuse.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exportable: Option<DatabaseEngine>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wanted_state: Option<InstanceState>,
     /// What VirtualFleet was asked for. Only for an administrator, since it may hold secrets.
@@ -940,9 +953,21 @@ pub struct Alert {
     /// Connections that the database accepts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<i64>,
+    /// Of a backup that ended well: only the export before it failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub export: Option<bool>,
+    /// Of a backup that ended well: a copy restored from it does not start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial: Option<bool>,
     /// PgBouncer already shares the connections of the database.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pooled: Option<bool>,
+    /// The images that have a newer version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub images: Option<Vec<String>>,
+    /// The containers that do not run it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub containers: Option<Vec<String>>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -967,7 +992,12 @@ pub struct Settings {
     pub console_idle_minutes: i64,
     /// Look for a new version of VirtualFleet every day.
     pub check_updates: bool,
+    /// In bytes, the room that what the builds of VirtualFleet left may take on the
+    /// node and in the VM of each project: 0 for no limit. After a build, the oldest
+    /// steps beyond it are deleted.
+    pub build_cache_limit: i64,
     pub interface: InterfaceAccess,
+    pub heartbeat: Heartbeat,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -997,6 +1027,30 @@ pub struct AlertSettings {
     pub entrypoint: bool,
     /// Tell when a backup fails or is damaged.
     pub backup: bool,
+    /// Tell when a container does not run the latest version of its
+    /// image. While it is on, the registries are asked once a day.
+    pub image: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The sign of life that the node sends to a monitor outside of it, which tells when it
+/// stops. Nothing about the node goes with it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Heartbeat {
+    /// Of the address that is called: empty when there is none. The address itself is a secret, and never comes out.
+    pub host: String,
+    pub every_minutes: i64,
+    /// Of the last call that went through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sent_at: Option<String>,
+    /// Why the last call did not go through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failing_since: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -1025,6 +1079,52 @@ pub struct Updates {
     /// Why the last look failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Whether this node can install a new version by itself. It takes the package and systemd.
+    pub installable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<UpdateAttempt>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The update that goes on, or the last one as long as it is news.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateAttempt {
+    pub from: String,
+    pub to: String,
+    /// `installing` lasts until the new version answers, and the server is away for a
+    /// part of it. `failed` means that nothing has changed, `returned` that the old
+    /// version is back, and `broken` that someone has to look at the node.
+    /// One of: downloading, installing, returning, done, failed, returned, broken.
+    pub phase: String,
+    /// Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+    /// One of: download, prepare, install, silent, interrupted, replaced.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
+    /// What the node says about it, for the administrators only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    pub started_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateInstall {
+    /// The last one that was published, such as 1.3.1: it must still be the last one.
+    pub version: String,
+    /// The one of the account. A dry run does not need it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    /// Of the authenticator app, or a recovery code. Only with the double authentication.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -1185,6 +1285,11 @@ pub struct SettingsChange {
     pub console_idle_minutes: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub check_updates: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build_cache_limit: Option<i64>,
+    /// The sign of life. A new address is kept once a first call went through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heartbeat: Option<HeartbeatChange>,
     /// An automatic certificate means accepting the terms of the authority.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interface: Option<InterfaceChange>,
@@ -1218,6 +1323,22 @@ pub struct AlertSettingsChange {
     pub entrypoint: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backup: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The sign of life. A new address is kept once a first call went through.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HeartbeatChange {
+    /// The address to call, with a GET. It is a secret. Empty to stop.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub every_minutes: Option<i64>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -1574,6 +1695,17 @@ pub struct InstanceSettings {
     /// Container only. Such as SIGINT.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_signal: Option<String>,
+    /// Container only. What it runs just before each backup, which keeps what the
+    /// command writes to its standard output, with the copy of the volumes.
+    /// `postgresql` and `mariadb` export the database that the variables of the
+    /// official image name, and VirtualFleet knows how to load them again. Anything
+    /// else is a command for the shell of the container. `none` says that no export
+    /// is wanted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export: Option<String>,
+    /// Container only. Seconds before the export is given up, 3600 by default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export_timeout: Option<i64>,
     /// VM only. What it starts from.
     /// One of: image, iso, disk, network.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1948,6 +2080,17 @@ pub struct InstanceCreate {
     /// Container only. Such as SIGINT.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_signal: Option<String>,
+    /// Container only. What it runs just before each backup, which keeps what the
+    /// command writes to its standard output, with the copy of the volumes.
+    /// `postgresql` and `mariadb` export the database that the variables of the
+    /// official image name, and VirtualFleet knows how to load them again. Anything
+    /// else is a command for the shell of the container. `none` says that no export
+    /// is wanted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export: Option<String>,
+    /// Container only. Seconds before the export is given up, 3600 by default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export_timeout: Option<i64>,
     /// VM only. What it starts from.
     /// One of: image, iso, disk, network.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2300,6 +2443,17 @@ pub struct InstanceChange {
     /// Container only. Such as SIGINT.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_signal: Option<String>,
+    /// Container only. What it runs just before each backup, which keeps what the
+    /// command writes to its standard output, with the copy of the volumes.
+    /// `postgresql` and `mariadb` export the database that the variables of the
+    /// official image name, and VirtualFleet knows how to load them again. Anything
+    /// else is a command for the shell of the container. `none` says that no export
+    /// is wanted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export: Option<String>,
+    /// Container only. Seconds before the export is given up, 3600 by default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_export_timeout: Option<i64>,
     /// VM only. What it starts from.
     /// One of: image, iso, disk, network.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3350,6 +3504,20 @@ pub struct StoredImage {
     /// Why the last download failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// For a container image: those that do not run the latest version of
+    /// this name. `updateImage` replaces them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outdated: Option<Vec<String>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ImageRenewal {
+    /// The image of the containers, such as postgres:18.
+    pub name: String,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3376,6 +3544,10 @@ pub struct BuildCache {
     pub size: i64,
     /// What clearing the builds of VirtualFleet alone would free.
     pub own: i64,
+    /// The disk of the cache is mounted with "discard": deleting a lot at once may
+    /// slow it for hours. Only known on the node.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discard: Option<bool>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3384,6 +3556,9 @@ pub struct BuildCache {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BuildCacheList {
+    /// In bytes, the room that what the builds of VirtualFleet left may take on each
+    /// engine: 0 for no limit. It is a setting.
+    pub limit: i64,
     pub items: Vec<BuildCache>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warnings: Option<Warnings>,
@@ -3493,6 +3668,10 @@ pub struct Backup {
     /// What the backup does not have.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warnings: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub export: Option<BackupExport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial: Option<BackupTrial>,
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<String>,
@@ -3501,6 +3680,87 @@ pub struct Backup {
     pub expires_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupFiles {
+    /// `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+    /// One of: ready, unread, reading.
+    pub state: String,
+    /// What there is to read, in bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<i64>,
+    /// What was read so far.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read: Option<i64>,
+    /// The directory, as the container has it.
+    pub path: String,
+    /// What it has, the directories first. At most 2000.
+    pub items: Vec<BackupFile>,
+    /// How many there are.
+    pub total: i64,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupFile {
+    pub path: String,
+    /// A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+    /// One of: file, directory, link, hardlink, other.
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modified_at: Option<String>,
+    /// Of a link.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// What the instance exported just before the backup. Absent when nothing was asked for.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupExport {
+    /// The one that VirtualFleet knows how to load again. Absent when a command of the user made the export.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database: Option<DatabaseEngine>,
+    /// In bytes, before the compression.
+    pub size: i64,
+    /// Why there is none. The rest of the backup is good.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// What became of a copy restored from this backup, which had no network and nothing of
+/// the node, and was deleted at once. Absent when it was not the last one to be tried.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackupTrial {
+    /// `skipped`: the copy could not be made, which says nothing of the backup.
+    /// One of: running, succeeded, failed, skipped.
+    pub status: String,
+    /// Why the copy does not start, or was not made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// What to know about it, such as what the copy did without.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Vec<String>>,
+    pub started_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3614,6 +3874,15 @@ pub struct BackupRestore {
     /// Accept that what runs stops for a while.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub restart: Option<bool>,
+    /// Only load the export of the backup, in a database that runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub export: Option<bool>,
+    /// Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub into: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3767,6 +4036,9 @@ pub struct BackupScheduleChange {
     pub mode: Option<BackupMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paused: Option<bool>,
+    /// Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial: Option<bool>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3792,6 +4064,8 @@ pub struct BackupSchedule {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<BackupMode>,
     pub paused: bool,
+    /// Backups are restored in a copy from time to time.
+    pub trial: bool,
     /// Why it could not run the last time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -4254,12 +4528,15 @@ pub struct MailServer {
 #[serde(default)]
 pub struct ChannelChange {
     pub r#type: ChannelType,
-    /// Of the webhook. It is a secret: who knows it can write there.
+    /// Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body.
+    /// For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub secret: Option<String>,
+    /// Of Telegram: the number of the discussion, or the @name of a public channel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mail: Option<MailServer>,
     /// All of them when empty.
@@ -4282,9 +4559,13 @@ pub struct ChannelChange {
 pub struct Channel {
     pub name: String,
     pub r#type: ChannelType,
-    /// The host of the webhook, or who receives the e-mails.
+    /// The host that receives the messages, the discussion of Telegram, or who receives the e-mails.
     pub target: String,
+    /// A secret or a token is kept.
     pub signed: bool,
+    /// Of Telegram.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mail: Option<MailServer>,
     /// All of them when empty.
@@ -6402,6 +6683,20 @@ pub struct ListBackupsOptions {
     pub instance: Option<String>,
     pub destination: Option<String>,
     pub schedule: Option<String>,
+}
+
+/// What [`crate::Client::list_backup_files`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct ListBackupFilesOptions {
+    /// As the container has it, such as /data/notes. By default, where its volumes are.
+    pub path: Option<String>,
+}
+
+/// What [`crate::Client::download_backup_file`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct DownloadBackupFileOptions {
+    /// As the container has it, such as /data/notes. By default, where its volumes are.
+    pub path: Option<String>,
 }
 
 /// What [`crate::Client::list_repositories`] also accepts.

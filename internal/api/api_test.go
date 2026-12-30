@@ -20,6 +20,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
@@ -56,6 +57,10 @@ type fakeService struct {
 	shared   *core.SharingChange
 	report   *sharing.Report
 	problems []string
+
+	updating  bool
+	installed string
+	updates   core.Updates
 }
 
 var someTime = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
@@ -206,6 +211,9 @@ func (f *fakeService) Settings(context.Context) (core.Settings, error) {
 }
 
 func (f *fakeService) Updates(context.Context) (core.Updates, error) {
+	if f.updates.Version != "" {
+		return f.updates, f.err
+	}
 	return core.Updates{Version: "v1.0.0", Published: true, Latest: "1.0.1", Available: true}, f.err
 }
 
@@ -232,6 +240,24 @@ func (f *fakeService) NoteProblem(kind string, where ...string) {
 }
 
 func (f *fakeService) CheckUpdates(ctx context.Context) (core.Updates, error) { return f.Updates(ctx) }
+
+func (f *fakeService) Updating(context.Context) bool { return f.updating }
+
+func (f *fakeService) PlanUpdate(_ context.Context, version string) (core.Plan, error) {
+	f.planned = true
+	return core.Plan{Actions: []string{"install " + version}}, f.err
+}
+
+func (f *fakeService) InstallUpdate(_ context.Context, version string) (core.Updates, error) {
+	f.installed = version
+	return core.Updates{Version: "v1.0.0", Published: true, Latest: version, Available: true, Installable: true, Attempt: &nodeupdate.Attempt{
+		From: "1.0.0", To: version, Phase: nodeupdate.Failed, Cause: nodeupdate.NoDownload, Message: "no route to 10.1.2.3", Started: someTime, Ended: someTime,
+	}}, f.err
+}
+
+func (f *fakeService) Heartbeat(context.Context) (core.Heartbeat, error) {
+	return core.Heartbeat{Host: "hc.example.org", EveryMinutes: 5, Error: "hc.example.org refuses the call (404 Not Found)"}, nil
+}
 
 func (f *fakeService) Interface(context.Context) (core.InterfaceAccess, error) {
 	return core.InterfaceAccess{InterfaceSettings: core.InterfaceSettings{Host: "virtualfleet.example.org", Source: core.SourceAuto}, Certificate: &core.Certificate{Auto: true, State: core.CertificatePending}}, nil

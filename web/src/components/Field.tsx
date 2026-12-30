@@ -115,6 +115,8 @@ export type PasswordFieldProps = Common & {
   /** `current-password` for a login: password managers need to know. */
   autoComplete?: "new-password" | "current-password";
   autoFocus?: boolean;
+  /** For the window that gives it the focus. */
+  input?: Ref<HTMLInputElement>;
   value: string;
   onValueChange: (value: string) => void;
 };
@@ -125,6 +127,7 @@ export function PasswordField({
   onValueChange,
   autoComplete = "new-password",
   autoFocus,
+  input,
   ...common
 }: PasswordFieldProps) {
   const { t } = useI18n();
@@ -134,6 +137,7 @@ export function PasswordField({
     <Wrap {...common}>
       <span className="relative block">
         <BaseField.Control
+          ref={input}
           type={shown ? "text" : "password"}
           autoComplete={autoComplete}
           autoFocus={autoFocus}

@@ -13,7 +13,7 @@ sudo vfctl set app front branch=stable keep=10 secret-file.npm=token.txt
 
 A new project has a network of its own: its apps reach each other by name, and no other project reaches them. Their domains and the Internet stay open. `isolated=off` leaves it on the common network, and `sudo vfctl set group shop isolated=on` isolates a project that exists, after it announces what starts again.
 
-The node clones the repository, builds the image with its Dockerfile and keeps it for itself. The container is an ordinary instance: give its settings (`mem=`, `volume=`, `env.NAME=`, `env-file=.env`…) with `vfctl add app` and change them with `vfctl set`. A version only goes online if its port answers; otherwise, the previous one stays. Without a volume or a published port, there is no interruption. Read the secrets of the build with `RUN --mount=type=secret,id=npm`: they do not enter the image. Building takes Docker 29.10.2 or later, because of vulnerabilities in the versions before ([ADR-0025](../adr/0025-deployer-depuis-git.md)). In the web interface, everything is on the page "Projects".
+The node clones the repository, builds the image with its Dockerfile and keeps it for itself. The container is an ordinary instance: give its settings (`mem=`, `volume=`, `env.NAME=`, `env-file=.env`…) with `vfctl add app` and change them with `vfctl set`. A version only goes online if its port answers; otherwise, the previous one stays. Without a volume or a published port, there is no interruption. Read the secrets of the build with `RUN --mount=type=secret,id=npm`: they do not enter the image. Building takes Docker 29.10.2 or later, because of vulnerabilities in the versions before ([ADR-0025](../adr/0025-deployer-depuis-git.md)). In the web interface, everything is on the page "Projects". The list of versions says which ones come back at once, usually the last 5 (`keep=`), and which ones have to be built again.
 
 `vfctl delete app` also deletes its images, its logs and the cache that its builds left in Docker, except what others use. It does not touch the repository.
 
@@ -25,7 +25,24 @@ sudo vfctl clear-cache                  # the one of the node; "clear-cache shop
 sudo vfctl clear-cache --all            # also what was built without VirtualFleet
 ```
 
-The images and the versions online stay. The next builds take longer, and clearing is refused during one of them.
+The images and the versions online stay. The next builds take longer, and clearing is refused during one of them. A large clearing can take a while: after 45 seconds, Docker goes on alone, and the room taken goes down as it does.
+
+VirtualFleet limits what its builds leave to 10 GiB, on the node and in the VM of each project. After a build, when no version waits any more, the steps used the longest ago are deleted until the cache is under the limit again. What was built without it is neither counted nor touched, and a new build stops this cleaning, which goes on after it. Change the limit on the page "Storage and images" or on the command line:
+
+```sh
+sudo vfctl settings build-cache-limit=30G   # off for no limit
+```
+
+This cleaning goes slowly, about 1 GiB every 5 minutes, to leave the disk to the rest: on a cache that is already large, it takes hours. Clearing by hand and deleting an app delete everything at once.
+
+**A disk mounted with `discard`.** With this option, the disk is told of each piece deleted, one by one. On some rented servers, deleting 17 GB at once kept it busy for hours, and the apps answered badly. VirtualFleet sees this on the node: the cleaning then goes six times less often, 256 MiB at a time, and clearing by hand says so before asking you to confirm. It can still slow the server now and then. To remove the cause, take `discard` off the line of `/` in `/etc/fstab` (and off the one of the disk of Docker if it has its own), then:
+
+```sh
+sudo mount -o remount,nodiscard /
+sudo systemctl enable --now fstrim.timer   # the freed room is told to the disk once a week
+```
+
+The disk of the VM of a project is not looked at.
 
 VirtualFleet reads the Dockerfile to prepare the settings: the port (`EXPOSE`), the folders to keep (`VOLUME`), the stages and the arguments without a default value. It also reads the nearest `.env.example`, or a similar file, for the expected variables; if it finds none, it says so. The web interface fills the window with what it finds and says from which file each value comes; `vfctl add app … --dry-run` prints the same list. The example value of a password is never taken. Type the variables line by line or as the text of a `.env` file: nothing is lost from one to the other. On the command line, `env-file=` reads such a file, so its values do not stay in the history of the terminal. If the repository later asks for another port, a volume, an argument or one more variable, an alert offers it and nothing changes without your agreement:
 

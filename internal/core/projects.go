@@ -711,7 +711,9 @@ func (s *Service) checkApp(ctx context.Context, req AppRequest) (store.App, stor
 		if err != nil {
 			return a, store.Ref{}, err
 		}
-		if _, err := s.checkFirst(ctx, h, CreateRequest{Name: h.name(machineOf(req.Name, 1)), Kind: instance.VM, Group: p.Name, Spec: machineSpec(a, wants)}); err != nil {
+		_, err = s.checkFirst(ctx, h, CreateRequest{Name: h.name(machineOf(req.Name, 1)), Kind: instance.VM, Group: p.Name, Spec: machineSpec(a, wants)})
+		// Only the script says how much disk it needs, and each version checks that again.
+		if guess := a.Config.Machine.Disk == 0; err != nil && (!guess || instance.CodeOf(err) != instance.CodeNoSpace) {
 			return a, store.Ref{}, err
 		}
 	} else {

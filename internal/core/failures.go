@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -30,14 +31,18 @@ type facts struct {
 	unguarded   string   // why the firewall does not work, if it does not
 	backups     []Backup // newest first
 	schedules   []Schedule
+	trials      []store.Trial
 	channels    []store.Channel
 	databases   map[string]Database // by ID of their apps
+	images      map[string][]string // the containers behind, by name of image
+	imagesKnown bool                // false until the images were compared
 }
 
 func (s *Service) facts(ctx context.Context, v view) (facts, error) {
 	var out facts
 	var err error
 	out.unguarded, out.databases = s.router.firewallProblem(), s.census.all()
+	out.images, out.imagesKnown = s.freshness.found()
 	if out.failed, err = s.store.FailedOperations(ctx, time.Now().Add(-failureKept)); err != nil {
 		return out, err
 	}
@@ -45,6 +50,9 @@ func (s *Service) facts(ctx context.Context, v view) (facts, error) {
 		return out, err
 	}
 	if out.schedules, err = s.Schedules(ctx); err != nil {
+		return out, err
+	}
+	if out.trials, err = s.store.Trials(ctx); err != nil {
 		return out, err
 	}
 	if out.channels, err = s.store.Channels(ctx); err != nil {
@@ -82,15 +90,56 @@ func (w *sentinel) judgeOperations(f *findings, failed []store.Operation) {
 	}
 }
 
+// everyImage stands for all of them: there is one alert.
+const everyImage = "*"
+
+// judgeImages says which images have a newer version that containers do not run.
+func judgeImages(f *findings, behind map[string][]string, known bool) {
+	if !known {
+		f.unsure[everyImage] = true // the alert stays as it is
+		return
+	}
+	if len(behind) == 0 {
+		return
+	}
+	images := slices.Sorted(maps.Keys(behind))
+	var containers []string
+	for _, names := range behind {
+		containers = append(containers, names...)
+	}
+	slices.Sort(containers)
+	f.found[alertSubject(ImageAlert, everyImage)] = AlertData{
+		Kind: ImageAlert, Images: strings.Join(images, ", "), Containers: strings.Join(slices.Compact(containers), ", "),
+	}
+}
+
+// anyNew says whether a list separated by commas has a name that another has not.
+func anyNew(before, now string) bool {
+	if now == "" {
+		return false
+	}
+	had := strings.Split(before, ", ")
+	return slices.ContainsFunc(strings.Split(now, ", "), func(name string) bool { return !slices.Contains(had, name) })
+}
+
 // judgeBackups reports what has no good backup since the last failure, the backups that
 // are damaged, and the schedules that cannot run.
-func judgeBackups(f *findings, other facts) {
-	judged, saved := map[string]bool{}, map[string]bool{}
+func judgeBackups(f *findings, other facts, v view) {
+	judged, saved, exported := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, b := range other.backups {
 		if !b.Done() || b.Reason == store.SafetyBackup {
 			continue // the restore itself tells what went wrong
 		}
 		data := AlertData{Kind: BackupAlert, Instance: b.Instance, Type: b.Kind, Schedule: b.Schedule, Destination: b.Destination, Error: b.Error}
+		if b.Status == store.BackupSucceeded && !exported[b.Series] { // the last one tells
+			exported[b.Series] = true
+			if b.Export != nil && b.Export.Error != "" && v.exports(b.InstanceID) {
+				failed := data
+				failed.Export, failed.Error = true, b.Export.Error
+				key := alertSubject(BackupAlert, b.Series+" export")
+				f.found[key], f.since[key] = failed, b.FinishedAt
+			}
+		}
 		if b.Status == store.BackupSucceeded && b.Error != "" {
 			key := alertSubject(BackupAlert, b.ID)
 			f.found[key], f.since[key] = data, b.VerifiedAt
@@ -117,6 +166,11 @@ func judgeBackups(f *findings, other facts) {
 			f.found[alertSubject(BackupAlert, schedule.ID)] = AlertData{Kind: BackupAlert, Schedule: schedule.Name, Error: schedule.Failure}
 		}
 	}
+}
+
+// exports says whether an instance is still there, and still exports its data.
+func (v view) exports(id string) bool {
+	return slices.ContainsFunc(v.instances, func(i Instance) bool { return i.ID == id && i.record != nil && i.record.Spec.Exports() })
 }
 
 func (w *sentinel) judgeEntrypoints(f *findings, list []Entrypoint, v view, settings AlertSettings, now time.Time) {

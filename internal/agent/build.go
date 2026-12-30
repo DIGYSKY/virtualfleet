@@ -8,7 +8,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/compose"
@@ -100,7 +102,12 @@ func (l *Local) Build(ctx context.Context, order BuildOrder, log func(line strin
 	if err != nil && (order.Script == "" || l.Builds == "") {
 		return out, err
 	}
-	l.building.Lock()
+	done, _ := l.trimming.giveWay()
+	defer done()
+	if !l.building.TryLock() {
+		log("=> waiting for the cache of the builds to be cleared")
+		l.building.Lock()
+	}
 	defer l.building.Unlock()
 	if order.Compose == nil && order.Script == "" {
 		if err := b.CheckBuild(ctx); err != nil {
@@ -327,6 +334,8 @@ func (l *Local) DeleteCache(ctx context.Context, in instance.Managed, steps []in
 	if err != nil {
 		return nil, err
 	}
+	done, _ := l.trimming.giveWay()
+	defer done()
 	l.building.Lock()
 	defer l.building.Unlock()
 	return b.DeleteCache(ctx, steps)
@@ -338,7 +347,26 @@ func (l *Local) CacheUse(ctx context.Context, in instance.Managed, steps []insta
 	if err != nil {
 		return instance.CacheUse{}, err
 	}
-	return b.CacheUse(ctx, steps)
+	use, err := b.CacheUse(ctx, steps)
+	if err == nil && in.ID() == "" { // the disks of a VM are not seen from here
+		use.Discard = l.cacheDiscards(ctx)
+	}
+	return use, err
+}
+
+// containerdRoot is where Docker keeps the cache of the builds with the image store of
+// containerd, the one of new installations.
+const containerdRoot = "/var/lib/containerd"
+
+func (l *Local) cacheDiscards(ctx context.Context) bool {
+	paths := []string{containerdRoot}
+	if d, err := l.driver(instance.Container); err == nil {
+		places, _ := d.Places(ctx)
+		for _, p := range places {
+			paths = append(paths, p.Path)
+		}
+	}
+	return slices.ContainsFunc(paths, l.Machine.Discards)
 }
 
 // ClearCache implements Agent.
@@ -347,8 +375,12 @@ func (l *Local) ClearCache(ctx context.Context, in instance.Managed, steps []ins
 	if err != nil {
 		return err
 	}
-	if !l.building.TryLock() { // it would lose the steps that it has just made
-		return instance.Errorf(instance.CodeBusy, "a version of an app is being built: try again once it is done")
+	done, trimmed := l.trimming.giveWay()
+	defer done()
+	if trimmed { // it lets go of the builds in a moment
+		l.building.Lock()
+	} else if !l.building.TryLock() { // it would lose the steps that it has just made
+		return instance.Errorf(instance.CodeBusy, "a version of an app is being built, or the cache is being cleared: try again once it is done")
 	}
 	defer l.building.Unlock()
 	if all {
@@ -356,6 +388,55 @@ func (l *Local) ClearCache(ctx context.Context, in instance.Managed, steps []ins
 	}
 	_, err = b.DeleteCache(ctx, steps)
 	return err
+}
+
+// trimming holds back the automatic trim of the cache: a build and what a person asks
+// come first.
+type trimming struct {
+	mu      sync.Mutex
+	waiting int                // who comes first
+	stop    context.CancelFunc // of the trim in progress
+}
+
+// giveWay ends the trim in progress, and keeps a new one away until done is called.
+func (t *trimming) giveWay() (done func(), trimmed bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.waiting++
+	if t.stop != nil {
+		t.stop()
+		trimmed = true
+	}
+	return func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.waiting--
+	}, trimmed
+}
+
+// TrimCache implements Agent.
+func (l *Local) TrimCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep, limit int64) (int64, error) {
+	b, err := l.builder(in)
+	if err != nil {
+		return 0, err
+	}
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	t := &l.trimming
+	t.mu.Lock()
+	if t.waiting > 0 || !l.building.TryLock() {
+		t.mu.Unlock()
+		return 0, instance.Errorf(instance.CodeBusy, "a version of an app is being built, or the cache is being cleared")
+	}
+	t.stop = stop
+	t.mu.Unlock()
+	defer func() {
+		t.mu.Lock()
+		t.stop = nil
+		t.mu.Unlock()
+		l.building.Unlock()
+	}()
+	return b.TrimCache(ctx, steps, limit)
 }
 
 // share is what a build may use: half of the memory, and all the cores but one.

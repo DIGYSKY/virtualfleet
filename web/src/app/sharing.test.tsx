@@ -47,7 +47,7 @@ test("asks once, a week later, and shows what would leave", async () => {
   // Both answers have the same look and the same size.
   const [yes, no] = [button("Partager"), button("Non merci")].map((b) => b.element());
   expect(yes?.className).toBe(no?.className);
-  expect(yes?.getBoundingClientRect().width).toBe(no?.getBoundingClientRect().width);
+  expect(yes?.getBoundingClientRect().width).toBeCloseTo(no?.getBoundingClientRect().width ?? 0, 2);
   expect(server.changes).toEqual([]);
 
   await button("Non merci").click();

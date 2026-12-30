@@ -178,7 +178,7 @@ func checkFree(l *golibvirt.Libvirt, needs map[string]uint64) error {
 		}
 		const spare = 1 << 30
 		if free < needed+spare {
-			return instance.Errorf(instance.CodeInvalid, "the storage pool %q has %d MiB left, and this needs up to %d MiB", name, free>>20, (needed+spare)>>20)
+			return instance.Errorf(instance.CodeNoSpace, "the storage pool %q has %d MiB left, and this needs up to %d MiB", name, free>>20, (needed+spare)>>20)
 		}
 	}
 	return nil
@@ -762,9 +762,18 @@ func (d *Driver) defineLoaded(ctx context.Context, m instance.Managed, l driver.
 				return struct{}{}, err
 			}
 		}
-		return struct{}{}, define(c, newDomain(m, l.After, disks, d.virtualization()))
+		return struct{}{}, define(c, loadedDomain(m, l, disks, d.virtualization()))
 	})
 	return translate(err)
+}
+
+// loadedDomain describes a VM that is made of a backup.
+func loadedDomain(m instance.Managed, l driver.Loading, disks layout, virtualization string) *libvirtxml.Domain {
+	domain := newDomain(m, l.After, disks, virtualization)
+	if l.Alone {
+		domain.Devices.Interfaces = nil
+	}
+	return domain
 }
 
 // fetch writes a disk of a backup in its pool.

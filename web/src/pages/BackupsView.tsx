@@ -5,7 +5,8 @@ import { api, ask, type Backup } from "@/api/client";
 import { backupsQuery } from "@/api/queries";
 import { useErrorText } from "@/app/actions";
 import { BackupDialog } from "@/app/BackupDialog";
-import { isGoing, isGood, subjectOf } from "@/app/backups";
+import { browsable, download, isGoing, isGood, subjectOf } from "@/app/backups";
+import { FilesDialog } from "@/app/FilesDialog";
 import { RestoreDialog } from "@/app/RestoreDialog";
 import { useRemoval } from "@/app/removal";
 import { useRights } from "@/app/rights";
@@ -31,6 +32,25 @@ const tones = {
 } as const;
 
 /** The backups of the node, or those of one instance. */
+/** What became of the copy that was restored from a backup. */
+function TrialResult({ trial }: { trial: NonNullable<Backup["trial"]> }) {
+  const { t } = useI18n();
+  const more = [...(trial.error ? trial.error.split("\n") : []), ...(trial.notes ?? [])];
+  const tone = trial.status === "failed" ? "text-danger" : "text-muted";
+  if (!more.length) return <span className={`block text-sm ${tone}`}>{t.backups.trial[trial.status]}</span>;
+  return (
+    <details className="text-sm">
+      <summary className={`cursor-pointer ${tone}`}>{t.backups.trial[trial.status]}</summary>
+      {more.map((line, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the lines never move
+        <span key={n} className="block break-words">
+          {line}
+        </span>
+      ))}
+    </details>
+  );
+}
+
 export function BackupsView({
   instance,
   savable = true,
@@ -53,6 +73,8 @@ export function BackupsView({
   // The window keeps its content while it closes.
   const [restored, setRestored] = useState<Backup>();
   const [restoring, setRestoring] = useState(false);
+  const [browsed, setBrowsed] = useState<Backup>();
+  const [browsing, setBrowsing] = useState(false);
   const words = q.trim().toLowerCase();
   const visible = items.filter((b) =>
     [b.instance, subjectOf(b, t), b.schedule, b.destination, b.group].join(" ").toLowerCase().includes(words),
@@ -136,6 +158,14 @@ export function BackupsView({
                   ? t.backups.readSoFar(formatSize(b.read, locale))
                   : b.consistency && t.backups.qualities[b.consistency])}
             </span>
+            {b.export && (
+              <span className={`block text-sm ${b.export.error ? "text-warning" : "text-muted"}`}>
+                {b.export.error
+                  ? t.backups.exportFailed
+                  : t.backups.exported(formatSize(b.export.size, locale))}
+              </span>
+            )}
+            {b.trial && <TrialResult trial={b.trial} />}
             {!!b.warnings?.length && (
               <details className="text-sm">
                 <summary className="cursor-pointer text-warning">{t.backups.missing}</summary>
@@ -197,8 +227,29 @@ export function BackupsView({
               </IconButton>
             }
             actions={[
+              ...(browsable(b)
+                ? [
+                    {
+                      label: t.files.browse,
+                      denied: denied("admin"),
+                      onSelect: () => {
+                        setBrowsed(b);
+                        setBrowsing(true);
+                      },
+                    },
+                  ]
+                : []),
               ...(b.status === "succeeded"
                 ? [{ label: t.backups.check, denied: denied("operator"), onSelect: () => check(b) }]
+                : []),
+              ...(b.export && !b.export.error
+                ? [
+                    {
+                      label: t.backups.download,
+                      denied: denied("admin"),
+                      onSelect: () => download(`/api/v1/backups/${encodeURIComponent(b.id)}/export`),
+                    },
+                  ]
                 : []),
               {
                 label: isGoing(b) ? t.backups.cancel : t.backups.remove,
@@ -263,6 +314,9 @@ export function BackupsView({
       <BackupDialog open={starting} onOpenChange={setStarting} name={instance} />
       {restored && (
         <RestoreDialog key={restored.id} backup={restored} open={restoring} onOpenChange={setRestoring} />
+      )}
+      {browsed && (
+        <FilesDialog key={browsed.id} backup={browsed} open={browsing} onOpenChange={setBrowsing} />
       )}
       <ConfirmDialog
         {...removal.dialog}

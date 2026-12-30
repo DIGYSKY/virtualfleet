@@ -5,5 +5,6 @@ set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
 	# A change of the network that nobody confirmed is undone.
 	deb-systemd-invoke stop virtualfleet-network.socket virtualfleet-network.service || true
+	deb-systemd-invoke stop virtualfleet-update.socket virtualfleet-update.service virtualfleet-update-recover.service || true
 	deb-systemd-invoke stop virtualfleet.service
 fi

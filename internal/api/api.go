@@ -18,6 +18,7 @@ import (
 
 	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/accounts"
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 	"github.com/DIGYSKY/virtualfleet/internal/catalog"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
@@ -100,13 +101,15 @@ type Service interface {
 	// FetchImage downloads an image in the background.
 	FetchImage(ctx context.Context, req core.ImageRequest) error
 	CheckImages(ctx context.Context) ([]core.StoredImage, []string, error)
+	PlanUpdateImage(ctx context.Context, name string) (core.Plan, error)
+	UpdateImage(ctx context.Context, name string) ([]core.Operation, error)
 	PlanDeleteImage(ctx context.Context, req core.ImageRequest) (core.Plan, error)
 	DeleteImage(ctx context.Context, req core.ImageRequest) error
 	PlanDeleteOldImages(ctx context.Context) (core.Plan, error)
 	DeleteOldImages(ctx context.Context) error
 	BuildCaches(ctx context.Context) ([]core.BuildCache, []string, error)
 	PlanClearBuildCache(ctx context.Context, req core.CacheRequest) (core.Plan, error)
-	ClearBuildCache(ctx context.Context, req core.CacheRequest) error
+	ClearBuildCache(ctx context.Context, req core.CacheRequest) (going bool, err error)
 	Registries(ctx context.Context) ([]core.Registry, error)
 	SetRegistry(ctx context.Context, account instance.RegistryAccount) (core.Registry, error)
 	PlanDeleteRegistry(ctx context.Context, host string) (core.Plan, error)
@@ -214,6 +217,9 @@ type Service interface {
 	BackupKeySaved(ctx context.Context) (bool, error)
 	TakeBackupKey(ctx context.Context) (string, error)
 	SealState(ctx context.Context, to io.Writer) error
+	BackupFiles(ctx context.Context, id, at string, start bool) (agent.Files, error)
+	ReadBackupFiles(ctx context.Context, id, at string, begin func(b core.Backup, name string, size int64) io.Writer) error
+	ReadExport(ctx context.Context, id string, begin func(b core.Backup, file string) io.Writer) error
 	RegisterApp(ctx context.Context, name, organization, page string) (core.AppRegistration, error)
 	FinishApp(ctx context.Context, state, code string) (core.Forge, error)
 	Hook(ctx context.Context, name string) (string, error)
@@ -244,11 +250,15 @@ type Service interface {
 	ChangeSettings(ctx context.Context, change core.SettingsChange) (core.Settings, error)
 	Updates(ctx context.Context) (core.Updates, error)
 	CheckUpdates(ctx context.Context) (core.Updates, error)
+	Updating(ctx context.Context) bool
+	PlanUpdate(ctx context.Context, version string) (core.Plan, error)
+	InstallUpdate(ctx context.Context, version string) (core.Updates, error)
 	Sharing(ctx context.Context) (core.Sharing, error)
 	ChangeSharing(ctx context.Context, change core.SharingChange) (core.Sharing, error)
 	DraftReport(ctx context.Context) (core.ReportDraft, error)
 	SendReport(ctx context.Context, r sharing.Report) error
 	NoteProblem(kind string, where ...string)
+	Heartbeat(ctx context.Context) (core.Heartbeat, error)
 	Interface(ctx context.Context) (core.InterfaceAccess, error)
 	Entrypoints(ctx context.Context) (core.EntrypointList, error)
 	Entrypoint(ctx context.Context, name string) (core.Entrypoint, error)
@@ -568,35 +578,18 @@ func (h *handler) closeOutside(ctx context.Context) {
 
 func (h *handler) answerSettings(w http.ResponseWriter, r *http.Request, settings core.Settings, err error) {
 	var access core.InterfaceAccess
+	var sign core.Heartbeat
 	if err == nil {
 		access, err = h.service.Interface(r.Context())
 	}
+	if err == nil {
+		sign, err = h.service.Heartbeat(r.Context())
+	}
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toSettings(settings, access))
-}
-
-func (h *handler) GetUpdates(w http.ResponseWriter, r *http.Request) {
-	updates, err := h.service.Updates(r.Context())
-	h.answerUpdates(w, updates, err)
-}
-
-func (h *handler) CheckUpdates(w http.ResponseWriter, r *http.Request) {
-	updates, err := h.service.CheckUpdates(r.Context())
-	h.answerUpdates(w, updates, err)
-}
-
-func (h *handler) answerUpdates(w http.ResponseWriter, u core.Updates, err error) {
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, apiv1.Updates{
-		Version: u.Version, Commit: u.Commit, Published: u.Published, Latest: u.Latest, Available: u.Available,
-		Repository: u.Repository, Automatic: u.Automatic, CheckedAt: optionalTime(u.CheckedAt), Error: u.Error,
-	})
+	writeJSON(w, http.StatusOK, toSettings(settings, access, sign))
 }
 
 func (h *handler) StreamEvents(w http.ResponseWriter, r *http.Request) {

@@ -40,8 +40,13 @@ AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE
 NoNewPrivileges=yes
 ProtectSystem=full
-# The service of the network, which runs as root, trusts what it wrote there.
-ReadOnlyPaths=/run/virtualfleet-network /var/lib/virtualfleet-network
+# The services of the network and of the updates, which run as root, trust what they wrote there,
+# and what dpkg, apt and systemd keep.
+ReadOnlyPaths=/run/virtualfleet-network /var/lib/virtualfleet-network /var/lib/virtualfleet-update
+ReadOnlyPaths=/var/lib/dpkg /var/lib/apt /run/systemd
+# Nobody renames a mount point: without these, the server could put another /var/lib in place
+# of the one that holds these directories.
+BindPaths=/var /var/lib
 PrivateTmp=yes
 ProtectClock=yes
 ProtectKernelModules=yes

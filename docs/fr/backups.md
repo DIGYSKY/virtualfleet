@@ -35,6 +35,79 @@ Après une réinstallation : remettez l'état, démarrez le serveur, puis restau
 
 `/var/lib/virtualfleet` contient tout l'état. Les secrets de `virtualfleet.db` (clés des certificats, double authentification, paramètres des instances) sont chiffrés avec `/var/lib/virtualfleet/secret.key` : **gardez une copie de ce fichier, ailleurs que la copie de la base**. Sans lui, le serveur refuse de démarrer sur cette base.
 
+## Exporter une base de données avant chaque sauvegarde
+
+La copie des fichiers d'une base ne sert qu'à la même version majeure de la même base. Un export, lui, se recharge aussi dans une version plus récente ([ADR-0065](../adr/0065-export-des-bases-avant-une-sauvegarde.md)). VirtualFleet peut en faire un juste avant chaque sauvegarde, en plus de la copie des volumes.
+
+```sh
+vfctl set base export=postgresql                     # ou mariadb, qui sert aussi à MySQL
+vfctl set outil export="sqlite3 /data/app.db .dump"    # ou une commande, lancée dans le conteneur
+vfctl backup base
+vfctl restore 1f0c93ab export=yes                    # seulement la base, dans la même instance
+vfctl restore 1f0c93ab export=yes into=base-18       # dans une autre, même plus récente
+vfctl fetch-export 1f0c93ab base.dump                # le fichier, pour s'en servir ailleurs
+```
+
+- **Une base installée depuis le catalogue** est exportée d'office. Pour celles qui existaient avant la version 1.3, l'interface le propose en un clic, dans « Sauvegardes ». Rien ne redémarre.
+- `postgresql` et `mariadb` exportent **la base que nomment les variables de l'image officielle**, comme `POSTGRES_DB` ou `MARIADB_DATABASE`. Les autres bases du même serveur ne sont que dans la copie des volumes. `export=none` ne fait aucun export, et ne le propose plus.
+- **Une commande** est lancée par le shell du conteneur, et ce qu'elle écrit sur sa sortie standard est gardé. Elle s'affiche dans les réglages : n'y mettez pas de mot de passe, prenez-le dans une variable du conteneur. VirtualFleet ne sait pas recharger son export : téléchargez-le.
+- L'export se fait pendant que le conteneur tourne, avant la pause. Un conteneur arrêté n'en a pas.
+- **Un export qui échoue** ne fait pas échouer la sauvegarde. La sauvegarde dit pourquoi, et une alerte s'ouvre. `exporttime=600` abandonne l'export au bout de 10 minutes, au lieu d'une heure.
+- **Recharger un export** remplace la base d'une instance qui tourne. Ce qu'elle contient est d'abord sauvegardé, pour 7 jours. Ce qui l'utilise perd sa connexion un instant, et ce qui s'écrit pendant ce temps est perdu : arrêtez d'abord l'application si cela compte. Si le chargement échoue, l'ancienne base revient.
+- Un fichier de PostgreSQL se lit avec `pg_restore`, un fichier de MariaDB avec le client `mariadb` ou `mysql`. Il n'est plus chiffré.
+- Les droits donnés à d'autres comptes dans la base ne reviennent pas : donnez-les de nouveau.
+
+Les VM n'ont pas d'export.
+
+### Changer de version majeure
+
+1. Vérifiez que la dernière sauvegarde a un export : `vfctl list backup` affiche `export`.
+2. Créez une instance avec la nouvelle version, et les mêmes nom de base, compte et mot de passe.
+3. Arrêtez l'application, faites une dernière sauvegarde, puis chargez son export : `vfctl restore 1f0c93ab export=yes into=base-18`.
+4. Faites pointer l'application vers la nouvelle base, puis redémarrez-la.
+
+## Récupérer un seul fichier
+
+Une sauvegarde garde la liste des fichiers de chaque conteneur ([ADR-0066](../adr/0066-recuperer-un-seul-fichier.md)). Un fichier effacé par erreur revient donc sans restaurer tout le reste. Dans l'interface, ouvrez « Sauvegardes », puis « Parcourir les fichiers » dans le menu de la sauvegarde.
+
+```sh
+vfctl files 1f0c93ab /data                           # ce que contient un dossier
+vfctl fetch-file 1f0c93ab /data/notes.txt notes.txt  # une copie sur votre machine
+vfctl fetch-file 1f0c93ab /data/photos photos.tar    # un dossier donne une archive tar
+vfctl restore 1f0c93ab file=/data/notes.txt          # le fichier, remis à sa place
+```
+
+- Les chemins sont ceux que voit le conteneur. Seuls ses volumes sont sauvegardés : les dossiers du nœud et les fichiers de l'image n'y sont pas.
+- **Remettre en place** remplace le fichier du même nom, avec le propriétaire et les droits qu'il avait. Pour un dossier, ce qui a été créé depuis reste. Ce que contient l'instance est d'abord sauvegardé, pour 7 jours : elle est en pause le temps de cette copie, mais ne s'arrête pas.
+- Un programme qui a le fichier ouvert peut ne pas voir le changement : redémarrez-le au besoin. **N'utilisez pas cette méthode pour les fichiers d'une base de données** : restaurez toute la sauvegarde, ou son export.
+- **Une sauvegarde faite avant la version 1.3** n'a pas cette liste. VirtualFleet doit d'abord la lire en entier, et ne le fait que si vous le demandez : `vfctl files 1f0c93ab --read`. Avec un stockage S3, votre hébergeur peut facturer cette lecture. La liste est ensuite gardée une heure.
+- Un dossier de plus de 2 000 éléments n'est pas affiché en entier, mais son téléchargement est complet.
+- Télécharger un fichier qui est à la fin d'un gros volume prend du temps : tout ce qui le précède doit être lu.
+
+Seuls les administrateurs peuvent parcourir les fichiers d'une sauvegarde. Le journal d'audit garde les téléchargements et les remises en place. Pour une VM, restaurez la sauvegarde sous un autre nom, puis prenez le fichier dans la copie.
+
+## Essayer une restauration chaque mois
+
+Une sauvegarde intacte ne prouve pas que l'instance redémarre avec. Un plan peut l'essayer lui-même ([ADR-0067](../adr/0067-essayer-une-restauration.md)). Dans l'interface, cochez « Essayer une restauration une fois par mois » dans le plan.
+
+```sh
+vfctl add schedule nuit for=all state=yes at=02:00 keep=14 trial=yes
+vfctl list backup                           # le résultat est dans la colonne QUALITY
+```
+
+Après une sauvegarde, VirtualFleet restaure une copie de l'instance, l'observe pendant 30 secondes ou un peu plus, puis la supprime. Chaque instance passe environ une fois par mois, une à la fois.
+
+- **La copie est isolée** : pas de réseau, pas de port, aucun dossier ni appareil du nœud. Elle ne peut pas écrire dans vos données, ni envoyer de messages à la place de l'original.
+- **Si la restauration échoue, ou si la copie s'arrête avec une erreur**, une alerte s'ouvre. L'essai recommence après la sauvegarde suivante, et l'alerte se ferme quand il réussit.
+- **Un contrôle de santé qui échoue** est seulement noté à côté de la sauvegarde : sans réseau, une application ne trouve pas sa base de données.
+- **Un programme qui s'arrête dès qu'il n'a plus de réseau** donne une fausse alerte. Mettez cette instance dans un autre plan, sans essai.
+- S'il n'y a pas assez de place ou de mémoire, l'essai ne se fait pas et la raison est affichée. Il doit rester 1 Gio de disque et 512 Mio de mémoire en plus de ce que prend la copie.
+- Un conteneur privilégié, ou qui a accès à Docker, n'est pas essayé.
+- Pour une VM, installez l'agent invité. Sans lui, VirtualFleet voit seulement qu'elle est allumée.
+- Avec un stockage S3, chaque essai télécharge toute la sauvegarde, ce que votre hébergeur peut facturer.
+
+Pour ne pas attendre la nuit, lancez le plan tout de suite, avec « Lancer maintenant ».
+
 ## Garder une copie ailleurs, avec S3
 
 Un disque ou un NAS au même endroit que le nœud ne protège ni d'un vol, ni d'un incendie. Une destination peut donc être un **bucket S3** ([ADR-0061](../adr/0061-sauvegardes-vers-s3.md)), chez un hébergeur ou sur une autre machine à vous. Tout stockage compatible convient.

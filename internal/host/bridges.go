@@ -18,15 +18,22 @@ func (Machine) Bridges() (nodebridge.State, error) {
 // ChangeBridge asks the only program that may change the network of this machine.
 func (Machine) ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error) {
 	out, err := nodebridge.Ask(ctx, nodebridge.Socket, o)
-	switch {
-	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED):
-		return out, instance.Errorf(instance.CodeUnavailable, "the service that changes the network of the node does not run: see \"systemctl status virtualfleet-network.socket\"")
-	case errors.Is(err, fs.ErrPermission):
-		return out, instance.Errorf(instance.CodeUnavailable, "only the service of VirtualFleet may change the network of the node")
-	case err != nil:
-		return out, instance.Errorf(instance.CodeUnavailable, "the service that changes the network of the node does not answer: %s", err)
-	case out.Error != "":
+	if err != nil {
+		return out, unreachable(err, "changes the network of the node", "virtualfleet-network.socket")
+	}
+	if out.Error != "" {
 		return out, instance.Errorf(instance.CodeInvalid, "%s", out.Error)
 	}
 	return out, nil
+}
+
+// unreachable says why one of the services of root does not answer.
+func unreachable(err error, does, unit string) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED):
+		return instance.Errorf(instance.CodeUnavailable, "the service that %s does not run: see \"systemctl status %s\"", does, unit)
+	case errors.Is(err, fs.ErrPermission):
+		return instance.Errorf(instance.CodeUnavailable, "only the service of VirtualFleet may ask the one that %s", does)
+	}
+	return instance.Errorf(instance.CodeUnavailable, "the service that %s does not answer: %s", does, err)
 }

@@ -442,6 +442,44 @@ func TestDoubleAuthentication(t *testing.T) {
 	expect(t, "login once it is off", err, "")
 }
 
+func TestConfirm(t *testing.T) {
+	w := newWorld(t)
+	a := w.first()
+	ctx := from(t, "10.0.0.1")
+	outside := access.WithOrigin(t.Context(), access.Origin{Via: access.Web, Address: "203.0.113.9", Outside: true})
+	expect(t, "wrong password", w.Confirm(ctx, a.ID, "wrong", ""), instance.CodeForbidden)
+	expect(t, "no password", w.Confirm(ctx, a.ID, "", ""), instance.CodeForbidden)
+	expect(t, "without the double authentication", w.Confirm(ctx, a.ID, good, ""), "")
+	expect(t, "the same from the Internet", w.Confirm(outside, a.ID, good, ""), instance.CodeTOTPRequired)
+
+	key, err := w.PrepareTOTP(ctx, a.ID, good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := base32Text.DecodeString(key.Key)
+	step := time.Now().Unix() / totpPeriod
+	codes, err := w.EnableTOTP(ctx, a.ID, totpCode(raw, step-1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "no code", w.Confirm(ctx, a.ID, good, ""), instance.CodeCodeRequired)
+	err = w.Confirm(ctx, a.ID, good, "000000")
+	expect(t, "wrong code", err, instance.CodeForbidden) // unauthorized would end the session
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || refusal.Err.Details["wrong"] != "code" {
+		t.Errorf("wrong code: %+v", err)
+	}
+	expect(t, "wrong password, right code", w.Confirm(ctx, a.ID, "wrong", totpCode(raw, step)), instance.CodeForbidden)
+	expect(t, "right code, from the Internet", w.Confirm(outside, a.ID, good, totpCode(raw, step)), "")
+	expect(t, "same code", w.Confirm(ctx, a.ID, good, totpCode(raw, step)), instance.CodeForbidden)
+	expect(t, "recovery code", w.Confirm(ctx, a.ID, good, codes[0]), "")
+
+	for range maxFailures {
+		_ = w.Confirm(ctx, a.ID, "wrong", "")
+	}
+	expect(t, "too many passwords", w.Confirm(ctx, a.ID, good, codes[1]), instance.CodeTooManyAttempts)
+}
+
 // An open session is not enough to turn the double authentication on.
 func TestPendingTOTPKey(t *testing.T) {
 	w := newWorld(t)

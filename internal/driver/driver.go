@@ -28,6 +28,9 @@ type Change struct {
 	Force bool
 	// Reattach says that the container whose network it uses is another one now.
 	Reattach bool
+	// Renew says to download the image again, and to make another container from
+	// it even when no setting changes.
+	Renew bool
 	// Restart allows a running instance to stop for a while. Without it, what
 	// needs a restart waits for the next one.
 	Restart bool
@@ -214,6 +217,9 @@ type Builder interface {
 	// DeleteCache deletes what builds left, but not what others used since. It gives
 	// what is in use, to delete later.
 	DeleteCache(ctx context.Context, steps []instance.CacheStep) (busy []string, err error)
+	// TrimCache deletes the oldest of what DeleteCache would, until that takes no more
+	// than limit bytes. It gives the room that it freed.
+	TrimCache(ctx context.Context, steps []instance.CacheStep, limit int64) (freed int64, err error)
 	// CacheUse measures what all the builds left, and what DeleteCache would free.
 	CacheUse(ctx context.Context, steps []instance.CacheStep) (instance.CacheUse, error)
 	// ClearCache deletes what all the builds left, whoever made them, but not what is
@@ -260,6 +266,15 @@ type Saver interface {
 	// CheckLoad says why Load could not give its data back to an instance. It changes
 	// nothing.
 	CheckLoad(ctx context.Context, m instance.Managed, l Loading) error
+}
+
+// Placer is a driver that can write in the volumes of an instance without stopping it.
+type Placer interface {
+	// CheckPlace says why Place would refuse the volume that an instance has at a path.
+	CheckPlace(ctx context.Context, m instance.Managed, volume string) error
+	// Place extracts the archive that fill writes, whose paths are those of the volume.
+	// there tells whether a directory exists in it.
+	Place(ctx context.Context, m instance.Managed, volume string, fill func(there func(dir string) (bool, error), to io.Writer) error) error
 }
 
 // Snapshotter is a driver that can go back to what an instance was (ADR-0036). The
@@ -310,7 +325,9 @@ type Loading struct {
 	// Fresh says that the instance is a new one, beside the one that was saved.
 	Fresh   bool
 	Running bool
-	Parts   []backup.Part
+	// Alone leaves a new instance without any network.
+	Alone bool
+	Parts []backup.Part
 	// Names gives the volumes of a new container, by their name in the backup.
 	Names map[string]string
 	Open  func(part backup.Part) (io.ReadCloser, error)

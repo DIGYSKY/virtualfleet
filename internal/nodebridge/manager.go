@@ -7,6 +7,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 // Plan is everything that a trial needs, so that another process can end it.
@@ -91,7 +93,7 @@ func (n Node) write(files []File) error {
 	for _, f := range files {
 		at := n.path(f.Path)
 		if f.Text == "" {
-			if err := erase(at); err != nil {
+			if err := roothelper.Erase(at); err != nil {
 				return err
 			}
 			continue
@@ -103,7 +105,7 @@ func (n Node) write(files []File) error {
 		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil { //nolint:gosec // the programs of the network read it
 			return err
 		}
-		if err := save(at, []byte(f.Text), mode, f.Group); err != nil {
+		if err := roothelper.Save(at, []byte(f.Text), mode, f.Group); err != nil {
 			return err
 		}
 	}

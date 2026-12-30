@@ -48,7 +48,8 @@ func TestChannelsFromTheCommandLine(t *testing.T) {
 	}
 	for args, words := range map[string]string{
 		"add channel x":                                    "type= is missing",
-		"add channel x type=pigeon":                        "use webhook, discord or email",
+		"add channel x type=pigeon":                        "use webhook, discord, slack, telegram, ntfy or email",
+		"add channel x type=webhook chat=42":               "goes with type=telegram",
 		"add channel x type=email":                         "go with type=email",
 		"add channel x type=webhook to=a@b.c":              "go with type=email",
 		"add channel x type=email server=smtp.example.org": "with its port",
@@ -61,5 +62,32 @@ func TestChannelsFromTheCommandLine(t *testing.T) {
 	h.ok("delete channel team --yes")
 	if code, _, _ := h.run("", "test-channel team"); code == ExitOK {
 		t.Error("the channel is still there")
+	}
+}
+
+func TestHeartbeatFromTheCommandLine(t *testing.T) {
+	h := newHost(t)
+	var received atomic.Int32
+	monitor := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { received.Add(1) }))
+	defer monitor.Close()
+	address := filepath.Join(t.TempDir(), "heartbeat")
+	if err := os.WriteFile(address, []byte(monitor.URL+"/ping/s3cret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := h.ok("settings"); !strings.Contains(out, "heartbeat ") || !strings.Contains(out, " off") {
+		t.Errorf("by default = %s", out)
+	}
+	out := h.ok("settings heartbeat-file=" + address + " heartbeat-every=2m")
+	if received.Load() != 1 || !strings.Contains(out, "127.0.0.1") || !strings.Contains(out, ", sent ") || !strings.Contains(out, "2m") || strings.Contains(out, "s3cret") {
+		t.Errorf("settings = %s, %d calls", out, received.Load())
+	}
+	if out := h.ok("audit"); strings.Contains(out, "s3cret") {
+		t.Errorf("audit = %s", out)
+	}
+	if code, _, stderr := h.run("", "settings heartbeat=on"); code != ExitUsage || !strings.Contains(stderr, "heartbeat-file=") {
+		t.Errorf("heartbeat=on: exit %d %s", code, stderr)
+	}
+	if out := h.ok("settings heartbeat=off"); strings.Contains(out, "127.0.0.1") {
+		t.Errorf("off = %s", out)
 	}
 }

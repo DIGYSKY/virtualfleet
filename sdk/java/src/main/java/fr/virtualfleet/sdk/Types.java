@@ -391,6 +391,13 @@ public final class Types {
         /** Some of its settings wait for its next start. */
         @JsonProperty("pending")
         public Boolean pending;
+        /**
+         * The database of this container, that nothing exports before its backups yet.
+         * Give it to `backup_export`, or `none` to refuse.
+         * One of: postgresql, mariadb.
+         */
+        @JsonProperty("exportable")
+        public String exportable;
     }
 
     public static class InstanceList extends Data {
@@ -474,6 +481,13 @@ public final class Types {
         /** Some of its settings wait for its next start. */
         @JsonProperty("pending")
         public Boolean pending;
+        /**
+         * The database of this container, that nothing exports before its backups yet.
+         * Give it to `backup_export`, or `none` to refuse.
+         * One of: postgresql, mariadb.
+         */
+        @JsonProperty("exportable")
+        public String exportable;
         /** One of: creating, running, paused, restarting, stopping, stopped, failed, absent, unknown. */
         @JsonProperty("wanted_state")
         public String wantedState;
@@ -635,7 +649,7 @@ public final class Types {
     public static class Alert extends Data {
         @JsonProperty("id")
         public String id;
-        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections. */
+        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image. */
         @JsonProperty("kind")
         public String kind;
         @JsonProperty("since")
@@ -714,9 +728,21 @@ public final class Types {
         /** Connections that the database accepts. */
         @JsonProperty("limit")
         public Long limit;
+        /** Of a backup that ended well: only the export before it failed. */
+        @JsonProperty("export")
+        public Boolean export;
+        /** Of a backup that ended well: a copy restored from it does not start. */
+        @JsonProperty("trial")
+        public Boolean trial;
         /** PgBouncer already shares the connections of the database. */
         @JsonProperty("pooled")
         public Boolean pooled;
+        /** The images that have a newer version. */
+        @JsonProperty("images")
+        public List<String> images;
+        /** The containers that do not run it. */
+        @JsonProperty("containers")
+        public List<String> containers;
     }
 
     public static class AlertList extends Data {
@@ -736,8 +762,17 @@ public final class Types {
         /** Look for a new version of VirtualFleet every day. */
         @JsonProperty("check_updates")
         public Boolean checkUpdates;
+        /**
+         * In bytes, the room that what the builds of VirtualFleet left may take on the
+         * node and in the VM of each project: 0 for no limit. After a build, the oldest
+         * steps beyond it are deleted.
+         */
+        @JsonProperty("build_cache_limit")
+        public Long buildCacheLimit;
         @JsonProperty("interface")
         public InterfaceAccess interface_;
+        @JsonProperty("heartbeat")
+        public Heartbeat heartbeat;
     }
 
     public static class AlertSettings extends Data {
@@ -773,6 +808,32 @@ public final class Types {
         /** Tell when a backup fails or is damaged. */
         @JsonProperty("backup")
         public Boolean backup;
+        /**
+         * Tell when a container does not run the latest version of its
+         * image. While it is on, the registries are asked once a day.
+         */
+        @JsonProperty("image")
+        public Boolean image;
+    }
+
+    /**
+     * The sign of life that the node sends to a monitor outside of it, which tells when it
+     * stops. Nothing about the node goes with it.
+     */
+    public static class Heartbeat extends Data {
+        /** Of the address that is called: empty when there is none. The address itself is a secret, and never comes out. */
+        @JsonProperty("host")
+        public String host;
+        @JsonProperty("every_minutes")
+        public Long everyMinutes;
+        /** Of the last call that went through. */
+        @JsonProperty("sent_at")
+        public String sentAt;
+        /** Why the last call did not go through. */
+        @JsonProperty("error")
+        public String error;
+        @JsonProperty("failing_since")
+        public String failingSince;
     }
 
     public static class Updates extends Data {
@@ -802,6 +863,52 @@ public final class Types {
         /** Why the last look failed. */
         @JsonProperty("error")
         public String error;
+        /** Whether this node can install a new version by itself. It takes the package and systemd. */
+        @JsonProperty("installable")
+        public Boolean installable;
+        @JsonProperty("attempt")
+        public UpdateAttempt attempt;
+    }
+
+    /** The update that goes on, or the last one as long as it is news. */
+    public static class UpdateAttempt extends Data {
+        @JsonProperty("from")
+        public String from;
+        @JsonProperty("to")
+        public String to;
+        /**
+         * `installing` lasts until the new version answers, and the server is away for a
+         * part of it. `failed` means that nothing has changed, `returned` that the old
+         * version is back, and `broken` that someone has to look at the node.
+         * One of: downloading, installing, returning, done, failed, returned, broken.
+         */
+        @JsonProperty("phase")
+        public String phase;
+        /**
+         * Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+         * One of: download, prepare, install, silent, interrupted, replaced.
+         */
+        @JsonProperty("cause")
+        public String cause;
+        /** What the node says about it, for the administrators only. */
+        @JsonProperty("message")
+        public String message;
+        @JsonProperty("started_at")
+        public String startedAt;
+        @JsonProperty("ended_at")
+        public String endedAt;
+    }
+
+    public static class UpdateInstall extends Data {
+        /** The last one that was published, such as 1.3.1: it must still be the last one. */
+        @JsonProperty("version")
+        public String version;
+        /** The one of the account. A dry run does not need it. */
+        @JsonProperty("password")
+        public String password;
+        /** Of the authenticator app, or a recovery code. Only with the double authentication. */
+        @JsonProperty("code")
+        public String code;
     }
 
     public static class Sharing extends Data {
@@ -960,6 +1067,11 @@ public final class Types {
         public Long consoleIdleMinutes;
         @JsonProperty("check_updates")
         public Boolean checkUpdates;
+        @JsonProperty("build_cache_limit")
+        public Long buildCacheLimit;
+        /** The sign of life. A new address is kept once a first call went through. */
+        @JsonProperty("heartbeat")
+        public HeartbeatChange heartbeat;
         /** An automatic certificate means accepting the terms of the authority. */
         @JsonProperty("interface")
         public InterfaceChange interface_;
@@ -988,6 +1100,17 @@ public final class Types {
         public Boolean entrypoint;
         @JsonProperty("backup")
         public Boolean backup;
+        @JsonProperty("image")
+        public Boolean image;
+    }
+
+    /** The sign of life. A new address is kept once a first call went through. */
+    public static class HeartbeatChange extends Data {
+        /** The address to call, with a GET. It is a secret. Empty to stop. */
+        @JsonProperty("url")
+        public String url;
+        @JsonProperty("every_minutes")
+        public Long everyMinutes;
     }
 
     /** An automatic certificate means accepting the terms of the authority. */
@@ -1325,6 +1448,19 @@ public final class Types {
         /** Container only. Such as SIGINT. */
         @JsonProperty("stop_signal")
         public String stopSignal;
+        /**
+         * Container only. What it runs just before each backup, which keeps what the
+         * command writes to its standard output, with the copy of the volumes.
+         * `postgresql` and `mariadb` export the database that the variables of the
+         * official image name, and VirtualFleet knows how to load them again. Anything
+         * else is a command for the shell of the container. `none` says that no export
+         * is wanted.
+         */
+        @JsonProperty("backup_export")
+        public String backupExport;
+        /** Container only. Seconds before the export is given up, 3600 by default. */
+        @JsonProperty("backup_export_timeout")
+        public Long backupExportTimeout;
         /**
          * VM only. What it starts from.
          * One of: image, iso, disk, network.
@@ -1734,6 +1870,19 @@ public final class Types {
         @JsonProperty("stop_signal")
         public String stopSignal;
         /**
+         * Container only. What it runs just before each backup, which keeps what the
+         * command writes to its standard output, with the copy of the volumes.
+         * `postgresql` and `mariadb` export the database that the variables of the
+         * official image name, and VirtualFleet knows how to load them again. Anything
+         * else is a command for the shell of the container. `none` says that no export
+         * is wanted.
+         */
+        @JsonProperty("backup_export")
+        public String backupExport;
+        /** Container only. Seconds before the export is given up, 3600 by default. */
+        @JsonProperty("backup_export_timeout")
+        public Long backupExportTimeout;
+        /**
          * VM only. What it starts from.
          * One of: image, iso, disk, network.
          */
@@ -2138,6 +2287,19 @@ public final class Types {
         /** Container only. Such as SIGINT. */
         @JsonProperty("stop_signal")
         public String stopSignal;
+        /**
+         * Container only. What it runs just before each backup, which keeps what the
+         * command writes to its standard output, with the copy of the volumes.
+         * `postgresql` and `mariadb` export the database that the variables of the
+         * official image name, and VirtualFleet knows how to load them again. Anything
+         * else is a command for the shell of the container. `none` says that no export
+         * is wanted.
+         */
+        @JsonProperty("backup_export")
+        public String backupExport;
+        /** Container only. Seconds before the export is given up, 3600 by default. */
+        @JsonProperty("backup_export_timeout")
+        public Long backupExportTimeout;
         /**
          * VM only. What it starts from.
          * One of: image, iso, disk, network.
@@ -3199,6 +3361,18 @@ public final class Types {
         /** Why the last download failed. */
         @JsonProperty("error")
         public String error;
+        /**
+         * For a container image: those that do not run the latest version of
+         * this name. `updateImage` replaces them.
+         */
+        @JsonProperty("outdated")
+        public List<String> outdated;
+    }
+
+    public static class ImageRenewal extends Data {
+        /** The image of the containers, such as postgres:18. */
+        @JsonProperty("name")
+        public String name;
     }
 
     public static class StoredImageList extends Data {
@@ -3218,9 +3392,21 @@ public final class Types {
         /** What clearing the builds of VirtualFleet alone would free. */
         @JsonProperty("own")
         public Long own;
+        /**
+         * The disk of the cache is mounted with "discard": deleting a lot at once may
+         * slow it for hours. Only known on the node.
+         */
+        @JsonProperty("discard")
+        public Boolean discard;
     }
 
     public static class BuildCacheList extends Data {
+        /**
+         * In bytes, the room that what the builds of VirtualFleet left may take on each
+         * engine: 0 for no limit. It is a setting.
+         */
+        @JsonProperty("limit")
+        public Long limit;
         @JsonProperty("items")
         public List<BuildCache> items;
         @JsonProperty("warnings")
@@ -3327,6 +3513,10 @@ public final class Types {
         /** What the backup does not have. */
         @JsonProperty("warnings")
         public List<String> warnings;
+        @JsonProperty("export")
+        public BackupExport export;
+        @JsonProperty("trial")
+        public BackupTrial trial;
         @JsonProperty("created_at")
         public String createdAt;
         @JsonProperty("finished_at")
@@ -3336,6 +3526,87 @@ public final class Types {
         public String expiresAt;
         @JsonProperty("checked_at")
         public String checkedAt;
+    }
+
+    public static class BackupFiles extends Data {
+        /**
+         * `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+         * One of: ready, unread, reading.
+         */
+        @JsonProperty("state")
+        public String state;
+        /** What there is to read, in bytes. */
+        @JsonProperty("size")
+        public Long size;
+        /** What was read so far. */
+        @JsonProperty("read")
+        public Long read;
+        /** The directory, as the container has it. */
+        @JsonProperty("path")
+        public String path;
+        /** What it has, the directories first. At most 2000. */
+        @JsonProperty("items")
+        public List<BackupFile> items;
+        /** How many there are. */
+        @JsonProperty("total")
+        public Long total;
+    }
+
+    public static class BackupFile extends Data {
+        @JsonProperty("path")
+        public String path;
+        /**
+         * A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+         * One of: file, directory, link, hardlink, other.
+         */
+        @JsonProperty("kind")
+        public String kind;
+        @JsonProperty("size")
+        public Long size;
+        @JsonProperty("modified_at")
+        public String modifiedAt;
+        /** Of a link. */
+        @JsonProperty("target")
+        public String target;
+    }
+
+    /** What the instance exported just before the backup. Absent when nothing was asked for. */
+    public static class BackupExport extends Data {
+        /**
+         * The one that VirtualFleet knows how to load again. Absent when a command of the user made the export.
+         * One of: postgresql, mariadb.
+         */
+        @JsonProperty("database")
+        public String database;
+        /** In bytes, before the compression. */
+        @JsonProperty("size")
+        public Long size;
+        /** Why there is none. The rest of the backup is good. */
+        @JsonProperty("error")
+        public String error;
+    }
+
+    /**
+     * What became of a copy restored from this backup, which had no network and nothing of
+     * the node, and was deleted at once. Absent when it was not the last one to be tried.
+     */
+    public static class BackupTrial extends Data {
+        /**
+         * `skipped`: the copy could not be made, which says nothing of the backup.
+         * One of: running, succeeded, failed, skipped.
+         */
+        @JsonProperty("status")
+        public String status;
+        /** Why the copy does not start, or was not made. */
+        @JsonProperty("error")
+        public String error;
+        /** What to know about it, such as what the copy did without. */
+        @JsonProperty("notes")
+        public List<String> notes;
+        @JsonProperty("started_at")
+        public String startedAt;
+        @JsonProperty("finished_at")
+        public String finishedAt;
     }
 
     public static class BackupList extends Data {
@@ -3423,6 +3694,15 @@ public final class Types {
         /** Accept that what runs stops for a while. */
         @JsonProperty("restart")
         public Boolean restart;
+        /** Only load the export of the backup, in a database that runs. */
+        @JsonProperty("export")
+        public Boolean export;
+        /** Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt. */
+        @JsonProperty("file")
+        public String file;
+        /** With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved. */
+        @JsonProperty("into")
+        public String into;
     }
 
     public static class BackupDestination extends Data {
@@ -3561,6 +3841,9 @@ public final class Types {
         public String mode;
         @JsonProperty("paused")
         public Boolean paused;
+        /** Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once. */
+        @JsonProperty("trial")
+        public Boolean trial;
     }
 
     public static class BackupSchedule extends Data {
@@ -3595,6 +3878,9 @@ public final class Types {
         public String mode;
         @JsonProperty("paused")
         public Boolean paused;
+        /** Backups are restored in a copy from time to time. */
+        @JsonProperty("trial")
+        public Boolean trial;
         /** Why it could not run the last time. */
         @JsonProperty("problem")
         public String problem;
@@ -3700,7 +3986,7 @@ public final class Types {
         public List<String> about;
         /**
          * Only the alerts of these kinds.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
          */
         @JsonProperty("alerts")
         public List<String> alerts;
@@ -3742,7 +4028,7 @@ public final class Types {
         public List<String> events;
         @JsonProperty("about")
         public List<String> about;
-        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections. */
+        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image. */
         @JsonProperty("alerts")
         public List<String> alerts;
         @JsonProperty("timeout")
@@ -4007,20 +4293,23 @@ public final class Types {
     }
 
     public static class ChannelChange extends Data {
-        /** One of: webhook, discord, email. */
+        /** One of: webhook, discord, email, ntfy, telegram, slack. */
         @JsonProperty("type")
         public String type;
-        /** Of the webhook. It is a secret: who knows it can write there. */
+        /** Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there. */
         @JsonProperty("url")
         public String url;
-        /** Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. */
+        /** For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot. */
         @JsonProperty("secret")
         public String secret;
+        /** Of Telegram: the number of the discussion, or the &#64;name of a public channel. */
+        @JsonProperty("chat")
+        public String chat;
         @JsonProperty("mail")
         public MailServer mail;
         /**
          * All of them when empty.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
          */
         @JsonProperty("kinds")
         public List<String> kinds;
@@ -4037,19 +4326,23 @@ public final class Types {
     public static class Channel extends Data {
         @JsonProperty("name")
         public String name;
-        /** One of: webhook, discord, email. */
+        /** One of: webhook, discord, email, ntfy, telegram, slack. */
         @JsonProperty("type")
         public String type;
-        /** The host of the webhook, or who receives the e-mails. */
+        /** The host that receives the messages, the discussion of Telegram, or who receives the e-mails. */
         @JsonProperty("target")
         public String target;
+        /** A secret or a token is kept. */
         @JsonProperty("signed")
         public Boolean signed;
+        /** Of Telegram. */
+        @JsonProperty("chat")
+        public String chat;
         @JsonProperty("mail")
         public MailServer mail;
         /**
          * All of them when empty.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
          */
         @JsonProperty("kinds")
         public List<String> kinds;
@@ -6068,6 +6361,18 @@ public final class Types {
         public String instance;
         public String destination;
         public String schedule;
+    }
+
+    /** What {@link VirtualFleet#listBackupFiles} also accepts. */
+    public static class ListBackupFilesOptions {
+        /** As the container has it, such as /data/notes. By default, where its volumes are. */
+        public String path;
+    }
+
+    /** What {@link VirtualFleet#downloadBackupFile} also accepts. */
+    public static class DownloadBackupFileOptions {
+        /** As the container has it, such as /data/notes. By default, where its volumes are. */
+        public String path;
     }
 
     /** What {@link VirtualFleet#listRepositories} also accepts. */

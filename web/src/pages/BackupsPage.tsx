@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { destinationsQuery } from "@/api/queries";
+import { ExportOffer } from "@/app/ExportOffer";
 import { useTitle } from "@/app/title";
 import { Notice } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -42,6 +43,7 @@ export function BackupsPage() {
         onValueChange={(next) => navigate({ search: next === "list" ? {} : { view: next } })}
         segments={views.map((value) => ({ value, label: t.backups.view[value] }))}
       />
+      {view === "list" && <ExportOffer />}
       {view === "list" && (
         <BackupsView
           q={q}

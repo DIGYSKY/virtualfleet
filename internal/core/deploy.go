@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/source"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/traffic"
+	"github.com/DIGYSKY/virtualfleet/internal/units"
 )
 
 const (
@@ -43,6 +45,8 @@ const (
 	maxLogSize = 8 << 20 // bytes, of one release
 	maxLogLine = 8 << 10
 	logPoll    = 300 * time.Millisecond
+
+	cacheDeletion = 5 * time.Minute // of what a deleted app left
 )
 
 var commitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -67,6 +71,11 @@ type deployer struct {
 	gone   map[string]bool // the names of the apps deleted since the start
 
 	ready time.Duration // how long the port of a new VM may take to answer
+
+	// trimDue says that the cache of the builds may be larger than its limit. The trim
+	// goes on beside the deployments, one at a time.
+	trimDue, trimBusy atomic.Bool
+	trims             sync.WaitGroup
 }
 
 func newDeployer(s *Service, log *slog.Logger) *deployer {
@@ -282,6 +291,7 @@ func (d *deployer) forget(a store.App) {
 }
 
 func (d *deployer) run(ctx context.Context) {
+	defer d.trims.Wait()
 	for {
 		again, err := d.round(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -301,6 +311,9 @@ func (d *deployer) run(ctx context.Context) {
 
 // round carries out one release, or cleans up when there is none.
 func (d *deployer) round(ctx context.Context) (again bool, err error) {
+	if d.service.Updating(ctx) {
+		return false, nil
+	}
 	list, err := d.service.store.CurrentReleases(ctx)
 	if err != nil {
 		return false, err
@@ -550,6 +563,7 @@ func (d *deployer) build(ctx context.Context, a store.App, h home, r *Release, o
 	}
 	order.Owner = a.ID
 	built, err := d.service.agent.Build(ctx, order, out.say)
+	d.trimDue.Store(true)
 	if kept := d.service.store.KeepBuildCache(context.WithoutCancel(ctx), h.in.ID(), a.ID, built.Cache); kept != nil {
 		return errors.Join(err, kept)
 	}
@@ -851,6 +865,7 @@ func (d *deployer) collect(ctx context.Context) error {
 	if err := d.collectCache(ctx, homes); err != nil {
 		return err
 	}
+	d.startTrim(ctx)
 	return d.collectLogs(ctx, logs)
 }
 
@@ -902,7 +917,10 @@ func (d *deployer) collectCache(ctx context.Context, homes []home) error {
 		i := slices.IndexFunc(homes, func(h home) bool { return h.in.ID() == engine })
 		switch {
 		case i >= 0:
-			if busy, err = d.service.agent.DeleteCache(ctx, homes[i].in, steps); err != nil {
+			some, cancel := context.WithTimeout(ctx, cacheDeletion) // the deployments wait
+			busy, err = d.service.agent.DeleteCache(some, homes[i].in, steps)
+			cancel()
+			if err != nil {
 				d.log.Debug("the cache of the builds stays for now", "engine", engine, "error", err)
 				continue
 			}
@@ -914,6 +932,106 @@ func (d *deployer) collectCache(ctx context.Context, homes []home) error {
 		}
 	}
 	return nil
+}
+
+// startTrim brings the cache of the builds under its limit, once something was built.
+func (d *deployer) startTrim(ctx context.Context) {
+	if !d.trimDue.Load() || !d.trimBusy.CompareAndSwap(false, true) {
+		return
+	}
+	d.trimDue.Store(false)
+	d.trims.Go(func() {
+		defer d.trimBusy.Store(false)
+		if err := d.trim(ctx); err != nil {
+			d.trimDue.Store(true) // the next time: a build came first, or an engine is down
+			d.log.Debug("the cache of the builds is not trimmed yet", "error", err)
+		}
+	})
+}
+
+// trimPace says how much the automatic trim deletes at once on an engine, and how long
+// it then waits. Deleting gigabytes in one go may slow a disk for hours, above all one
+// mounted with "discard", which is told of each piece as it goes.
+func trimPace(batch int64, pause time.Duration, discard bool) (int64, time.Duration) {
+	if discard {
+		return batch / 4, 6 * pause
+	}
+	return batch, pause
+}
+
+const (
+	trimBatch = 1 << 30
+	trimPause = 5 * time.Minute
+)
+
+// trim deletes, on each engine, the oldest of what the builds of VirtualFleet left
+// beyond the limit, a little at a time. The images, and so the versions kept, are not
+// in this cache.
+func (d *deployer) trim(ctx context.Context) error {
+	before := map[string]int64{} // by engine, what there was before the last deletion
+	for {
+		pause, err := d.trimStep(ctx, before)
+		if pause == 0 {
+			return err
+		}
+		select { // no build waits: nothing is held in the meantime
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pause):
+		}
+	}
+}
+
+// trimStep deletes once on each engine that is over the limit. It says how long to wait
+// before going on: 0 when nothing more is to be done now.
+func (d *deployer) trimStep(ctx context.Context, before map[string]int64) (pause time.Duration, err error) {
+	settings, err := d.service.Settings(ctx) // they may have changed since the last time
+	if err != nil || settings.BuildCacheLimit == 0 {
+		return 0, err
+	}
+	limit := settings.BuildCacheLimit
+	steps, err := d.service.store.BuildCache(ctx)
+	if err != nil {
+		return 0, err
+	}
+	homes, err := d.service.homes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var failed []error
+	for _, h := range homes {
+		engine, ours := h.in.ID(), steps[h.in.ID()]
+		if len(ours) == 0 {
+			continue
+		}
+		if d.service.Updating(ctx) { // one may have begun during a pause
+			return 0, ErrUpdating
+		}
+		use, err := d.service.agent.CacheUse(ctx, h.in, ours)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		if last, seen := before[engine]; use.Own <= limit || seen && use.Own >= last {
+			continue // nothing to do, or nothing moved: after the next build
+		}
+		batch, wait := trimPace(d.service.trimBatch, d.service.trimPause, use.Discard)
+		freed, err := d.service.agent.TrimCache(ctx, h.in, ours, max(limit, use.Own-batch))
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		if freed == 0 {
+			continue
+		}
+		before[engine] = use.Own
+		if use.Own-freed > limit {
+			pause = max(pause, wait)
+		}
+		d.log.Info("the cache of the builds is trimmed towards its limit", "engine", cmp.Or(engine, "node"), "freed", units.FormatSize(freed))
+		d.service.publish(StorageEvent, "build cache trimmed")
+	}
+	return pause, errors.Join(failed...)
 }
 
 func (d *deployer) collectLogs(ctx context.Context, logs map[string]bool) error {

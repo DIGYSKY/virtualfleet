@@ -172,6 +172,22 @@ func mountOf(mounts, path string) string {
 	return best
 }
 
+// discards says whether the filesystem that holds a path tells its disk of each
+// deletion as it goes: the mount option "discard". With some disks, deleting gigabytes
+// then takes hours. "discard=async", of btrfs, paces itself.
+func discards(mounts, path string) bool {
+	mount, out := mountOf(mounts, path), false
+	for line := range strings.Lines(mounts) {
+		w := strings.Fields(line)
+		if len(w) < 7 || unescape(w[4]) != mount {
+			continue
+		}
+		options := strings.Split(w[5]+","+w[len(w)-1], ",")
+		out = slices.Contains(options, "discard") // the last one mounted there covers the others
+	}
+	return out
+}
+
 // unescape restores the spaces, which the kernel writes in octal.
 func unescape(s string) string {
 	return strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(s)

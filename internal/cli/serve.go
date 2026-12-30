@@ -30,6 +30,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/driver/libvirt"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
 	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
@@ -168,6 +169,11 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 		// What a remote client needs in its configuration, next to the token.
 		logger.Info("certificate", "fingerprint", fmt.Sprintf("%x", sha256.Sum256(certificate.Certificate[0])))
 	}
+	if stateDir == defaultStateDir { // the server of the package, which the updates replace
+		if err := followUpdate(ctx, logger, stateDir); err != nil {
+			return err
+		}
+	}
 	statePath := filepath.Join(stateDir, stateFile)
 	if done, err := store.TakeOver(ctx, filepath.Join(stateDir, statefile.FormerDatabase), statePath); err != nil {
 		return err
@@ -277,6 +283,25 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 		local.Close(grace)
 	})
 	return daemon.Run(ctx)
+}
+
+// followUpdate keeps the database that an update found, or puts it back.
+func followUpdate(ctx context.Context, logger *slog.Logger, stateDir string) error {
+	update, err := nodeupdate.Read(nodeupdate.Socket, nodeupdate.StateDir)
+	if err != nil { // the server matters more than its last update
+		logger.Error("cannot read the state of the last update", "error", err)
+		return nil
+	}
+	did, path, err := statefile.FollowUpdate(ctx, stateDir, update.Attempt, nodeupdate.PackageVersion(version.Version()))
+	switch {
+	case err != nil:
+		return err
+	case did == statefile.Copied:
+		logger.Info("the database was copied before this version opens it", "copy", path)
+	case did == statefile.PutBack:
+		logger.Warn("the update did not work: the database is the one from before it")
+	}
+	return nil
 }
 
 func notify(logger *slog.Logger, state string) {

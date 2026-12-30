@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/version"
 )
@@ -31,6 +33,8 @@ type Updates struct {
 	Automatic       bool
 	CheckedAt       time.Time // when Latest was read
 	Error           string    // why the last look failed
+	Installable     bool      // this node can install it by itself
+	Attempt         *nodeupdate.Attempt
 }
 
 // seenRelease is what the last looks gave.
@@ -50,17 +54,21 @@ func (s seenRelease) due(now time.Time) bool {
 	return now.Sub(s.TriedAt) >= wait || s.TriedAt.After(now)
 }
 
-// updater looks for new versions of VirtualFleet. It installs nothing.
+// updater looks for new versions of VirtualFleet, and follows their installation.
 type updater struct {
 	service *Service
 	log     *slog.Logger
 	source  string // the file that makes apt follow the repository
 	early   chan struct{}
 	lock    sync.Mutex // one look at a time
+
+	asked    atomic.Bool   // someone is asking for an installation
+	begun    chan struct{} // one has begun
+	recorded time.Time     // the end of the last one that the audit log knows
 }
 
 func newUpdater(s *Service, log *slog.Logger) *updater {
-	return &updater{service: s, log: log, source: release.SourceFile, early: make(chan struct{}, 1)}
+	return &updater{service: s, log: log, source: release.SourceFile, early: make(chan struct{}, 1), begun: make(chan struct{}, 1)}
 }
 
 func (u *updater) run(ctx context.Context) {
@@ -120,10 +128,15 @@ func (s *Service) Updates(ctx context.Context) (Updates, error) {
 		return Updates{}, err
 	}
 	_, missing := os.Stat(s.updater.source)
+	node, err := s.agent.NodeUpdate(ctx)
+	if err != nil { // the rest still counts
+		s.updater.log.Error("cannot read the state of the last update", "error", err)
+	}
 	return Updates{
 		Version: s.version, Commit: version.Commit(), Published: release.Published(s.version),
 		Latest: seen.Latest, Available: release.Newer(seen.Latest, s.version), Repository: missing == nil,
 		Automatic: settings.CheckUpdates, CheckedAt: seen.CheckedAt, Error: seen.Error,
+		Installable: node.Ready && release.Published(s.version), Attempt: worthTelling(node.Attempt, s.version),
 	}, nil
 }
 

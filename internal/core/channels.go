@@ -33,15 +33,16 @@ var retries = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 15 
 var alertKinds = []AlertKind{
 	StoppedAlert, HealthAlert, DriftAlert, StorageAlert, MemoryAlert, OperationAlert, CertificateAlert, EntrypointAlert,
 	DeploymentAlert, RepositoryAlert, VersionAlert, SuggestionAlert, ScriptAlert, RoutineAlert,
-	SubdomainAlert, FirewallAlert, BackupAlert, ChannelAlert, ConnectionsAlert,
+	SubdomainAlert, FirewallAlert, BackupAlert, ChannelAlert, ConnectionsAlert, ImageAlert,
 }
 
 // Channel is where the alerts are told. Its secrets never come out.
 type Channel struct {
 	Name     string
 	Kind     notify.Kind
-	Target   string // where the messages go, without what would let anyone send some
-	Signed   bool
+	Target   string      // where the messages go, without what would let anyone send some
+	Signed   bool        // a secret is kept: it signs a webhook, or is a token
+	Chat     string      // of Telegram
 	Mail     notify.Mail // without its password
 	Kinds    []AlertKind // all of them when empty
 	OnlyNew  bool
@@ -67,7 +68,7 @@ func describeChannel(c store.Channel) Channel {
 	mail := c.Config.Address.Mail
 	mail.Password = ""
 	out := Channel{
-		Name: c.Name, Kind: c.Config.Address.Kind, Target: c.Config.Address.Target(), Signed: c.Config.Address.Secret != "", Mail: mail,
+		Name: c.Name, Kind: c.Config.Address.Kind, Target: c.Config.Address.Target(), Signed: c.Config.Address.Secret != "", Chat: c.Config.Address.Chat, Mail: mail,
 		OnlyNew: c.Config.OnlyNew, Paused: c.Config.Paused, Language: c.Config.Language,
 		SentAt: c.SentAt, Error: c.Error, FailingSince: c.FailingSince,
 	}
@@ -154,7 +155,12 @@ func equalJSON(a, b any) (bool, error) {
 // checkChannel completes a request with the secrets that VirtualFleet already has.
 func checkChannel(req ChannelRequest, known notify.Address) (store.ChannelConfig, error) {
 	a := req.Address
-	if a.Kind == notify.Email {
+	a.Chat = strings.TrimSpace(a.Chat)
+	if a.Kind != notify.Telegram {
+		a.Chat = ""
+	}
+	switch a.Kind {
+	case notify.Email:
 		a.URL, a.Secret = "", ""
 		for i := range a.Mail.To {
 			a.Mail.To[i] = strings.TrimSpace(a.Mail.To[i])
@@ -164,7 +170,19 @@ func checkChannel(req ChannelRequest, known notify.Address) (store.ChannelConfig
 		if a.Mail.Password == "" && a.Mail.Username != "" && same {
 			a.Mail.Password = known.Mail.Password
 		}
-	} else {
+	case notify.Telegram:
+		a.URL, a.Mail = "", notify.Mail{}
+		a.Secret = strings.TrimSpace(a.Secret)
+		// The token only goes to Telegram, whatever the discussion.
+		if known.Kind == a.Kind {
+			if a.Secret == "" {
+				a.Secret = known.Secret
+			}
+			if a.Chat == "" {
+				a.Chat = known.Chat
+			}
+		}
+	default:
 		a.Mail = notify.Mail{}
 		a.URL = strings.TrimSpace(a.URL)
 		if known.Kind == a.Kind {
@@ -175,8 +193,8 @@ func checkChannel(req ChannelRequest, known notify.Address) (store.ChannelConfig
 				a.Secret = known.Secret
 			}
 		}
-		if a.Kind == notify.Discord {
-			a.Secret = "" // it does not read it
+		if a.Kind == notify.Discord || a.Kind == notify.Slack {
+			a.Secret = "" // they do not read it
 		}
 	}
 	out := store.ChannelConfig{Address: a, OnlyNew: req.OnlyNew, Paused: req.Paused, Language: req.Language}

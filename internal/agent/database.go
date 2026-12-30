@@ -55,7 +55,14 @@ func EngineOfImage(image string) DatabaseEngine {
 // databaseScripts are what the containers run. They find the names and the passwords
 // where the official images do, so that none leaves its container. "$" is all that
 // changes: no value comes from outside.
-type databaseScripts struct{ wait, size, dump, empty, load, run string }
+type databaseScripts struct {
+	wait, size, dump, empty, load, run string
+
+	// export writes what a backup keeps, and restore replaces the database by it. keeps
+	// says that one that fails leaves what was there.
+	export, restore string
+	keeps           bool
+}
 
 const (
 	postgresNames = `set -e
@@ -67,10 +74,16 @@ d=$(value POSTGRES_DB); d=${d:-$u}
 value() { eval "f=\${$1_FILE:-}; v=\${$1:-}"; if [ -n "$f" ]; then cat "$f"; else printf %s "$v"; fi; }
 either() { r=$(value "MARIADB_$1"); [ -n "$r" ] || r=$(value "MYSQL_$1"); printf %s "$r"; }
 c=mariadb; command -v mariadb >/dev/null 2>&1 || c=mysql
-MYSQL_PWD=$(either ROOT_PASSWORD); export MYSQL_PWD
+u=root; MYSQL_PWD=$(either ROOT_PASSWORD)
+if [ -z "$MYSQL_PWD" ] && [ -n "$(either USER)" ]; then u=$(either USER); MYSQL_PWD=$(either PASSWORD); fi # the one of root may be random
+export MYSQL_PWD
 d=$(either DATABASE)
 [ -n "$d" ] || { echo "the container names no database in MARIADB_DATABASE or MYSQL_DATABASE" >&2; exit 1; }
 `
+	mariadbDump = `
+if [ $c = mariadb ]; then t=mariadb-dump; else t=mysqldump; fi
+exec $t -u "$u" --single-transaction --quick --routines --triggers --events --no-tablespaces "$d"`
+	mariadbEmpty = "n=$(printf %s \"$d\" | sed 's/`/``/g')\n" + "$c -u \"$u\" -e \"DROP DATABASE IF EXISTS \\`$n\\`; CREATE DATABASE \\`$n\\`\" </dev/null"
 )
 
 var databases = map[DatabaseEngine]databaseScripts{
@@ -86,17 +99,39 @@ CREATE DATABASE :"name";
 SQL`,
 		load: postgresNames + `exec pg_restore -U "$u" -d "$d" --no-owner --no-privileges --exit-on-error`,
 		run:  postgresNames + `exec psql -Xq -v ON_ERROR_STOP=1 -U "$u" -d "$d" -f -`,
+		// The backup compresses it better. It has the owners, for who loads it by hand.
+		export: postgresNames + `exec pg_dump -U "$u" -d "$d" -Fc -Z0`,
+		// Beside, then in its place: what uses the database would write in a new one that
+		// is not complete.
+		restore: postgresNames + `t=virtualfleet_restore
+on() { psql -Xq -v ON_ERROR_STOP=1 -v name="$d" -v temporary=$t -U "$u" -d template1; }
+on <<'SQL'
+SET client_min_messages = warning;
+DROP DATABASE IF EXISTS :"temporary" WITH (FORCE);
+CREATE DATABASE :"temporary";
+SQL
+if ! pg_restore -U "$u" -d $t --no-owner --no-privileges --exit-on-error; then
+echo 'DROP DATABASE :"temporary" WITH (FORCE);' | on
+exit 1
+fi
+on <<'SQL'
+SET client_min_messages = warning;
+DROP DATABASE IF EXISTS :"name" WITH (FORCE);
+ALTER DATABASE :"temporary" RENAME TO :"name";
+SQL`,
+		keeps: true,
 	},
 	MariaDB: {
 		wait: mariadbNames + `a=mariadb-admin; [ $c = mariadb ] || a=mysqladmin
-i=0; until $a ping -h 127.0.0.1 -u root --silent >/dev/null 2>&1; do i=$((i+1)); [ $i -lt ` + strconv.Itoa(databaseWait) + ` ] || { echo "the database does not answer" >&2; exit 1; }; sleep 1; done`,
-		size: mariadbNames + `exec $c -u root -N -B -e "SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()" "$d"`,
-		dump: mariadbNames + `
-if [ $c = mariadb ]; then t=mariadb-dump; else t=mysqldump; fi
-exec $t -u root --single-transaction --quick --routines --triggers --events --no-tablespaces "$d"`,
-		empty: mariadbNames + "n=$(printf %s \"$d\" | sed 's/`/``/g')\n" + "exec $c -u root -e \"DROP DATABASE IF EXISTS \\`$n\\`; CREATE DATABASE \\`$n\\`\"",
-		load:  mariadbNames + `exec $c -u root "$d"`,
-		run:   mariadbNames + `exec $c -u root "$d"`,
+i=0; until $a ping -h 127.0.0.1 -u "$u" --silent >/dev/null 2>&1; do i=$((i+1)); [ $i -lt ` + strconv.Itoa(databaseWait) + ` ] || { echo "the database does not answer" >&2; exit 1; }; sleep 1; done`,
+		size:  mariadbNames + `exec $c -u "$u" -N -B -e "SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()" "$d"`,
+		dump:  mariadbNames + mariadbDump,
+		empty: mariadbNames + mariadbEmpty,
+		load:  mariadbNames + `exec $c -u "$u" "$d"`,
+		run:   mariadbNames + `exec $c -u "$u" "$d"`,
+
+		export:  mariadbNames + mariadbDump,
+		restore: mariadbNames + mariadbEmpty + "\n" + `exec $c -u "$u" "$d"`,
 	},
 }
 

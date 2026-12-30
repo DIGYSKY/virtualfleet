@@ -86,7 +86,7 @@ func (d *Driver) Save(ctx context.Context, m instance.Managed, s driver.Saving) 
 		mounts[n] = mount.Mount{Type: mount.TypeVolume, Source: v.name, Target: path.Join(saveDir(n), saveName), ReadOnly: true, VolumeOptions: &mount.VolumeOptions{NoCopy: true}}
 	}
 	// Before anything stops: it may fail, and it takes a moment.
-	reader, remove, err := d.helper(ctx, m, c.Image, mounts)
+	reader, remove, err := d.helper(ctx, m, copierSuffix, c.Image, mounts)
 	if err != nil {
 		return out, err
 	}
@@ -237,12 +237,12 @@ func (d *Driver) saveVolume(ctx context.Context, reader string, n int, v saved, 
 
 // helper makes a container that never runs: Docker gives no other way to reach the
 // files of a volume.
-func (d *Driver) helper(ctx context.Context, m instance.Managed, image string, mounts []mount.Mount) (id string, remove func(), err error) {
+func (d *Driver) helper(ctx context.Context, m instance.Managed, suffix, image string, mounts []mount.Mount) (id string, remove func(), err error) {
 	list, err := d.marked(ctx, m)
 	if err != nil {
 		return "", nil, err
 	}
-	name := m.Name() + copierSuffix
+	name := m.Name() + suffix
 	for _, s := range list { // left by a crash
 		if slices.Contains(s.Names, "/"+name) {
 			if err := d.discard(ctx, s.ID); err != nil {
@@ -490,6 +490,9 @@ func (d *Driver) loadBlueprint(ctx context.Context, m instance.Managed, l driver
 	if err := b.apply(before, l.After, node, is); err != nil {
 		return nil, err
 	}
+	if l.Alone {
+		b.isolate()
+	}
 	b.mark(m)
 	delete(b.config.Labels, labelRevision)
 	for _, r := range refills {
@@ -540,7 +543,7 @@ func (d *Driver) fill(ctx context.Context, m instance.Managed, l driver.Loading,
 	if len(refills) == 0 {
 		return nil
 	}
-	writer, remove, err := d.helper(ctx, m, l.After.Image, mounts)
+	writer, remove, err := d.helper(ctx, m, copierSuffix, l.After.Image, mounts)
 	if err != nil {
 		return err
 	}

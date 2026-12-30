@@ -2,6 +2,49 @@
 
 What changes for those who use VirtualFleet Core. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- A container can export its data just before each backup: `export=postgresql`, `export=mariadb`, which is for MySQL too, or a command of your own. The export is kept with the copy of the volumes. The databases that you install from the catalog do it without asking, and the interface offers it for those that you already have. An alert tells when an export fails; the rest of the backup is still good.
+- Restore only the database of a backup, in the same instance or in another one that runs, even in a newer version of PostgreSQL or MariaDB: `vfctl restore 1f0c93ab export=yes into=db-18`, or "Only the database" in the interface. What was there is saved first.
+- `vfctl fetch-export`, or "Download the export", gives the file to load elsewhere.
+- Get a single file of a container back, without restoring the rest: "Browse the files" in the menu of a backup, or `vfctl files`. Download a file or a directory, or put it back in its place without a restart; what was there is saved first. For a backup made by an earlier version, VirtualFleet must first read it to its end, when you ask for it.
+- A schedule can try its backups: about once a month, it restores a copy of each instance, without any network, port or access to the node, looks at whether it goes on, then deletes it. The outcome is beside the backup, and an alert opens when the copy does not work. Tick "Try a restore once a month", or use `trial=yes`.
+- Alerts can also be sent to ntfy, to a Telegram bot and to Slack, from the page "Notifications" or with `vfctl add channel … type=ntfy|telegram|slack`. As for the others, a test message goes first, and addresses and tokens are encrypted and never shown again.
+- An "Update" button in the settings installs the new version of VirtualFleet, without a terminal. An administrator gives their password again, and their code. The page reconnects by itself and says how it ended. If the new version does not answer after 5 minutes, the old one comes back by itself, with its database. The button appears from the version after this one, and the command still works.
+- A sign of life can be sent to a monitor outside the server, such as Uptime Kuma or Healthchecks.io, which tells when the server stops: on the page "Notifications", or with `vfctl settings heartbeat-file=…`. Off by default; a plain call, with nothing about the server.
+- A single alert says when containers do not run the latest version of their images, after a search made once a day; on by default. The page of the images, or `vfctl update-image IMAGE`, replaces them once you confirm: nothing updates by itself.
+
+### Changed
+
+- What the builds of VirtualFleet leave in the cache of Docker is now limited to 10 GiB, on the node and in the VM of each project: after a build, the oldest steps beyond it are deleted, a little at a time so that the disk stays free for the rest, more slowly still on a disk mounted with "discard". The images, and so the versions kept, stay. Change or remove the limit on the page "Storage and images", or with `vfctl settings build-cache-limit=…`.
+- Clearing the build cache warns when the disk of Docker is mounted with "discard": deleting a lot at once may then slow the server for hours.
+- A large clearing of the build cache no longer ends in "internal error": after 45 seconds, Docker goes on alone, and the interface and `vfctl` say so.
+- While an update is installed with the button, VirtualFleet refuses the other changes, and the deployments, the backups and the routines wait.
+
+### Security
+
+- The services of the node that run as root no longer read files that the server could replace. Someone who had already taken over the server could become root through them.
+
+### Fixed
+
+- An app set up by a script that asks for a small disk can be added to a node with less than 10 GB left.
+- A backup that pauses a container no longer raises an alert about its health check, until the next one.
+- The versions of an app say which ones come back at once, and which ones have to be built again first. The list says how many are kept, and leads to the setting.
+- The summary of an app built from a Dockerfile or a script leads to its container or its VM again.
+- An entrypoint no longer says that its domain leads nowhere while VirtualFleet is putting that domain online, and a domain that had no address is noticed within seconds once it has one.
+- With less than one request a second, the live share bar of an entrypoint fills its whole width, and the names of the instances are no longer cut.
+
+### Not tried in real conditions yet
+
+The automatic tests pass for all of this, but nobody has used it for real. Tell us what you see, [in the issues](https://github.com/DIGYSKY/virtualfleet/issues).
+
+- Alerts sent to the real Telegram and Slack, and a sign of life sent to a real monitor. Alerts to the real ntfy work.
+- The "Update" button on an arm64 server, and on Ubuntu with virtual machines: only tried for real on Debian 13 with an x86-64 processor.
+- The export of a database of several gigabytes, and a file taken out of a very large volume.
+- The slower clearing of the build cache, on a real disk mounted with "discard".
+
 ## [1.2.0] - 2026-12-29
 
 ### Added

@@ -61,6 +61,7 @@ type Service struct {
 	census     *census
 	sentinel   *sentinel
 	sender     *sender
+	heartbeat  *heartbeat
 	router     *router
 	scaler     *scaler
 	adopter    *adopter
@@ -69,8 +70,12 @@ type Service struct {
 	scout      *scout
 	updater    *updater
 	sharer     *sharer
+	freshness  *freshness
 
 	sampleEvery   time.Duration // between two looks at the traffic
+	clearWait     time.Duration // how long a request waits for a cache to be cleared
+	trimBatch     int64         // what the automatic trim of a cache deletes at once, and
+	trimPause     time.Duration // how long it then waits
 	interfacePort uint16        // of the web interface, on its domain
 
 	settingsLock   sync.Mutex
@@ -119,10 +124,11 @@ func (s *Service) SealState(ctx context.Context, to io.Writer) error {
 // New returns a service. Operations are only carried out, and the load only
 // measured, during Run. authority issues the certificates of the entrypoints.
 func New(s store.Store, h *metrics.Store, a agent.Agent, authority certs.Authority, version string, log *slog.Logger) *Service {
-	svc := &Service{store: s, agent: a, version: version, hub: newHub(), images: newImageKeeper(), sampleEvery: sampleInterval, interfacePort: 443, groupWork: make(chan struct{}, 1)}
+	svc := &Service{store: s, agent: a, version: version, hub: newHub(), images: newImageKeeper(), sampleEvery: sampleInterval, clearWait: clearWait, trimBatch: trimBatch, trimPause: trimPause, interfacePort: 443, groupWork: make(chan struct{}, 1)}
 	svc.router, svc.scaler, svc.certifier = newRouter(svc, log), newScaler(svc, log), newCertifier(svc, authority, log)
 	svc.registrar, svc.scout = newRegistrar(svc, log), newScout(svc, log)
 	svc.updater, svc.sharer = newUpdater(svc, log), newSharer(svc, log)
+	svc.freshness = newFreshness(svc, log)
 	svc.adopter = &adopter{service: svc, log: log, work: make(chan struct{}, 1)}
 	svc.deployer, svc.watcher, svc.previewer = newDeployer(svc, log), newWatcher(svc, log), newPreviewer(svc, log)
 	svc.setups = &setups{service: svc, log: log, work: make(chan struct{}, 1), going: map[string]bool{}}
@@ -131,6 +137,7 @@ func New(s store.Store, h *metrics.Store, a agent.Agent, authority certs.Authori
 	svc.relinker = &relinker{service: svc, log: log, work: make(chan struct{}, 1), done: map[string]time.Time{}}
 	svc.forges = forges{clients: map[string]*forgeClient{}, register: map[string]registration{}}
 	svc.sender = newSender(svc, log)
+	svc.heartbeat = newHeartbeat(svc, log)
 	svc.sentinel = newSentinel(s, svc.hub, svc.sender.work, log)
 	svc.sentinel.happened = svc.routines.happened
 	svc.monitor, svc.census = newMonitor(svc, h, log), &census{service: svc, log: log}
@@ -162,6 +169,8 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.registrar.run(ctx) })
 	wg.Go(func() { s.scout.run(ctx) })
 	wg.Go(func() { s.updater.run(ctx) })
+	wg.Go(func() { s.updater.follow(ctx) })
+	wg.Go(func() { s.freshness.run(ctx) })
 	wg.Go(func() { s.sharer.run(ctx) })
 	wg.Go(func() { s.adopter.run(ctx) })
 	wg.Go(func() { s.images.run(ctx) })
@@ -171,6 +180,7 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.routines.run(ctx) })
 	wg.Go(func() { s.keeper.run(ctx) })
 	wg.Go(func() { s.sender.run(ctx) })
+	wg.Go(func() { s.heartbeat.run(ctx) })
 	wg.Go(func() { s.tidyGroups(ctx) })
 	wg.Go(func() { s.relinker.run(ctx) })
 	wg.Go(func() { s.startWithNode(ctx) })

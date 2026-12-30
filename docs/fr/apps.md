@@ -13,7 +13,7 @@ sudo vfctl set app vitrine branch=stable keep=10 secret-file.npm=jeton.txt
 
 Un nouveau projet a son propre réseau : ses applications se joignent par leur nom, et aucun autre projet ne les joint. Leurs domaines et Internet restent ouverts. `isolated=off` le laisse sur le réseau commun, et `sudo vfctl set group boutique isolated=on` isole un projet qui existe déjà, après l'annonce de ce qui redémarre.
 
-Le nœud clone le dépôt, construit l'image avec son Dockerfile et la garde pour lui. Le conteneur est une instance ordinaire : ses réglages (`mem=`, `volume=`, `env.NOM=`, `env-file=.env`…) se donnent avec `vfctl add app` et se changent avec `vfctl set`. Une version n'est mise en ligne que si son port répond ; sinon, celle d'avant reste. Sans volume ni port publié, il n'y a pas de coupure. Les secrets de construction se lisent avec `RUN --mount=type=secret,id=npm` et n'entrent pas dans l'image. Construire demande Docker 29.10.2 ou plus récent, à cause de failles des versions d'avant ([ADR-0025](../adr/0025-deployer-depuis-git.md)). Dans l'interface web, tout est à la page « Projets ».
+Le nœud clone le dépôt, construit l'image avec son Dockerfile et la garde pour lui. Le conteneur est une instance ordinaire : ses réglages (`mem=`, `volume=`, `env.NOM=`, `env-file=.env`…) se donnent avec `vfctl add app` et se changent avec `vfctl set`. Une version n'est mise en ligne que si son port répond ; sinon, celle d'avant reste. Sans volume ni port publié, il n'y a pas de coupure. Les secrets de construction se lisent avec `RUN --mount=type=secret,id=npm` et n'entrent pas dans l'image. Construire demande Docker 29.10.2 ou plus récent, à cause de failles des versions d'avant ([ADR-0025](../adr/0025-deployer-depuis-git.md)). Dans l'interface web, tout est à la page « Projets ». La liste des versions dit lesquelles reviennent tout de suite, les 5 dernières d'ordinaire (`keep=`), et lesquelles sont à reconstruire.
 
 `vfctl delete app` supprime aussi ses images, ses journaux et le cache que ses constructions ont laissé dans Docker, sauf ce qui sert à d'autres. Le dépôt n'est pas touché.
 
@@ -25,7 +25,24 @@ sudo vfctl clear-cache                  # celui du nœud ; « clear-cache boutiq
 sudo vfctl clear-cache --all            # aussi ce qui a été construit sans VirtualFleet
 ```
 
-Les images et les versions en ligne restent. Les constructions suivantes sont plus longues, et le vidage est refusé pendant l'une d'elles.
+Les images et les versions en ligne restent. Les constructions suivantes sont plus longues, et le vidage est refusé pendant l'une d'elles. Un gros vidage peut durer : au-delà de 45 secondes, Docker continue seul, et la place prise diminue au fil de l'effacement.
+
+VirtualFleet limite ce que ses constructions laissent à 10 Gio, sur le nœud et dans la VM de chaque projet. Après une construction, quand plus aucune version n'attend, les étapes utilisées il y a le plus longtemps sont effacées jusqu'à repasser sous la limite. Ce qui a été construit sans lui n'est ni compté ni touché, et une nouvelle construction arrête ce ménage, qui reprend après elle. La limite se change à la page « Stockage et images » ou en ligne de commande :
+
+```sh
+sudo vfctl settings build-cache-limit=30G   # off pour aucune limite
+```
+
+Ce ménage va doucement, environ 1 Gio toutes les 5 minutes, pour laisser le disque au reste : sur un cache déjà gros, il prend des heures. Le vidage à la main et la suppression d'une application, eux, effacent tout d'un coup.
+
+**Disque monté avec `discard`.** Avec cette option, le disque est prévenu de chaque morceau effacé, un par un. Sur certains serveurs loués, effacer 17 Go d'un coup l'a occupé pendant des heures, et les applications répondaient mal. VirtualFleet le voit sur le nœud : le ménage va alors six fois moins souvent, par 256 Mio, et le vidage à la main l'annonce avant de demander l'accord. Il peut encore ralentir le serveur par moments. Pour supprimer la cause, retirez `discard` de la ligne de `/` dans `/etc/fstab` (et de celle du disque de Docker s'il est à part), puis :
+
+```sh
+sudo mount -o remount,nodiscard /
+sudo systemctl enable --now fstrim.timer   # la place libérée est signalée au disque une fois par semaine
+```
+
+Le disque d'une VM de projet n'est pas regardé.
 
 VirtualFleet lit le Dockerfile pour préparer les réglages : le port (`EXPOSE`), les dossiers à garder (`VOLUME`), les étapes et les arguments sans valeur par défaut. Il lit aussi le `.env.example` le plus proche, ou un fichier du même genre, pour les variables attendues ; s'il n'en trouve pas, il le dit. L'interface web remplit la fenêtre d'ajout avec ce qu'il trouve et dit de quel fichier vient chaque valeur ; `vfctl add app … --dry-run` affiche la même liste. La valeur d'exemple d'un mot de passe n'est jamais reprise. Les variables se saisissent ligne par ligne ou comme le texte d'un fichier `.env`, et passer de l'un à l'autre ne perd rien. En ligne de commande, `env-file=` lit un tel fichier : ses valeurs ne restent pas dans l'historique du terminal. Si le dépôt demande plus tard un autre port, un volume, un argument ou une variable de plus, une alerte le propose et rien ne change sans accord :
 

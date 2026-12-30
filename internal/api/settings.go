@@ -26,7 +26,7 @@ const (
 )
 
 // secretSettings often hold a password or a token.
-var secretSettings = []string{"cloud_config", "command", "entrypoint", "health_check", "ssh_keys"}
+var secretSettings = []string{"backup_export", "cloud_config", "command", "entrypoint", "health_check", "ssh_keys"}
 
 func rename(fields map[string]json.RawMessage, from, to string) {
 	if value, ok := fields[from]; ok {

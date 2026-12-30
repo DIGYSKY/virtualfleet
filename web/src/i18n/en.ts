@@ -1266,6 +1266,8 @@ export const en: Messages = {
     operation: "Failed operation",
     certificate: "Certificate refused or about to expire",
     entrypoint: "Entrypoint without an available instance",
+    image: "Newer version of an image",
+    imageHint: "While it is on, the registries are asked once a day which images the node uses.",
     measures: "Measures",
     keep: "Keep the history for",
     month: "1 month",

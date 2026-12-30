@@ -312,6 +312,16 @@ export const projectsEn: typeof projectsFr = {
     restoreBody:
       "The code goes back to this version. The settings of the container and its data stay as they are today.",
     rebuilt: "Its image was deleted: it will be built again first.",
+    backNow: "Back at once",
+    backBuilt: "Built again first",
+    backPrepared: "Prepared again first",
+    kept: (n) =>
+      n === 0
+        ? "No previous version is kept."
+        : n === 1
+          ? "The last previous version is kept: it comes back at once."
+          : `The last ${n} previous versions are kept: they come back at once.`,
+    changeKept: "Change this number",
     restoreFailed: "The rollback was not requested",
     logOf: (n) => `Log of version ${n}`,
     logEmpty: "Nothing yet.",

@@ -102,3 +102,65 @@ func TestAVisitConfirms(t *testing.T) {
 		}
 	}
 }
+
+// A visitor is not told that a domain leads nowhere while VirtualFleet puts it
+// online: the node looks before the records are there.
+func TestNotNowhereWhileTheRecordsArePublished(t *testing.T) {
+	n := newRegistrarNode(t)
+	n.host.sees(host.Reach{}) // the resolver does not know the name yet
+	site := n.site(hello)
+	n.create("web")
+	req := entry("front", "web", freePort(t), site)
+	req.Host, req.Address, req.DNS = new("shop."+ourDomain), nil, new(true)
+	n.open(req)
+	e := n.entrypoint("front")
+	n.eventually("its records are made", func() bool { return n.sub(e.Spec.Host).State == SubdomainOnline })
+	n.eventually("the scout looks at it", func() bool {
+		n.scout.mu.Lock()
+		defer n.scout.mu.Unlock()
+		_, ok := n.scout.known[e.ID]
+		return ok
+	})
+	if r := n.entrypoint("front").Reach; r != nil {
+		t.Errorf("just made: %+v", r)
+	}
+	if got := n.scout.pause(); got != nowhereEvery {
+		t.Errorf("a name without an address is looked at again in %s", got)
+	}
+
+	// Long after, a name that still has no address is a real problem.
+	n.registrar.mu.Lock()
+	n.registrar.hosts[e.Spec.Host].made = time.Now().Add(-publishWait)
+	n.registrar.mu.Unlock()
+	if r := n.entrypoint("front").Reach; r == nil || r.State != ReachNowhere {
+		t.Errorf("long after: %+v", r)
+	}
+
+	n.host.sees(host.Reach{Addresses: []string{ourIPv4}, Public: []string{ourIPv4}, Own: true})
+	n.looks()
+	n.eventually("the node sees the name", func() bool {
+		r := n.entrypoint("front").Reach
+		return r != nil && r.State == ReachUnconfirmed
+	})
+}
+
+func TestANameWithoutAnAddressIsLookedAtSoon(t *testing.T) {
+	n := newNode(t)
+	e := store.Entrypoint{ID: "1", Spec: store.EntrypointSpec{Host: "shop.example.org", Port: 443}}
+	for name, c := range map[string]struct {
+		reach host.Reach
+		age   time.Duration
+		want  bool
+	}{
+		"nowhere":           {host.Reach{}, nowhereEvery, true},
+		"nowhere, just now": {host.Reach{}, 0, false},
+		"elsewhere":         {host.Reach{Addresses: []string{"192.0.2.9"}}, nowhereEvery, false},
+	} {
+		n.scout.mu.Lock()
+		n.scout.known[e.ID] = sight{host: e.Spec.Host, port: 443, reach: c.reach, at: time.Now().Add(-c.age)}
+		n.scout.mu.Unlock()
+		if got := n.scout.due(e); got != c.want {
+			t.Errorf("%s: due = %v", name, got)
+		}
+	}
+}

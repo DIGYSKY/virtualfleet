@@ -33,6 +33,7 @@ import { ActionsProvider, useErrorText } from "./actions";
 import { useAlertCounts, useAlerts } from "./alerts";
 import { CreateMenu, CreationsProvider } from "./Creations";
 import { GlobalSearch } from "./GlobalSearch";
+import { UpdateProgress } from "./InstallUpdate";
 import { useLive } from "./live";
 import { useLocale } from "./locale";
 import { actorName, useRights, useUpdateWaiting } from "./rights";
@@ -160,11 +161,13 @@ function Shell() {
             tabIndex={-1}
             className="flex min-w-0 flex-1 flex-col gap-4 p-4 *:flex-none outline-none sm:px-6 lg:overflow-y-auto"
           >
-            {lost && (
-              <Notice announce title={t.lost.title}>
-                {t.lost.body}
-              </Notice>
-            )}
+            <UpdateProgress>
+              {lost && (
+                <Notice announce title={t.lost.title}>
+                  {t.lost.body}
+                </Notice>
+              )}
+            </UpdateProgress>
             <Outlet />
           </main>
         </div>

@@ -266,6 +266,18 @@ export const resourcesFr = {
     size: "Taille",
     state: { downloading: "Téléchargement en cours", failed: "Téléchargement échoué" },
     updates: { current: "À jour", available: "Nouvelle version publiée", old: "Ancienne version" },
+    behind: "Conteneurs à mettre à jour",
+    renewTitle: (name: string) => `Mettre à jour ${name} ?`,
+    renewBody: (names: string, several: boolean) =>
+      several
+        ? `VirtualFleet télécharge la dernière version, puis remplace ${names}, l'un après l'autre, avec les mêmes réglages et volumes. Les fichiers hors de leurs volumes sont perdus.`
+        : `VirtualFleet télécharge la dernière version, puis remplace ${names}, avec les mêmes réglages et volumes. Les fichiers hors de ses volumes sont perdus.`,
+    renewStops: (names: string) => `À l'arrêt un moment : ${names}.`,
+    renewed: (name: string) => `Mise à jour de ${name} lancée`,
+    renewFailed: "La mise à jour n'a pas commencé",
+    alert: (images: string) => `Une version plus récente existe pour ${images}`,
+    alertText: (names: string) => `Rien ne change sans votre accord : ${names}.`,
+    seeAlert: "Voir les images",
     update: "Mettre à jour",
     updateOf: (name: string) => `Mettre à jour ${name}`,
     retry: "Réessayer",
@@ -306,6 +318,17 @@ export const resourcesFr = {
     all: "Vider aussi le reste du cache",
     allHint: "Ce qui a été construit sans VirtualFleet, ou avant qu'il ne suive le cache.",
     cleared: "Le cache de construction est vidé",
+    discardTitle: "L'effacement peut ralentir le serveur des heures",
+    discard:
+      "Le disque de Docker est monté avec « discard » : il est prévenu de chaque morceau effacé, un par un. La documentation dit comment changer cela.",
+    going: "Docker continue d'effacer : la place prise diminue au fil de l'effacement",
+    limit: "Limite automatique",
+    limitHint:
+      "Après une construction, les étapes de VirtualFleet les plus anciennes au-delà de cette taille sont effacées, sur le nœud et dans chaque VM de projet. Les images, donc les versions gardées, restent.",
+    noLimit: "Aucune limite",
+    saveLimit: "Enregistrer la limite",
+    limitSaved: "La limite est enregistrée",
+    limitFailed: "La limite n'a pas été enregistrée",
     failed: "Le cache de construction n'a pas été vidé",
   },
   registries: {

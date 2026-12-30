@@ -29,6 +29,8 @@ const (
 	maxDescription = 500
 	maxTags        = 20
 	maxStopTimeout = 3600
+	maxExport      = 4000      // characters of a command
+	maxExportTime  = 24 * 3600 // seconds, as long as a backup may last
 	maxDisks       = 8
 	maxNICs        = 8
 	maxOpen        = 50
@@ -61,6 +63,7 @@ var onlyIn = map[instance.Kind][]string{
 		"env", "env_secrets", "file_secrets", "file_values", "mounts", "command", "restart", "pull", "share_network", "entrypoint", "directory", "init", "read_only", "swap", "pids",
 		"shared_memory", "log_size", "log_files", "health_check", "capabilities", "devices", "gpu", "no_new_privileges", "privileged",
 		"aliases", "hosts", "tmpfs", "drop_capabilities", "ulimits", "sysctls", "stop_signal",
+		"backup_export", "backup_export_timeout",
 	},
 	instance.VM: {
 		"source", "disk", "ssh_keys", "password_hash", "os", "cpu_model", "cpu_topology", "cpu_limit", "cpu_priority", "memory_min", "balloon",
@@ -158,6 +161,15 @@ func tidy(s *instance.Spec) {
 	}
 	s.Description, s.Hostname = strings.TrimSpace(s.Description), strings.ToLower(s.Hostname)
 	s.MAC = strings.ToLower(s.MAC)
+	switch s.BackupExport = strings.TrimSpace(s.BackupExport); s.BackupExport {
+	case "postgres":
+		s.BackupExport = "postgresql" // and not the program, which the image has
+	case "mysql":
+		s.BackupExport = "mariadb"
+	}
+	if !s.Exports() {
+		s.BackupExportTimeout = 0
+	}
 	lower := func(list []string) []string {
 		for i := range list {
 			list[i] = strings.ToLower(list[i])
@@ -411,6 +423,15 @@ func checkContainer(s *instance.Spec) error {
 	}
 	if s.Swap != nil && s.Memory == 0 {
 		return invalid("swap needs a memory limit")
+	}
+	if len([]rune(s.BackupExport)) > maxExport {
+		return invalid("the command of the export is too long: %d characters at most", maxExport)
+	}
+	if strings.ContainsRune(s.BackupExport, 0) {
+		return invalid("the command of the export cannot hold a null character")
+	}
+	if s.BackupExportTimeout > maxExportTime {
+		return invalid("backup_export_timeout must be at most %d seconds", maxExportTime)
 	}
 	if s.LogFiles > 1 && s.LogSize == 0 {
 		return invalid("log_files needs log_size")

@@ -463,7 +463,7 @@ func (c *scaler) report(id string) (string, *ScaleEvent) {
 func (c *scaler) step(ctx context.Context) {
 	s := c.service
 	scalings, err := s.store.Scalings(ctx)
-	if err != nil || len(scalings) == 0 {
+	if err != nil || len(scalings) == 0 || s.Updating(ctx) {
 		return
 	}
 	c.lock.Lock()

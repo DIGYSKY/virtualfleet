@@ -10,7 +10,7 @@ import (
 
 func toChannel(c core.Channel) apiv1.Channel {
 	out := apiv1.Channel{
-		Name: c.Name, Type: apiv1.ChannelType(c.Kind), Target: c.Target, Signed: c.Signed, OnlyNew: c.OnlyNew, Paused: c.Paused,
+		Name: c.Name, Type: apiv1.ChannelType(c.Kind), Target: c.Target, Signed: c.Signed, Chat: c.Chat, OnlyNew: c.OnlyNew, Paused: c.Paused,
 		Kinds: mapSlice(c.Kinds, func(k core.AlertKind) apiv1.AlertKind { return apiv1.AlertKind(k) }), Language: apiv1.Language(c.Language),
 		SentAt: optionalTime(c.SentAt), Error: c.Error, FailingSince: optionalTime(c.FailingSince),
 	}
@@ -36,7 +36,7 @@ func (h *handler) SetChannel(w http.ResponseWriter, r *http.Request, name string
 	note(w).details("type", string(body.Type)) // the rest holds secrets
 	req := core.ChannelRequest{
 		Name: name, OnlyNew: body.OnlyNew, Paused: body.Paused, Language: notify.Language(body.Language),
-		Address: notify.Address{Kind: notify.Kind(body.Type), URL: body.Url, Secret: body.Secret},
+		Address: notify.Address{Kind: notify.Kind(body.Type), URL: body.Url, Secret: body.Secret, Chat: body.Chat},
 		Kinds:   mapSlice(body.Kinds, func(k apiv1.AlertKind) core.AlertKind { return core.AlertKind(k) }),
 	}
 	if m := body.Mail; m != nil {

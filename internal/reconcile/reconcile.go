@@ -253,7 +253,7 @@ func (r *Reconciler) apply(ctx context.Context, op store.Operation) error {
 	}
 	order := agent.Order{
 		Action: op.Action, Target: target, StopTimeout: driver.DefaultStopTimeout, Drain: driver.DefaultDrainTimeout,
-		KeepVolumes: op.Params.KeepVolumes, Force: op.Params.Force, Reattach: op.Params.Reattach, Restart: op.Params.Restart, Rollout: op.Params.Rollout,
+		KeepVolumes: op.Params.KeepVolumes, Force: op.Params.Force, Reattach: op.Params.Reattach, Renew: op.Params.Renew, Restart: op.Params.Restart, Rollout: op.Params.Rollout,
 		Spec: i.Spec, Before: i.Spec, Running: i.Wanted == instance.Running,
 	}
 	if op.Params.DropData != "" {
@@ -354,6 +354,7 @@ func (r *Reconciler) fromBackup(ctx context.Context, op store.Operation, i store
 		return err
 	}
 	order.ID, order.Archive, order.Renamed, order.Group = op.ID, &from, op.Params.Renamed, i.Group
+	order.Export, order.File = op.Params.Export, op.Params.File
 	if op.Params.Safety == "" {
 		return nil
 	}

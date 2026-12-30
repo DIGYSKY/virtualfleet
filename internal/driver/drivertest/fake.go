@@ -22,6 +22,8 @@ import (
 
 // Fake is an engine in memory. Its writes follow the same rules as real drivers.
 type Fake struct {
+	ending *instance.Exit // of the programs that start
+
 	kind instance.Kind
 
 	mu        sync.Mutex
@@ -49,6 +51,7 @@ type Fake struct {
 	builds   []instance.Build
 	building func(b instance.Build, log func(string)) error
 	awaiting func(instance.Rollout) error
+	clearing func()
 	files    map[string][]instance.File
 	cache    map[string]time.Time // what the builds left
 
@@ -535,7 +538,7 @@ func (f *Fake) Change(ctx context.Context, m instance.Managed, c driver.Change) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reserved[m.Name()] = c.After.ReservedIP
-	if (effect != instance.Live || c.Force || c.Reattach) && o.State == instance.Running {
+	if (effect != instance.Live || c.Force || c.Reattach || c.Renew) && o.State == instance.Running {
 		if !c.Restart && f.kind == instance.Container {
 			return instance.Errorf(instance.CodeRestart, "%s runs", m.Name())
 		}
@@ -573,7 +576,22 @@ func (f *Fake) Start(ctx context.Context, m instance.Managed) error {
 		return err
 	}
 	defer f.emit(m.Name(), "start")
-	return f.set(m, instance.Running)
+	if err := f.set(m, instance.Running); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if o := f.find(m); f.ending != nil && o != nil {
+		o.State, o.LastExit = instance.Stopped, f.ending
+	}
+	return nil
+}
+
+// EndAtOnce makes the programs that start next end like this, or go on if exit is nil.
+func (f *Fake) EndAtOnce(exit *instance.Exit) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ending = exit
 }
 
 // Stop implements driver.Driver.

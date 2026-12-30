@@ -11,14 +11,11 @@
 package nodebridge
 
 import (
-	"encoding/json"
-	"errors"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
-	"syscall"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 // Where the two programs meet.
@@ -105,87 +102,14 @@ type State struct {
 // Read returns the state of this node.
 func Read(run, state string) (State, error) {
 	var out State
-	if err := load(filepath.Join(run, trialFile), &out.Trial); err != nil {
+	if err := roothelper.Load(filepath.Join(run, trialFile), &out.Trial); err != nil {
 		return out, err
 	}
 	// Everything is as it was: nobody needs to read about it for days.
 	if t := out.Trial; t != nil && t.Phase == Undone && time.Since(t.Started) > memory {
 		out.Trial = nil
 	}
-	return out, load(filepath.Join(state, bridgesFile), &out.Bridges)
-}
-
-func load(path string, into any) error {
-	data, err := os.ReadFile(path) //nolint:gosec // a file of the helper
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(data, into)
-}
-
-// save writes a file all at once, and makes sure that it survives a power cut. group is
-// the one that may read it, or 0.
-func save(path string, data []byte, mode fs.FileMode, group int) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".virtualfleet-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(f.Name()) }()
-	_, err = f.Write(data)
-	if group != 0 && groupOf(f.Name()) != group {
-		err = errors.Join(err, f.Chown(-1, group))
-	}
-	if err = errors.Join(err, f.Chmod(mode), f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
-		return err
-	}
-	return syncDir(filepath.Dir(path))
-}
-
-// erase deletes a file that may be gone, for good.
-func erase(path string) error {
-	err := os.Remove(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return syncDir(filepath.Dir(path))
-}
-
-// syncDir makes sure that what was renamed or deleted there stays so: the order of the
-// steps matters after a power cut.
-func syncDir(dir string) error {
-	f, err := os.Open(dir) //nolint:gosec // one of ours
-	if err != nil {
-		return err
-	}
-	return errors.Join(f.Sync(), f.Close())
-}
-
-func groupOf(path string) int {
-	info, err := os.Stat(path)
-	if err != nil {
-		return 0
-	}
-	if s, ok := info.Sys().(*syscall.Stat_t); ok {
-		return int(s.Gid)
-	}
-	return 0
-}
-
-func saveJSON(path string, value any, mode fs.FileMode) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	return save(path, data, mode, 0)
+	return out, roothelper.Load(filepath.Join(state, bridgesFile), &out.Bridges)
 }
 
 // The kernel takes more, but these names go into files and commands.

@@ -13,7 +13,8 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 # Its sandbox needs directories that someone may have deleted since the node started.
-ExecStartPre=+/usr/bin/systemd-tmpfiles --create virtualfleet.conf
+# The whole path: systemd-tmpfiles would first look for a bare name in /run, where the server writes.
+ExecStartPre=+/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/virtualfleet.conf
 ExecStart=/usr/bin/vfctl network-helper --boot
 UMask=0022
 CapabilityBoundingSet=CAP_CHOWN

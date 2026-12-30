@@ -133,6 +133,9 @@ func (c *certifier) run(ctx context.Context) {
 // round gets what is missing or old, one certificate at a time. It returns when
 // to look again.
 func (c *certifier) round(ctx context.Context) time.Duration {
+	if c.service.Updating(ctx) {
+		return installCheck
+	}
 	wait := certificateInterval
 	list, err := c.service.listeners(ctx)
 	if err != nil {

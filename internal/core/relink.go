@@ -44,7 +44,8 @@ func (r *relinker) relink(ctx context.Context) error {
 		return err
 	}
 	v, err := r.service.look(ctx)
-	if err != nil {
+	// Asked once the view is taken: what an update did must not be in it.
+	if err != nil || r.service.Updating(ctx) {
 		return err
 	}
 	for _, i := range v.instances {

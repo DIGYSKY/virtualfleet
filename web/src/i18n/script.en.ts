@@ -41,6 +41,7 @@ export const scriptEn: typeof scriptFr = {
     restore:
       "The VM of this version starts again as it was. The data disk, if there is one, stays the one of today.",
     rebuilt: "Its VM was deleted: a new one will be created first.",
+    backNew: "New VM first",
     removeBody: "Its VMs, its versions and their logs are deleted. The repository is left alone.",
     more: (n) => `Version ${n} asks for a larger VM than what was accepted`,
     accept: "Accept and deploy",

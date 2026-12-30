@@ -440,7 +440,8 @@ function Live({ e }: { e: Entrypoint }) {
                       "@container flex min-w-1 basis-0 items-center overflow-hidden rounded-sm text-on-action",
                       parts[n % parts.length],
                     )}
-                    style={{ flexGrow: i.traffic.requests }}
+                    // Below 1 in all, the growths would only share a part of the bar.
+                    style={{ flexGrow: i.traffic.requests / total }}
                   >
                     <span className="hidden min-w-0 flex-1 items-center justify-between gap-2 px-2.5 @min-[5rem]:flex">
                       <span className="truncate font-mono text-xs">{i.name}</span>

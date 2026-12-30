@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 // ifupdown is what the installer of Debian leaves on a server. It reads its files each
@@ -236,7 +238,7 @@ func (i ifupdown) create(ctx context.Context, n Node, p *Plan) error {
 			if err != nil {
 				return err
 			}
-			p.Kept = append(p.Kept, File{Path: f.path, Text: text, Before: f.text, Mode: info.Mode().Perm(), Group: groupOf(n.path(f.path))})
+			p.Kept = append(p.Kept, File{Path: f.path, Text: text, Before: f.text, Mode: info.Mode().Perm(), Group: roothelper.GroupOf(n.path(f.path))})
 		}
 	}
 	if first {

@@ -14,6 +14,8 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate/nodeupdatetest"
 )
 
 const gib = 1 << 30
@@ -29,8 +31,10 @@ type fakeMachine struct {
 
 	fragile6 string
 	boot     string
+	discard  bool // the disk of Docker is mounted with "discard"
 
 	nodebridgetest.Fake
+	updates nodeupdatetest.Fake
 }
 
 func (m *fakeMachine) PublicAddress(_ context.Context, v6 bool) (netip.Addr, error) {
@@ -73,6 +77,12 @@ func (m *fakeMachine) moves(ipv4, ipv6 string, lost error) {
 
 func (m *fakeMachine) Boot() string { return m.boot }
 
+func (m *fakeMachine) Update() (nodeupdate.State, error) { return m.updates.Update() }
+
+func (m *fakeMachine) InstallUpdate(ctx context.Context, version string) error {
+	return m.updates.InstallUpdate(ctx, version)
+}
+
 func (m *fakeMachine) Load() (instance.NodeLoad, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -82,6 +92,12 @@ func (m *fakeMachine) Load() (instance.NodeLoad, error) {
 	}
 	out.Time = time.Now()
 	return out, nil
+}
+
+func (m *fakeMachine) Discards(string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.discard
 }
 
 func (m *fakeMachine) Holding(path string) (host.Filesystem, error) {

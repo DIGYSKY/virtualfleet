@@ -1,0 +1,18 @@
+[Unit]
+Description=End of an update of VirtualFleet that was interrupted
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# This copy of the old version is only there while an installation is not settled.
+ConditionPathExists=/var/lib/virtualfleet-update/vfctl
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+ExecStart=/var/lib/virtualfleet-update/vfctl update-helper --recover
+Restart=on-failure
+RestartSec=30
+KillMode=process
+TimeoutStopSec=900
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

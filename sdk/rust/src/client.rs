@@ -682,6 +682,24 @@ impl Client {
         self.json("DELETE", "/stored-images", query, None::<&()>)
     }
 
+    /// Replace the containers that do not run the latest version of an image.
+    ///
+    /// Downloads the latest version, then replaces each of these containers by
+    /// another one, made from it, with the same settings and volumes. The files
+    /// outside its volumes are lost. The old container comes back if the new one
+    /// does not start. Containers that are told never to download their image
+    /// are left alone. Only the containers of the node are concerned.
+    pub fn update_image(&self, body: &ImageRenewal) -> Result<OperationList, Error> {
+        self.json("POST", "/stored-images/update", Query::new(), Some(body))
+    }
+
+    /// Tell what updateImage would do, changing nothing.
+    pub fn plan_update_image(&self, body: &ImageRenewal) -> Result<Plan, Error> {
+        let mut query = Query::new();
+        query.add("dry_run", Some(&true));
+        self.json("POST", "/stored-images/update", query, Some(body))
+    }
+
     /// Delete the old versions of images that no instance uses.
     ///
     /// Those whose `update` is `old`. An image that was built here is one of them
@@ -1139,6 +1157,13 @@ impl Client {
     /// instance stops, its present data are saved for a week, and the backup is read to
     /// its end before anything goes. When the instance is gone, or when a name says so,
     /// the backup makes a new instance.
+    ///
+    /// With `export`, only the database of the instance is replaced, by the export of the
+    /// backup. It keeps its settings and goes on, perhaps in a newer version than the one
+    /// that was saved.
+    ///
+    /// With `file`, only this file or this directory goes back where it was. The instance
+    /// does not stop, and what it made since stays.
     pub fn restore_backup(&self, id: &str, body: &BackupRestore) -> Result<Operation, Error> {
         self.json("POST", &format!("/backups/{}/restore", segment(id)), Query::new(), Some(body))
     }
@@ -1148,6 +1173,39 @@ impl Client {
         let mut query = Query::new();
         query.add("dry_run", Some(&true));
         self.json("POST", &format!("/backups/{}/restore", segment(id)), query, Some(body))
+    }
+
+    /// Download the export of a backup.
+    ///
+    /// What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+    pub fn download_backup_export(&self, id: &str) -> Result<Vec<u8>, Error> {
+        self.bytes("GET", &format!("/backups/{}/export", segment(id)), Query::new(), None::<&()>)
+    }
+
+    /// List a directory of a backup.
+    ///
+    /// Of a container only. The paths are those that it has. A backup made before
+    /// VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+    pub fn list_backup_files(&self, id: &str, options: &ListBackupFilesOptions) -> Result<BackupFiles, Error> {
+        let mut query = Query::new();
+        query.add("path", options.path.as_ref());
+        self.json("GET", &format!("/backups/{}/files", segment(id)), query, None::<&()>)
+    }
+
+    /// Read a backup to its end, to know its files.
+    ///
+    /// It goes on in the background. A server that stops meanwhile forgets it.
+    pub fn read_backup_files(&self, id: &str) -> Result<BackupFiles, Error> {
+        self.json("POST", &format!("/backups/{}/files", segment(id)), Query::new(), None::<&()>)
+    }
+
+    /// Download a file of a backup, or a directory in a tar archive.
+    ///
+    /// No longer encrypted. The answer is cut when the backup is damaged.
+    pub fn download_backup_file(&self, id: &str, options: &DownloadBackupFileOptions) -> Result<Vec<u8>, Error> {
+        let mut query = Query::new();
+        query.add("path", options.path.as_ref());
+        self.bytes("GET", &format!("/backups/{}/files/content", segment(id)), query, None::<&()>)
     }
 
     /// Read a backup again, to make sure that it is not damaged.
@@ -1731,6 +1789,28 @@ impl Client {
     /// cannot be read, `error` says why. Nothing is installed.
     pub fn check_updates(&self) -> Result<Updates, Error> {
         self.json("POST", "/updates/check", Query::new(), None::<&()>)
+    }
+
+    /// Install the last version that was published.
+    ///
+    /// For an administrator who is logged in with their account: neither an API token nor
+    /// the script of a routine can. They give their password again, and a code if their
+    /// account has the double authentication. The node takes the version from
+    /// `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+    /// while, and `attempt` in `GET /updates` says how it goes. When the new version does
+    /// not answer after 5 minutes, the node goes back to the old one.
+    ///
+    /// It is refused while something works that a restart would interrupt: `busy` in the
+    /// details of the error says what. During an update, every other change is refused.
+    pub fn install_update(&self, body: &UpdateInstall) -> Result<Updates, Error> {
+        self.json("POST", "/updates/install", Query::new(), Some(body))
+    }
+
+    /// Tell what installUpdate would do, changing nothing.
+    pub fn plan_install_update(&self, body: &UpdateInstall) -> Result<Plan, Error> {
+        let mut query = Query::new();
+        query.add("dry_run", Some(&true));
+        self.json("POST", "/updates/install", query, Some(body))
     }
 
     /// Tell what this node sends to the project.

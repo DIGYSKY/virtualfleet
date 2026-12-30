@@ -83,6 +83,9 @@ func (w *watcher) run(ctx context.Context) {
 
 // round looks once at each repository, whatever the number of apps that it has.
 func (w *watcher) round(ctx context.Context) error {
+	if w.service.Updating(ctx) {
+		return nil
+	}
 	apps, err := w.service.store.Apps(ctx)
 	if err != nil {
 		return err

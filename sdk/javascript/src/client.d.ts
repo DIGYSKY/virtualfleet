@@ -59,9 +59,10 @@ export type ConsoleMode = "screen" | "serial" | "shell";
  * the notifications no longer go through it, `suggestion`: the
  * Dockerfile of an app asks for settings that it does not have,
  * `connections`: a PostgreSQL of the catalog has almost all those that it
- * accepts.
+ * accepts, `image`: containers do not run the latest version of their
+ * images. There is one for all of them.
  */
-export type AlertKind = "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections";
+export type AlertKind = "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image";
 
 /** Cores in use. Absent until there are two measures to compare. */
 export type CpuLoad = number;
@@ -105,6 +106,9 @@ export type VolumeKind = "volume" | "disk" | "iso" | "image";
  */
 export type BackupMode = "pause" | "stop" | "live";
 
+/** `mariadb` stands for MySQL too. */
+export type DatabaseEngine = "postgresql" | "mariadb";
+
 /** `lost`: libvirt no longer has it. `unknown`: libvirt does not answer. */
 export type SnapshotStatus = "ready" | "busy" | "lost" | "unknown";
 
@@ -129,7 +133,7 @@ export type LeadsTo = Array<string>;
 
 export type ForgeKind = "github" | "gitea" | "gitlab";
 
-export type ChannelType = "webhook" | "discord" | "email";
+export type ChannelType = "webhook" | "discord" | "email" | "ntfy" | "telegram" | "slack";
 
 export type Language = "en" | "fr";
 
@@ -419,6 +423,11 @@ export interface Instance {
   protected?: boolean;
   /** Some of its settings wait for its next start. */
   pending?: boolean;
+  /**
+   * The database of this container, that nothing exports before its backups yet.
+   * Give it to `backup_export`, or `none` to refuse.
+   */
+  exportable?: DatabaseEngine;
 }
 
 export interface InstanceList {
@@ -467,6 +476,11 @@ export interface InstanceDetail {
   protected?: boolean;
   /** Some of its settings wait for its next start. */
   pending?: boolean;
+  /**
+   * The database of this container, that nothing exports before its backups yet.
+   * Give it to `backup_export`, or `none` to refuse.
+   */
+  exportable?: DatabaseEngine;
   wanted_state?: InstanceState;
   /** What VirtualFleet was asked for. Only for an administrator, since it may hold secrets. */
   settings?: InstanceSettings;
@@ -622,8 +636,16 @@ export interface Alert {
   used?: number;
   /** Connections that the database accepts. */
   limit?: number;
+  /** Of a backup that ended well: only the export before it failed. */
+  export?: boolean;
+  /** Of a backup that ended well: a copy restored from it does not start. */
+  trial?: boolean;
   /** PgBouncer already shares the connections of the database. */
   pooled?: boolean;
+  /** The images that have a newer version. */
+  images?: Array<string>;
+  /** The containers that do not run it. */
+  containers?: Array<string>;
 }
 
 export interface AlertList {
@@ -638,7 +660,14 @@ export interface Settings {
   console_idle_minutes: number;
   /** Look for a new version of VirtualFleet every day. */
   check_updates: boolean;
+  /**
+   * In bytes, the room that what the builds of VirtualFleet left may take on the
+   * node and in the VM of each project: 0 for no limit. After a build, the oldest
+   * steps beyond it are deleted.
+   */
+  build_cache_limit: number;
   interface: InterfaceAccess;
+  heartbeat: Heartbeat;
 }
 
 export interface AlertSettings {
@@ -663,6 +692,26 @@ export interface AlertSettings {
   entrypoint: boolean;
   /** Tell when a backup fails or is damaged. */
   backup: boolean;
+  /**
+   * Tell when a container does not run the latest version of its
+   * image. While it is on, the registries are asked once a day.
+   */
+  image: boolean;
+}
+
+/**
+ * The sign of life that the node sends to a monitor outside of it, which tells when it
+ * stops. Nothing about the node goes with it.
+ */
+export interface Heartbeat {
+  /** Of the address that is called: empty when there is none. The address itself is a secret, and never comes out. */
+  host: string;
+  every_minutes: number;
+  /** Of the last call that went through. */
+  sent_at?: string;
+  /** Why the last call did not go through. */
+  error?: string;
+  failing_since?: string;
 }
 
 export interface Updates {
@@ -683,6 +732,36 @@ export interface Updates {
   checked_at?: string;
   /** Why the last look failed. */
   error?: string;
+  /** Whether this node can install a new version by itself. It takes the package and systemd. */
+  installable: boolean;
+  attempt?: UpdateAttempt;
+}
+
+/** The update that goes on, or the last one as long as it is news. */
+export interface UpdateAttempt {
+  from: string;
+  to: string;
+  /**
+   * `installing` lasts until the new version answers, and the server is away for a
+   * part of it. `failed` means that nothing has changed, `returned` that the old
+   * version is back, and `broken` that someone has to look at the node.
+   */
+  phase: "downloading" | "installing" | "returning" | "done" | "failed" | "returned" | "broken";
+  /** Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile. */
+  cause?: "download" | "prepare" | "install" | "silent" | "interrupted" | "replaced";
+  /** What the node says about it, for the administrators only. */
+  message?: string;
+  started_at: string;
+  ended_at?: string;
+}
+
+export interface UpdateInstall {
+  /** The last one that was published, such as 1.3.1: it must still be the last one. */
+  version: string;
+  /** The one of the account. A dry run does not need it. */
+  password?: string;
+  /** Of the authenticator app, or a recovery code. Only with the double authentication. */
+  code?: string;
 }
 
 export interface Sharing {
@@ -788,6 +867,9 @@ export interface SettingsChange {
   history_days?: number;
   console_idle_minutes?: number;
   check_updates?: boolean;
+  build_cache_limit?: number;
+  /** The sign of life. A new address is kept once a first call went through. */
+  heartbeat?: HeartbeatChange;
   /** An automatic certificate means accepting the terms of the authority. */
   interface?: InterfaceChange;
 }
@@ -804,6 +886,14 @@ export interface AlertSettingsChange {
   certificate?: boolean;
   entrypoint?: boolean;
   backup?: boolean;
+  image?: boolean;
+}
+
+/** The sign of life. A new address is kept once a first call went through. */
+export interface HeartbeatChange {
+  /** The address to call, with a GET. It is a secret. Empty to stop. */
+  url?: string;
+  every_minutes?: number;
 }
 
 /** An automatic certificate means accepting the terms of the authority. */
@@ -1033,6 +1123,17 @@ export interface InstanceSettings {
   sysctls?: Record<string, string>;
   /** Container only. Such as SIGINT. */
   stop_signal?: string;
+  /**
+   * Container only. What it runs just before each backup, which keeps what the
+   * command writes to its standard output, with the copy of the volumes.
+   * `postgresql` and `mariadb` export the database that the variables of the
+   * official image name, and VirtualFleet knows how to load them again. Anything
+   * else is a command for the shell of the container. `none` says that no export
+   * is wanted.
+   */
+  backup_export?: string;
+  /** Container only. Seconds before the export is given up, 3600 by default. */
+  backup_export_timeout?: number;
   /** VM only. What it starts from. */
   source?: "image" | "iso" | "disk" | "network";
   /** VM only. */
@@ -1282,6 +1383,17 @@ export interface InstanceCreate {
   sysctls?: Record<string, string>;
   /** Container only. Such as SIGINT. */
   stop_signal?: string;
+  /**
+   * Container only. What it runs just before each backup, which keeps what the
+   * command writes to its standard output, with the copy of the volumes.
+   * `postgresql` and `mariadb` export the database that the variables of the
+   * official image name, and VirtualFleet knows how to load them again. Anything
+   * else is a command for the shell of the container. `none` says that no export
+   * is wanted.
+   */
+  backup_export?: string;
+  /** Container only. Seconds before the export is given up, 3600 by default. */
+  backup_export_timeout?: number;
   /** VM only. What it starts from. */
   source?: "image" | "iso" | "disk" | "network";
   /** VM only. */
@@ -1531,6 +1643,17 @@ export interface InstanceChange {
   sysctls?: Record<string, string>;
   /** Container only. Such as SIGINT. */
   stop_signal?: string;
+  /**
+   * Container only. What it runs just before each backup, which keeps what the
+   * command writes to its standard output, with the copy of the volumes.
+   * `postgresql` and `mariadb` export the database that the variables of the
+   * official image name, and VirtualFleet knows how to load them again. Anything
+   * else is a command for the shell of the container. `none` says that no export
+   * is wanted.
+   */
+  backup_export?: string;
+  /** Container only. Seconds before the export is given up, 3600 by default. */
+  backup_export_timeout?: number;
   /** VM only. What it starts from. */
   source?: "image" | "iso" | "disk" | "network";
   /** VM only. */
@@ -2208,6 +2331,16 @@ export interface StoredImage {
   update?: "current" | "available" | "old";
   /** Why the last download failed. */
   error?: string;
+  /**
+   * For a container image: those that do not run the latest version of
+   * this name. `updateImage` replaces them.
+   */
+  outdated?: Array<string>;
+}
+
+export interface ImageRenewal {
+  /** The image of the containers, such as postgres:18. */
+  name: string;
 }
 
 export interface StoredImageList {
@@ -2222,9 +2355,19 @@ export interface BuildCache {
   size: number;
   /** What clearing the builds of VirtualFleet alone would free. */
   own: number;
+  /**
+   * The disk of the cache is mounted with "discard": deleting a lot at once may
+   * slow it for hours. Only known on the node.
+   */
+  discard?: boolean;
 }
 
 export interface BuildCacheList {
+  /**
+   * In bytes, the room that what the builds of VirtualFleet left may take on each
+   * engine: 0 for no limit. It is a setting.
+   */
+  limit: number;
   items: Array<BuildCache>;
   warnings?: Warnings;
 }
@@ -2292,11 +2435,63 @@ export interface Backup {
   consistency?: "clean" | "frozen" | "crash" | "live";
   /** What the backup does not have. */
   warnings?: Array<string>;
+  export?: BackupExport;
+  trial?: BackupTrial;
   created_at: string;
   finished_at?: string;
   /** When VirtualFleet deletes it. Absent when only its schedule decides. */
   expires_at?: string;
   checked_at?: string;
+}
+
+export interface BackupFiles {
+  /** `unread` means that the backup must be read to its end first, and `reading` that it goes on. */
+  state: "ready" | "unread" | "reading";
+  /** What there is to read, in bytes. */
+  size?: number;
+  /** What was read so far. */
+  read?: number;
+  /** The directory, as the container has it. */
+  path: string;
+  /** What it has, the directories first. At most 2000. */
+  items: Array<BackupFile>;
+  /** How many there are. */
+  total: number;
+}
+
+export interface BackupFile {
+  path: string;
+  /** A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device. */
+  kind: "file" | "directory" | "link" | "hardlink" | "other";
+  size?: number;
+  modified_at?: string;
+  /** Of a link. */
+  target?: string;
+}
+
+/** What the instance exported just before the backup. Absent when nothing was asked for. */
+export interface BackupExport {
+  /** The one that VirtualFleet knows how to load again. Absent when a command of the user made the export. */
+  database?: DatabaseEngine;
+  /** In bytes, before the compression. */
+  size: number;
+  /** Why there is none. The rest of the backup is good. */
+  error?: string;
+}
+
+/**
+ * What became of a copy restored from this backup, which had no network and nothing of
+ * the node, and was deleted at once. Absent when it was not the last one to be tried.
+ */
+export interface BackupTrial {
+  /** `skipped`: the copy could not be made, which says nothing of the backup. */
+  status: "running" | "succeeded" | "failed" | "skipped";
+  /** Why the copy does not start, or was not made. */
+  error?: string;
+  /** What to know about it, such as what the copy did without. */
+  notes?: Array<string>;
+  started_at: string;
+  finished_at?: string;
 }
 
 export interface BackupList {
@@ -2359,6 +2554,12 @@ export interface BackupRestore {
   safety?: boolean;
   /** Accept that what runs stops for a while. */
   restart?: boolean;
+  /** Only load the export of the backup, in a database that runs. */
+  export?: boolean;
+  /** Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt. */
+  file?: string;
+  /** With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved. */
+  into?: string;
 }
 
 export interface BackupDestination {
@@ -2450,6 +2651,8 @@ export interface BackupScheduleChange {
   keep_days?: number;
   mode?: BackupMode;
   paused?: boolean;
+  /** Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once. */
+  trial?: boolean;
 }
 
 export interface BackupSchedule {
@@ -2468,6 +2671,8 @@ export interface BackupSchedule {
   keep_days: number;
   mode?: BackupMode;
   paused: boolean;
+  /** Backups are restored in a copy from time to time. */
+  trial: boolean;
   /** Why it could not run the last time. */
   problem?: string;
   last_run_at?: string;
@@ -2729,10 +2934,12 @@ export interface MailServer {
 
 export interface ChannelChange {
   type: ChannelType;
-  /** Of the webhook. It is a secret: who knows it can write there. */
+  /** Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there. */
   url?: string;
-  /** Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. */
+  /** For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot. */
   secret?: string;
+  /** Of Telegram: the number of the discussion, or the @name of a public channel. */
+  chat?: string;
   mail?: MailServer;
   /** All of them when empty. */
   kinds?: Array<AlertKind>;
@@ -2745,9 +2952,12 @@ export interface ChannelChange {
 export interface Channel {
   name: string;
   type: ChannelType;
-  /** The host of the webhook, or who receives the e-mails. */
+  /** The host that receives the messages, the discussion of Telegram, or who receives the e-mails. */
   target: string;
+  /** A secret or a token is kept. */
   signed: boolean;
+  /** Of Telegram. */
+  chat?: string;
   mail?: MailServer;
   /** All of them when empty. */
   kinds: Array<AlertKind>;
@@ -4301,6 +4511,20 @@ export class Client extends Core {
   planDeleteImage(options: RequestOptions & { type: InstanceType; id: string }): Promise<Plan>;
 
   /**
+   * Replace the containers that do not run the latest version of an image.
+   *
+   * Downloads the latest version, then replaces each of these containers by
+   * another one, made from it, with the same settings and volumes. The files
+   * outside its volumes are lost. The old container comes back if the new one
+   * does not start. Containers that are told never to download their image
+   * are left alone. Only the containers of the node are concerned.
+   */
+  updateImage(body: ImageRenewal, options?: RequestOptions): Promise<OperationList>;
+
+  /** Tell what updateImage would do, changing nothing. */
+  planUpdateImage(body: ImageRenewal, options?: RequestOptions): Promise<Plan>;
+
+  /**
    * Delete the old versions of images that no instance uses.
    *
    * Those whose `update` is `old`. An image that was built here is one of them
@@ -4637,11 +4861,47 @@ export class Client extends Core {
    * instance stops, its present data are saved for a week, and the backup is read to
    * its end before anything goes. When the instance is gone, or when a name says so,
    * the backup makes a new instance.
+   *
+   * With `export`, only the database of the instance is replaced, by the export of the
+   * backup. It keeps its settings and goes on, perhaps in a newer version than the one
+   * that was saved.
+   *
+   * With `file`, only this file or this directory goes back where it was. The instance
+   * does not stop, and what it made since stays.
    */
   restoreBackup(id: string, body: BackupRestore, options?: RequestOptions): Promise<Operation>;
 
   /** Tell what restoreBackup would do, changing nothing. */
   planRestoreBackup(id: string, body: BackupRestore, options?: RequestOptions): Promise<Plan>;
+
+  /**
+   * Download the export of a backup.
+   *
+   * What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+   */
+  downloadBackupExport(id: string, options?: RequestOptions): Promise<Uint8Array>;
+
+  /**
+   * List a directory of a backup.
+   *
+   * Of a container only. The paths are those that it has. A backup made before
+   * VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+   */
+  listBackupFiles(id: string, options?: RequestOptions & { path?: string }): Promise<BackupFiles>;
+
+  /**
+   * Read a backup to its end, to know its files.
+   *
+   * It goes on in the background. A server that stops meanwhile forgets it.
+   */
+  readBackupFiles(id: string, options?: RequestOptions): Promise<BackupFiles>;
+
+  /**
+   * Download a file of a backup, or a directory in a tar archive.
+   *
+   * No longer encrypted. The answer is cut when the backup is damaged.
+   */
+  downloadBackupFile(id: string, options?: RequestOptions & { path?: string }): Promise<Uint8Array>;
 
   /**
    * Read a backup again, to make sure that it is not damaged.
@@ -5110,6 +5370,24 @@ export class Client extends Core {
    * cannot be read, `error` says why. Nothing is installed.
    */
   checkUpdates(options?: RequestOptions): Promise<Updates>;
+
+  /**
+   * Install the last version that was published.
+   *
+   * For an administrator who is logged in with their account: neither an API token nor
+   * the script of a routine can. They give their password again, and a code if their
+   * account has the double authentication. The node takes the version from
+   * `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+   * while, and `attempt` in `GET /updates` says how it goes. When the new version does
+   * not answer after 5 minutes, the node goes back to the old one.
+   *
+   * It is refused while something works that a restart would interrupt: `busy` in the
+   * details of the error says what. During an update, every other change is refused.
+   */
+  installUpdate(body: UpdateInstall, options?: RequestOptions): Promise<Updates>;
+
+  /** Tell what installUpdate would do, changing nothing. */
+  planInstallUpdate(body: UpdateInstall, options?: RequestOptions): Promise<Plan>;
 
   /**
    * Tell what this node sends to the project.

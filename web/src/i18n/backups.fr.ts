@@ -84,6 +84,29 @@ export const backupsFr = {
     see: "Voir les sauvegardes",
     alert: (name: string, to?: string) =>
       `La dernière sauvegarde de ${name}${to ? ` vers ${to}` : ""} a échoué ou est abîmée`,
+    alertExport: (name: string) => `La dernière sauvegarde de ${name} n'a pas d'export`,
+    exported: (size: string) => `Avec un export de ${size}`,
+    exportFailed: "L'export a échoué",
+    alertTrial: (name: string) => `Une copie de ${name} faite depuis sa sauvegarde ne marche pas`,
+    trial: {
+      running: "Essai de restauration en cours",
+      succeeded: "Restauration essayée, la copie marche",
+      failed: "Restauration essayée, la copie ne marche pas",
+      skipped: "Restauration pas encore essayée",
+    },
+    download: "Télécharger l'export",
+    offer: {
+      title: (names: readonly string[]) =>
+        names.length > 1
+          ? `${names.length} bases de données sont sauvegardées sans export : ${names.join(", ")}`
+          : `${names[0]} est sauvegardée sans export de sa base de données`,
+      hint: "La copie des fichiers ne sert qu'à la même version de la base. Un export fait juste avant chaque sauvegarde se recharge aussi dans une version plus récente. Rien ne redémarre.",
+      accept: "Exporter avant chaque sauvegarde",
+      refuse: "Non merci",
+      accepted: (names: readonly string[]) => `${names.join(", ")} : la prochaine sauvegarde aura un export`,
+      refused: "C'est noté. Les réglages de l'instance permettent de changer d'avis.",
+      failed: "Le réglage n'a pas été changé",
+    },
     alertSchedule: (name: string) => `Le plan de sauvegarde ${name} ne peut pas s'exécuter`,
     alertSetting: "Sauvegarde en échec",
   },
@@ -130,6 +153,15 @@ export const backupsFr = {
     inPlace: (name: string) => `À la place de ${name}`,
     inPlaceHint: "Les données et les réglages redeviennent ceux de la sauvegarde.",
     gone: (name: string) => `${name} n'existe plus : la sauvegarde la recrée.`,
+    onlyExport: "Seulement la base de données",
+    onlyExportHint:
+      "L'export remplace la base d'une instance en marche, qui garde ses réglages et sa version, même plus récente.",
+    into: "Dans",
+    noDatabase: "Aucune base du même type n'existe. Créez-en une, puis revenez ici.",
+    replacesBase: (name: string, at: string) => `La base de ${name} redevient ce qu'elle était ${at}`,
+    replacesBaseHint:
+      "Ce qui y a été écrit depuis est remplacé, et ce qui l'utilise perd sa connexion un instant.",
+    load: "Remplacer la base",
     name: "Nom de la nouvelle instance",
     suffix: "restauree",
     group: "Groupe",
@@ -146,6 +178,48 @@ export const backupsFr = {
     checks: "VirtualFleet relit d'abord toute la sauvegarde : si elle est abîmée, il ne touche à rien.",
     submit: "Restaurer",
     replace: "Remplacer ses données",
+  },
+  files: {
+    browse: "Parcourir les fichiers",
+    title: (name: string) => `Fichiers de ${name}`,
+    where: "Emplacement",
+    root: "Volumes",
+    list: (path: string) => `Contenu de ${path}`,
+    name: "Nom",
+    size: "Taille",
+    modified: "Modifié",
+    actions: "Actions",
+    directory: "Dossier",
+    link: (to: string) => `Lien vers ${to}`,
+    same: (as: string) => `Le même fichier que ${as}`,
+    special: "Fichier spécial, sans contenu",
+    empty: "Ce dossier est vide",
+    more: (shown: number, total: number) =>
+      `${shown} éléments affichés sur ${total}. Téléchargez le dossier pour avoir les autres.`,
+    download: "Télécharger",
+    downloadOf: (name: string) => `Télécharger ${name}`,
+    back: "Remettre en place",
+    backOf: (name: string) => `Remettre en place ${name}`,
+    backTitle: (path: string) => `Remettre ${path} en place ?`,
+    backFile: (name: string, at: string) =>
+      `Dans ${name}, ce fichier redevient ce qu'il était ${at}. Le reste ne change pas, et l'instance ne redémarre pas.`,
+    backDirectory: (name: string, at: string) =>
+      `Dans ${name}, les fichiers de ce dossier redeviennent ce qu'ils étaient ${at}. Ceux qui ont été créés depuis restent, et l'instance ne redémarre pas.`,
+    backWarning:
+      "Un programme qui a le fichier ouvert peut ne pas voir le changement. Ne remplacez pas ainsi les fichiers d'une base de données.",
+    safetyHint: "L'instance est en pause le temps de cette copie, gardée 7 jours.",
+    backFailed: "Le fichier n'a pas été remis en place",
+    gone: (name: string) => `${name} n'existe plus : ses fichiers peuvent seulement être téléchargés.`,
+    unread: "Cette sauvegarde n'a pas la liste de ses fichiers",
+    unreadHint: (size: string) =>
+      `Elle date d'avant la version 1.3 de VirtualFleet. Il faut d'abord la lire en entier : ${size}.`,
+    billed: "Elle est dans un stockage S3 : votre hébergeur peut facturer cette lecture.",
+    read: "Lire la sauvegarde",
+    reading: "Lecture de la sauvegarde",
+    readingHint: (read: string, size: string) =>
+      `${read} lus sur ${size}. Vous pouvez fermer cette fenêtre, la lecture continue.`,
+    readFailed: "La sauvegarde n'a pas été lue",
+    failed: "Les fichiers ne peuvent pas être affichés",
   },
   schedules: {
     note: "Des sauvegardes à heure fixe, à l'heure du nœud",
@@ -202,6 +276,10 @@ export const backupsFr = {
         .join(", ") || "Toutes",
     kept: "Garde",
     paused: "En pause",
+    trial: "Essayer une restauration une fois par mois",
+    trialHint:
+      "Après une sauvegarde, une copie de chaque instance est restaurée sans réseau, observée, puis supprimée. Une alerte s'ouvre si elle ne marche pas.",
+    tried: "Restauration essayée chaque mois",
     next: "Prochaine",
     never: "jamais",
     lastAt: (at: string) => `Dernière : ${at}`,

@@ -21,6 +21,18 @@ export const weekdays: readonly Weekday[] = [
 
 export const isGoing = (b: Backup) => b.status === "waiting" || b.status === "running";
 
+/** The kinds of database that VirtualFleet knows how to load again. */
+export const loadable = (b: Backup) => (b.export && !b.export.error ? b.export.database : undefined);
+
+/** Whether an instance may hold this kind of database. The server has the last word. */
+export const holds = (i: Instance, database: string) =>
+  i.type === "ctr" &&
+  i.ownership === "managed" &&
+  (database === "postgresql" ? /postg/i : /maria|mysql/i).test(i.image ?? "");
+
+/** Whether its files can be reached one by one. */
+export const browsable = (b: Backup) => b.type === "ctr" && !b.state && b.status === "succeeded";
+
 /** Its data can come back. */
 export const isGood = (b: Backup) => b.status === "succeeded" && !b.error;
 
@@ -28,6 +40,14 @@ export const subjectOf = (b: Backup, t: Messages) => (b.state ? t.backups.state 
 
 /** What can be saved alone: what runs inside another instance is saved with it. */
 export const canBeSaved = (i: Instance) => i.ownership === "managed" && !i.parent && i.state !== "absent";
+
+/** The browser follows it itself: the file may be larger than the memory. The server names it. */
+export function download(address: string) {
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = "";
+  link.click();
+}
 
 /** The end of an ID is enough for the command line. */
 export const shortId = (id: string) => id.slice(-8);
@@ -132,6 +152,7 @@ export type ScheduleForm = {
   keepDays: string;
   mode: "pause" | "stop" | "live";
   paused: boolean;
+  trial: boolean;
 };
 
 export const newSchedule = (destination: string): ScheduleForm => ({
@@ -149,6 +170,7 @@ export const newSchedule = (destination: string): ScheduleForm => ({
   keepDays: "",
   mode: "pause",
   paused: false,
+  trial: false,
 });
 
 export const formOf = (s: BackupSchedule): ScheduleForm => ({
@@ -166,6 +188,7 @@ export const formOf = (s: BackupSchedule): ScheduleForm => ({
   keepDays: s.keep_days ? String(s.keep_days) : "",
   mode: s.mode ?? "pause",
   paused: s.paused,
+  trial: s.trial,
 });
 
 const badCount = (text: string) => text !== "" && !(/^\d{1,5}$/.test(text) && +text >= 1 && +text <= 10_000);
@@ -193,6 +216,7 @@ export const toChange = (f: ScheduleForm): BackupScheduleChange => ({
   keep_days: +f.keepDays,
   mode: f.mode,
   paused: f.paused,
+  trial: f.trial,
   ...(f.all ? { all: true, except: f.except } : { groups: f.groups, instances: f.instances }),
 });
 
@@ -210,6 +234,7 @@ export function scheduleCommand(f: ScheduleForm) {
     c.days?.length && `days=${c.days.map(day).join(",")}`,
     `keep=${keep}`,
     f.mode !== "pause" && `mode=${f.mode}`,
+    f.trial && "trial=yes",
     f.paused && "paused=yes",
   ]
     .filter(Boolean)

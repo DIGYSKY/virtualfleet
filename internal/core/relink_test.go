@@ -1,11 +1,13 @@
 package core
 
 import (
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
 
@@ -26,12 +28,19 @@ func TestContainersGetTheirNetworkBack(t *testing.T) {
 		return len(slices.DeleteFunc(ops, func(op store.Operation) bool { return op.Action != instance.Restart && op.Action != instance.Start }))
 	}
 
+	n.updates(nodeupdate.Installing)
 	// What docker restart does, seen from here.
 	n.ctrs.Alter("asleep", func(o *instance.Observed) { o.State = instance.Stopped })
 	for _, name := range []string{"failed", "unwanted"} {
 		n.ctrs.Alter(name, func(o *instance.Observed) { o.State, o.NoNetwork = instance.Stopped, true })
 	}
 	n.ctrs.Alter("vpn", func(o *instance.Observed) { o.StartedAt = time.Now() })
+	other := New(n.state, n.past, n.local, n.authority, "test", slog.New(slog.DiscardHandler)) // that does not run
+	if err := other.relinker.relink(t.Context()); err != nil || restarts("media")+restarts("failed") != 0 {
+		t.Errorf("a container restarts during an update: %v", err)
+	}
+	n.updates(nodeupdate.Done)
+	signal(n.relinker.work)
 	n.eventually("both are back", func() bool {
 		return restarts("media") == 1 && restarts("failed") == 1 && n.get("media").State == instance.Running && n.get("failed").State == instance.Running
 	})

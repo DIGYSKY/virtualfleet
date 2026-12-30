@@ -6,16 +6,19 @@ import { groupsQuery, instancesQuery, restorePlanQuery } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Dialog } from "@/components/Dialog";
-import { CheckboxField, TextField } from "@/components/Field";
+import { CheckboxField, SelectField, TextField } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useI18n } from "@/i18n/i18n";
 import { formatAt } from "@/lib/format";
 import { useSettled } from "@/lib/useSettled";
 import { useErrorText, useFollow } from "./actions";
-import { shortId } from "./backups";
+import { holds, loadable, shortId } from "./backups";
 import { nameMistake } from "./draft";
 import { GroupField } from "./GroupField";
+
+/** In a new instance, in place of the one that was saved, or only its database in one that runs. */
+type Way = "beside" | "place" | "export";
 
 /**
  * Gives the data of a backup back. What an instance holds is only replaced when the
@@ -33,7 +36,7 @@ export function RestoreDialog({
   const { t, locale } = useI18n();
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [inPlace, setInPlace] = useState(false);
+  const [way, setWay] = useState<Way>("beside");
   const [ready, setReady] = useState(false);
   return (
     <Dialog
@@ -50,12 +53,12 @@ export function RestoreDialog({
           <Button
             type="submit"
             form={id}
-            variant={inPlace ? "danger" : "primary"}
+            variant={way === "beside" ? "primary" : "danger"}
             busy={busy}
             disabled={!ready}
             focusableWhenDisabled
           >
-            {inPlace ? t.restoring.replace : t.restoring.submit}
+            {{ beside: t.restoring.submit, place: t.restoring.replace, export: t.restoring.load }[way]}
           </Button>
         </>
       }
@@ -64,8 +67,8 @@ export function RestoreDialog({
         key={backup.id}
         id={id}
         b={backup}
-        inPlace={inPlace}
-        setInPlace={setInPlace}
+        way={way}
+        setWay={setWay}
         setBusy={setBusy}
         setReady={setReady}
         ready={ready}
@@ -78,8 +81,8 @@ export function RestoreDialog({
 function RestoreForm({
   id,
   b,
-  inPlace,
-  setInPlace,
+  way,
+  setWay,
   setBusy,
   setReady,
   ready,
@@ -87,8 +90,8 @@ function RestoreForm({
 }: {
   id: string;
   b: Backup;
-  inPlace: boolean;
-  setInPlace: (inPlace: boolean) => void;
+  way: Way;
+  setWay: (way: Way) => void;
   setBusy: (busy: boolean) => void;
   setReady: (ready: boolean) => void;
   ready: boolean;
@@ -107,16 +110,26 @@ function RestoreForm({
   const [typed, setTyped] = useState("");
   const [refusal, setRefusal] = useState<unknown>();
 
-  const taken = inPlace ? "" : nameMistake(name, instances?.items ?? [], t);
+  const database = loadable(b);
+  const bases = (instances?.items ?? []).filter((i) => database && holds(i, database));
+  const [chosen, setChosen] = useState("");
+  const into = chosen || (bases.some((i) => i.name === b.instance) ? b.instance : (bases[0]?.name ?? ""));
+  const beside = way === "beside";
+  // What it holds today is replaced.
+  const target = way === "export" ? into : b.instance;
+
+  const taken = !beside ? "" : nameMistake(name, instances?.items ?? [], t);
   // The server puts it in the default group when its own is gone.
   const usual = !groups || groups.items.some((g) => g.name === b.group) ? b.group : "default";
   const moved = !!group && group !== usual;
-  const body = inPlace ? { safety } : { name, ...(moved && { group }) };
+  const body = beside
+    ? { name, ...(moved && { group }) }
+    : { safety, ...(way === "export" && { export: true, into }) };
   const asked = useSettled(JSON.stringify(body));
-  const wrong = !!taken;
+  const wrong = !!taken || !target;
   const plan = useQuery({ ...restorePlanQuery(b.id, JSON.parse(asked)), enabled: !wrong });
   const current = asked === JSON.stringify(body) && plan.isSuccess && !plan.isPlaceholderData;
-  const sure = !inPlace || safety || typed === b.instance;
+  const sure = beside || safety || typed === target;
   const now = !wrong && current && sure;
   useEffect(() => setReady(now), [now, setReady]);
   const at = formatAt(b.created_at, locale);
@@ -131,7 +144,7 @@ function RestoreForm({
         api.POST("/backups/{id}/restore", {
           params: { path: { id: b.id } },
           // The window has said that it stops.
-          body: { ...body, ...(inPlace && { restart: true }) },
+          body: { ...body, ...(!beside && { restart: true }) },
         }),
       );
       if (!("id" in op)) throw new ApiError("internal");
@@ -148,9 +161,10 @@ function RestoreForm({
 
   const words = [
     `vfctl restore ${shortId(b.id)}`,
-    !inPlace && (b.exists || name !== b.instance) && `as=${name || "…"}`,
-    !inPlace && moved && `group=${group}`,
-    inPlace && !safety && "safety=no",
+    beside && (b.exists || name !== b.instance) && `as=${name || "…"}`,
+    beside && moved && `group=${group}`,
+    way === "export" && `export=yes into=${into || "…"}`,
+    !beside && !safety && "safety=no",
   ];
   return (
     <form id={id} noValidate onSubmit={submit} className="flex flex-col gap-4">
@@ -159,32 +173,59 @@ function RestoreForm({
           {errorText(refusal)}
         </Notice>
       )}
-      {b.exists ? (
+      {b.exists || database ? (
         <div className="flex flex-col gap-1.25">
           <SegmentedControl
             label={t.restoring.where}
             look="separate"
-            value={inPlace ? "place" : "beside"}
-            onValueChange={(next) => setInPlace(next === "place")}
+            value={way}
+            onValueChange={(next) => {
+              setTyped("");
+              setWay(next);
+            }}
             segments={[
-              { value: "beside", label: t.restoring.beside },
-              { value: "place", label: t.restoring.inPlace(b.instance) },
+              { value: "beside" as Way, label: t.restoring.beside },
+              ...(b.exists ? [{ value: "place" as Way, label: t.restoring.inPlace(b.instance) }] : []),
+              ...(database ? [{ value: "export" as Way, label: t.restoring.onlyExport }] : []),
             ]}
           />
           <p className="m-0 text-muted text-sm">
-            {inPlace ? t.restoring.inPlaceHint : t.restoring.besideHint}
+            {
+              {
+                beside: t.restoring.besideHint,
+                place: t.restoring.inPlaceHint,
+                export: t.restoring.onlyExportHint,
+              }[way]
+            }
           </p>
         </div>
       ) : (
         <p className="m-0">{t.restoring.gone(b.instance)}</p>
       )}
-      {inPlace ? (
+      {way === "export" &&
+        (bases.length ? (
+          <SelectField
+            label={t.restoring.into}
+            options={bases.map((i) => ({ value: i.name, label: `${i.name} (${i.image})` }))}
+            value={into}
+            onValueChange={(next) => {
+              setTyped("");
+              setChosen(next);
+            }}
+          />
+        ) : (
+          <Notice title={t.restoring.noDatabase} />
+        ))}
+      {!beside && !!target && (
         <>
-          <Notice tone="warning" title={t.restoring.replaces(b.instance, at)}>
-            {t.restoring.replacesHint}
-            {!!plan.data?.interrupts?.filter((n) => n !== b.instance).length && (
+          <Notice
+            tone="warning"
+            title={(way === "export" ? t.restoring.replacesBase : t.restoring.replaces)(target, at)}
+          >
+            {way === "export" ? t.restoring.replacesBaseHint : t.restoring.replacesHint}
+            {!!plan.data?.interrupts?.filter((n) => n !== target).length && (
               <p className="m-0 mt-1">
-                {t.restoring.stops(plan.data.interrupts.filter((n) => n !== b.instance))}
+                {t.restoring.stops(plan.data.interrupts.filter((n) => n !== target))}
               </p>
             )}
           </Notice>
@@ -197,7 +238,7 @@ function RestoreForm({
           />
           {!safety && (
             <TextField
-              label={t.confirm.typeName(b.instance)}
+              label={t.confirm.typeName(target)}
               mono
               autoComplete="off"
               autoCapitalize="off"
@@ -207,7 +248,8 @@ function RestoreForm({
             />
           )}
         </>
-      ) : (
+      )}
+      {beside && (
         <>
           <TextField
             label={t.restoring.name}

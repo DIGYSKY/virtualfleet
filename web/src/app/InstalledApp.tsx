@@ -25,7 +25,15 @@ export function useTemplate(app: App) {
 }
 
 /** Changes what an app of the catalog asked, but not what only counts for its first start. */
-export function ChangeInstalled({ app, template }: { app: App; template?: CatalogApp }) {
+export function ChangeInstalled({
+  app,
+  template,
+  label,
+}: {
+  app: App;
+  template?: CatalogApp;
+  label?: string;
+}) {
   const { t } = useI18n();
   const { denied } = useRights();
   const [open, setOpen] = useState(false);
@@ -33,16 +41,18 @@ export function ChangeInstalled({ app, template }: { app: App; template?: Catalo
   return (
     <>
       <Button
-        icon={actionIcons.change}
+        variant={label ? "quiet" : undefined}
+        size={label ? "sm" : undefined}
+        icon={label ? undefined : actionIcons.change}
         denied={denied("admin")}
         disabled={!template}
-        aria-label={t.catalog.edit}
+        aria-label={label ? undefined : t.catalog.edit}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {t.actions.change}
+        {label ?? t.actions.change}
       </Button>
       {template && <Change key={round} app={app} template={template} open={open} onOpenChange={setOpen} />}
     </>

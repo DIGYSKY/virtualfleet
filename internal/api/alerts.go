@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"strings"
 
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
@@ -16,16 +17,29 @@ func toAlert(a core.Alert) apiv1.Alert {
 		Reason: apiv1.AlertReason(a.Reason), ExitCode: a.ExitCode, Restarted: a.Restarted, LastAt: optionalTime(a.LastAt),
 		Entrypoint: a.Entrypoint, Action: apiv1.OperationAction(a.Action), Error: a.Error, ExpiresAt: optionalTime(a.ExpiresAt),
 		Drift: a.Drift, Percent: a.Percent, Threshold: a.Threshold, Critical: a.Critical,
-		App: a.App, Release: a.Release, Script: a.Script, Routine: a.Routine, Execution: a.Execution, Host: a.Host, Schedule: a.Schedule, Channel: a.Channel,
+		App: a.App, Release: a.Release, Script: a.Script, Routine: a.Routine, Execution: a.Execution, Host: a.Host, Schedule: a.Schedule, Destination: a.Destination, Export: a.Export, Trial: a.Trial, Channel: a.Channel,
 		Used: a.Used, Limit: a.Limit, Pooled: a.Pooled,
+		Images: names(a.Images), Containers: names(a.Containers),
 	}
+}
+
+// names splits a list that an alert keeps in one string.
+func names(list string) []string {
+	if list == "" {
+		return nil
+	}
+	return strings.Split(list, ", ")
 }
 
 var errTwoCertificates = instance.Errorf(instance.CodeInvalid, "give either an automatic certificate, or a certificate with its key")
 
-func toSettings(s core.Settings, access core.InterfaceAccess) apiv1.Settings {
+func toSettings(s core.Settings, access core.InterfaceAccess, sign core.Heartbeat) apiv1.Settings {
 	return apiv1.Settings{
 		HistoryDays: s.HistoryDays, ConsoleIdleMinutes: s.ConsoleIdleMinutes, CheckUpdates: s.CheckUpdates,
+		BuildCacheLimit: s.BuildCacheLimit,
+		Heartbeat: apiv1.Heartbeat{
+			Host: sign.Host, EveryMinutes: sign.EveryMinutes, SentAt: optionalTime(sign.SentAt), Error: sign.Error, FailingSince: optionalTime(sign.FailingSince),
+		},
 		Interface: apiv1.InterfaceAccess{
 			Host: access.Host, Source: apiv1.InterfaceAccessSource(cmp.Or(access.Source, core.SourceVirtualFleet)), Problem: access.Problem,
 			Certificate: toCertificate(access.Certificate), Authority: access.Authority, Open: access.Open, Reach: toReach(access.Reach),
@@ -35,17 +49,24 @@ func toSettings(s core.Settings, access core.InterfaceAccess) apiv1.Settings {
 			ConnectionsPercent: s.Alerts.ConnectionsPercent,
 			Stopped:            s.Alerts.Stopped, Health: s.Alerts.Health, Drift: s.Alerts.Drift,
 			Operation: s.Alerts.Operation, Certificate: s.Alerts.Certificate, Entrypoint: s.Alerts.Entrypoint, Backup: s.Alerts.Backup,
+			Image: s.Alerts.Image,
 		},
 	}
 }
 
 func fromSettings(c apiv1.SettingsChange) (core.SettingsChange, error) {
-	out := core.SettingsChange{HistoryDays: c.HistoryDays, ConsoleIdleMinutes: c.ConsoleIdleMinutes, CheckUpdates: c.CheckUpdates}
+	out := core.SettingsChange{
+		HistoryDays: c.HistoryDays, ConsoleIdleMinutes: c.ConsoleIdleMinutes, CheckUpdates: c.CheckUpdates, BuildCacheLimit: c.BuildCacheLimit,
+	}
 	if a := c.Alerts; a != nil {
 		out.StoragePercent, out.MemoryPercent, out.MemoryMinutes = a.StoragePercent, a.MemoryPercent, a.MemoryMinutes
 		out.ConnectionsPercent = a.ConnectionsPercent
 		out.Stopped, out.Health, out.Drift = a.Stopped, a.Health, a.Drift
 		out.Operation, out.Certificate, out.Entrypoint, out.Backup = a.Operation, a.Certificate, a.Entrypoint, a.Backup
+		out.Image = a.Image
+	}
+	if h := c.Heartbeat; h != nil {
+		out.Heartbeat = &core.HeartbeatChange{URL: h.Url, EveryMinutes: h.EveryMinutes}
 	}
 	i := c.Interface
 	if i == nil {

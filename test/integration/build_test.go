@@ -234,3 +234,68 @@ func TestDockerDeletesTheCacheOfAnApp(t *testing.T) {
 		t.Errorf("room of the cache = %+v %v", use, err)
 	}
 }
+
+// Only what this test built is given to the trim: the cache of the machine is shared. It
+// runs alone: a build that ends at the same time as another may take its steps for its own.
+func TestDockerTrimsTheCacheOfBuilds(t *testing.T) {
+	alone(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	d := newDocker(t)
+	name := unique("it")
+	var all []instance.CacheStep
+	defer func() {
+		if _, err := d.DeleteCache(context.WithoutCancel(ctx), all); err != nil {
+			t.Error(err)
+		}
+	}()
+	// Each one leaves 20 MiB in a directory that its steps keep, which no image holds.
+	build := func(owner string) (string, []instance.CacheStep) {
+		t.Helper()
+		image := "localhost/virtualfleet/" + name + "-" + owner + ":1"
+		t.Cleanup(func() { _ = exec.Command("docker", "rmi", image).Run() })
+		left, err := d.Build(ctx, instance.Build{Image: image, Owner: name + owner, Directory: code(t, map[string]string{
+			"Dockerfile": "FROM " + testImage + "\nRUN --mount=type=cache,target=/kept dd if=/dev/urandom of=/kept/" +
+				name + "-" + owner + " bs=1M count=20 && echo " + name + "-" + owner + " > /made\nCMD [\"cat\", \"/made\"]\n",
+		})}, func(line string) { t.Log(line) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		made := slices.DeleteFunc(left.Used, func(s instance.CacheStep) bool { return !s.New })
+		all = append(all, made...)
+		return image, made
+	}
+	one, _ := build("one")
+	two, newest := build("two")
+	own := func(steps []instance.CacheStep) int64 {
+		t.Helper()
+		use, err := d.CacheUse(ctx, steps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return use.Own
+	}
+	before, last := own(all), own(newest)
+	if before < 40<<20 || last < 20<<20 {
+		t.Fatalf("the builds left %d, the last one %d", before, last)
+	}
+	if freed, err := d.TrimCache(ctx, all, before); err != nil || freed != 0 {
+		t.Fatalf("within the limit: %d %v", freed, err)
+	}
+	limit := last + 5<<20
+	freed, err := d.TrimCache(ctx, all, limit)
+	if err != nil || freed < 20<<20 {
+		t.Fatalf("freed %d %v", freed, err)
+	}
+	if after := own(all); after > limit {
+		t.Errorf("%d stays, over the limit of %d", after, limit)
+	}
+	if after := own(newest); after < 20<<20 {
+		t.Errorf("the last build lost what it keeps: %d of %d", after, last)
+	}
+	for _, image := range []string{one, two} { // the versions kept
+		if out := dockerCLI(t, "run", "--rm", image); !strings.Contains(out, name) {
+			t.Errorf("%s: %s", image, out)
+		}
+	}
+}

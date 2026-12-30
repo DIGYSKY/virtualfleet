@@ -18,6 +18,7 @@ import (
 const (
 	reachEvery   = 10 * time.Minute // between two looks at a domain that leads here
 	unreachEvery = time.Minute      // at another one: someone may be setting their router
+	nowhereEvery = 10 * time.Second // at one without an address: it was just asked for
 	visitLasts   = 24 * time.Hour   // how long a visit proves that the port is open
 	scouts       = 8                // looks at the same time
 )
@@ -76,9 +77,21 @@ func (c *scout) run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-c.early:
-		case <-time.After(unreachEvery):
+		case <-time.After(c.pause()):
 		}
 	}
+}
+
+// pause is how long to wait before the next round.
+func (c *scout) pause() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.known {
+		if len(s.reach.Addresses) == 0 {
+			return nowhereEvery
+		}
+	}
+	return unreachEvery
 }
 
 // facing says whether the Internet matters to an entrypoint. One that only lets
@@ -134,7 +147,10 @@ func (c *scout) due(e store.Entrypoint) bool {
 		return true
 	}
 	every := unreachEvery
-	if s.reach.Found == host.FoundSelf {
+	switch {
+	case len(s.reach.Addresses) == 0:
+		every = nowhereEvery
+	case s.reach.Found == host.FoundSelf:
 		every = reachEvery
 	}
 	return time.Since(s.at) >= every-time.Second
@@ -196,6 +212,9 @@ func (c *scout) reach(e store.Entrypoint, m measured) *Reach {
 		out.VisitedAt = m.visited4
 	}
 	switch {
+	// What the node saw may date from before the records that it has just made.
+	case (len(s.reach.Addresses) == 0 || s.elsewhere) && c.service.registrar.publishing(e.Spec.Host):
+		return nil
 	case len(s.reach.Addresses) == 0:
 		out.State = ReachNowhere
 	case s.reach.Found == host.FoundSelf:

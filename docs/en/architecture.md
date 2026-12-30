@@ -43,6 +43,8 @@ Each important choice has its [decision](../adr/README.md), with its reasons and
 | `internal/traffic` | Vocabulary of the traffic: protocols, algorithms, measures |
 | `internal/proxy` | HTTP, TCP and UDP load balancer, health checks |
 | `internal/firewall` | Firewall of the VMs, in an nftables table of its own |
+| `internal/nodeupdate` | Update of VirtualFleet: the small root service that installs it or goes back, and what the server asks from it |
+| `internal/roothelper` | What the root services share: one order on a socket, and files written at once |
 | `internal/nodebridge` | Linux bridge of the node: the small root service that changes the network, and what the server asks from it |
 | `internal/certs` | Certificates obtained with ACME, or given |
 | `internal/backup` | Format of the backups: compression, encryption, reading and writing in a directory or an S3 storage |

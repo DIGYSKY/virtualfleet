@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/dns"
 	"github.com/DIGYSKY/virtualfleet/internal/dns/dnstest"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/traffic"
 )
@@ -418,6 +420,46 @@ func TestAnEntrypointWithItsSubdomain(t *testing.T) {
 	n.online("old", "CNAME elsewhere.example.net.")
 }
 
+// A new version that does not answer goes, and its state with it: a record that it made
+// would no longer be known as ours.
+func TestAReturnToTheOldVersionKeepsTheRecords(t *testing.T) {
+	n := newRegistrarNode(t)
+	n.names.Break(true)
+	if d, err := n.SetSubdomain(t.Context(), "shop."+ourDomain, nil); err != nil || d.State != SubdomainFailed {
+		t.Fatalf("subdomain = %+v %v", d, err)
+	}
+	rows, err := n.state.DNSRecords(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows { // as if the provider had stopped answering just before the first one
+		if err := n.state.DeleteDNSRecord(t.Context(), row.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n.shutdown()
+	before, err := os.ReadFile(n.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.names.Break(false)
+	n.updates(nodeupdate.Installing)
+	n.boot() // the new version
+	n.registrar.await(t.Context())
+	n.online("shop")
+
+	n.shutdown()
+	if err := os.WriteFile(n.path, before, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n.boot() // the old one, that must answer before the update ends
+	n.updates(nodeupdate.Returned)
+	n.online("shop", "A "+ourIPv4, "AAAA "+ourIPv6)
+	if d := n.sub("shop." + ourDomain); d.State != SubdomainOnline {
+		t.Errorf("subdomain = %+v", d)
+	}
+}
+
 func TestACertificateByTheDNS(t *testing.T) {
 	for _, kind := range dns.Kinds() { // one at a time: the authority is in the environment
 		t.Run(string(kind), func(t *testing.T) {
@@ -443,6 +485,27 @@ func aCertificateByTheDNS(t *testing.T, n *node) {
 		return err == nil && !slices.ContainsFunc(list, func(r store.DNSRecord) bool { return r.Type == dns.TXT })
 	})
 	n.eventually("HTTPS answers", func() bool { return n.serial(port, *req.Host) != "" })
+}
+
+func TestCertificatesWaitForTheEndOfAnUpdate(t *testing.T) {
+	n := newRegistrarNode(t)
+	n.shutdown()
+	n.authority = certstest.NewWith(t, 1, n.names.DNS)
+	n.boot()
+	site := n.site(hello)
+	n.create("web")
+	n.updates(nodeupdate.Installing)
+	req := entry("front", "web", freePort(t), site)
+	req.Protocol, req.Host = new(traffic.HTTPS), new("shop."+ourDomain)
+	n.open(req)
+	if wait := n.certifier.round(t.Context()); wait != installCheck {
+		t.Errorf("it looks again after %s", wait)
+	}
+	if key, err := n.state.Secret(t.Context(), "acme-account "+n.certifier.directory()); err != nil || key != "" {
+		t.Errorf("it already has an account at the authority: %v", err)
+	}
+	n.updates(nodeupdate.Done)
+	n.eventually("the certificate is there", func() bool { return n.entrypoint("front").Certificate.State == CertificateValid })
 }
 
 func TestAProofNeverHidesAName(t *testing.T) {

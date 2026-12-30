@@ -100,9 +100,18 @@ func (f *fakeService) PlanClearBuildCache(_ context.Context, req core.CacheReque
 	return f.keep("plan clear build cache", req)
 }
 
-func (f *fakeService) ClearBuildCache(_ context.Context, req core.CacheRequest) error {
+func (f *fakeService) ClearBuildCache(_ context.Context, req core.CacheRequest) (bool, error) {
 	_, err := f.keep("clear build cache", req)
-	return err
+	return req.Project == "slow", err
+}
+
+func (f *fakeService) PlanUpdateImage(_ context.Context, name string) (core.Plan, error) {
+	return f.keep("plan update image", name)
+}
+
+func (f *fakeService) UpdateImage(_ context.Context, name string) ([]core.Operation, error) {
+	_, err := f.keep("update image", name)
+	return []core.Operation{{ID: "one", Instance: "db", Kind: instance.Container, Action: instance.Change}}, err
 }
 
 func (f *fakeService) FetchImage(_ context.Context, req core.ImageRequest) error {
@@ -207,8 +216,11 @@ func TestResources(t *testing.T) {
 		{"DELETE", "/stored-images?type=ctr", "", 400, "", "id"},
 		{"DELETE", "/stored-images/old", "", 204, "delete old images", ""},
 		{"DELETE", "/stored-images/old?dry_run=true", "", 200, "plan delete old images", "actions"},
-		{"GET", "/build-cache", "", 200, "", `{"items":[{"own":1,"size":3},{"own":0,"project":"shop","size":0}]}`},
+		{"POST", "/stored-images/update?dry_run=true", `{"name":"postgres:18"}`, 200, "plan update image postgres:18", "actions"},
+		{"POST", "/stored-images/update", `{"name":"postgres:18"}`, 202, "update image postgres:18", `"instance":"db"`},
+		{"GET", "/build-cache", "", 200, "", `{"items":[{"own":1,"size":3},{"own":0,"project":"shop","size":0}],"limit":0}`},
 		{"DELETE", "/build-cache", "", 204, "clear build cache { false}", ""},
+		{"DELETE", "/build-cache?project=slow", "", 202, "clear build cache {slow false}", ""},
 		{"DELETE", "/build-cache?project=shop&all=true&dry_run=true", "", 200, "plan clear build cache {shop true}", "actions"},
 		{"GET", "/registries", "", 200, "", `"username":"camille"`},
 		{"PUT", "/registries/git.lan:5000", `{"username":"camille","password":"hunter2"}`, 200, "set registry {git.lan:5000 camille hunter2}", `"host":"git.lan:5000"`},

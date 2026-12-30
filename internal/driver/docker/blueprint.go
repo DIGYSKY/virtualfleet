@@ -270,6 +270,13 @@ func (b *blueprint) applyRights(before, after instance.Spec, is changed) {
 	}
 }
 
+// isolate takes the network of a container away.
+func (b *blueprint) isolate() {
+	b.host.NetworkMode = "none"
+	clear(b.networks)
+	b.config.ExposedPorts, b.host.PortBindings, b.host.PublishAllPorts = nil, nil, false
+}
+
 func capabilities(list []string) []string {
 	out := make([]string, len(list))
 	for i, item := range list {

@@ -17,6 +17,9 @@ type Settings struct {
 	ConsoleIdleMinutes int `json:"console_idle_minutes"`
 	// CheckUpdates lets the node look for a new version of VirtualFleet every day.
 	CheckUpdates bool `json:"check_updates"`
+	// BuildCacheLimit is the room that what the builds of VirtualFleet left may take on
+	// each engine, in bytes: no limit when 0.
+	BuildCacheLimit int64 `json:"build_cache_limit"`
 }
 
 // AlertSettings says what deserves an alert.
@@ -33,6 +36,8 @@ type AlertSettings struct {
 	Certificate        bool `json:"certificate"`
 	Entrypoint         bool `json:"entrypoint"`
 	Backup             bool `json:"backup"`
+	// Image says that a container does not run the latest version of its image.
+	Image bool `json:"image"`
 }
 
 // SettingsChange holds the new values. What is nil does not change.
@@ -41,21 +46,26 @@ type SettingsChange struct {
 	ConnectionsPercent                           *int
 	Stopped, Health, Drift                       *bool
 	Operation, Certificate, Entrypoint, Backup   *bool
+	Image                                        *bool
 	HistoryDays                                  *int
 	ConsoleIdleMinutes                           *int
 	CheckUpdates                                 *bool
+	BuildCacheLimit                              *int64
 	Interface                                    *InterfaceChange
+	Heartbeat                                    *HeartbeatChange
 }
 
 func defaultSettings() Settings {
 	return Settings{
 		Alerts: AlertSettings{
 			StoragePercent: 85, MemoryPercent: 90, MemoryMinutes: 5, ConnectionsPercent: 80, Stopped: true, Health: true, Drift: true,
-			Operation: true, Certificate: true, Entrypoint: true, Backup: true,
+			Operation: true, Certificate: true, Entrypoint: true, Backup: true, Image: true,
 		},
-		HistoryDays: 365, ConsoleIdleMinutes: 30, CheckUpdates: true,
+		HistoryDays: 365, ConsoleIdleMinutes: 30, CheckUpdates: true, BuildCacheLimit: defaultBuildCacheLimit,
 	}
 }
+
+const defaultBuildCacheLimit = 10 << 30
 
 // The bounds of the settings.
 const (
@@ -89,6 +99,14 @@ func (s *Service) ChangeSettings(ctx context.Context, change SettingsChange) (Se
 			return Settings{}, invalid("%s must be between 1 and %d", n.what, n.limit)
 		}
 	}
+	if limit := change.BuildCacheLimit; limit != nil && *limit < 0 {
+		return Settings{}, invalid("the limit of the build cache cannot be negative")
+	}
+	if change.Heartbeat != nil {
+		if err := s.changeHeartbeat(ctx, *change.Heartbeat); err != nil {
+			return Settings{}, err
+		}
+	}
 	if change.Interface != nil {
 		if err := s.changeInterface(ctx, *change.Interface); err != nil {
 			return Settings{}, err
@@ -111,14 +129,20 @@ func (s *Service) ChangeSettings(ctx context.Context, change SettingsChange) (Se
 	set(&out.Alerts.Certificate, change.Certificate)
 	set(&out.Alerts.Entrypoint, change.Entrypoint)
 	set(&out.Alerts.Backup, change.Backup)
+	set(&out.Alerts.Image, change.Image)
 	set(&out.HistoryDays, change.HistoryDays)
 	set(&out.ConsoleIdleMinutes, change.ConsoleIdleMinutes)
 	set(&out.CheckUpdates, change.CheckUpdates)
+	set(&out.BuildCacheLimit, change.BuildCacheLimit)
 	if err := s.store.SetSetting(ctx, settingsKey, out); err != nil {
 		return out, err
 	}
 	s.monitor.wake()
 	signal(s.updater.early)
+	if change.BuildCacheLimit != nil {
+		s.deployer.trimDue.Store(true)
+		s.deployer.wake()
+	}
 	if change.HistoryDays != nil {
 		s.monitor.clean()
 	}

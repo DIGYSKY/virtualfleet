@@ -1284,6 +1284,9 @@ export const fr = {
     operation: "Opération échouée",
     certificate: "Certificat refusé ou bientôt expiré",
     entrypoint: "Point d'entrée sans instance disponible",
+    image: "Image plus récente",
+    imageHint:
+      "Tant qu'elle est active, les registres sont interrogés une fois par jour sur les images du nœud.",
     measures: "Mesures",
     keep: "Conserver l'historique pendant",
     month: "1 mois",

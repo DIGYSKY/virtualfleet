@@ -35,6 +35,79 @@ After a new installation: put back the state, start the server, then restore the
 
 `/var/lib/virtualfleet` holds the whole state. The secrets of `virtualfleet.db` (keys of the certificates, two-factor authentication, parameters of the instances) are encrypted with `/var/lib/virtualfleet/secret.key`: **keep a copy of this file, away from the copy of the database**. Without it, the server refuses to start on this database.
 
+## Export a database before each backup
+
+A copy of the files of a database only suits the same major version of the same database. An export also loads in a newer version ([ADR-0065](../adr/0065-export-des-bases-avant-une-sauvegarde.md), in French). VirtualFleet can make one just before each backup, on top of the copy of the volumes.
+
+```sh
+vfctl set db export=postgresql                       # or mariadb, which is for MySQL too
+vfctl set tool export="sqlite3 /data/app.db .dump"    # or a command, run in the container
+vfctl backup db
+vfctl restore 1f0c93ab export=yes                    # only the database, in the same instance
+vfctl restore 1f0c93ab export=yes into=db-18         # in another one, even a newer one
+vfctl fetch-export 1f0c93ab db.dump                  # the file, to use it elsewhere
+```
+
+- **A database installed from the catalog** is exported without asking. For those that existed before version 1.3, the interface offers it in one click, in "Backups". Nothing restarts.
+- `postgresql` and `mariadb` export **the database that the variables of the official image name**, such as `POSTGRES_DB` or `MARIADB_DATABASE`. The other databases of the same server are only in the copy of the volumes. `export=none` makes no export, and stops the offer.
+- **A command** is run by the shell of the container, and what it writes to its standard output is kept. It shows in the settings: put no password in it, take it from a variable of the container. VirtualFleet does not know how to load its export: download it.
+- The export is made while the container runs, before the pause. A stopped container has none.
+- **An export that fails** does not make the backup fail. The backup tells why, and an alert opens. `exporttime=600` gives the export up after 10 minutes, instead of one hour.
+- **Loading an export** replaces the database of an instance that runs. What it holds is saved first, for 7 days. What uses it loses its connection for a moment, and what is written meanwhile is lost: stop the app first if that matters. If the load fails, the former database comes back.
+- `pg_restore` reads a file of PostgreSQL, and the `mariadb` or `mysql` client a file of MariaDB. It is no longer encrypted.
+- The rights given to other accounts in the database do not come back: give them again.
+
+VMs have no export.
+
+### Move to another major version
+
+1. Check that the last backup has an export: `vfctl list backup` shows `export`.
+2. Create an instance with the new version, and the same database name, account and password.
+3. Stop the app, make a last backup, then load its export: `vfctl restore 1f0c93ab export=yes into=db-18`.
+4. Point the app to the new database, then start it again.
+
+## Get a single file back
+
+A backup keeps the list of the files of each container ([ADR-0066](../adr/0066-recuperer-un-seul-fichier.md), in French). A file deleted by mistake therefore comes back without restoring all the rest. In the interface, open "Backups", then "Browse the files" in the menu of the backup.
+
+```sh
+vfctl files 1f0c93ab /data                           # what a directory has
+vfctl fetch-file 1f0c93ab /data/notes.txt notes.txt  # a copy on your machine
+vfctl fetch-file 1f0c93ab /data/photos photos.tar    # a directory gives a tar archive
+vfctl restore 1f0c93ab file=/data/notes.txt          # the file, back in its place
+```
+
+- The paths are those that the container sees. Only its volumes are saved: the directories of the node and the files of the image are not there.
+- **Putting back** replaces the file of the same name, with the owner and the rights that it had. For a directory, what was made since stays. What the instance holds is saved first, for 7 days: it is paused during this copy, but does not stop.
+- A program that has the file open may not see the change: restart it if needed. **Do not use this for the files of a database**: restore the whole backup, or its export.
+- **A backup made before version 1.3** has no such list. VirtualFleet must first read it to its end, and only does so when you ask: `vfctl files 1f0c93ab --read`. With an S3 storage, your provider may charge for this. The list is then kept for an hour.
+- A directory of more than 2,000 items is not shown in full, but its download is complete.
+- Downloading a file at the end of a large volume takes time: all that comes before must be read.
+
+Only the administrators can browse the files of a backup. The audit log keeps the downloads, and what was put back. For a VM, restore the backup under another name, then take the file from the copy.
+
+## Try a restore every month
+
+A backup whose files are intact does not prove that the instance starts with them. A schedule can try it by itself ([ADR-0067](../adr/0067-essayer-une-restauration.md), in French). In the interface, tick "Try a restore once a month" in the schedule.
+
+```sh
+vfctl add schedule night for=all state=yes at=02:00 keep=14 trial=yes
+vfctl list backup                           # the outcome is in the QUALITY column
+```
+
+After a backup, VirtualFleet restores a copy of the instance, watches it for 30 seconds or a little more, then deletes it. Each instance has its turn about once a month, one at a time.
+
+- **The copy is isolated**: no network, no port, no directory and no device of the node. It cannot write in your data, or send messages in the place of the original.
+- **If the restore fails, or if the copy stops with an error**, an alert opens. The trial starts again after the next backup, and the alert ends once it succeeds.
+- **A health check that fails** is only noted beside the backup: without any network, an app does not find its database.
+- **A program that stops as soon as it has no network** gives a false alert. Put this instance in another schedule, without trials.
+- Without enough room or memory, there is no trial and the reason is shown. 1 GiB of disk and 512 MiB of memory must be left, on top of what the copy takes.
+- A container that is privileged, or that has access to Docker, is not tried.
+- For a VM, install the guest agent. Without it, VirtualFleet only sees that it is on.
+- With an S3 storage, each trial downloads the whole backup, which your provider may charge for.
+
+Not to wait for the night, run the schedule at once, with "Run now".
+
 ## Keep a copy elsewhere, with S3
 
 A disk or a NAS in the same place as the node protects neither from a theft nor from a fire. A destination can therefore be an **S3 bucket** ([ADR-0061](../adr/0061-sauvegardes-vers-s3.md)), at a hosting company or on another machine of yours. Any compatible storage will do.

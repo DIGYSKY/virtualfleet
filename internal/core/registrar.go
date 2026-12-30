@@ -23,6 +23,9 @@ const (
 	lostAfter    = time.Hour // before an address that the node lost leaves the DNS
 	dnsTimeout   = 2 * time.Minute
 	settleWait   = 10 * time.Second
+	// A provider publishes a record a moment after it takes it, and a resolver
+	// remembers for a while what a name was before.
+	publishWait = addressTTL * time.Second
 
 	addressTTL = 300 // seconds
 	proofTTL   = 60
@@ -90,6 +93,7 @@ type hostState struct {
 	found    []dns.Record // that are not ours, or no longer
 	want     string       // what it was judged against
 	checked  time.Time
+	made     time.Time // since when it has been online as it is wanted
 	since    time.Time // when it went wrong
 	failures int
 	next     time.Time // when to try again
@@ -270,6 +274,9 @@ func (r *registrar) isForced(host string) bool {
 }
 
 func (r *registrar) work(ctx context.Context) (time.Duration, error) {
+	if r.service.Updating(ctx) { // after a return, a record made now would look like one of someone else
+		return installCheck, nil
+	}
 	wait := addressEvery
 	wishes, err := r.wishes(ctx)
 	if err != nil {
@@ -343,6 +350,9 @@ func (r *registrar) attempt(ctx context.Context, host, want string, w *wish, min
 	}
 	before := *h
 	h.want, h.checked, h.found, h.state, h.problem = want, time.Now(), found, state, ""
+	if state == SubdomainOnline && (before.state != state || before.want != want) {
+		h.made = h.checked
+	}
 	wait := verifyEvery
 	if err != nil {
 		wait = min(firstDNSWait<<min(h.failures, 10), maxDNSWait)
@@ -407,6 +417,13 @@ func (r *registrar) known(host string) hostState {
 		return *h
 	}
 	return hostState{state: SubdomainPending}
+}
+
+// publishing says whether the records of a host were just made: the Internet may
+// not have them yet.
+func (r *registrar) publishing(host string) bool {
+	h := r.known(host)
+	return h.state == SubdomainOnline && time.Since(h.made) < publishWait
 }
 
 // addresses replaces the words with the addresses of the node. A family that is

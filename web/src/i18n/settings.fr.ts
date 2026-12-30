@@ -208,6 +208,15 @@ const fields: Record<SettingKey, FieldText> = {
     label: "Délai d'arrêt propre, en secondes",
     hint: "Ensuite, l'arrêt est forcé. 30 par défaut.",
   },
+  backup_export: {
+    label: "Export avant chaque sauvegarde",
+    hint: "postgresql ou mariadb pour la base de l'image officielle, ou une commande dont la sortie est gardée. « none » pour ne rien exporter. N'y mettez aucun mot de passe.",
+    example: "postgresql",
+  },
+  backup_export_timeout: {
+    label: "Durée maximale de l'export, en secondes",
+    hint: "Ensuite, l'export est abandonné et la sauvegarde continue. 3600 par défaut.",
+  },
   init: { label: "Processus d'initialisation", hint: "Termine les processus abandonnés." },
   read_only: { label: "Système de fichiers en lecture seule", hint: "Seuls les volumes sont modifiables." },
   protected: { label: "Empêcher la suppression" },

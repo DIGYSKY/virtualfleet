@@ -182,6 +182,15 @@ const fields: Record<SettingKey, FieldText> = {
     label: "Time for a clean stop, in seconds",
     hint: "Then the stop is forced. 30 by default.",
   },
+  backup_export: {
+    label: "Export before each backup",
+    hint: "postgresql or mariadb for the database of the official image, or a command whose output is kept. “none” for no export. Put no password in it.",
+    example: "postgresql",
+  },
+  backup_export_timeout: {
+    label: "Longest export, in seconds",
+    hint: "Then the export is given up and the backup goes on. 3600 by default.",
+  },
   init: { label: "Init process", hint: "Ends the processes left behind." },
   read_only: { label: "Read-only file system", hint: "Only the volumes can change." },
   protected: { label: "Prevent deletion" },

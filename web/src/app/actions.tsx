@@ -51,7 +51,8 @@ export function useErrorText() {
     (error: unknown) => {
       const known = error instanceof ApiError ? error : new ApiError("internal");
       if (complete.has(known.code)) return t.errors[known.code];
-      const { host, addresses } = known.details;
+      const { host, addresses, busy } = known.details;
+      if (busy && t.updates.busy[busy]) return t.updates.busy[busy];
       if (known.code === "domain_in_use" && host && addresses) return t.subdomains.foreign(host, addresses);
       // The server explains in English: its words only add to ours.
       return [t.errors[known.code] ?? t.errors.internal, known.message].filter(Boolean).join(" ");

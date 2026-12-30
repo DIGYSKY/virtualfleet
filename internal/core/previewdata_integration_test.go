@@ -26,6 +26,17 @@ type yard struct {
 	project string
 }
 
+// done waits for an operation that must succeed.
+func (y *yard) done(op Operation, err error) {
+	y.t.Helper()
+	if err == nil {
+		op, err = y.Operation(y.t.Context(), op.ID, time.Minute)
+	}
+	if err != nil || !op.Done() || op.Error != "" {
+		y.t.Fatalf("%s: %s %v", op.Action, op.Error, err)
+	}
+}
+
 func newYard(t *testing.T) *yard {
 	t.Helper()
 	engine, err := docker.New("")

@@ -89,7 +89,7 @@ func (f *Fake) Load(ctx context.Context, m instance.Managed, l driver.Loading) e
 	} else if err := f.begin(ctx, instance.Recover, m); err != nil {
 		return err
 	}
-	in, err := l.Open(l.Parts[0])
+	in, err := l.Open(l.Parts[slices.IndexFunc(l.Parts, func(p backup.Part) bool { return p.Kind == f.part().Kind })])
 	if err != nil {
 		return err
 	}

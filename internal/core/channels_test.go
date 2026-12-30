@@ -271,3 +271,35 @@ func TestEveryAlertHasWords(t *testing.T) {
 		}
 	}
 }
+
+// The token of a bot and its discussion stay when a change does not give them again.
+func TestTheTokenOfABot(t *testing.T) {
+	n := newNode(t)
+	n.mailbox()
+	const token = "123456:s3cret-s3cret"
+	put := func(address notify.Address) (Channel, error) {
+		return n.PutChannel(t.Context(), ChannelRequest{Name: "bot", Address: address})
+	}
+	c, err := put(notify.Address{Kind: notify.Telegram, Secret: " " + token, Chat: "42 ", URL: "https://example.org"})
+	if err != nil || c.Target != "42" || c.Chat != "42" {
+		t.Fatalf("channel = %+v, %v", c, err)
+	}
+	if c, err = put(notify.Address{Kind: notify.Telegram, Chat: "-100"}); err != nil || c.Chat != "-100" {
+		t.Errorf("another discussion = %+v, %v", c, err)
+	}
+	if _, err := put(notify.Address{Kind: notify.Telegram}); err != nil {
+		t.Error(err)
+	}
+	kept, err := n.channel(t.Context(), "bot")
+	if a := kept.Config.Address; err != nil || a.Secret != token || a.Chat != "-100" || a.URL != "" {
+		t.Errorf("kept = %+v, %v", a, err)
+	}
+	// Another kind takes nothing from the bot.
+	c, err = put(notify.Address{Kind: notify.Ntfy, URL: "https://ntfy.example.org/alerts", Chat: "1"})
+	if err != nil || c.Signed || c.Chat != "" || c.Target != "ntfy.example.org" {
+		t.Errorf("ntfy = %+v, %v", c, err)
+	}
+	if _, err := put(notify.Address{Kind: notify.Telegram, Chat: "42"}); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("a bot without its token: %v", err)
+	}
+}

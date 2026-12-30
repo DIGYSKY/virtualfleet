@@ -10,6 +10,9 @@ func (Machine) Load() (instance.NodeLoad, error) { return instance.NodeLoad{}, E
 // Holding returns the filesystem of a path.
 func (Machine) Holding(string) (Filesystem, error) { return Filesystem{}, ErrUnsupported }
 
+// Discards is not known here.
+func (Machine) Discards(string) bool { return false }
+
 // Listener finds the program that listens on a port.
 func (Machine) Listener(string, uint16) (name string, found bool) { return "", false }
 

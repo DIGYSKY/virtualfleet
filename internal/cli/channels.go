@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,9 +14,12 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/client"
 )
 
-const channelWord = "channel"
+const (
+	channelWord  = "channel"
+	channelTypes = "webhook, discord, slack, telegram, ntfy or email"
+)
 
-const channelHelp = "  VirtualFleet sends a test message before it keeps a channel. The address of a webhook is a secret."
+const channelHelp = "  VirtualFleet sends a test message before it keeps a channel. Addresses and tokens are secrets."
 
 func mailOf(c *apiv1.ChannelChange) *apiv1.MailServer {
 	if c.Mail == nil {
@@ -27,20 +29,28 @@ func mailOf(c *apiv1.ChannelChange) *apiv1.MailServer {
 }
 
 var channelSettings = []keyed[apiv1.ChannelChange]{
-	{"type", "webhook, discord or email", func(c *apiv1.ChannelChange, v string) error {
+	{"type", channelTypes, func(c *apiv1.ChannelChange, v string) error {
 		c.Type = apiv1.ChannelType(v)
-		if !slices.Contains([]apiv1.ChannelType{apiv1.ChannelWebhook, apiv1.ChannelDiscord, apiv1.ChannelEmail}, c.Type) {
-			return errors.New("use webhook, discord or email")
+		if !c.Type.Valid() {
+			return errors.New("use " + channelTypes)
 		}
 		return nil
 	}},
-	{"url-file", "a file that holds the address of the webhook, or /dev/stdin", func(c *apiv1.ChannelChange, v string) (err error) {
+	{"url-file", "a file that holds the address of the webhook or of the topic of ntfy, or /dev/stdin", func(c *apiv1.ChannelChange, v string) (err error) {
 		c.Url, err = readSecret(v)
 		return err
 	}},
 	{"secret-file", "a file that holds what signs the messages to a webhook", func(c *apiv1.ChannelChange, v string) (err error) {
 		c.Secret, err = readSecret(v)
 		return err
+	}},
+	{"token-file", "a file that holds the token of the Telegram bot, or of ntfy if it asks for one", func(c *apiv1.ChannelChange, v string) (err error) {
+		c.Secret, err = readSecret(v)
+		return err
+	}},
+	{"chat", "the discussion of Telegram: its number, or @name of a public channel", func(c *apiv1.ChannelChange, v string) error {
+		c.Chat = v
+		return nil
 	}},
 	{"server", "smtp.example.org:465, for the e-mails", func(c *apiv1.ChannelChange, v string) error {
 		host, port, err := net.SplitHostPort(v)
@@ -114,9 +124,11 @@ func addChannel(cmd *cobra.Command, c *change, args []string) error {
 	}
 	switch {
 	case body.Type == "":
-		return usageError{errors.New("type= is missing: use webhook, discord or email")}
+		return usageError{errors.New("type= is missing: use " + channelTypes)}
 	case (body.Type == apiv1.ChannelEmail) != (body.Mail != nil):
 		return usageError{errors.New("server=, from= and to= go with type=email, and only with it")}
+	case body.Type != apiv1.ChannelTelegram && body.Chat != "":
+		return usageError{errors.New("chat= goes with type=telegram")}
 	case c.dryRun:
 		return usageError{errors.New("a channel has no plan: --dry-run does not apply")}
 	}

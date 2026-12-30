@@ -315,6 +315,16 @@ export const projectsFr = {
     restoreBody:
       "Le code revient à cette version. Les réglages du conteneur et ses données restent ceux d'aujourd'hui.",
     rebuilt: "Son image a été effacée : elle sera d'abord reconstruite.",
+    backNow: "Retour immédiat",
+    backBuilt: "À reconstruire",
+    backPrepared: "À préparer",
+    kept: (n: number) =>
+      n === 0
+        ? "Aucune version précédente n'est gardée."
+        : n === 1
+          ? "La dernière version précédente est gardée : elle revient tout de suite."
+          : `Les ${n} dernières versions précédentes sont gardées : elles reviennent tout de suite.`,
+    changeKept: "Changer ce nombre",
     restoreFailed: "Le retour n'a pas été demandé",
     logOf: (n: number) => `Journal de la version ${n}`,
     logEmpty: "Rien pour l'instant.",

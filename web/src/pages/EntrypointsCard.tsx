@@ -53,7 +53,7 @@ export function EntrypointsCard({ app }: { app: App }) {
           <div className="py-1">
             <Link
               href={entrypointHref(e.name)}
-              className="break-all font-medium font-mono text-ink text-sm underline-offset-3 hover:underline"
+              className="inline-block min-h-6 break-all font-medium font-mono text-ink text-sm underline-offset-3 hover:underline"
             >
               {e.name}
             </Link>
@@ -63,7 +63,7 @@ export function EntrypointsCard({ app }: { app: App }) {
                   href={web.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="break-words text-accent underline-offset-3 hover:underline"
+                  className="inline-block min-h-6 break-words text-accent underline-offset-3 hover:underline"
                 >
                   {web.shown}
                 </a>

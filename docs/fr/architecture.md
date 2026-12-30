@@ -43,6 +43,8 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `internal/traffic` | Vocabulaire du trafic : protocoles, algorithmes, mesures |
 | `internal/proxy` | Répartiteur HTTP, TCP et UDP, vérifications de santé |
 | `internal/firewall` | Pare-feu des VM, dans une table nftables à part |
+| `internal/nodeupdate` | Mise à jour de VirtualFleet : le petit service root qui l'installe ou revient en arrière, et ce que le serveur lui demande |
+| `internal/roothelper` | Ce que les services root ont en commun : un ordre par socket, et des fichiers écrits en une fois |
 | `internal/nodebridge` | Pont Linux du nœud : le petit service root qui change le réseau, et ce que le serveur lui demande |
 | `internal/certs` | Certificats obtenus par ACME, ou fournis |
 | `internal/backup` | Format des sauvegardes : compression, chiffrement, lecture et écriture dans un dossier ou un stockage S3 |

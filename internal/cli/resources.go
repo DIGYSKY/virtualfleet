@@ -458,6 +458,8 @@ func listImages(cmd *cobra.Command, c *client.Client, out *output, check bool) e
 		for _, i := range list.Items {
 			state := string(i.State)
 			switch {
+			case i.State == apiv1.ImageReady && len(i.Outdated) > 0:
+				state = "to update: " + few(i.Outdated)
 			case i.State == apiv1.ImageReady && i.Update == apiv1.ImageAvailable:
 				state = "newer available"
 			case i.State == apiv1.ImageReady && i.Update != "":

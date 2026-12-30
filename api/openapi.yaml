@@ -1259,6 +1259,32 @@ paths:
         "204": { description: The image is gone }
         default: { $ref: "#/components/responses/Error" }
 
+  /stored-images/update:
+    post:
+      operationId: updateImage
+      summary: Replace the containers that do not run the latest version of an image
+      description: |
+        Downloads the latest version, then replaces each of these containers by
+        another one, made from it, with the same settings and volumes. The files
+        outside its volumes are lost. The old container comes back if the new one
+        does not start. Containers that are told never to download their image
+        are left alone. Only the containers of the node are concerned.
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageRenewal" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "202":
+          description: One operation for each container, one after another
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationList" }
+        default: { $ref: "#/components/responses/Error" }
+
   /stored-images/old:
     delete:
       operationId: deleteOldImages
@@ -1306,6 +1332,10 @@ paths:
         - { $ref: "#/components/parameters/DryRun" }
       responses:
         "200": { $ref: "#/components/responses/Plan" }
+        "202":
+          description: |
+            Docker is still deleting: it goes on alone. The room that it frees shows in
+            the list of the caches.
         "204": { description: It is gone }
         default: { $ref: "#/components/responses/Error" }
 
@@ -1973,6 +2003,13 @@ paths:
         instance stops, its present data are saved for a week, and the backup is read to
         its end before anything goes. When the instance is gone, or when a name says so,
         the backup makes a new instance.
+
+        With `export`, only the database of the instance is replaced, by the export of the
+        backup. It keeps its settings and goes on, perhaps in a newer version than the one
+        that was saved.
+
+        With `file`, only this file or this directory goes back where it was. The instance
+        does not stop, and what it made since stays.
       parameters:
         - { $ref: "#/components/parameters/DryRun" }
       requestBody:
@@ -1983,6 +2020,68 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Plan" }
         "202": { $ref: "#/components/responses/Accepted" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /backups/{id}/export:
+    parameters:
+      - { $ref: "#/components/parameters/BackupId" }
+    get:
+      operationId: downloadBackupExport
+      summary: Download the export of a backup
+      description: What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+
+  /backups/{id}/files:
+    parameters:
+      - { $ref: "#/components/parameters/BackupId" }
+    get:
+      operationId: listBackupFiles
+      summary: List a directory of a backup
+      description: |
+        Of a container only. The paths are those that it has. A backup made before
+        VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+      parameters:
+        - { $ref: "#/components/parameters/FilePath" }
+      responses:
+        "200":
+          description: What the directory has
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupFiles" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: readBackupFiles
+      summary: Read a backup to its end, to know its files
+      description: It goes on in the background. A server that stops meanwhile forgets it.
+      responses:
+        "202":
+          description: How far it went
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupFiles" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /backups/{id}/files/content:
+    parameters:
+      - { $ref: "#/components/parameters/BackupId" }
+    get:
+      operationId: downloadBackupFile
+      summary: Download a file of a backup, or a directory in a tar archive
+      description: No longer encrypted. The answer is cut when the backup is damaged.
+      parameters:
+        - { $ref: "#/components/parameters/FilePath" }
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
         default: { $ref: "#/components/responses/Error" }
 
   /backups/{id}/check:
@@ -3043,6 +3142,32 @@ paths:
         "200": { $ref: "#/components/responses/Updates" }
         default: { $ref: "#/components/responses/Error" }
 
+  /updates/install:
+    post:
+      operationId: installUpdate
+      summary: Install the last version that was published
+      description: |
+        For an administrator who is logged in with their account: neither an API token nor
+        the script of a routine can. They give their password again, and a code if their
+        account has the double authentication. The node takes the version from
+        `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+        while, and `attempt` in `GET /updates` says how it goes. When the new version does
+        not answer after 5 minutes, the node goes back to the old one.
+
+        It is refused while something works that a restart would interrupt: `busy` in the
+        details of the error says what. During an update, every other change is refused.
+      parameters:
+        - $ref: "#/components/parameters/DryRun"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateInstall" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "202": { $ref: "#/components/responses/Updates" }
+        default: { $ref: "#/components/responses/Error" }
+
   /sharing:
     get:
       operationId: getSharing
@@ -3140,6 +3265,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    FilePath:
+      name: path
+      in: query
+      description: "As the container has it, such as /data/notes. By default, where its volumes are."
+      schema: { type: string, maxLength: 4096 }
     BackupId:
       name: id
       in: path
@@ -3632,6 +3762,11 @@ components:
         tags: { type: array, items: { type: string } }
         protected: { type: boolean, description: It cannot be deleted. }
         pending: { type: boolean, description: "Some of its settings wait for its next start." }
+        exportable:
+          description: |
+            The database of this container, that nothing exports before its backups yet.
+            Give it to `backup_export`, or `none` to refuse.
+          allOf: [{ $ref: "#/components/schemas/DatabaseEngine" }]
     InstanceList:
       type: object
       required: [items]
@@ -3802,9 +3937,10 @@ components:
         the notifications no longer go through it, `suggestion`: the
         Dockerfile of an app asks for settings that it does not have,
         `connections`: a PostgreSQL of the catalog has almost all those that it
-        accepts.
-      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections]
-      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertRoutine, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion, AlertConnections]
+        accepts, `image`: containers do not run the latest version of their
+        images. There is one for all of them.
+      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image]
+      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertRoutine, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion, AlertConnections, AlertImage]
     Alert:
       type: object
       description: Something that deserves a look. Only what suits its kind is present.
@@ -3844,7 +3980,17 @@ components:
         critical: { type: boolean, description: "The storage is about to be full, there is no valid certificate, or a database is about to refuse connections." }
         used: { type: integer, description: Connections of the database. }
         limit: { type: integer, description: Connections that the database accepts. }
+        export: { type: boolean, description: "Of a backup that ended well: only the export before it failed." }
+        trial: { type: boolean, description: "Of a backup that ended well: a copy restored from it does not start." }
         pooled: { type: boolean, description: PgBouncer already shares the connections of the database. }
+        images:
+          type: array
+          description: The images that have a newer version.
+          items: { type: string }
+        containers:
+          type: array
+          description: The containers that do not run it.
+          items: { type: string }
     AlertList:
       type: object
       required: [items]
@@ -3855,11 +4001,11 @@ components:
 
     Settings:
       type: object
-      required: [alerts, history_days, console_idle_minutes, check_updates, interface]
+      required: [alerts, history_days, console_idle_minutes, check_updates, build_cache_limit, interface, heartbeat]
       properties:
         alerts:
           type: object
-          required: [storage_percent, memory_percent, memory_minutes, connections_percent, stopped, health, drift, operation, certificate, entrypoint, backup]
+          required: [storage_percent, memory_percent, memory_minutes, connections_percent, stopped, health, drift, operation, certificate, entrypoint, backup, image]
           x-go-type-name: AlertSettings
           properties:
             storage_percent: { type: integer }
@@ -3873,13 +4019,38 @@ components:
             certificate: { type: boolean, description: Tell when a certificate is refused or expires soon. }
             entrypoint: { type: boolean, description: Tell when no instance answers behind an entrypoint. }
             backup: { type: boolean, description: Tell when a backup fails or is damaged. }
+            image:
+              type: boolean
+              description: |
+                Tell when a container does not run the latest version of its
+                image. While it is on, the registries are asked once a day.
         history_days: { type: integer, description: How long the load is remembered. }
         console_idle_minutes: { type: integer, description: How long a console stays open when nobody uses it. }
         check_updates: { type: boolean, description: "Look for a new version of VirtualFleet every day." }
+        build_cache_limit:
+          type: integer
+          format: int64
+          description: |
+            In bytes, the room that what the builds of VirtualFleet left may take on the
+            node and in the VM of each project: 0 for no limit. After a build, the oldest
+            steps beyond it are deleted.
         interface: { $ref: "#/components/schemas/InterfaceAccess" }
+        heartbeat: { $ref: "#/components/schemas/Heartbeat" }
+    Heartbeat:
+      type: object
+      description: |
+        The sign of life that the node sends to a monitor outside of it, which tells when it
+        stops. Nothing about the node goes with it.
+      required: [host, every_minutes]
+      properties:
+        host: { type: string, description: "Of the address that is called: empty when there is none. The address itself is a secret, and never comes out." }
+        every_minutes: { type: integer }
+        sent_at: { type: string, format: date-time, description: Of the last call that went through., x-go-type-skip-optional-pointer: false }
+        error: { type: string, description: Why the last call did not go through. }
+        failing_since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
     Updates:
       type: object
-      required: [version, commit, published, available, repository, automatic]
+      required: [version, commit, published, available, repository, automatic, installable]
       properties:
         version: { type: string, description: "The one that runs, such as v1.0.1." }
         commit: { type: string }
@@ -3892,6 +4063,40 @@ components:
         automatic: { type: boolean, description: Whether the node looks for a new version every day. }
         checked_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: When the last version was read. }
         error: { type: string, description: Why the last look failed. }
+        installable: { type: boolean, description: Whether this node can install a new version by itself. It takes the package and systemd. }
+        attempt: { $ref: "#/components/schemas/UpdateAttempt" }
+    UpdateAttempt:
+      type: object
+      description: The update that goes on, or the last one as long as it is news.
+      x-go-type-skip-optional-pointer: false
+      required: [from, to, phase, started_at]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        phase:
+          type: string
+          enum: [downloading, installing, returning, done, failed, returned, broken]
+          x-enum-varnames: [UpdateDownloading, UpdateInstalling, UpdateReturning, UpdateDone, UpdateFailed, UpdateReturned, UpdateBroken]
+          description: |
+            `installing` lasts until the new version answers, and the server is away for a
+            part of it. `failed` means that nothing has changed, `returned` that the old
+            version is back, and `broken` that someone has to look at the node.
+        cause:
+          type: string
+          enum: [download, prepare, install, silent, interrupted, replaced]
+          x-enum-varnames: [CauseDownload, CausePrepare, CauseInstall, CauseSilent, CauseInterrupted, CauseReplaced]
+          description: "Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile."
+        message: { type: string, description: "What the node says about it, for the administrators only." }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+    UpdateInstall:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version: { type: string, description: "The last one that was published, such as 1.3.1: it must still be the last one." }
+        password: { type: string, description: "The one of the account. A dry run does not need it." }
+        code: { type: string, description: "Of the authenticator app, or a recovery code. Only with the double authentication." }
     Sharing:
       type: object
       required: [statistics, errors, ask, published, site, report, problem]
@@ -4010,9 +4215,20 @@ components:
             certificate: { type: boolean, x-go-type-skip-optional-pointer: false }
             entrypoint: { type: boolean, x-go-type-skip-optional-pointer: false }
             backup: { type: boolean, x-go-type-skip-optional-pointer: false }
+            image: { type: boolean, x-go-type-skip-optional-pointer: false }
         history_days: { type: integer, minimum: 1, maximum: 3650, x-go-type-skip-optional-pointer: false }
         console_idle_minutes: { type: integer, minimum: 1, maximum: 1440, x-go-type-skip-optional-pointer: false }
         check_updates: { type: boolean, x-go-type-skip-optional-pointer: false }
+        build_cache_limit: { type: integer, format: int64, minimum: 0, x-go-type-skip-optional-pointer: false }
+        heartbeat:
+          type: object
+          description: The sign of life. A new address is kept once a first call went through.
+          additionalProperties: false
+          x-go-type-skip-optional-pointer: false
+          x-go-type-name: HeartbeatChange
+          properties:
+            url: { type: string, maxLength: 10000, writeOnly: true, description: "The address to call, with a GET. It is a secret. Empty to stop.", x-go-type-skip-optional-pointer: false }
+            every_minutes: { type: integer, minimum: 1, maximum: 1440, x-go-type-skip-optional-pointer: false }
         interface:
           type: object
           description: An automatic certificate means accepting the terms of the authority.
@@ -4250,6 +4466,17 @@ components:
         ulimits: { type: array, description: "Container only. Such as nofile=1024:4096.", items: { type: string } }
         sysctls: { type: object, description: "Container only. Settings of the kernel, for itself.", additionalProperties: { type: string } }
         stop_signal: { type: string, description: "Container only. Such as SIGINT." }
+        backup_export:
+          type: string
+          maxLength: 4000
+          description: |
+            Container only. What it runs just before each backup, which keeps what the
+            command writes to its standard output, with the copy of the volumes.
+            `postgresql` and `mariadb` export the database that the variables of the
+            official image name, and VirtualFleet knows how to load them again. Anything
+            else is a command for the shell of the container. `none` says that no export
+            is wanted.
+        backup_export_timeout: { type: integer, maximum: 86400, description: "Container only. Seconds before the export is given up, 3600 by default." }
 
         source: { type: string, description: VM only. What it starts from., enum: [image, iso, disk, network], default: image, x-enum-varnames: [SourceImage, SourceISO, SourceDisk, SourceNetwork] }
         os: { type: string, description: VM only., enum: [linux, windows, other], default: linux, x-enum-varnames: [OSLinux, OSWindows, OSOther] }
@@ -5065,6 +5292,17 @@ components:
           enum: [current, available, old]
           x-enum-varnames: [ImageCurrent, ImageAvailable, ImageOld]
         error: { type: string, description: Why the last download failed. }
+        outdated:
+          type: array
+          description: |
+            For a container image: those that do not run the latest version of
+            this name. `updateImage` replaces them.
+          items: { type: string }
+    ImageRenewal:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: "The image of the containers, such as postgres:18." }
     StoredImageList:
       type: object
       required: [items]
@@ -5080,10 +5318,21 @@ components:
         project: { type: string, description: The one whose VM it is in. Nothing for the node. }
         size: { type: integer, format: int64, description: In bytes. What an image holds too does not count. }
         own: { type: integer, format: int64, description: What clearing the builds of VirtualFleet alone would free. }
+        discard:
+          type: boolean
+          description: |
+            The disk of the cache is mounted with "discard": deleting a lot at once may
+            slow it for hours. Only known on the node.
     BuildCacheList:
       type: object
-      required: [items]
+      required: [items, limit]
       properties:
+        limit:
+          type: integer
+          format: int64
+          description: |
+            In bytes, the room that what the builds of VirtualFleet left may take on each
+            engine: 0 for no limit. It is a setting.
         items:
           type: array
           items: { $ref: "#/components/schemas/BuildCache" }
@@ -5171,10 +5420,73 @@ components:
           enum: [clean, frozen, crash, live]
           x-enum-varnames: [ConsistencyClean, ConsistencyFrozen, ConsistencyCrash, ConsistencyLive]
         warnings: { type: array, items: { type: string }, description: What the backup does not have. }
+        export: { $ref: "#/components/schemas/BackupExport", x-go-type-skip-optional-pointer: false }
+        trial: { $ref: "#/components/schemas/BackupTrial", x-go-type-skip-optional-pointer: false }
         created_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
         expires_at: { type: string, format: date-time, description: When VirtualFleet deletes it. Absent when only its schedule decides., x-go-type-skip-optional-pointer: false }
         checked_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+    BackupFiles:
+      type: object
+      required: [state, path, items, total]
+      properties:
+        state:
+          type: string
+          description: "`unread` means that the backup must be read to its end first, and `reading` that it goes on."
+          enum: [ready, unread, reading]
+          x-enum-varnames: [FilesReady, FilesUnread, FilesReading]
+        size: { type: integer, format: int64, description: "What there is to read, in bytes." }
+        read: { type: integer, format: int64, description: What was read so far. }
+        path: { type: string, description: "The directory, as the container has it." }
+        items:
+          type: array
+          description: "What it has, the directories first. At most 2000."
+          items: { $ref: "#/components/schemas/BackupFile" }
+        total: { type: integer, description: How many there are. }
+    BackupFile:
+      type: object
+      required: [path, kind]
+      properties:
+        path: { type: string }
+        kind:
+          type: string
+          description: "A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device."
+          enum: [file, directory, link, hardlink, other]
+          x-enum-varnames: [KindFile, KindDirectory, KindLink, KindHardLink, KindOther]
+        size: { type: integer, format: int64 }
+        modified_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        target: { type: string, description: Of a link. }
+    BackupExport:
+      type: object
+      description: What the instance exported just before the backup. Absent when nothing was asked for.
+      required: [size]
+      properties:
+        database:
+          description: The one that VirtualFleet knows how to load again. Absent when a command of the user made the export.
+          allOf: [{ $ref: "#/components/schemas/DatabaseEngine" }]
+        size: { type: integer, format: int64, description: "In bytes, before the compression." }
+        error: { type: string, description: "Why there is none. The rest of the backup is good." }
+    BackupTrial:
+      type: object
+      description: |
+        What became of a copy restored from this backup, which had no network and nothing of
+        the node, and was deleted at once. Absent when it was not the last one to be tried.
+      required: [status, started_at]
+      properties:
+        status:
+          type: string
+          description: "`skipped`: the copy could not be made, which says nothing of the backup."
+          enum: [running, succeeded, failed, skipped]
+          x-enum-varnames: [TrialRunning, TrialSucceeded, TrialFailed, TrialSkipped]
+        error: { type: string, description: "Why the copy does not start, or was not made." }
+        notes: { type: array, items: { type: string }, description: "What to know about it, such as what the copy did without." }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+    DatabaseEngine:
+      type: string
+      description: "`mariadb` stands for MySQL too."
+      enum: [postgresql, mariadb]
+      x-enum-varnames: [DatabasePostgreSQL, DatabaseMariaDB]
     BackupList:
       type: object
       required: [items]
@@ -5238,6 +5550,9 @@ components:
         group: { type: string, description: Of the new instance. }
         safety: { type: boolean, default: true, x-go-type-skip-optional-pointer: false, description: Save first what the instance holds. Without it nothing brings it back. }
         restart: { type: boolean, description: Accept that what runs stops for a while. }
+        export: { type: boolean, description: "Only load the export of the backup, in a database that runs." }
+        file: { type: string, maxLength: 4096, description: "Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt." }
+        into: { type: string, description: "With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved." }
     BackupDestination:
       type: object
       required: [name, path, backups, size, schedules, created_at]
@@ -5319,9 +5634,10 @@ components:
         keep_days: { type: integer, minimum: 0, maximum: 10000, description: "How long to keep them. One goes away when neither `keep` nor `keep_days` holds it, and all of them stay without both." }
         mode: { $ref: "#/components/schemas/BackupMode" }
         paused: { type: boolean }
+        trial: { type: boolean, description: "Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once." }
     BackupSchedule:
       type: object
-      required: [name, destination, all, except, groups, instances, state, time, days, keep, keep_days, paused]
+      required: [name, destination, all, except, groups, instances, state, time, days, keep, keep_days, paused, trial]
       properties:
         name: { type: string }
         destination: { type: string }
@@ -5337,6 +5653,7 @@ components:
         keep_days: { type: integer }
         mode: { $ref: "#/components/schemas/BackupMode" }
         paused: { type: boolean }
+        trial: { type: boolean, description: Backups are restored in a copy from time to time. }
         problem: { type: string, description: Why it could not run the last time. }
         last_run_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
         next_run_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
@@ -5663,8 +5980,8 @@ components:
           items: { $ref: "#/components/schemas/Forge" }
     ChannelType:
       type: string
-      enum: [webhook, discord, email]
-      x-enum-varnames: [ChannelWebhook, ChannelDiscord, ChannelEmail]
+      enum: [webhook, discord, email, ntfy, telegram, slack]
+      x-enum-varnames: [ChannelWebhook, ChannelDiscord, ChannelEmail, ChannelNtfy, ChannelTelegram, ChannelSlack]
     Language:
       type: string
       enum: [en, fr]
@@ -5690,8 +6007,9 @@ components:
       additionalProperties: false
       properties:
         type: { $ref: "#/components/schemas/ChannelType" }
-        url: { type: string, maxLength: 10000, writeOnly: true, description: "Of the webhook. It is a secret: who knows it can write there." }
-        secret: { type: string, maxLength: 10000, writeOnly: true, description: "Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body." }
+        url: { type: string, maxLength: 10000, writeOnly: true, description: "Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there." }
+        secret: { type: string, maxLength: 10000, writeOnly: true, description: "For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot." }
+        chat: { type: string, maxLength: 64, description: "Of Telegram: the number of the discussion, or the @name of a public channel." }
         mail:
           allOf: [{ $ref: "#/components/schemas/MailServer" }]
           x-go-type-skip-optional-pointer: false
@@ -5705,8 +6023,9 @@ components:
       properties:
         name: { type: string }
         type: { $ref: "#/components/schemas/ChannelType" }
-        target: { type: string, description: "The host of the webhook, or who receives the e-mails." }
-        signed: { type: boolean }
+        target: { type: string, description: "The host that receives the messages, the discussion of Telegram, or who receives the e-mails." }
+        signed: { type: boolean, description: A secret or a token is kept. }
+        chat: { type: string, description: Of Telegram. }
         mail:
           allOf: [{ $ref: "#/components/schemas/MailServer" }]
           x-go-type-skip-optional-pointer: false

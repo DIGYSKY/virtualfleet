@@ -33,7 +33,7 @@ Amiral montrait les réseaux et les volumes sans pouvoir agir dessus. La v1 dema
 - La taille des volumes Docker demande de lire tous leurs fichiers. Elle est donc lue en arrière-plan, et gardée une minute.
 - Les anciennes versions d'images que rien n'utilise se suppriment d'un coup, sur demande et après la liste de ce qui part. Une version est ancienne quand le nœud en a une plus récente ; une image demandée par son empreinte n'en est pas une si elle est la seule de son dépôt.
 - Le téléchargement d'une image de VM ne fait attendre que les VM qui demandent la même.
-- Chercher des mises à jour d'images demande un clic : les registres publics apprennent ainsi quelles images le nœud possède.
+- Chercher des mises à jour d'images apprend aux registres quelles images le nœud possède. Depuis la 1.3 (ticket 356), la recherche se fait aussi une fois par jour, tant que l'alerte des images est allumée, pour les seules images des conteneurs de VirtualFleet. Une alerte unique dit lesquelles sont en retard ; rien ne se télécharge ni ne se remplace sans un clic. Le remplacement est une modification sans changement de réglage : l'image est retéléchargée, et l'ancien conteneur revient si le nouveau ne démarre pas. La version publiée est gardée avec celle que le nœud avait alors : dès que le nœud en a une autre, la réponse du registre ne compte plus.
 
 ### Droits
 

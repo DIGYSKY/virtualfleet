@@ -1,0 +1,19 @@
+[Unit]
+Description=Installation of a new version of VirtualFleet
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Only runs for the time of an update: the socket starts it.
+Requires=virtualfleet-update.socket
+# If it dies in the middle, a copy of the old version ends the work.
+OnFailure=virtualfleet-update-recover.service
+
+[Service]
+# Someone may have deleted its directory since the node started.
+# The whole path: systemd-tmpfiles would first look for a bare name in /run, where the server writes.
+ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/virtualfleet.conf
+ExecStart=/usr/bin/vfctl update-helper
+# As for the services of apt: nobody kills dpkg in the middle of its work.
+KillMode=process
+TimeoutStopSec=900
+UMask=0022
+# No sandbox: dpkg writes everywhere and runs the scripts of the packages. What protects the
+# node is how little the order says (ADR-0064).

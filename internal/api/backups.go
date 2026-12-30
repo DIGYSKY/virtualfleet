@@ -1,13 +1,17 @@
 package api
 
 import (
+	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
+	"github.com/DIGYSKY/virtualfleet/internal/backup"
 	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/s3"
@@ -15,12 +19,19 @@ import (
 )
 
 func toBackup(b core.Backup) apiv1.Backup {
-	return apiv1.Backup{
+	out := apiv1.Backup{
 		Id: b.ID, State: b.StateBackup(), Instance: b.Instance, Type: apiv1.InstanceType(b.Kind), Group: b.Group, Exists: b.Exists,
 		Destination: b.Destination, Schedule: b.Schedule, Reason: apiv1.BackupReason(b.Reason), Status: apiv1.BackupStatus(b.Status), Error: b.Error,
 		Size: b.Size, Read: b.Read, Consistency: apiv1.BackupConsistency(b.Consistency), Warnings: b.Warnings, CreatedAt: b.CreatedAt,
 		FinishedAt: optionalTime(b.FinishedAt), ExpiresAt: optionalTime(b.ExpiresAt), CheckedAt: optionalTime(b.VerifiedAt),
 	}
+	if e := b.Export; e != nil {
+		out.Export = &apiv1.BackupExport{Database: apiv1.DatabaseEngine(e.Database), Size: e.Size, Error: e.Error}
+	}
+	if t := b.Trial; t != nil {
+		out.Trial = &apiv1.BackupTrial{Status: apiv1.BackupTrialStatus(t.Status), Error: t.Error, Notes: t.Notes, StartedAt: t.StartedAt, FinishedAt: optionalTime(t.FinishedAt)}
+	}
+	return out
 }
 
 func toDestination(d core.Destination) apiv1.BackupDestination {
@@ -39,7 +50,7 @@ func toSchedule(s core.Schedule) apiv1.BackupSchedule {
 	return apiv1.BackupSchedule{
 		Name: s.Name, Destination: s.Destination, CopyTo: s.CopyTo, All: c.All, Except: list(s.Except), Groups: list(c.Groups), Instances: list(s.Instances), State: c.State,
 		Time: toClock(c.Minute), Days: mapSlice(c.Days, toWeekday), Keep: c.Keep, KeepDays: c.KeepDays,
-		Mode: apiv1.BackupMode(c.Mode), Paused: c.Paused, Problem: s.Failure, LastRunAt: optionalTime(s.LastRunAt), NextRunAt: optionalTime(s.NextRunAt),
+		Mode: apiv1.BackupMode(c.Mode), Paused: c.Paused, Trial: c.Trial, Problem: s.Failure, LastRunAt: optionalTime(s.LastRunAt), NextRunAt: optionalTime(s.NextRunAt),
 	}
 }
 
@@ -49,7 +60,7 @@ func fromSchedule(name string, body apiv1.BackupScheduleChange) (core.ScheduleRe
 	out := core.ScheduleRequest{
 		Name: name, Destination: body.Destination, CopyTo: body.CopyTo, Instances: body.Instances, Except: body.Except,
 		Config: store.ScheduleConfig{
-			All: body.All, Groups: body.Groups, State: body.State, Keep: body.Keep, KeepDays: body.KeepDays, Mode: instance.BackupMode(body.Mode), Paused: body.Paused,
+			All: body.All, Groups: body.Groups, State: body.State, Keep: body.Keep, KeepDays: body.KeepDays, Mode: instance.BackupMode(body.Mode), Paused: body.Paused, Trial: body.Trial,
 		},
 	}
 	var err error
@@ -142,7 +153,7 @@ func (h *handler) RestoreBackup(w http.ResponseWriter, r *http.Request, id strin
 		h.fail(w, err)
 		return
 	}
-	req := core.RestoreRequest{ID: id, As: body.Name, Group: body.Group, NoSafety: body.Safety != nil && !*body.Safety, Restart: body.Restart}
+	req := core.RestoreRequest{ID: id, As: body.Name, Group: body.Group, NoSafety: body.Safety != nil && !*body.Safety, Restart: body.Restart, Export: body.Export, Into: body.Into, File: body.File}
 	if p.DryRun {
 		plan, err := h.service.PlanRestoreBackup(r.Context(), req)
 		h.answerPlan(w, plan, err)
@@ -155,6 +166,12 @@ func (h *handler) RestoreBackup(w http.ResponseWriter, r *http.Request, id strin
 	note(w).details("backup", id)
 	if req.NoSafety {
 		note(w).details("safety", "false")
+	}
+	if req.Export {
+		note(w).details("export", "true")
+	}
+	if req.File != "" {
+		note(w).details("file", req.File)
 	}
 	h.answerOperation(w, op, err)
 }
@@ -276,11 +293,66 @@ func (h *handler) TakeBackupKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) DownloadState(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="virtualfleet-`+time.Now().UTC().Format("20060102-150405")+`.state"`)
-	w.Header().Set("Cache-Control", "no-store")
 	out := &counted{ResponseWriter: w}
-	err := h.service.SealState(r.Context(), out)
+	out.named("virtualfleet-" + time.Now().UTC().Format("20060102-150405") + ".state")
+	h.endDownload(w, out, "the state", h.service.SealState(r.Context(), out))
+}
+
+func (h *handler) DownloadBackupExport(w http.ResponseWriter, r *http.Request, id string) {
+	out := &counted{ResponseWriter: w}
+	h.endDownload(w, out, "an export", h.service.ReadExport(r.Context(), id, func(b core.Backup, file string) io.Writer {
+		note(w).details("instance", b.Instance)
+		out.named(file)
+		return out
+	}))
+}
+
+var fileKinds = map[backup.FileKind]apiv1.BackupFileKind{
+	backup.RegularFile: apiv1.KindFile, backup.Directory: apiv1.KindDirectory, backup.SymbolicOne: apiv1.KindLink,
+	backup.HardLink: apiv1.KindHardLink, backup.SpecialFile: apiv1.KindOther,
+}
+
+func toBackupFiles(f agent.Files) apiv1.BackupFiles {
+	return apiv1.BackupFiles{
+		State: apiv1.BackupFilesState(f.State), Size: f.Size, Read: f.Read, Path: f.Path, Total: f.Total,
+		Items: mapSlice(f.Items, func(i agent.File) apiv1.BackupFile {
+			return apiv1.BackupFile{Path: i.Path, Kind: fileKinds[i.Kind], Size: i.Size, ModifiedAt: optionalTime(i.Modified), Target: i.Target}
+		}),
+	}
+}
+
+func (h *handler) ListBackupFiles(w http.ResponseWriter, r *http.Request, id string, p apiv1.ListBackupFilesParams) {
+	files, err := h.service.BackupFiles(r.Context(), id, p.Path, false)
+	h.answerFiles(w, http.StatusOK, files, err)
+}
+
+func (h *handler) ReadBackupFiles(w http.ResponseWriter, r *http.Request, id string) {
+	files, err := h.service.BackupFiles(r.Context(), id, "", true)
+	h.answerFiles(w, http.StatusAccepted, files, err)
+}
+
+func (h *handler) answerFiles(w http.ResponseWriter, status int, files agent.Files, err error) {
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	writeJSON(w, status, toBackupFiles(files))
+}
+
+func (h *handler) DownloadBackupFile(w http.ResponseWriter, r *http.Request, id string, p apiv1.DownloadBackupFileParams) {
+	note(w).details("file", p.Path)
+	out := &counted{ResponseWriter: w}
+	h.endDownload(w, out, "a file of a backup", h.service.ReadBackupFiles(r.Context(), id, p.Path, func(b core.Backup, name string, size int64) io.Writer {
+		note(w).details("instance", b.Instance)
+		if out.named(name); size >= 0 {
+			w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+		}
+		return out
+	}))
+}
+
+// endDownload answers with the error, if any, or cuts what has begun.
+func (h *handler) endDownload(w http.ResponseWriter, out *counted, what string, err error) {
 	if err == nil {
 		return
 	}
@@ -289,7 +361,7 @@ func (h *handler) DownloadState(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	h.log.Warn("the copy of the state was cut", "error", err)
+	h.log.Warn("a download was cut", "of", what, "error", err)
 	panic(http.ErrAbortHandler) // so that the client knows
 }
 
@@ -297,6 +369,13 @@ func (h *handler) DownloadState(w http.ResponseWriter, r *http.Request) {
 type counted struct {
 	http.ResponseWriter
 	sent int
+}
+
+// named makes a file of the answer.
+func (c *counted) named(file string) {
+	c.Header().Set("Content-Type", "application/octet-stream")
+	c.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file}))
+	c.Header().Set("Cache-Control", "no-store")
 }
 
 func (c *counted) Write(p []byte) (int, error) {

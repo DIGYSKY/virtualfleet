@@ -974,6 +974,27 @@ class Client(Core):
         """
         return self._json("DELETE", "/stored-images", query={"dry_run": True, "type": type, "id": id})
 
+    def update_image(
+        self,
+        body: t.ImageRenewal,
+    ) -> t.OperationList:
+        """Replace the containers that do not run the latest version of an image.
+
+        Downloads the latest version, then replaces each of these containers by
+        another one, made from it, with the same settings and volumes. The files
+        outside its volumes are lost. The old container comes back if the new one
+        does not start. Containers that are told never to download their image
+        are left alone. Only the containers of the node are concerned.
+        """
+        return self._json("POST", "/stored-images/update", body=body)
+
+    def plan_update_image(
+        self,
+        body: t.ImageRenewal,
+    ) -> t.Plan:
+        """Tell what updateImage would do, changing nothing."""
+        return self._json("POST", "/stored-images/update", body=body, query={"dry_run": True})
+
     def delete_old_images(
         self,
     ) -> None:
@@ -1618,6 +1639,13 @@ class Client(Core):
         instance stops, its present data are saved for a week, and the backup is read to
         its end before anything goes. When the instance is gone, or when a name says so,
         the backup makes a new instance.
+
+        With `export`, only the database of the instance is replaced, by the export of the
+        backup. It keeps its settings and goes on, perhaps in a newer version than the one
+        that was saved.
+
+        With `file`, only this file or this directory goes back where it was. The instance
+        does not stop, and what it made since stays.
         """
         return self._json("POST", f"/backups/{segment(id)}/restore", body=body)
 
@@ -1628,6 +1656,55 @@ class Client(Core):
     ) -> t.Plan:
         """Tell what restoreBackup would do, changing nothing."""
         return self._json("POST", f"/backups/{segment(id)}/restore", body=body, query={"dry_run": True})
+
+    def download_backup_export(
+        self,
+        id: str,
+    ) -> bytes:
+        """Download the export of a backup.
+
+        What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+        """
+        return self._bytes("GET", f"/backups/{segment(id)}/export")
+
+    def list_backup_files(
+        self,
+        id: str,
+        *,
+        path: str | None = None,
+    ) -> t.BackupFiles:
+        """List a directory of a backup.
+
+        Of a container only. The paths are those that it has. A backup made before
+        VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+
+        `path`: As the container has it, such as /data/notes. By default, where its volumes are.
+        """
+        return self._json("GET", f"/backups/{segment(id)}/files", query={"path": path})
+
+    def read_backup_files(
+        self,
+        id: str,
+    ) -> t.BackupFiles:
+        """Read a backup to its end, to know its files.
+
+        It goes on in the background. A server that stops meanwhile forgets it.
+        """
+        return self._json("POST", f"/backups/{segment(id)}/files")
+
+    def download_backup_file(
+        self,
+        id: str,
+        *,
+        path: str | None = None,
+    ) -> bytes:
+        """Download a file of a backup, or a directory in a tar archive.
+
+        No longer encrypted. The answer is cut when the backup is damaged.
+
+        `path`: As the container has it, such as /data/notes. By default, where its volumes are.
+        """
+        return self._bytes("GET", f"/backups/{segment(id)}/files/content", query={"path": path})
 
     def check_backup(
         self,
@@ -2421,6 +2498,31 @@ class Client(Core):
         cannot be read, `error` says why. Nothing is installed.
         """
         return self._json("POST", "/updates/check")
+
+    def install_update(
+        self,
+        body: t.UpdateInstall,
+    ) -> t.Updates:
+        """Install the last version that was published.
+
+        For an administrator who is logged in with their account: neither an API token nor
+        the script of a routine can. They give their password again, and a code if their
+        account has the double authentication. The node takes the version from
+        `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+        while, and `attempt` in `GET /updates` says how it goes. When the new version does
+        not answer after 5 minutes, the node goes back to the old one.
+
+        It is refused while something works that a restart would interrupt: `busy` in the
+        details of the error says what. During an update, every other change is refused.
+        """
+        return self._json("POST", "/updates/install", body=body)
+
+    def plan_install_update(
+        self,
+        body: t.UpdateInstall,
+    ) -> t.Plan:
+        """Tell what installUpdate would do, changing nothing."""
+        return self._json("POST", "/updates/install", body=body, query={"dry_run": True})
 
     def get_sharing(
         self,

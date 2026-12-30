@@ -303,8 +303,8 @@ func TestBackupInterrupted(t *testing.T) {
 }
 
 func TestBackupOfAVM(t *testing.T) {
-	together(t, needs{minutes: 5, memory: 1024})
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+	together(t, needs{minutes: 6, memory: 1536}) // a trial leaves 512 MiB free
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
 	defer cancel()
 	s := newSaver(ctx, t)
 	name := unique("savevm")
@@ -330,6 +330,10 @@ func TestBackupOfAVM(t *testing.T) {
 		t.Errorf("a copy is left: %s", left)
 	}
 	s.ok("verify", first)
+	s.tryVM(name)
+	if got := ssh.run(ctx, name, read); got != want {
+		t.Errorf("the trial changed the original: %s", got)
+	}
 	ssh.run(ctx, name, "echo ruined > file; echo spoiled-- | sudo dd of=/dev/disk/by-id/virtio-data conv=notrunc 2>/dev/null; sync")
 	const ruined = "ruined\nspoiled--"
 
@@ -371,4 +375,64 @@ func TestBackupOfAVM(t *testing.T) {
 	if left := virsh(t, "", "vol-list", ownPool(t)); strings.Contains(left, id) {
 		t.Errorf("a disk is left: %s", left)
 	}
+}
+
+// tryVM has a schedule try a backup of a VM: a copy starts, without any network, and
+// nothing of it stays.
+func (s *saver) tryVM(name string) {
+	t := s.t
+	t.Helper()
+	files := func() string { t.Helper(); return virsh(t, "", "vol-list", ownPool(t)) }
+	mine := func() []string { // the copies of the trials: only this test makes some
+		t.Helper()
+		return slices.DeleteFunc(strings.Fields(virsh(t, "", "list", "--all", "--name")), func(n string) bool { return !strings.HasPrefix(n, "vf-trial-") })
+	}
+	s.ok("add", "schedule", "trials", "for="+name, "to=disk", "at=02:00", "keep=2", "trial=yes")
+	s.ok("run-schedule", "trials")
+	begin, id := time.Now(), ""
+	var got *apiv1.BackupTrial
+	for got == nil || got.Status == "running" {
+		select {
+		case <-s.ctx.Done():
+			t.Fatalf("the trial never ends: %+v", got)
+		case <-time.After(time.Second):
+		}
+		if copies := mine(); id == "" && len(copies) == 1 {
+			if cards := virshLines(copies[0], "domiflist"); len(cards) > 0 {
+				t.Errorf("the copy has a network: %v", cards)
+			}
+			if out, err := exec.Command("virsh", "-c", "qemu:///system", "domuuid", copies[0]).Output(); err == nil {
+				id = strings.TrimSpace(string(out))
+			}
+		}
+		newest := s.backups(name)[0]
+		if newest.Status == "failed" {
+			t.Fatalf("the backup failed: %+v", newest)
+		}
+		got = newest.Trial
+	}
+	t.Logf("tried after %s: %+v", time.Since(begin).Round(time.Second), *got)
+	if got.Status != "succeeded" {
+		t.Errorf("the trial is %s: %+v", got.Status, *got)
+	}
+	if id == "" {
+		t.Error("the copy was never seen")
+	} else if left := files(); strings.Contains(left, id) {
+		t.Errorf("a disk of the copy is left: %s", left)
+	}
+	if left := mine(); len(left) > 0 {
+		t.Errorf("the copy is left: %v", left)
+	}
+	s.ok("delete", "schedule", "trials", "--yes")
+}
+
+// virshLines gives the rows of a table about a VM, without its header. It has none when
+// the VM is gone.
+func virshLines(name, command string) []string {
+	out, err := exec.Command("virsh", "-c", "qemu:///system", command, name).Output()
+	if err != nil {
+		return nil
+	}
+	rows := strings.Split(strings.TrimSpace(string(out)), "\n")
+	return rows[min(2, len(rows)):]
 }

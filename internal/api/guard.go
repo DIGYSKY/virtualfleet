@@ -13,6 +13,7 @@ import (
 
 	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/accounts"
+	"github.com/DIGYSKY/virtualfleet/internal/core"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
@@ -33,7 +34,7 @@ func manage(operation string) rule {
 	return rule{operation: operation, needs: access.Admin, logged: true}
 }
 
-// admit is for who may use the node.
+// admit is for who may use the node, and for what runs on it as root.
 func admit(operation string) rule {
 	return rule{operation: operation, needs: access.Admin, logged: true, noTokens: true}
 }
@@ -125,6 +126,10 @@ var rules = map[string]rule{
 	"GET /backups/{id}":                                  read("getBackup"),
 	"DELETE /backups/{id}":                               manage("deleteBackup"),
 	"POST /backups/{id}/restore":                         manage("restoreBackup"),
+	"GET /backups/{id}/export":                           manage("downloadBackupExport"),
+	"GET /backups/{id}/files":                            {operation: "listBackupFiles", needs: access.Admin},
+	"POST /backups/{id}/files":                           manage("readBackupFiles"),
+	"GET /backups/{id}/files/content":                    manage("downloadBackupFile"),
 	"POST /backups/{id}/check":                           operate("checkBackup"),
 	"GET /backup-destinations":                           read("listBackupDestinations"),
 	"PUT /backup-destinations/{name}":                    manage("addBackupDestination"),
@@ -244,6 +249,7 @@ var rules = map[string]rule{
 	"POST /stored-images":        manage("fetchImage"),
 	"DELETE /stored-images":      manage("deleteImage"),
 	"DELETE /stored-images/old":  manage("deleteOldImages"),
+	"POST /stored-images/update": manage("updateImage"),
 	"POST /stored-images/check":  {operation: "checkImages", needs: access.Admin}, // asks the registries, changes nothing
 	"GET /build-cache":           read("listBuildCache"),
 	"DELETE /build-cache":        manage("clearBuildCache"),
@@ -258,6 +264,7 @@ var rules = map[string]rule{
 	"PATCH /settings":            manage("changeSettings"),
 	"GET /updates":               read("getUpdates"),
 	"POST /updates/check":        {operation: "checkUpdates", needs: access.Operator}, // asks the site of VirtualFleet, changes nothing
+	"POST /updates/install":      admit("installUpdate"),
 	"GET /sharing":               {operation: "getSharing", needs: access.Admin},
 	"PATCH /sharing":             manage("changeSharing"),
 	"GET /report":                {operation: "draftReport", needs: access.Admin}, // it has lines of the log
@@ -345,8 +352,13 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 		}
 		if rule.noTokens && actor.Kind == access.Token {
 			seen.details("needs", "person")
-			h.fail(seen, instance.Errorf(instance.CodeForbidden, "an API token cannot manage the accounts and the tokens: log in with an account"))
+			h.fail(seen, instance.Errorf(instance.CodeForbidden, "an API token cannot do this: log in with an account"))
 			h.record(r.Context(), seen)
+			return
+		}
+		// What happens during an update may be forgotten.
+		if rule.logged && !rule.public && rule.operation != "closeSession" && !isDryRun(r) && h.service.Updating(r.Context()) {
+			h.fail(w, core.ErrUpdating)
 			return
 		}
 		defer h.crashed()
@@ -454,6 +466,12 @@ func (o *observed) changed(body any) {
 			}
 			if _, ok := value["certificate"].(map[string]any); ok {
 				value["certificate"] = "changed"
+			}
+			if address, ok := value["url"]; ok && key == "heartbeat" {
+				value["url"] = "changed" // it is a secret
+				if address == "" {
+					value["url"] = "removed"
+				}
 			}
 			text, _ := json.Marshal(value)
 			o.details(key, string(text))

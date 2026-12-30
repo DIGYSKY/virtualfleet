@@ -6,6 +6,7 @@ import type {
   AuditEntry,
   Backup,
   BackupDestination,
+  BackupFile,
   BackupSchedule,
   CatalogApp,
   Channel,
@@ -485,6 +486,14 @@ export function serveScreen(console: FakeConsole) {
 }
 
 /** The API, as much as the screens need. Replaces fetch, EventSource and WebSocket in the page. */
+// The sign of life as the server keeps it: an empty address turns it off.
+function beat(before: Settings["heartbeat"], change?: Schemas["SettingsChange"]["heartbeat"]) {
+  const every_minutes = change?.every_minutes ?? before.every_minutes;
+  if (change?.url === "") return { host: "", every_minutes };
+  if (change?.url) return { host: new URL(change.url).host, every_minutes, sent_at: at };
+  return { ...before, every_minutes };
+}
+
 export function startServer() {
   const server = {
     token: "secret",
@@ -582,6 +591,7 @@ export function startServer() {
         memory_percent: 90,
         memory_minutes: 5,
         connections_percent: 80,
+        image: true,
         stopped: true,
         health: true,
         drift: true,
@@ -593,7 +603,9 @@ export function startServer() {
       history_days: 365,
       console_idle_minutes: 30,
       check_updates: true,
+      build_cache_limit: 10 * GiB,
       interface: { host: "", source: "virtualfleet", authority: "Let's Encrypt", open: false },
+      heartbeat: { host: "", every_minutes: 5 },
     } as Settings,
     updates: {
       version: "v1.0.1",
@@ -603,8 +615,11 @@ export function startServer() {
       available: false,
       repository: true,
       automatic: true,
+      installable: true,
       checked_at: at,
     } as Updates,
+    /** What an update would interrupt. */
+    working: "",
     /** What the next look for a new version finds. */
     found: {} as Partial<Updates>,
     sharing: {
@@ -733,6 +748,8 @@ export function startServer() {
       { size: 3 * GiB, own: GiB },
       { project: "boutique", size: GiB, own: GiB },
     ] as Schemas["BuildCache"][],
+    /** Whether docker is still deleting when a clearing is answered. */
+    cacheGoing: false,
     images: [
       {
         type: "vm",
@@ -756,6 +773,14 @@ export function startServer() {
       { type: "ctr", id: "site:dev", name: "site:dev", version: "ba9876543210", state: "ready", used_by: [] },
     ] as StoredImage[],
     backups: [] as Backup[],
+    /** What they hold, by directory. */
+    files: { state: "ready", items: {} } as {
+      state: "ready" | "unread" | "reading";
+      size?: number;
+      read?: number;
+      total?: number;
+      items: Record<string, BackupFile[]>;
+    },
     snapshots: [] as Snapshot[],
     channels: [] as Channel[],
     destinations: [] as BackupDestination[],
@@ -1064,6 +1089,18 @@ export function startServer() {
     }
     if (path === "/load") return json(server.load);
     if (path === "/alerts") return json({ items: server.alerts });
+    if (path === "/updates/install") {
+      const body: Schemas["UpdateInstall"] = await request.json();
+      if (server.working)
+        return fail(409, "operation_in_progress", "wait until it ends", { busy: server.working });
+      if (url.searchParams.has("dry_run")) return json({ actions: ["install"] });
+      if (body.password !== server.password) return fail(403, "forbidden");
+      if (server.totp && !body.code) return fail(401, "code_required");
+      if (server.totp && body.code !== "123456") return fail(403, "forbidden", "", { wrong: "code" });
+      const from = server.updates.version.replace("v", "");
+      server.updates.attempt = { from, to: body.version, phase: "downloading", started_at: at };
+      return json(server.updates, 202);
+    }
     if (path === "/updates/check") server.updates = { ...server.updates, ...server.found };
     if (path.startsWith("/updates"))
       return json({ ...server.updates, automatic: server.settings.check_updates });
@@ -1107,6 +1144,8 @@ export function startServer() {
           history_days: body.history_days ?? server.settings.history_days,
           console_idle_minutes: body.console_idle_minutes ?? server.settings.console_idle_minutes,
           check_updates: body.check_updates ?? server.settings.check_updates,
+          build_cache_limit: body.build_cache_limit ?? server.settings.build_cache_limit,
+          heartbeat: beat(server.settings.heartbeat, body.heartbeat),
           alerts: { ...server.settings.alerts, ...body.alerts },
         };
       }
@@ -1494,7 +1533,7 @@ export function startServer() {
       const { url: _, secret, mail, ...rest } = body;
       const kept: Channel = {
         name: String(one),
-        target: mail?.to.join(", ") ?? "discord.com",
+        target: mail?.to.join(", ") ?? rest.chat ?? "discord.com",
         signed: !!secret,
         kinds: [],
         only_new: false,
@@ -1563,6 +1602,21 @@ export function startServer() {
         return nothing();
       }
       if (verb === "check") return json(b, 202);
+      if (verb === "files") {
+        if (request.method === "POST") {
+          server.asked.push({ path, body: undefined });
+          server.files.state = "reading";
+          return json({ ...server.files, path: "/", items: [], total: 0 }, 202);
+        }
+        const at = url.searchParams.get("path") || "/";
+        if (server.files.state !== "ready") {
+          const read = server.files.state === "reading" ? server.files.read : undefined; // nobody has asked yet
+          return json({ ...server.files, read, path: at, items: [], total: 0 });
+        }
+        const items = server.files.items[at];
+        if (!items) return fail(404, "not_found", `this backup has nothing at ${at}`);
+        return json({ state: "ready", path: at, items, total: server.files.total ?? items.length });
+      }
       if (verb !== "restore") return json(b);
       const body = await request.json();
       const target = body.name ?? b.instance;
@@ -1652,9 +1706,17 @@ export function startServer() {
         server.buildCache = server.buildCache.map((c) =>
           c.project === project ? { ...c, size: all ? 0 : c.size - c.own, own: 0 } : c,
         );
-        return nothing();
+        return server.cacheGoing ? new Response(null, { status: 202 }) : nothing();
       }
-      return json({ items: server.buildCache });
+      return json({ items: server.buildCache, limit: server.settings.build_cache_limit });
+    }
+    if (path === "/stored-images/update") {
+      const { name } = await request.json();
+      const image = server.images.find((i) => i.name === name && i.outdated?.length);
+      if (!image) return fail(400, "invalid_request", `no container runs an older version of ${name}`);
+      if (url.searchParams.get("dry_run")) return json({ actions: [], interrupts: image.outdated });
+      server.images = server.images.map((i) => (i === image ? { ...i, outdated: undefined } : i));
+      return json({ items: [] }, 202);
     }
     if (path === "/stored-images/old") {
       server.images = server.images.filter((i) => i.update !== "old" || i.used_by.length);

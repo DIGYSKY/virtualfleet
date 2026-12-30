@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 )
 
@@ -35,18 +36,11 @@ func newNetworkHelperCommand() *cobra.Command {
 			if recoverOnly {
 				return helper.Recover(cmd.Context())
 			}
-			socket, err := givenSocket()
+			socket, allowed, err := givenSocket(nodebridge.Socket)
 			if err != nil {
 				return err
 			}
-			account, err := osuser.Lookup(serviceAccount)
-			if err != nil {
-				return err
-			}
-			return helper.Serve(cmd.Context(), socket, func(conn *net.UnixConn) bool {
-				id, ok := server.PeerID(conn)
-				return ok && (id == 0 || strconv.FormatUint(uint64(id), 10) == account.Uid)
-			})
+			return helper.Serve(cmd.Context(), socket, allowed)
 		},
 	}
 	cmd.Flags().BoolVar(&recoverOnly, "recover", false, "only undo a change that was interrupted")
@@ -54,21 +48,28 @@ func newNetworkHelperCommand() *cobra.Command {
 	return cmd
 }
 
-// givenSocket returns the one that systemd opened.
-func givenSocket() (*net.UnixListener, error) {
+// givenSocket returns the one that systemd opened, for the server alone.
+func givenSocket(name string) (*net.UnixListener, roothelper.Allowed, error) {
 	const first = 3
 	if os.Getenv("LISTEN_FDS") != "1" || os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) {
-		return nil, errors.New("only systemd starts this command")
+		return nil, nil, errors.New("only systemd starts this command")
 	}
-	file := os.NewFile(first, nodebridge.Socket)
+	file := os.NewFile(first, name)
 	defer func() { _ = file.Close() }()
 	l, err := net.FileListener(file)
 	if err != nil {
-		return nil, fmt.Errorf("open the socket of systemd: %w", err)
+		return nil, nil, fmt.Errorf("open the socket of systemd: %w", err)
 	}
 	socket, ok := l.(*net.UnixListener)
 	if !ok {
-		return nil, errors.New("systemd gave another kind of socket")
+		return nil, nil, errors.New("systemd gave another kind of socket")
 	}
-	return socket, nil
+	account, err := osuser.Lookup(serviceAccount)
+	if err != nil {
+		return nil, nil, err
+	}
+	return socket, func(conn *net.UnixConn) bool {
+		id, ok := server.PeerID(conn)
+		return ok && (id == 0 || strconv.FormatUint(uint64(id), 10) == account.Uid)
+	}, nil
 }

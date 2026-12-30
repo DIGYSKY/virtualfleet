@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 // networkd is systemd-networkd, alone or behind netplan. It takes the first file, by
@@ -183,7 +185,7 @@ func (n Node) readers(files []string) (fs.FileMode, int) {
 			continue
 		}
 		if m := info.Mode().Perm() & publicMode; m != publicMode {
-			mode, group = mode&m, groupOf(n.path(f))
+			mode, group = mode&m, roothelper.GroupOf(n.path(f))
 		}
 	}
 	return mode, group

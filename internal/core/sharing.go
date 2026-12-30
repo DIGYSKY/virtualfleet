@@ -192,7 +192,7 @@ func (h *sharer) sendStats(ctx context.Context, now time.Time) error {
 			s.Since = now
 		}
 	})
-	if err != nil || h.silent() || !state.due(now) {
+	if err != nil || h.silent() || !state.due(now) || h.service.Updating(ctx) { // a return would send them twice
 		return err
 	}
 	report, err := h.service.stats(ctx, state)

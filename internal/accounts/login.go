@@ -190,6 +190,35 @@ func (k *Keeper) prove(ctx context.Context, id, password string) (store.Account,
 	return a, nil
 }
 
+// Confirm checks once more who is logged in, before what a stolen session must not do: the
+// password, and a code with the double authentication. A mistake does not end the session.
+func (k *Keeper) Confirm(ctx context.Context, id, password, code string) error {
+	a, err := k.prove(ctx, id, password)
+	if err != nil {
+		return err
+	}
+	if !a.TOTPOn {
+		if access.OriginOf(ctx).Outside { // it was turned off since
+			return instance.Errorf(instance.CodeTOTPRequired, "this address is open to the Internet: turn on the double authentication of your account first")
+		}
+		return nil
+	}
+	if code == "" {
+		return instance.Errorf(instance.CodeCodeRequired, "a code of the authenticator app is required")
+	}
+	try, err := k.reserve(ctx)
+	if err != nil {
+		return err
+	}
+	defer try.undo()
+	err = k.checkCode(ctx, a, code, try)
+	var wrong *Refusal
+	if errors.As(err, &wrong) && wrong.Err.Code == instance.CodeUnauthorized {
+		wrong.Err.Code, wrong.Err.Details = instance.CodeForbidden, map[string]string{"wrong": "code"}
+	}
+	return err
+}
+
 // ChangePassword changes the password of an account. Its sessions are worth
 // nothing anymore, except those that get the new epoch. The caller must then
 // call Cut.

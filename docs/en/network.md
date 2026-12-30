@@ -45,7 +45,7 @@ The bridge takes the address of the node, whose network is cut for a few seconds
 - **With netplan**, its files do not change, but what they say about the card has no effect as long as the bridge exists: to change the address of the node, first delete the bridge.
 - **Uninstalling VirtualFleet** leaves the bridge in place.
 
-The change is made by a separate service, the only one of VirtualFleet that runs as root, which only knows these operations ([ADR-0059](../adr/0059-pont-du-noeud.md)). In case of trouble: `sudo journalctl -u virtualfleet-network`.
+The change is made by a separate service, which runs as root and only knows these operations ([ADR-0059](../adr/0059-pont-du-noeud.md)). In case of trouble: `sudo journalctl -u virtualfleet-network`.
 
 If it fails several times in a row, for example because it cannot read `/var/lib/virtualfleet-network/keeping.json`, systemd no longer starts it, even once the cause is gone. This file only exists if a change was interrupted, and is there to go back: before you remove it, check the settings of the network. Then:
 

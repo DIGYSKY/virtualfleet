@@ -422,17 +422,17 @@ func TestClearBuildCache(t *testing.T) {
 	if len(n.ctrs.Cache()) != 3 {
 		t.Error("a plan changed the cache")
 	}
-	if err := n.ClearBuildCache(t.Context(), CacheRequest{}); err != nil || !slices.Equal(n.ctrs.Cache(), []string{"theirs"}) {
+	if _, err := n.ClearBuildCache(t.Context(), CacheRequest{}); err != nil || !slices.Equal(n.ctrs.Cache(), []string{"theirs"}) {
 		t.Errorf("cache = %v %v", n.ctrs.Cache(), err)
 	}
 	if got := plan(CacheRequest{}); !strings.HasPrefix(got, "nothing") {
 		t.Errorf("plan of nothing = %s", got)
 	}
-	if err := n.ClearBuildCache(t.Context(), CacheRequest{All: true}); err != nil || use().Size != 0 {
+	if _, err := n.ClearBuildCache(t.Context(), CacheRequest{All: true}); err != nil || use().Size != 0 {
 		t.Errorf("cache = %v %v", n.ctrs.Cache(), err)
 	}
 	for project, want := range map[string]instance.Code{"shop": instance.CodeInvalid, "none": instance.CodeNotFound} {
-		if err := n.ClearBuildCache(t.Context(), CacheRequest{Project: project}); instance.CodeOf(err) != want {
+		if _, err := n.ClearBuildCache(t.Context(), CacheRequest{Project: project}); instance.CodeOf(err) != want {
 			t.Errorf("%s: %v", project, err)
 		}
 	}
@@ -443,7 +443,7 @@ func TestClearBuildCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-building
-	err := n.ClearBuildCache(t.Context(), CacheRequest{All: true})
+	_, err := n.ClearBuildCache(t.Context(), CacheRequest{All: true})
 	close(end)
 	if instance.CodeOf(err) != instance.CodeBusy {
 		t.Errorf("during a build: %v", err)
@@ -454,6 +454,149 @@ func TestClearBuildCache(t *testing.T) {
 	if list, warnings, err := n.BuildCaches(t.Context()); err != nil || len(list) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "the node") {
 		t.Errorf("down: %v %v %v", list, warnings, err)
 	}
+}
+
+func TestBuildCacheLimit(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	const step = drivertest.StepSize
+	limit := func(bytes int64) {
+		t.Helper()
+		if _, err := n.ChangeSettings(t.Context(), SettingsChange{BuildCacheLimit: &bytes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s, err := n.Settings(t.Context()); err != nil || s.BuildCacheLimit != 10<<30 {
+		t.Fatalf("by default: %d %v", s.BuildCacheLimit, err)
+	}
+	n.ctrs.BuildElsewhere("theirs")
+	limit(2 * step)
+	n.shop(f, AppRequest{}) // it builds a step of its own, on one that all builds share
+	n.settled("web", 1)
+	if got := n.ctrs.Cache(); len(got) != 3 {
+		t.Fatalf("within the limit: %v", got)
+	}
+	if _, err := n.Deploy(t.Context(), "web", "", false); err != nil {
+		t.Fatal(err)
+	}
+	n.settled("web", 2)
+	// The oldest goes. What was built without VirtualFleet and the images stay.
+	n.eventually("the trim after a build", func() bool { return len(n.ctrs.Cache()) == 3 })
+	if got := n.ctrs.Cache(); !slices.Contains(got, "localhost/virtualfleet/web:2") || !slices.Contains(got, "theirs") {
+		t.Errorf("trimmed: %v", got)
+	}
+	limit(step) // a lower limit applies at once
+	n.eventually("the trim after a new limit", func() bool { return len(n.ctrs.Cache()) == 2 })
+	limit(0)
+	if _, err := n.Deploy(t.Context(), "web", "", false); err != nil {
+		t.Fatal(err)
+	}
+	n.settled("web", 3)
+	if got := n.ctrs.Cache(); len(got) < 3 {
+		t.Errorf("without a limit: %v", got)
+	}
+	bad := int64(-1)
+	if _, err := n.ChangeSettings(t.Context(), SettingsChange{BuildCacheLimit: &bad}); instance.CodeOf(err) != instance.CodeInvalid {
+		t.Errorf("negative: %v", err)
+	}
+}
+
+func TestTrimLittleByLittle(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	const step = drivertest.StepSize
+	limit := func(bytes int64) {
+		t.Helper()
+		if _, err := n.ChangeSettings(t.Context(), SettingsChange{BuildCacheLimit: &bytes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	limit(0)
+	n.shop(f, AppRequest{})
+	n.settled("web", 1)
+	for release := 2; release <= 4; release++ {
+		if _, err := n.Deploy(t.Context(), "web", "", false); err != nil {
+			t.Fatal(err)
+		}
+		n.settled("web", release)
+	}
+	// One step built by each version, and the one that they share. Room for one: four
+	// have to go, one at a time.
+	all := len(n.ctrs.Cache())
+	n.trimBatch, n.trimPause = step, time.Hour
+	limit(step)
+	n.eventually("the first deletion", func() bool { return len(n.ctrs.Cache()) == all-1 })
+	time.Sleep(200 * time.Millisecond)
+	if got := len(n.ctrs.Cache()); got != all-1 {
+		t.Errorf("the next one waits: %d of %d", got, all)
+	}
+}
+
+func TestTrimGoesOnUntilTheLimit(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	const step = drivertest.StepSize
+	limit := func(bytes int64) {
+		t.Helper()
+		if _, err := n.ChangeSettings(t.Context(), SettingsChange{BuildCacheLimit: &bytes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	limit(0)
+	n.shop(f, AppRequest{})
+	n.settled("web", 1)
+	for release := 2; release <= 4; release++ {
+		if _, err := n.Deploy(t.Context(), "web", "", false); err != nil {
+			t.Fatal(err)
+		}
+		n.settled("web", release)
+	}
+	all := len(n.ctrs.Cache())
+	n.trimBatch, n.trimPause = step, time.Millisecond
+	limit(step)
+	n.eventually("the trim down to the limit", func() bool { return len(n.ctrs.Cache()) == all-4 })
+}
+
+func TestClearingWarnsOfDiscard(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	n.shop(f, AppRequest{})
+	n.settled("web", 1)
+	plan := func() Plan {
+		t.Helper()
+		p, err := n.PlanClearBuildCache(t.Context(), CacheRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if got := plan(); len(got.Warnings) != 1 {
+		t.Errorf("warnings = %v", got.Warnings)
+	}
+	n.host.mu.Lock()
+	n.host.discard = true
+	n.host.mu.Unlock()
+	if got := plan(); !slices.Contains(got.Warnings, discardWarning) {
+		t.Errorf("warnings = %v", got.Warnings)
+	}
+	list, _, err := n.BuildCaches(t.Context())
+	if err != nil || !list[0].Discard {
+		t.Errorf("caches = %+v %v", list, err)
+	}
+}
+
+func TestClearingGoesOn(t *testing.T) {
+	n, f := newNode(t), sourcetest.New(t)
+	n.shop(f, AppRequest{})
+	n.settled("web", 1)
+	end := make(chan struct{})
+	n.ctrs.OnClear(func() { <-end })
+	n.clearWait = 10 * time.Millisecond
+	going, err := n.ClearBuildCache(t.Context(), CacheRequest{All: true})
+	if err != nil || !going {
+		t.Fatalf("still going: %v %v", going, err)
+	}
+	if _, err := n.ClearBuildCache(t.Context(), CacheRequest{All: true}); instance.CodeOf(err) != instance.CodeBusy {
+		t.Errorf("a second one: %v", err)
+	}
+	close(end)
+	n.eventually("the end of the clearing", func() bool { return len(n.ctrs.Cache()) == 0 })
 }
 
 func TestRefusedApps(t *testing.T) {

@@ -23,6 +23,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
 	"github.com/DIGYSKY/virtualfleet/internal/recipe"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
@@ -69,6 +70,10 @@ type Agent interface {
 	// that nobody confirmed yet. ChangeBridge gives an order about them.
 	NodeBridges(ctx context.Context) (nodebridge.State, error)
 	ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error)
+	// NodeUpdate tells whether the node can install a new version of VirtualFleet by
+	// itself, and how the last update went. InstallUpdate begins one.
+	NodeUpdate(ctx context.Context) (nodeupdate.State, error)
+	InstallUpdate(ctx context.Context, version string) error
 	// AddVolume makes a container volume that no instance owns.
 	AddVolume(ctx context.Context, target instance.Managed, place instance.VolumePlace) error
 	// DeleteVolume deletes a volume that was made for target, which may be gone.
@@ -113,6 +118,10 @@ type Agent interface {
 	// DeleteCache deletes what builds left, but not what others used since. It gives
 	// what is in use, to delete later.
 	DeleteCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep) (busy []string, err error)
+	// TrimCache deletes the oldest of these steps until they take no more than limit
+	// bytes. It gives way to a build and to what a person asks: it then ends with an
+	// error, and can be asked again.
+	TrimCache(ctx context.Context, in instance.Managed, steps []instance.CacheStep, limit int64) (freed int64, err error)
 	// CacheUse measures what the builds left, and ClearCache deletes these steps, or
 	// everything. It refuses while something is built.
 	CacheUse(ctx context.Context, in instance.Managed, steps []instance.CacheStep) (instance.CacheUse, error)
@@ -158,8 +167,21 @@ type Agent interface {
 	ReadArchive(ctx context.Context, a Archive) (backup.Manifest, error)
 	// VerifyArchive reads a backup to its end.
 	VerifyArchive(ctx context.Context, a Archive) error
+	// ReadExport writes the export of a backup, as the instance gave it.
+	ReadExport(ctx context.Context, a Archive, to io.Writer) error
+	// BrowseArchive tells what a directory of a backup has. One that has no list of its
+	// files must be read to its end, which start begins.
+	BrowseArchive(ctx context.Context, a Archive, at string, start bool) (Files, error)
+	// ReadFiles writes a file of a backup, or a directory in an archive. begin is told its
+	// name and its size, or -1, once it is found.
+	ReadFiles(ctx context.Context, a Archive, at string, begin func(name string, size int64) io.Writer) error
 	// DeleteArchive succeeds when there is nothing to delete.
 	DeleteArchive(ctx context.Context, a Archive) error
+	// TryArchive restores a backup in a copy that nothing reaches, looks at whether it goes
+	// on, and deletes it. An error of the code no_space says nothing of the backup: the
+	// trial did not begin. DropTrial deletes the copy of a trial that was interrupted.
+	TryArchive(ctx context.Context, order TrialOrder) (Tried, error)
+	DropTrial(ctx context.Context, target instance.Managed) error
 	// CheckRecover says why an order could not give the data of a backup to its
 	// instance. It changes nothing.
 	CheckRecover(ctx context.Context, order Order) error
@@ -350,6 +372,7 @@ type Order struct {
 	Source      instance.Managed `json:"source,omitzero"`
 	Force       bool             `json:"force"`           // apply every setting again
 	Reattach    bool             `json:"reattach"`        // the container whose network it uses is another one
+	Renew       bool             `json:"renew"`           // the image is downloaded again
 	Restart     bool             `json:"restart"`         // it runs, and may stop for a while
 	Running     bool             `json:"running"`         // whether it must run in the end
 	Drain       time.Duration    `json:"drain"`           // to finish the requests in progress, before a stop
@@ -365,6 +388,10 @@ type Order struct {
 	// recover. Safety is the one to make before what is there is replaced.
 	Archive *Archive `json:"archive,omitempty"`
 	Safety  *Archive `json:"safety,omitempty"`
+	// Export only loads the export of the backup, in a database that runs.
+	Export bool `json:"export,omitempty"`
+	// File only puts this file, or this directory, back in the instance.
+	File string `json:"file,omitempty"`
 	// Snapshot is the one to make, to go back to or to delete, and SnapshotFirst the one
 	// to make before going back.
 	Snapshot      string            `json:"snapshot,omitempty"`
@@ -397,6 +424,8 @@ type Machine interface {
 	Load() (instance.NodeLoad, error)
 	// Holding returns the filesystem of a path.
 	Holding(path string) (host.Filesystem, error)
+	// Discards says whether what holds a path is mounted with "discard".
+	Discards(path string) bool
 	// Listener finds the program that listens on a port. Its name is empty when it
 	// is not known.
 	Listener(network string, port uint16) (name string, found bool)
@@ -405,6 +434,10 @@ type Machine interface {
 	// Bridges tells its bridges, and ChangeBridge asks its helper to change them.
 	Bridges() (nodebridge.State, error)
 	ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error)
+	// Update tells how the last update of VirtualFleet went, and InstallUpdate asks its
+	// helper to begin one.
+	Update() (nodeupdate.State, error)
+	InstallUpdate(ctx context.Context, version string) error
 	// Boot changes each time the machine starts. It is empty when it is not known.
 	Boot() string
 }
@@ -426,16 +459,23 @@ type Local struct {
 	// Transfers is the directory of the backups on their way to or from an S3 storage.
 	// Without it, they go with the temporary files of the system.
 	Transfers string
+	// TrialSteady is how long the copy of a trial must run, and TrialBegins how long what it
+	// says of itself is waited for. The usual times when zero.
+	TrialSteady, TrialBegins time.Duration
 
 	building sync.Mutex
+	trimming trimming
 	looking  sync.Mutex
 	turns    turns
 	guests   guests
 	// crossings has a place for each connection to a program inside an instance.
 	crossings chan struct{}
-	drivers   []driver.Driver
-	proxy     *proxy.Proxy
-	log       *slog.Logger
+	lists     listings // of the files of the backups that someone looks at
+	// trials has the IDs of the copies of the trials that go on.
+	trials  sync.Map
+	drivers []driver.Driver
+	proxy   *proxy.Proxy
+	log     *slog.Logger
 }
 
 var _ Agent = (*Local)(nil)
@@ -512,6 +552,7 @@ func (l *Local) Missing(context.Context) []instance.Engine {
 // Inventory implements Agent.
 func (l *Local) Inventory(ctx context.Context, parents []instance.Parent) Inventory {
 	list, failures := gather(ctx, l, func(ctx context.Context, d driver.Driver) ([]instance.Observed, error) { return d.List(ctx) })
+	list = slices.DeleteFunc(list, onTrial)
 	states := statesOf(parents, list, failures)
 	l.keep(parents, states)
 	more, within := inside(ctx, l, parents, states,
@@ -526,6 +567,7 @@ func (l *Local) Measure(ctx context.Context, parents []instance.Parent) Reading 
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		out.Instances, out.Failures = gather(ctx, l, func(ctx context.Context, d driver.Driver) ([]instance.Measured, error) { return d.Measure(ctx) })
+		out.Instances = slices.DeleteFunc(out.Instances, func(m instance.Measured) bool { return onTrial(m.Observed) })
 		list := make([]instance.Observed, len(out.Instances))
 		for n, i := range out.Instances {
 			list[n] = i.Observed
@@ -587,7 +629,11 @@ func (l *Local) Networks(ctx context.Context) ([]instance.Network, map[instance.
 
 // Volumes implements Agent.
 func (l *Local) Volumes(ctx context.Context, in instance.Managed) ([]instance.Volume, map[instance.Engine]string) {
-	return gatherFrom(ctx, l.driversOf(in), func(ctx context.Context, d driver.Driver) ([]instance.Volume, error) { return d.Volumes(ctx) })
+	list, failures := gatherFrom(ctx, l.driversOf(in), func(ctx context.Context, d driver.Driver) ([]instance.Volume, error) { return d.Volumes(ctx) })
+	return slices.DeleteFunc(list, func(v instance.Volume) bool {
+		_, trying := l.trials.Load(v.Owner)
+		return trying
+	}), failures
 }
 
 // Describe implements Agent.
@@ -671,7 +717,7 @@ func (l *Local) Apply(ctx context.Context, o Order) error {
 		}
 	}
 	change := driver.Change{
-		Before: o.Before, After: o.Spec, Force: o.Force, Reattach: o.Reattach, Restart: o.Restart, Timeout: o.StopTimeout, Drain: drain, Rollout: o.Rollout,
+		Before: o.Before, After: o.Spec, Force: o.Force, Reattach: o.Reattach, Renew: o.Renew, Restart: o.Restart, Timeout: o.StopTimeout, Drain: drain, Rollout: o.Rollout,
 	}
 	adoption := driver.Adoption{Origin: o.Origin, Spec: o.Spec, Timeout: o.StopTimeout}
 	for _, v := range o.Volumes { // docker would make an empty one elsewhere
@@ -705,7 +751,7 @@ func (l *Local) Apply(ctx context.Context, o Order) error {
 		}
 		return l.start(ctx, d, o)
 	case instance.Change:
-		if instance.OnlyKnown(o.Target.Kind(), instance.Compare(o.Target.Kind(), o.Before, o.Spec)) {
+		if !o.Renew && instance.OnlyKnown(o.Target.Kind(), instance.Compare(o.Target.Kind(), o.Before, o.Spec)) {
 			return nil // the engine has nothing to do
 		}
 		if err := l.hold(ctx, d, o); err != nil {

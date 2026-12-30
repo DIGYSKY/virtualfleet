@@ -68,3 +68,48 @@ func TestRoomOfTheCache(t *testing.T) {
 		t.Errorf("use = %+v, want %+v", got, want)
 	}
 }
+
+func TestOldestOfTheCache(t *testing.T) {
+	at := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	hour := func(n int) time.Time { return at.Add(time.Duration(n) * time.Hour) }
+	record := func(id string, size int64, used int, parents ...string) *client.UsageInfo {
+		last := hour(used)
+		return &client.UsageInfo{ID: id, Size: size, CreatedAt: at, LastUsedAt: &last, Parents: parents}
+	}
+	list := []*client.UsageInfo{
+		// "base" was used long ago, but the recent "app" comes from it: it stays as long.
+		record("base", 100, 1), record("app", 10, 5, "base"),
+		record("old", 40, 2), record("on-old", 30, 2, "old"),
+		record("middle", 20, 3),
+		record("theirs", 1000, 0),
+		// What someone else built on stays, and so does what it comes from.
+		record("below", 50, 0), record("on-below", 5, 0, "below"),
+		record("shared", 500, 0),
+	}
+	list[8].Shared = true
+	var steps []instance.CacheStep
+	for _, id := range []string{"base", "app", "old", "on-old", "middle", "below", "shared"} {
+		steps = append(steps, instance.CacheStep{ID: id, UsedAt: hour(6)})
+	}
+	// What counts for the limit: 100 + 10 + 40 + 30 + 20 + 50 = 250.
+	for limit, want := range map[int64]struct {
+		ids   []string
+		freed int64
+	}{
+		250: {},
+		249: {[]string{"shared", "on-old"}, 30},
+		180: {[]string{"shared", "on-old", "old"}, 70},
+		160: {[]string{"shared", "on-old", "old", "middle"}, 90},
+		100: {[]string{"shared", "on-old", "old", "middle", "app", "base"}, 200},
+		0:   {[]string{"shared", "on-old", "old", "middle", "app", "base"}, 200},
+	} {
+		ids, freed := oldest(list, steps, limit)
+		if !slices.Equal(ids, want.ids) || freed != want.freed {
+			t.Errorf("limit %d: %v, %d freed, want %v, %d", limit, ids, freed, want.ids, want.freed)
+		}
+	}
+	list[1].InUse = true // a build holds it, and what it comes from
+	if ids, _ := oldest(list, steps, 0); slices.Contains(ids, "app") || slices.Contains(ids, "base") {
+		t.Errorf("in use: %v", ids)
+	}
+}

@@ -18,7 +18,7 @@ import { useRights } from "./rights";
 import { SecretScope } from "./SecretChoice";
 
 /** Changes how an app is built. Its container and its domain have their own pages. */
-export function ChangeApp({ app }: { app: App }) {
+export function ChangeApp({ app, label }: { app: App; label?: string }) {
   const { t } = useI18n();
   const { denied } = useRights();
   const [open, setOpen] = useState(false);
@@ -26,15 +26,17 @@ export function ChangeApp({ app }: { app: App }) {
   return (
     <>
       <Button
-        icon={actionIcons.change}
+        variant={label ? "quiet" : undefined}
+        size={label ? "sm" : undefined}
+        icon={label ? undefined : actionIcons.change}
         denied={denied("admin")}
-        aria-label={t.apps.edit}
+        aria-label={label ? undefined : t.apps.edit}
         onClick={() => {
           setRound(round + 1);
           setOpen(true);
         }}
       >
-        {t.actions.change}
+        {label ?? t.actions.change}
       </Button>
       <Change key={round} app={app} open={open} onOpenChange={setOpen} />
     </>

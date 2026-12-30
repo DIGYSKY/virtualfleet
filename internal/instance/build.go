@@ -34,6 +34,9 @@ type CacheStep struct {
 type CacheUse struct {
 	Size int64 `json:"size"` // whoever built
 	Own  int64 `json:"own"`  // what the steps that were asked about would free
+	// Discard says that the disk of the cache is mounted with "discard": deleting a lot
+	// at once may then slow it for hours. Only known on the node.
+	Discard bool `json:"discard,omitempty"`
 }
 
 // File is something to write in a volume.

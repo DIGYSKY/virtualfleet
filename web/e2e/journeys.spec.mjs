@@ -10,6 +10,7 @@ const project = `${VF_PREFIX}-app`;
 const saved = `${VF_PREFIX}-data`;
 const destination = `${VF_PREFIX}-disk`;
 const restored = `${VF_PREFIX}-back`;
+const database = `${VF_PREFIX}-db`;
 const account = { name: "essai", password: "un long mot de passe d'essai" };
 
 /** @type {import("playwright/test").Page} */
@@ -103,7 +104,8 @@ test("installs an app of the catalog", async () => {
   await field("Nom du nouveau projet").fill(project);
   await field("Nom").fill(project);
   await button("Installer", dialog()).click();
-  await expect(page.getByText("En ligne", { exact: true }).first()).toBeVisible({ timeout: 120_000 });
+  // The summary has a title "En ligne" too, even while nothing is: only the version tells.
+  await expect(page.getByRole("row", { name: /version 1 En ligne\b/ })).toBeVisible({ timeout: 120_000 });
 });
 
 test("backs a container up and restores it beside", async () => {
@@ -125,4 +127,50 @@ test("backs a container up and restores it beside", async () => {
   await button("Restaurer", dialog()).click();
   await expect(heading(restored)).toBeVisible({ timeout: 120_000 });
   await expect(button("Arrêter")).toBeVisible();
+});
+
+test("exports a database, then loads only that, and puts one file back", async () => {
+  // Made without the interface: only the databases of the catalog are exported at once.
+  const made = await page.evaluate(
+    async (body) => {
+      const answer = await fetch("/api/v1/instances", { method: "POST", body: JSON.stringify(body) });
+      return answer.status;
+    },
+    {
+      name: database,
+      type: "ctr",
+      image: "postgres:18-alpine",
+      env: { POSTGRES_HOST_AUTH_METHOD: "trust" },
+      volumes: [{ source: `${database}-data`, target: "/var/lib/postgresql" }],
+    },
+  );
+  expect(made).toBe(202);
+  await page.goto(`/instances/${database}?view=backups`);
+  await button("Exporter avant chaque sauvegarde").click({ timeout: 120_000 });
+  await expect(
+    page.getByText(`${database} : la prochaine sauvegarde aura un export`, { exact: true }),
+  ).toBeVisible();
+
+  await button("Sauvegarder").first().click();
+  await button("Sauvegarder", dialog()).click();
+  const backups = page.getByRole("region", { name: "Sauvegardes", exact: true }).first();
+  await expect(backups.getByRole("cell", { name: /^Réussie/ })).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: /^Restaurer la sauvegarde/ }).click();
+  await dialog().getByText("Seulement la base de données", { exact: true }).click();
+  await button("Remplacer la base", dialog()).click();
+  await expect(page.getByText(/est restaurée/).first()).toBeVisible({ timeout: 120_000 });
+
+  await page.goto(`/instances/${database}?view=backups`); // the messages go away too
+  await page
+    .getByRole("button", { name: /^Actions pour la sauvegarde/ })
+    .last()
+    .click();
+  await page.getByRole("menuitem", { name: "Parcourir les fichiers", exact: true }).click();
+  await button("/var/lib/postgresql/", dialog()).click();
+  await button("18/", dialog()).click();
+  await button("docker/", dialog()).click();
+  const file = "/var/lib/postgresql/18/docker/PG_VERSION";
+  await button(`Remettre en place ${file}`, dialog()).click();
+  await button("Remettre en place", dialog()).click();
+  await expect(page.getByText(/est restaurée/).first()).toBeVisible({ timeout: 120_000 });
 });

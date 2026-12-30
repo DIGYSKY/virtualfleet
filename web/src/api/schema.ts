@@ -1126,6 +1126,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stored-images/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the containers that do not run the latest version of an image
+         * @description Downloads the latest version, then replaces each of these containers by
+         *     another one, made from it, with the same settings and volumes. The files
+         *     outside its volumes are lost. The old container comes back if the new one
+         *     does not start. Containers that are told never to download their image
+         *     are left alone. Only the containers of the node are concerned.
+         */
+        post: operations["updateImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stored-images/old": {
         parameters: {
             query?: never;
@@ -1873,8 +1897,89 @@ export interface paths {
          *     instance stops, its present data are saved for a week, and the backup is read to
          *     its end before anything goes. When the instance is gone, or when a name says so,
          *     the backup makes a new instance.
+         *
+         *     With `export`, only the database of the instance is replaced, by the export of the
+         *     backup. It keeps its settings and goes on, perhaps in a newer version than the one
+         *     that was saved.
+         *
+         *     With `file`, only this file or this directory goes back where it was. The instance
+         *     does not stop, and what it made since stays.
          */
         post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the export of a backup
+         * @description What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+         */
+        get: operations["downloadBackupExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a directory of a backup
+         * @description Of a container only. The paths are those that it has. A backup made before
+         *     VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+         */
+        get: operations["listBackupFiles"];
+        put?: never;
+        /**
+         * Read a backup to its end, to know its files
+         * @description It goes on in the background. A server that stops meanwhile forgets it.
+         */
+        post: operations["readBackupFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a file of a backup, or a directory in a tar archive
+         * @description No longer encrypted. The answer is cut when the backup is damaged.
+         */
+        get: operations["downloadBackupFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3066,6 +3171,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/updates/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install the last version that was published
+         * @description For an administrator who is logged in with their account: neither an API token nor
+         *     the script of a routine can. They give their password again, and a code if their
+         *     account has the double authentication. The node takes the version from
+         *     `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+         *     while, and `attempt` in `GET /updates` says how it goes. When the new version does
+         *     not answer after 5 minutes, the node goes back to the old one.
+         *
+         *     It is refused while something works that a restart would interrupt: `busy` in the
+         *     details of the error says what. During an update, every other change is refused.
+         */
+        post: operations["installUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sharing": {
         parameters: {
             query?: never;
@@ -3425,6 +3558,11 @@ export interface components {
             protected?: boolean;
             /** @description Some of its settings wait for its next start. */
             pending?: boolean;
+            /**
+             * @description The database of this container, that nothing exports before its backups yet.
+             *     Give it to `backup_export`, or `none` to refuse.
+             */
+            exportable?: components["schemas"]["DatabaseEngine"];
         };
         InstanceList: {
             items: components["schemas"]["Instance"][];
@@ -3569,10 +3707,11 @@ export interface components {
          *     the notifications no longer go through it, `suggestion`: the
          *     Dockerfile of an app asks for settings that it does not have,
          *     `connections`: a PostgreSQL of the catalog has almost all those that it
-         *     accepts.
+         *     accepts, `image`: containers do not run the latest version of their
+         *     images. There is one for all of them.
          * @enum {string}
          */
-        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections";
+        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image";
         /** @description Something that deserves a look. Only what suits its kind is present. */
         Alert: {
             id: string;
@@ -3631,8 +3770,16 @@ export interface components {
             used?: number;
             /** @description Connections that the database accepts. */
             limit?: number;
+            /** @description Of a backup that ended well: only the export before it failed. */
+            export?: boolean;
+            /** @description Of a backup that ended well: a copy restored from it does not start. */
+            trial?: boolean;
             /** @description PgBouncer already shares the connections of the database. */
             pooled?: boolean;
+            /** @description The images that have a newer version. */
+            images?: string[];
+            /** @description The containers that do not run it. */
+            containers?: string[];
         };
         AlertList: {
             items: components["schemas"]["Alert"][];
@@ -3660,6 +3807,11 @@ export interface components {
                 entrypoint: boolean;
                 /** @description Tell when a backup fails or is damaged. */
                 backup: boolean;
+                /**
+                 * @description Tell when a container does not run the latest version of its
+                 *     image. While it is on, the registries are asked once a day.
+                 */
+                image: boolean;
             };
             /** @description How long the load is remembered. */
             history_days: number;
@@ -3667,7 +3819,33 @@ export interface components {
             console_idle_minutes: number;
             /** @description Look for a new version of VirtualFleet every day. */
             check_updates: boolean;
+            /**
+             * Format: int64
+             * @description In bytes, the room that what the builds of VirtualFleet left may take on the
+             *     node and in the VM of each project: 0 for no limit. After a build, the oldest
+             *     steps beyond it are deleted.
+             */
+            build_cache_limit: number;
             interface: components["schemas"]["InterfaceAccess"];
+            heartbeat: components["schemas"]["Heartbeat"];
+        };
+        /**
+         * @description The sign of life that the node sends to a monitor outside of it, which tells when it
+         *     stops. Nothing about the node goes with it.
+         */
+        Heartbeat: {
+            /** @description Of the address that is called: empty when there is none. The address itself is a secret, and never comes out. */
+            host: string;
+            every_minutes: number;
+            /**
+             * Format: date-time
+             * @description Of the last call that went through.
+             */
+            sent_at?: string;
+            /** @description Why the last call did not go through. */
+            error?: string;
+            /** Format: date-time */
+            failing_since?: string;
         };
         Updates: {
             /** @description The one that runs, such as v1.0.1. */
@@ -3690,6 +3868,40 @@ export interface components {
             checked_at?: string;
             /** @description Why the last look failed. */
             error?: string;
+            /** @description Whether this node can install a new version by itself. It takes the package and systemd. */
+            installable: boolean;
+            attempt?: components["schemas"]["UpdateAttempt"];
+        };
+        /** @description The update that goes on, or the last one as long as it is news. */
+        UpdateAttempt: {
+            from: string;
+            to: string;
+            /**
+             * @description `installing` lasts until the new version answers, and the server is away for a
+             *     part of it. `failed` means that nothing has changed, `returned` that the old
+             *     version is back, and `broken` that someone has to look at the node.
+             * @enum {string}
+             */
+            phase: "downloading" | "installing" | "returning" | "done" | "failed" | "returned" | "broken";
+            /**
+             * @description Why it did not succeed. `silent`: the new version did not answer in time. `replaced`: someone installed another version meanwhile.
+             * @enum {string}
+             */
+            cause?: "download" | "prepare" | "install" | "silent" | "interrupted" | "replaced";
+            /** @description What the node says about it, for the administrators only. */
+            message?: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at?: string;
+        };
+        UpdateInstall: {
+            /** @description The last one that was published, such as 1.3.1: it must still be the last one. */
+            version: string;
+            /** @description The one of the account. A dry run does not need it. */
+            password?: string;
+            /** @description Of the authenticator app, or a recovery code. Only with the double authentication. */
+            code?: string;
         };
         Sharing: {
             /**
@@ -3805,10 +4017,19 @@ export interface components {
                 certificate?: boolean;
                 entrypoint?: boolean;
                 backup?: boolean;
+                image?: boolean;
             };
             history_days?: number;
             console_idle_minutes?: number;
             check_updates?: boolean;
+            /** Format: int64 */
+            build_cache_limit?: number;
+            /** @description The sign of life. A new address is kept once a first call went through. */
+            heartbeat?: {
+                /** @description The address to call, with a GET. It is a secret. Empty to stop. */
+                url?: string;
+                every_minutes?: number;
+            };
             /** @description An automatic certificate means accepting the terms of the authority. */
             interface?: {
                 /** @description Empty to have no domain. */
@@ -4107,6 +4328,17 @@ export interface components {
             };
             /** @description Container only. Such as SIGINT. */
             stop_signal?: string;
+            /**
+             * @description Container only. What it runs just before each backup, which keeps what the
+             *     command writes to its standard output, with the copy of the volumes.
+             *     `postgresql` and `mariadb` export the database that the variables of the
+             *     official image name, and VirtualFleet knows how to load them again. Anything
+             *     else is a command for the shell of the container. `none` says that no export
+             *     is wanted.
+             */
+            backup_export?: string;
+            /** @description Container only. Seconds before the export is given up, 3600 by default. */
+            backup_export_timeout?: number;
             /**
              * @description VM only. What it starts from.
              * @default image
@@ -5012,6 +5244,15 @@ export interface components {
             update?: "current" | "available" | "old";
             /** @description Why the last download failed. */
             error?: string;
+            /**
+             * @description For a container image: those that do not run the latest version of
+             *     this name. `updateImage` replaces them.
+             */
+            outdated?: string[];
+        };
+        ImageRenewal: {
+            /** @description The image of the containers, such as postgres:18. */
+            name: string;
         };
         StoredImageList: {
             items: components["schemas"]["StoredImage"][];
@@ -5030,8 +5271,19 @@ export interface components {
              * @description What clearing the builds of VirtualFleet alone would free.
              */
             own: number;
+            /**
+             * @description The disk of the cache is mounted with "discard": deleting a lot at once may
+             *     slow it for hours. Only known on the node.
+             */
+            discard?: boolean;
         };
         BuildCacheList: {
+            /**
+             * Format: int64
+             * @description In bytes, the room that what the builds of VirtualFleet left may take on each
+             *     engine: 0 for no limit. It is a setting.
+             */
+            limit: number;
             items: components["schemas"]["BuildCache"][];
             warnings?: components["schemas"]["Warnings"];
         };
@@ -5113,6 +5365,8 @@ export interface components {
             consistency?: "clean" | "frozen" | "crash" | "live";
             /** @description What the backup does not have. */
             warnings?: string[];
+            export?: components["schemas"]["BackupExport"];
+            trial?: components["schemas"]["BackupTrial"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -5125,6 +5379,79 @@ export interface components {
             /** Format: date-time */
             checked_at?: string;
         };
+        BackupFiles: {
+            /**
+             * @description `unread` means that the backup must be read to its end first, and `reading` that it goes on.
+             * @enum {string}
+             */
+            state: "ready" | "unread" | "reading";
+            /**
+             * Format: int64
+             * @description What there is to read, in bytes.
+             */
+            size?: number;
+            /**
+             * Format: int64
+             * @description What was read so far.
+             */
+            read?: number;
+            /** @description The directory, as the container has it. */
+            path: string;
+            /** @description What it has, the directories first. At most 2000. */
+            items: components["schemas"]["BackupFile"][];
+            /** @description How many there are. */
+            total: number;
+        };
+        BackupFile: {
+            path: string;
+            /**
+             * @description A `hardlink` is the same file as its target. `other` is a socket, a pipe or a device.
+             * @enum {string}
+             */
+            kind: "file" | "directory" | "link" | "hardlink" | "other";
+            /** Format: int64 */
+            size?: number;
+            /** Format: date-time */
+            modified_at?: string;
+            /** @description Of a link. */
+            target?: string;
+        };
+        /** @description What the instance exported just before the backup. Absent when nothing was asked for. */
+        BackupExport: {
+            /** @description The one that VirtualFleet knows how to load again. Absent when a command of the user made the export. */
+            database?: components["schemas"]["DatabaseEngine"];
+            /**
+             * Format: int64
+             * @description In bytes, before the compression.
+             */
+            size: number;
+            /** @description Why there is none. The rest of the backup is good. */
+            error?: string;
+        };
+        /**
+         * @description What became of a copy restored from this backup, which had no network and nothing of
+         *     the node, and was deleted at once. Absent when it was not the last one to be tried.
+         */
+        BackupTrial: {
+            /**
+             * @description `skipped`: the copy could not be made, which says nothing of the backup.
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "skipped";
+            /** @description Why the copy does not start, or was not made. */
+            error?: string;
+            /** @description What to know about it, such as what the copy did without. */
+            notes?: string[];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        /**
+         * @description `mariadb` stands for MySQL too.
+         * @enum {string}
+         */
+        DatabaseEngine: "postgresql" | "mariadb";
         BackupList: {
             items: components["schemas"]["Backup"][];
         };
@@ -5191,6 +5518,12 @@ export interface components {
             safety?: boolean;
             /** @description Accept that what runs stops for a while. */
             restart?: boolean;
+            /** @description Only load the export of the backup, in a database that runs. */
+            export?: boolean;
+            /** @description Only put this file, or this directory, back in the container that was saved. Such as /data/notes.txt. */
+            file?: string;
+            /** @description With `export`, another instance that exists and runs the same kind of database. By default, the one that was saved. */
+            into?: string;
         };
         BackupDestination: {
             name: string;
@@ -5286,6 +5619,8 @@ export interface components {
             keep_days?: number;
             mode?: components["schemas"]["BackupMode"];
             paused?: boolean;
+            /** @description Restore a backup of each instance in a copy about once a month, to see whether it starts. The copy has no network and nothing of the node, and is deleted at once. */
+            trial?: boolean;
         };
         BackupSchedule: {
             name: string;
@@ -5303,6 +5638,8 @@ export interface components {
             keep_days: number;
             mode?: components["schemas"]["BackupMode"];
             paused: boolean;
+            /** @description Backups are restored in a copy from time to time. */
+            trial: boolean;
             /** @description Why it could not run the last time. */
             problem?: string;
             /** Format: date-time */
@@ -5573,7 +5910,7 @@ export interface components {
             items: components["schemas"]["Forge"][];
         };
         /** @enum {string} */
-        ChannelType: "webhook" | "discord" | "email";
+        ChannelType: "webhook" | "discord" | "email" | "ntfy" | "telegram" | "slack";
         /** @enum {string} */
         Language: "en" | "fr";
         MailServer: {
@@ -5592,10 +5929,12 @@ export interface components {
         };
         ChannelChange: {
             type: components["schemas"]["ChannelType"];
-            /** @description Of the webhook. It is a secret: who knows it can write there. */
+            /** @description Of the webhook of Discord, of Slack or of your own, or of the topic of ntfy. It is a secret: who knows it can write there. */
             url?: string;
-            /** @description Signs what a webhook receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. */
+            /** @description For a webhook, signs what it receives: the header `X-VirtualFleet-Signature` is `sha256=` with the HMAC-SHA256 of the body. For ntfy, the access token, if the topic asks for one. For Telegram, the token of the bot. */
             secret?: string;
+            /** @description Of Telegram: the number of the discussion, or the @name of a public channel. */
+            chat?: string;
             mail?: components["schemas"]["MailServer"];
             /** @description All of them when empty. */
             kinds?: components["schemas"]["AlertKind"][];
@@ -5607,9 +5946,12 @@ export interface components {
         Channel: {
             name: string;
             type: components["schemas"]["ChannelType"];
-            /** @description The host of the webhook, or who receives the e-mails. */
+            /** @description The host that receives the messages, the discussion of Telegram, or who receives the e-mails. */
             target: string;
+            /** @description A secret or a token is kept. */
             signed: boolean;
+            /** @description Of Telegram. */
+            chat?: string;
             mail?: components["schemas"]["MailServer"];
             /** @description All of them when empty. */
             kinds: components["schemas"]["AlertKind"][];
@@ -6970,6 +7312,8 @@ export interface components {
         HostName: string;
         AdoptionId: string;
         SnapshotName: string;
+        /** @description As the container has it, such as /data/notes. By default, where its volumes are. */
+        FilePath: string;
         /** @description The ID of a backup, or its last characters: 8 or more. */
         BackupId: string;
         /** @description The number of a version, or of a script. */
@@ -8786,6 +9130,35 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    updateImage: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageRenewal"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Plan"];
+            /** @description One operation for each container, one after another */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     deleteOldImages: {
         parameters: {
             query?: {
@@ -8847,6 +9220,16 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Plan"];
+            /**
+             * @description Docker is still deleting: it goes on alone. The room that it frees shows in
+             *     the list of the caches.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description It is gone */
             204: {
                 headers: {
@@ -9831,6 +10214,108 @@ export interface operations {
         responses: {
             200: components["responses"]["Plan"];
             202: components["responses"]["Accepted"];
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadBackupExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupFiles: {
+        parameters: {
+            query?: {
+                /** @description As the container has it, such as /data/notes. By default, where its volumes are. */
+                path?: components["parameters"]["FilePath"];
+            };
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the directory has */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFiles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readBackupFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How far it went */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFiles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadBackupFile: {
+        parameters: {
+            query?: {
+                /** @description As the container has it, such as /data/notes. By default, where its volumes are. */
+                path?: components["parameters"]["FilePath"];
+            };
+            header?: never;
+            path: {
+                /** @description The ID of a backup, or its last characters: 8 or more. */
+                id: components["parameters"]["BackupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
@@ -11370,6 +11855,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Updates"];
+            default: components["responses"]["Error"];
+        };
+    };
+    installUpdate: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInstall"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Plan"];
+            202: components["responses"]["Updates"];
             default: components["responses"]["Error"];
         };
     };

@@ -5,6 +5,13 @@ import (
 	"errors"
 )
 
+// TrialGroup and TrialPrefix mark the copies that only live for the trial of a backup
+// (ADR-0067): nobody can have a group of that name, and these instances are shown to no one.
+const (
+	TrialGroup  = "@trial"
+	TrialPrefix = "vf-trial-"
+)
+
 // Managed is the right to write to one instance. Drivers accept nothing else,
 // and only the state (package store) may make one: a test enforces it. This is
 // the first of the two guards that keep existing instances safe (ADR-0008).

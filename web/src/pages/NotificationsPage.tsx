@@ -20,6 +20,7 @@ import { useI18n } from "@/i18n/i18n";
 import { quote } from "@/lib/commandLine";
 import { formatAt } from "@/lib/format";
 import { Allowed } from "./Forbidden";
+import { HeartbeatCard } from "./HeartbeatCard";
 import { LoadFailure } from "./LoadFailure";
 import { PageHeader, SectionTabs } from "./PageHeader";
 
@@ -27,7 +28,9 @@ const path = (name: string) => ({ params: { path: { name } } });
 
 type Kind = Schemas["AlertKind"];
 type Security = Schemas["MailServer"]["security"];
-const types: readonly Channel["type"][] = ["discord", "email", "webhook"];
+const types: readonly Channel["type"][] = ["discord", "email", "ntfy", "slack", "telegram", "webhook"];
+const botToken = /^\d+:[\w-]{10,}$/;
+const botChat = /^(-?\d+|@\w{4,32})$/;
 const securities: readonly Security[] = ["tls", "starttls", "none"];
 const usualPort: Record<Security, string> = { tls: "465", starttls: "587", none: "25" };
 
@@ -39,7 +42,10 @@ export function NotificationsPage() {
       <SectionTabs />
       <PageHeader title={t.settings.title} />
       <Allowed need="admin" title={t.channels.title}>
-        <Channels />
+        <div className="grid gap-4">
+          <Channels />
+          <HeartbeatCard />
+        </div>
       </Allowed>
     </>
   );
@@ -213,6 +219,7 @@ function ChannelDialog({
   const [name, setName] = useState(edited?.name ?? "");
   const [url, setUrl] = useState("");
   const [secret, setSecret] = useState("");
+  const [chat, setChat] = useState(edited?.chat ?? "");
   const before = edited?.mail;
   const [mail, setMail] = useState({
     host: before?.host ?? "",
@@ -234,7 +241,8 @@ function ChannelDialog({
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
 
-  const hook = type !== "email";
+  const bot = type === "telegram";
+  const hook = type !== "email" && !bot;
   const address = url.trim();
   const to = mail.to
     .split(",")
@@ -246,26 +254,32 @@ function ChannelDialog({
     String(before.port) === mail.port.trim() &&
     before.security === mail.security &&
     before.username === mail.username.trim();
-  const valid =
-    type === "discord"
-      ? /^https:\/\/((ptb|canary)\.)?discord(app)?\.com\/api\/webhooks\/\S+$/
-      : /^https?:\/\/[^\s/]+(\/\S*)?$/i;
+  const valid = {
+    discord: /^https:\/\/((ptb|canary)\.)?discord(app)?\.com\/api\/webhooks\/\S+$/,
+    slack: /^https:\/\/hooks\.slack\.com\/services\/\S+$/,
+    ntfy: /^https?:\/\/[^\s?#]+\/[\w-]{1,64}\/?$/i,
+    webhook: /^https?:\/\/[^\s/]+(\/\S*)?$/i,
+  };
   const wrong = {
     name: edited
       ? undefined
       : known.some((c) => c.name === name)
         ? t.channels.known
         : nameMistake(name, [], t) || undefined,
-    url: hook && !(edited && !address) && !valid.test(address) ? t.channels.badUrl[type] : undefined,
-    host: hook || /^[^\s/@:]+$/.test(mail.host.trim()) ? undefined : t.channels.badHost,
+    url: hook && !(edited && !address) && !valid[type].test(address) ? t.channels.badUrl[type] : undefined,
+    token: bot && !(edited && !secret) && !botToken.test(secret.trim()) ? t.channels.badToken : undefined,
+    chat: bot && !botChat.test(chat.trim()) ? t.channels.badChat : undefined,
+    host: type !== "email" || /^[^\s/@:]+$/.test(mail.host.trim()) ? undefined : t.channels.badHost,
     port:
-      hook || (/^\d{1,5}$/.test(mail.port.trim()) && +mail.port > 0 && +mail.port < 65536)
+      type !== "email" || (/^\d{1,5}$/.test(mail.port.trim()) && +mail.port > 0 && +mail.port < 65536)
         ? undefined
         : t.channels.badPort,
     password:
-      hook || !mail.username.trim() || mail.password || sameServer ? undefined : t.channels.noPassword,
-    from: hook || isMail(mail.from) ? undefined : t.channels.badMail,
-    to: hook || (to.length && to.every(isMail)) ? undefined : t.channels.badMail,
+      type !== "email" || !mail.username.trim() || mail.password || sameServer
+        ? undefined
+        : t.channels.noPassword,
+    from: type !== "email" || isMail(mail.from) ? undefined : t.channels.badMail,
+    to: type !== "email" || (to.length && to.every(isMail)) ? undefined : t.channels.badMail,
     kinds: some && !kinds.length ? t.channels.noKind : undefined,
   };
 
@@ -286,8 +300,12 @@ function ChannelDialog({
             kinds: some ? [...kinds] : [],
             only_new: !ended,
             paused,
-            ...(hook
-              ? { ...(address && { url: address }), ...(type === "webhook" && secret && { secret }) }
+            ...(type !== "email"
+              ? {
+                  ...(hook && address && { url: address }),
+                  ...(bot && { chat: chat.trim() }),
+                  ...(type !== "discord" && type !== "slack" && secret && { secret: secret.trim() }),
+                }
               : {
                   mail: {
                     host: mail.host.trim(),
@@ -315,17 +333,23 @@ function ChannelDialog({
   const show = (error?: string) => (tried ? error : undefined);
   const command = [
     `vfctl add channel ${name || "…"} type=${type}`,
-    ...(hook
-      ? ["url-file=…", ...(type === "webhook" && secret ? ["secret-file=…"] : [])]
-      : [
-          `server=${quote(`${mail.host.trim() || "…"}:${mail.port.trim()}`)}`,
-          ...((mail.port.trim() === "465") === (mail.security === "tls") && mail.security !== "none"
-            ? []
-            : [`security=${mail.security}`]),
-          ...(mail.username.trim() ? [`user=${quote(mail.username.trim())}`, "password-file=…"] : []),
-          `from=${quote(mail.from.trim() || "…")}`,
-          `to=${quote(to.join(",") || "…")}`,
-        ]),
+    ...(bot
+      ? ["token-file=…", `chat=${quote(chat.trim() || "…")}`]
+      : hook
+        ? [
+            "url-file=…",
+            ...(type === "webhook" && secret ? ["secret-file=…"] : []),
+            ...(type === "ntfy" && secret ? ["token-file=…"] : []),
+          ]
+        : [
+            `server=${quote(`${mail.host.trim() || "…"}:${mail.port.trim()}`)}`,
+            ...((mail.port.trim() === "465") === (mail.security === "tls") && mail.security !== "none"
+              ? []
+              : [`security=${mail.security}`]),
+            ...(mail.username.trim() ? [`user=${quote(mail.username.trim())}`, "password-file=…"] : []),
+            `from=${quote(mail.from.trim() || "…")}`,
+            `to=${quote(to.join(",") || "…")}`,
+          ]),
     ...(some && kinds.length ? [`alerts=${kinds.join(",")}`] : []),
     ...(ended ? [] : ["ended=no"]),
     ...(paused ? ["paused=yes"] : []),
@@ -355,7 +379,10 @@ function ChannelDialog({
                 label={t.channels.type}
                 options={types.map((one) => ({ value: one, label: t.channels.types[one] }))}
                 value={type}
-                onValueChange={setType}
+                onValueChange={(next) => {
+                  setType(next);
+                  setSecret("");
+                }}
               />
               <TextField
                 label={t.channels.name}
@@ -368,9 +395,28 @@ function ChannelDialog({
               />
             </>
           )}
-          {hook ? (
+          {bot ? (
+            <>
+              <PasswordField
+                label={t.channels.token}
+                hint={edited ? t.channels.tokenKept : t.channels.tokenHint.telegram}
+                error={show(wrong.token)}
+                value={secret}
+                onValueChange={setSecret}
+              />
+              <TextField
+                label={t.channels.chat}
+                hint={t.channels.chatHint}
+                error={show(wrong.chat)}
+                mono
+                {...plain}
+                value={chat}
+                onValueChange={setChat}
+              />
+            </>
+          ) : hook ? (
             <TextField
-              label={t.channels.url}
+              label={type === "ntfy" ? t.channels.topic : t.channels.url}
               hint={edited ? t.channels.urlKept : t.channels.urlHint[type]}
               optional={!!edited}
               error={show(wrong.url)}
@@ -446,9 +492,20 @@ function ChannelDialog({
               />
             </>
           )}
+          {(type === "webhook" || type === "ntfy") && /^http:/i.test(address) && (
+            <Notice tone="warning" title={t.channels.unsafe} />
+          )}
+          {type === "ntfy" && (
+            <PasswordField
+              label={t.channels.token}
+              hint={edited?.signed ? t.channels.tokenKept : t.channels.tokenHint.ntfy}
+              optional
+              value={secret}
+              onValueChange={setSecret}
+            />
+          )}
           {type === "webhook" && (
             <>
-              {/^http:/i.test(address) && <Notice tone="warning" title={t.forges.unsafe} />}
               <PasswordField
                 label={t.channels.secret}
                 hint={edited?.signed ? t.channels.secretKept : t.channels.secretHint}

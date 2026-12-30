@@ -19,7 +19,7 @@ namespace VirtualFleet;
  * @phpstan-type Engine 'docker'|'libvirt'
  * @phpstan-type Warnings list<string>
  * @phpstan-type ConsoleMode 'screen'|'serial'|'shell'
- * @phpstan-type AlertKind 'stopped'|'health'|'drift'|'storage'|'memory'|'operation'|'certificate'|'entrypoint'|'deployment'|'repository'|'version'|'script'|'routine'|'subdomain'|'firewall'|'backup'|'channel'|'suggestion'|'connections'
+ * @phpstan-type AlertKind 'stopped'|'health'|'drift'|'storage'|'memory'|'operation'|'certificate'|'entrypoint'|'deployment'|'repository'|'version'|'script'|'routine'|'subdomain'|'firewall'|'backup'|'channel'|'suggestion'|'connections'|'image'
  * @phpstan-type CpuLoad float|int
  * @phpstan-type HistoryPeriod '1h'|'24h'|'30d'|'1y'|'all'
  * @phpstan-type Measure 'conn'|'cpu'|'mem'|'out'|'in'|'lat'
@@ -30,6 +30,7 @@ namespace VirtualFleet;
  * @phpstan-type NetworkKind 'nat'|'isolated'|'bridge'
  * @phpstan-type VolumeKind 'volume'|'disk'|'iso'|'image'
  * @phpstan-type BackupMode 'pause'|'stop'|'live'
+ * @phpstan-type DatabaseEngine 'postgresql'|'mariadb'
  * @phpstan-type SnapshotStatus 'ready'|'busy'|'lost'|'unknown'
  * @phpstan-type Weekday 'monday'|'tuesday'|'wednesday'|'thursday'|'friday'|'saturday'|'sunday'
  * @phpstan-type RoutineRole 'viewer'|'operator'
@@ -38,7 +39,7 @@ namespace VirtualFleet;
  * @phpstan-type DnsRegion 'eu'|'ca'
  * @phpstan-type LeadsTo list<string>
  * @phpstan-type ForgeKind 'github'|'gitea'|'gitlab'
- * @phpstan-type ChannelType 'webhook'|'discord'|'email'
+ * @phpstan-type ChannelType 'webhook'|'discord'|'email'|'ntfy'|'telegram'|'slack'
  * @phpstan-type Language 'en'|'fr'
  * @phpstan-type Trigger 'commit'|'tag'|'release'|'manual'
  * @phpstan-type SuggestionKind 'port'|'argument'|'variable'|'volume'
@@ -212,6 +213,7 @@ namespace VirtualFleet;
  *   'tags'?: list<string>,
  *   'protected'?: bool,
  *   'pending'?: bool,
+ *   'exportable'?: DatabaseEngine,
  * }
  * @phpstan-type InstanceList array{
  *   'items': list<Instance>,
@@ -242,6 +244,7 @@ namespace VirtualFleet;
  *   'tags'?: list<string>,
  *   'protected'?: bool,
  *   'pending'?: bool,
+ *   'exportable'?: DatabaseEngine,
  *   'wanted_state'?: InstanceState,
  *   'settings'?: InstanceSettings,
  *   'started_at'?: string,
@@ -332,7 +335,11 @@ namespace VirtualFleet;
  *   'critical'?: bool,
  *   'used'?: int,
  *   'limit'?: int,
+ *   'export'?: bool,
+ *   'trial'?: bool,
  *   'pooled'?: bool,
+ *   'images'?: list<string>,
+ *   'containers'?: list<string>,
  * }
  * @phpstan-type AlertList array{
  *   'items': list<Alert>,
@@ -342,7 +349,9 @@ namespace VirtualFleet;
  *   'history_days': int,
  *   'console_idle_minutes': int,
  *   'check_updates': bool,
+ *   'build_cache_limit': int,
  *   'interface': InterfaceAccess,
+ *   'heartbeat': Heartbeat,
  * }
  * @phpstan-type AlertSettings array{
  *   'storage_percent': int,
@@ -356,6 +365,14 @@ namespace VirtualFleet;
  *   'certificate': bool,
  *   'entrypoint': bool,
  *   'backup': bool,
+ *   'image': bool,
+ * }
+ * @phpstan-type Heartbeat array{
+ *   'host': string,
+ *   'every_minutes': int,
+ *   'sent_at'?: string,
+ *   'error'?: string,
+ *   'failing_since'?: string,
  * }
  * @phpstan-type Updates array{
  *   'version': string,
@@ -367,6 +384,22 @@ namespace VirtualFleet;
  *   'automatic': bool,
  *   'checked_at'?: string,
  *   'error'?: string,
+ *   'installable': bool,
+ *   'attempt'?: UpdateAttempt,
+ * }
+ * @phpstan-type UpdateAttempt array{
+ *   'from': string,
+ *   'to': string,
+ *   'phase': 'downloading'|'installing'|'returning'|'done'|'failed'|'returned'|'broken',
+ *   'cause'?: 'download'|'prepare'|'install'|'silent'|'interrupted'|'replaced',
+ *   'message'?: string,
+ *   'started_at': string,
+ *   'ended_at'?: string,
+ * }
+ * @phpstan-type UpdateInstall array{
+ *   'version': string,
+ *   'password'?: string,
+ *   'code'?: string,
  * }
  * @phpstan-type Sharing array{
  *   'statistics': 'undecided'|'on'|'off',
@@ -429,6 +462,8 @@ namespace VirtualFleet;
  *   'history_days'?: int,
  *   'console_idle_minutes'?: int,
  *   'check_updates'?: bool,
+ *   'build_cache_limit'?: int,
+ *   'heartbeat'?: HeartbeatChange,
  *   'interface'?: InterfaceChange,
  * }
  * @phpstan-type AlertSettingsChange array{
@@ -443,6 +478,11 @@ namespace VirtualFleet;
  *   'certificate'?: bool,
  *   'entrypoint'?: bool,
  *   'backup'?: bool,
+ *   'image'?: bool,
+ * }
+ * @phpstan-type HeartbeatChange array{
+ *   'url'?: string,
+ *   'every_minutes'?: int,
  * }
  * @phpstan-type InterfaceChange array{
  *   'host'?: string,
@@ -564,6 +604,8 @@ namespace VirtualFleet;
  *   'ulimits'?: list<string>,
  *   'sysctls'?: array<string, string>|object,
  *   'stop_signal'?: string,
+ *   'backup_export'?: string,
+ *   'backup_export_timeout'?: int,
  *   'source'?: 'image'|'iso'|'disk'|'network',
  *   'os'?: 'linux'|'windows'|'other',
  *   'cpu_model'?: 'host'|'x86-64-v3'|'x86-64-v2',
@@ -677,6 +719,8 @@ namespace VirtualFleet;
  *   'ulimits'?: list<string>,
  *   'sysctls'?: array<string, string>|object,
  *   'stop_signal'?: string,
+ *   'backup_export'?: string,
+ *   'backup_export_timeout'?: int,
  *   'source'?: 'image'|'iso'|'disk'|'network',
  *   'os'?: 'linux'|'windows'|'other',
  *   'cpu_model'?: 'host'|'x86-64-v3'|'x86-64-v2',
@@ -782,6 +826,8 @@ namespace VirtualFleet;
  *   'ulimits'?: list<string>|null,
  *   'sysctls'?: array<string, string>|object|null,
  *   'stop_signal'?: string|null,
+ *   'backup_export'?: string|null,
+ *   'backup_export_timeout'?: int|null,
  *   'source'?: 'image'|'iso'|'disk'|'network'|null,
  *   'os'?: 'linux'|'windows'|'other'|null,
  *   'cpu_model'?: 'host'|'x86-64-v3'|'x86-64-v2'|null,
@@ -1157,6 +1203,10 @@ namespace VirtualFleet;
  *   'state': 'ready'|'downloading'|'failed',
  *   'update'?: 'current'|'available'|'old',
  *   'error'?: string,
+ *   'outdated'?: list<string>,
+ * }
+ * @phpstan-type ImageRenewal array{
+ *   'name': string,
  * }
  * @phpstan-type StoredImageList array{
  *   'items': list<StoredImage>,
@@ -1166,8 +1216,10 @@ namespace VirtualFleet;
  *   'project'?: string,
  *   'size': int,
  *   'own': int,
+ *   'discard'?: bool,
  * }
  * @phpstan-type BuildCacheList array{
+ *   'limit': int,
  *   'items': list<BuildCache>,
  *   'warnings'?: Warnings,
  * }
@@ -1213,10 +1265,39 @@ namespace VirtualFleet;
  *   'read'?: int,
  *   'consistency'?: 'clean'|'frozen'|'crash'|'live',
  *   'warnings'?: list<string>,
+ *   'export'?: BackupExport,
+ *   'trial'?: BackupTrial,
  *   'created_at': string,
  *   'finished_at'?: string,
  *   'expires_at'?: string,
  *   'checked_at'?: string,
+ * }
+ * @phpstan-type BackupFiles array{
+ *   'state': 'ready'|'unread'|'reading',
+ *   'size'?: int,
+ *   'read'?: int,
+ *   'path': string,
+ *   'items': list<BackupFile>,
+ *   'total': int,
+ * }
+ * @phpstan-type BackupFile array{
+ *   'path': string,
+ *   'kind': 'file'|'directory'|'link'|'hardlink'|'other',
+ *   'size'?: int,
+ *   'modified_at'?: string,
+ *   'target'?: string,
+ * }
+ * @phpstan-type BackupExport array{
+ *   'database'?: DatabaseEngine,
+ *   'size': int,
+ *   'error'?: string,
+ * }
+ * @phpstan-type BackupTrial array{
+ *   'status': 'running'|'succeeded'|'failed'|'skipped',
+ *   'error'?: string,
+ *   'notes'?: list<string>,
+ *   'started_at': string,
+ *   'finished_at'?: string,
  * }
  * @phpstan-type BackupList array{
  *   'items': list<Backup>,
@@ -1256,6 +1337,9 @@ namespace VirtualFleet;
  *   'group'?: string,
  *   'safety'?: bool,
  *   'restart'?: bool,
+ *   'export'?: bool,
+ *   'file'?: string,
+ *   'into'?: string,
  * }
  * @phpstan-type BackupDestination array{
  *   'name': string,
@@ -1313,6 +1397,7 @@ namespace VirtualFleet;
  *   'keep_days'?: int,
  *   'mode'?: BackupMode,
  *   'paused'?: bool,
+ *   'trial'?: bool,
  * }
  * @phpstan-type BackupSchedule array{
  *   'name': string,
@@ -1329,6 +1414,7 @@ namespace VirtualFleet;
  *   'keep_days': int,
  *   'mode'?: BackupMode,
  *   'paused': bool,
+ *   'trial': bool,
  *   'problem'?: string,
  *   'last_run_at'?: string,
  *   'next_run_at'?: string,
@@ -1508,6 +1594,7 @@ namespace VirtualFleet;
  *   'type': ChannelType,
  *   'url'?: string,
  *   'secret'?: string,
+ *   'chat'?: string,
  *   'mail'?: MailServer,
  *   'kinds'?: list<AlertKind>,
  *   'only_new'?: bool,
@@ -1519,6 +1606,7 @@ namespace VirtualFleet;
  *   'type': ChannelType,
  *   'target': string,
  *   'signed': bool,
+ *   'chat'?: string,
  *   'mail'?: MailServer,
  *   'kinds': list<AlertKind>,
  *   'only_new': bool,
@@ -3297,6 +3385,34 @@ final class Client extends Core
     }
 
     /**
+     * Replace the containers that do not run the latest version of an image.
+     *
+     * Downloads the latest version, then replaces each of these containers by
+     * another one, made from it, with the same settings and volumes. The files
+     * outside its volumes are lost. The old container comes back if the new one
+     * does not start. Containers that are told never to download their image
+     * are left alone. Only the containers of the node are concerned.
+     *
+     * @param ImageRenewal $body
+     * @return OperationList
+     */
+    public function updateImage(array $body): array
+    {
+        return $this->json('POST', '/stored-images/update', body: $body);
+    }
+
+    /**
+     * Tell what updateImage would do, changing nothing.
+     *
+     * @param ImageRenewal $body
+     * @return Plan
+     */
+    public function planUpdateImage(array $body): array
+    {
+        return $this->json('POST', '/stored-images/update', body: $body, query: ['dry_run' => true]);
+    }
+
+    /**
      * Delete the old versions of images that no instance uses.
      *
      * Those whose `update` is `old`. An image that was built here is one of them
@@ -3999,6 +4115,13 @@ final class Client extends Core
      * its end before anything goes. When the instance is gone, or when a name says so,
      * the backup makes a new instance.
      *
+     * With `export`, only the database of the instance is replaced, by the export of the
+     * backup. It keeps its settings and goes on, perhaps in a newer version than the one
+     * that was saved.
+     *
+     * With `file`, only this file or this directory goes back where it was. The instance
+     * does not stop, and what it made since stays.
+     *
      * @param BackupRestore $body
      * @return Operation
      */
@@ -4016,6 +4139,54 @@ final class Client extends Core
     public function planRestoreBackup(string $id, array $body): array
     {
         return $this->json('POST', '/backups/' . self::segment($id) . '/restore', body: $body, query: ['dry_run' => true]);
+    }
+
+    /**
+     * Download the export of a backup.
+     *
+     * What the instance gave just before the backup, no longer encrypted. The answer is cut when the backup is damaged.
+     */
+    public function downloadBackupExport(string $id): string
+    {
+        return $this->text('GET', '/backups/' . self::segment($id) . '/export');
+    }
+
+    /**
+     * List a directory of a backup.
+     *
+     * Of a container only. The paths are those that it has. A backup made before
+     * VirtualFleet kept the list of the files is `unread`: `POST` reads it to its end.
+     *
+     * @param string|null $path As the container has it, such as /data/notes. By default, where its volumes are.
+     * @return BackupFiles
+     */
+    public function listBackupFiles(string $id, ?string $path = null): array
+    {
+        return $this->json('GET', '/backups/' . self::segment($id) . '/files', query: ['path' => $path]);
+    }
+
+    /**
+     * Read a backup to its end, to know its files.
+     *
+     * It goes on in the background. A server that stops meanwhile forgets it.
+     *
+     * @return BackupFiles
+     */
+    public function readBackupFiles(string $id): array
+    {
+        return $this->json('POST', '/backups/' . self::segment($id) . '/files');
+    }
+
+    /**
+     * Download a file of a backup, or a directory in a tar archive.
+     *
+     * No longer encrypted. The answer is cut when the backup is damaged.
+     *
+     * @param string|null $path As the container has it, such as /data/notes. By default, where its volumes are.
+     */
+    public function downloadBackupFile(string $id, ?string $path = null): string
+    {
+        return $this->text('GET', '/backups/' . self::segment($id) . '/files/content', query: ['path' => $path]);
     }
 
     /**
@@ -4965,6 +5136,38 @@ final class Client extends Core
     public function checkUpdates(): array
     {
         return $this->json('POST', '/updates/check');
+    }
+
+    /**
+     * Install the last version that was published.
+     *
+     * For an administrator who is logged in with their account: neither an API token nor
+     * the script of a routine can. They give their password again, and a code if their
+     * account has the double authentication. The node takes the version from
+     * `apt.virtualfleet.fr` only, then the server starts again: it does not answer for a
+     * while, and `attempt` in `GET /updates` says how it goes. When the new version does
+     * not answer after 5 minutes, the node goes back to the old one.
+     *
+     * It is refused while something works that a restart would interrupt: `busy` in the
+     * details of the error says what. During an update, every other change is refused.
+     *
+     * @param UpdateInstall $body
+     * @return Updates
+     */
+    public function installUpdate(array $body): array
+    {
+        return $this->json('POST', '/updates/install', body: $body);
+    }
+
+    /**
+     * Tell what installUpdate would do, changing nothing.
+     *
+     * @param UpdateInstall $body
+     * @return Plan
+     */
+    public function planInstallUpdate(array $body): array
+    {
+        return $this->json('POST', '/updates/install', body: $body, query: ['dry_run' => true]);
     }
 
     /**

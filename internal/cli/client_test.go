@@ -40,6 +40,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
@@ -90,6 +91,11 @@ func (r roomy) Bridges() (nodebridge.State, error) { return r.network.Bridges() 
 func (r roomy) ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error) {
 	return r.network.ChangeBridge(ctx, o)
 }
+
+// Update hides the helper of the machine that runs the tests.
+func (roomy) Update() (nodeupdate.State, error) { return nodeupdate.State{}, nil }
+
+func (roomy) InstallUpdate(context.Context, string) error { return errors.ErrUnsupported }
 
 func (roomy) Links() (instance.Links, error) {
 	return instance.Links{Links: []instance.Link{{Name: "enp3s0", Addresses: []string{"192.168.1.20/24"}, Gateway: "192.168.1.1"}}, Ranges: []string{"192.168.1.0/24"}}, nil

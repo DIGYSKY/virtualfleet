@@ -47,6 +47,9 @@ type StoredImage struct {
 	State  ImageState
 	Update ImageUpdate
 	Error  string // of the last download
+	// Outdated names the containers that do not run the latest version of this
+	// name. UpdateImage replaces them.
+	Outdated []string
 }
 
 // ImageRequest names an image.
@@ -114,6 +117,10 @@ func (s *Service) StoredImages(ctx context.Context) ([]StoredImage, []string, er
 	if err != nil {
 		return nil, nil, err
 	}
+	stale, _, err := s.staleImages(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	s.images.mu.Lock()
 	defer s.images.mu.Unlock()
 	has := map[string]bool{}
@@ -134,6 +141,11 @@ func (s *Service) StoredImages(ctx context.Context) ([]StoredImage, []string, er
 				item.Update = ImageOld
 			default:
 				item.Update = ImageAvailable
+			}
+		}
+		if i.Kind == instance.Container && i.Name != "" {
+			for _, behind := range stale[i.Name] {
+				item.Outdated = append(item.Outdated, behind.Name)
 			}
 		}
 		if i.Old && item.Update != ImageCurrent { // known without asking anyone
@@ -216,6 +228,7 @@ func (s *Service) FetchImage(ctx context.Context, req ImageRequest) error {
 			delete(k.downloads, req.key())
 		}
 		k.mu.Unlock()
+		signal(s.freshness.early)
 		s.publish(StorageEvent, "image downloaded")
 	}
 	select {
@@ -257,19 +270,29 @@ func (s *Service) CheckImages(ctx context.Context) ([]StoredImage, []string, err
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	var failed []string
+	found := map[string]string{} // of containers
 	slots := make(chan struct{}, checkers)
 	for _, req := range wanted {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			if err := s.latestImage(ctx, req); err != nil {
-				mu.Lock()
+			err := s.latestImage(ctx, req)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
 				failed = append(failed, req.Name)
-				mu.Unlock()
+			} else if req.Kind == instance.Container {
+				s.images.mu.Lock()
+				found[req.Name] = s.images.latest[req.key()]
+				s.images.mu.Unlock()
 			}
 		})
 	}
 	wg.Wait()
+	if err := s.notePublished(ctx, found, list, nil); err != nil {
+		return nil, nil, err
+	}
+	signal(s.freshness.early)
 	s.publish(StorageEvent, "images checked")
 	out, warnings, err := s.StoredImages(ctx)
 	if len(failed) > 0 {

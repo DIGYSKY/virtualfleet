@@ -207,6 +207,17 @@ function KeyFigures({ app }: { app: App }) {
           <Addresses app={app} />
         </span>
       </Tile>
+      {/* A file of Compose and the catalog have the map of their services. */}
+      {app.instance && !app.compose && !app.template && (
+        <Tile label={app.script ? t.script.instance : t.apps.instance}>
+          <Link
+            href={`/instances/${encodeURIComponent(app.instance)}`}
+            className={`block break-all text-base ${inText}`}
+          >
+            {app.instance}
+          </Link>
+        </Tile>
+      )}
       {!app.preview && (
         <Tile label={t.apps.updates} note={follows(app)}>
           {t.apps.mode[app.paused ? "paused" : app.trigger === "manual" ? "manual" : "auto"]}
@@ -591,6 +602,7 @@ function Versions({ app, deployments, brief }: { app: App; deployments: Deployme
             {t.apps.version(r.number)}
           </Link>
           <ReleaseBadge status={r.status} />
+          {r.status === "previous" && <Back app={app} release={r} />}
         </span>
       ),
     },
@@ -657,13 +669,16 @@ function Versions({ app, deployments, brief }: { app: App; deployments: Deployme
       {list.isError && <LoadFailure error={list.error} retry={list.refetch} />}
       <Card
         title={brief ? t.apps.lastVersions : t.apps.versions}
+        note={!brief && t.apps.kept(app.keep)}
         actions={
-          brief &&
-          (list.data?.items.length ?? 0) > few && (
-            <Link href={viewHref(app, "versions")} className={inText}>
-              {t.apps.allVersions}
-            </Link>
-          )
+          brief
+            ? (list.data?.items.length ?? 0) > few && (
+                <Link href={viewHref(app, "versions")} className={inText}>
+                  {t.apps.allVersions}
+                </Link>
+              )
+            : // A preview has no settings of its own.
+              !app.preview && <ChangeKept app={app} />
         }
         flush
       >
@@ -702,6 +717,24 @@ function Versions({ app, deployments, brief }: { app: App; deployments: Deployme
         {back && !back.image && (app.script ? t.script.rebuilt : t.apps.rebuilt)}
       </ConfirmDialog>
     </>
+  );
+}
+
+/** Whether an earlier version still has its image, or has to be made again first. */
+function Back({ app, release }: { app: App; release: Release }) {
+  const { t } = useI18n();
+  if (release.image) return <Tag tone="info">{t.apps.backNow}</Tag>;
+  return <Tag>{app.script ? t.script.backNew : app.template ? t.apps.backPrepared : t.apps.backBuilt}</Tag>;
+}
+
+/** The number of versions that are kept is among the settings of the app. */
+function ChangeKept({ app }: { app: App }) {
+  const { t } = useI18n();
+  const template = useTemplate(app);
+  return app.template ? (
+    <ChangeInstalled app={app} template={template} label={t.apps.changeKept} />
+  ) : (
+    <ChangeApp app={app} label={t.apps.changeKept} />
   );
 }
 

@@ -72,7 +72,13 @@ type Spec struct {
 	NoNewPrivileges *bool             `json:"no_new_privileges,omitempty"` // off when nil
 	Privileged      bool              `json:"privileged,omitempty"`
 	// Aliases are the other names that the containers of its network give it.
-	Aliases          []string          `json:"aliases,omitempty"`
+	Aliases []string `json:"aliases,omitempty"`
+	// BackupExport is what the container runs just before each backup, and what it writes
+	// is kept with it: postgresql, mariadb, or a command for its shell. none says that
+	// nobody wants one. BackupExportTimeout is in seconds.
+	BackupExport        string `json:"backup_export,omitempty"`
+	BackupExportTimeout int    `json:"backup_export_timeout,omitempty"`
+
 	Hosts            []string          `json:"hosts,omitempty"`             // name:address, for /etc/hosts
 	Tmpfs            []string          `json:"tmpfs,omitempty"`             // /path, or /path:size=64m
 	DropCapabilities []string          `json:"drop_capabilities,omitempty"` // or ALL
@@ -177,6 +183,12 @@ type HealthCheck struct {
 	Retries     int      `json:"retries,omitempty"`
 }
 
+// NoExport is the BackupExport of an instance whose data nobody wants to export.
+const NoExport = "none"
+
+// Exports says whether something is exported before each backup.
+func (s Spec) Exports() bool { return s.BackupExport != "" && s.BackupExport != NoExport }
+
 // Guarded says whether the firewall protects a VM.
 func (s Spec) Guarded() bool { return s.Firewall != nil && *s.Firewall }
 
@@ -211,7 +223,7 @@ type Changed struct {
 }
 
 // known holds the settings that only VirtualFleet cares about.
-var known = []string{"description", "tags", "protected", "stop_timeout", "pull", "env_secrets", "file_secrets"}
+var known = []string{"description", "tags", "protected", "stop_timeout", "pull", "env_secrets", "file_secrets", "backup_export", "backup_export_timeout"}
 
 // Docker lets a limit change while the container runs, but not go away.
 var limits = []string{"vcpu", "memory", "cpuset", "swap"}

@@ -1,4 +1,4 @@
-import createClient from "openapi-fetch";
+import createClient, { type FetchResponse, type MaybeOptionalInit } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -14,6 +14,7 @@ export type Load = Schemas["Load"];
 export type Period = Schemas["HistoryPeriod"];
 export type Settings = Schemas["Settings"];
 export type Updates = Schemas["Updates"];
+export type UpdateAttempt = Schemas["UpdateAttempt"];
 export type StorageLoad = Schemas["StorageLoad"];
 export type ConsoleMode = Schemas["ConsoleMode"];
 export type LogLine = Schemas["LogLine"];
@@ -26,6 +27,7 @@ export type NetworkCreate = Schemas["NetworkCreate"];
 export type Backup = Schemas["Backup"];
 export type Channel = Schemas["Channel"];
 export type Snapshot = Schemas["Snapshot"];
+export type BackupFile = Schemas["BackupFile"];
 export type BackupDestination = Schemas["BackupDestination"];
 export type BackupDestinationCreate = Schemas["BackupDestinationCreate"];
 export type BackupMode = Schemas["BackupMode"];
@@ -98,8 +100,32 @@ export class ApiError extends Error {
   }
 }
 
+type Method = "get" | "put" | "post" | "delete" | "patch";
+type PathWith<M extends Method> = {
+  [P in keyof paths]: paths[P] extends Record<M, object> ? P : never;
+}[keyof paths];
+type Call<M extends Method> = <P extends PathWith<M>, Init = MaybeOptionalInit<paths[P], M>>(
+  path: P,
+  ...init: undefined extends Init ? [NoInfer<Init>?] : [NoInfer<Init>]
+) => Promise<FetchResponse<paths[P][M] & Record<string, unknown>, Init, `${string}/${string}`>>;
+
+/**
+ * The server refuses a field that it does not know. The types of openapi-fetch let one
+ * through, since they take what is given for the type of the request: these do not.
+ */
+type Api = {
+  GET: Call<"get">;
+  PUT: Call<"put">;
+  POST: Call<"post">;
+  DELETE: Call<"delete">;
+  PATCH: Call<"patch">;
+};
+
 /** Typed from api/openapi.yaml by `pnpm run api`. The browser adds the session cookie. */
-export const api = createClient<paths>({ baseUrl: "/api/v1", fetch: (request) => globalThis.fetch(request) });
+export const api = createClient<paths>({
+  baseUrl: "/api/v1",
+  fetch: (request) => globalThis.fetch(request),
+}) as unknown as Api;
 
 /** Gives the data, or throws an ApiError. */
 export async function ask<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

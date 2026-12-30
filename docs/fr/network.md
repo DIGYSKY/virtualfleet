@@ -45,7 +45,7 @@ Le pont prend l'adresse du nœud, et son réseau est coupé quelques secondes. V
 - **Avec netplan**, ses fichiers ne changent pas, mais ce qu'ils disent de la carte est sans effet tant que le pont existe : pour changer l'adresse du nœud, supprimez d'abord le pont.
 - **Désinstaller VirtualFleet** laisse le pont en place.
 
-Le changement est fait par un service à part, le seul de VirtualFleet à tourner en root, qui ne connaît que ces opérations ([ADR-0059](../adr/0059-pont-du-noeud.md)). En cas de souci : `sudo journalctl -u virtualfleet-network`.
+Le changement est fait par un service à part, qui tourne en root et ne connaît que ces opérations ([ADR-0059](../adr/0059-pont-du-noeud.md)). En cas de souci : `sudo journalctl -u virtualfleet-network`.
 
 S'il échoue plusieurs fois de suite, par exemple parce qu'il ne peut pas lire `/var/lib/virtualfleet-network/keeping.json`, systemd ne le lance plus, même une fois la cause réglée. Ce fichier n'existe que si un changement a été interrompu, et sert à revenir en arrière : avant de le retirer, vérifiez les réglages du réseau. Puis :
 

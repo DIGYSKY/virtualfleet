@@ -17,6 +17,7 @@ import {
   type Period,
   type Schemas,
   type Session,
+  type Updates,
 } from "./client";
 
 const isUnauthorized = (error: unknown) => error instanceof ApiError && error.code === "unauthorized";
@@ -220,6 +221,16 @@ export const schedulesQuery = queryOptions({
   queryFn: () => ask(api.GET("/backup-schedules")),
 });
 
+/** A directory of a backup. An old one is read to its end first, once someone has asked. */
+export const backupFilesQuery = (id: string, path: string) =>
+  queryOptions({
+    queryKey: ["backups", "files", id, path],
+    queryFn: () => ask(api.GET("/backups/{id}/files", { params: { path: { id }, query: { path } } })),
+    staleTime: 60_000,
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.state === "reading" ? 1500 : false),
+  });
+
 /** What a restore would do. Without a name, the data go back to where they come from. */
 export const restorePlanQuery = (id: string, body: Schemas["BackupRestore"]) =>
   queryOptions({
@@ -402,13 +413,30 @@ export const settingsQuery = queryOptions({
   queryFn: () => ask(api.GET("/settings")),
 });
 
+/** Whether an update goes on. The server is away for a part of it. */
+export const isUpdating = (u?: Updates) =>
+  ["downloading", "installing", "returning"].includes(u?.attempt?.phase ?? "");
+
 /** The server looks for a new version once a day: no event tells what it found. */
 export const updatesQuery = queryOptions({
   queryKey: ["settings", "updates"],
-  queryFn: () => ask(api.GET("/updates")),
+  queryFn: ({ signal }) =>
+    ask(api.GET("/updates", { signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]) })),
   staleTime: 60_000,
-  refetchInterval: 3600_000,
+  refetchInterval: ({ state }) => (isUpdating(state.data) ? 2000 : 3600_000),
 });
+
+/** Says what would keep an update from beginning now, and again until nothing does. */
+export const updatePlanQuery = (version: string) =>
+  queryOptions({
+    queryKey: ["update-plan", version],
+    queryFn: () =>
+      ask(api.POST("/updates/install", { params: { query: { dry_run: true } }, body: { version } })),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: ({ state }) => (state.error ? 5000 : false),
+  });
 
 /** The settings of the sharing are for administrators. */
 export const sharingQuery = queryOptions({

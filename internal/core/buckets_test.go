@@ -316,7 +316,7 @@ func TestAlertForEachDestination(t *testing.T) {
 		"by hand, then right":  {[]Backup{row("nas", store.BackupSucceeded, ""), row("cloud", store.BackupFailed, "")}, nil},
 	} {
 		f := findings{found: map[string]AlertData{}, since: map[string]time.Time{}}
-		judgeBackups(&f, facts{backups: test.backups, schedules: schedules})
+		judgeBackups(&f, facts{backups: test.backups, schedules: schedules}, view{})
 		var got []string
 		for _, a := range f.found {
 			got = append(got, a.Destination)

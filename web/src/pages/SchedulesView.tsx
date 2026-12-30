@@ -98,6 +98,7 @@ export function SchedulesView() {
           <span className="block break-all text-muted text-sm">
             {t.backups.to.toLowerCase()} {[s.destination, s.copy_to].filter(Boolean).join(", ")}
           </span>
+          {s.trial && <span className="block text-muted text-sm">{t.schedules.tried}</span>}
           {s.problem && (
             <span className="block break-words text-danger text-sm">{t.schedules.failing(s.problem)}</span>
           )}
@@ -420,6 +421,12 @@ export function ScheduleDialog({
           }))}
           value={f.mode}
           onValueChange={(mode) => set({ mode })}
+        />
+        <CheckboxField
+          label={t.schedules.trial}
+          hint={t.schedules.trialHint}
+          checked={f.trial}
+          onCheckedChange={(trial) => set({ trial })}
         />
         <CheckboxField
           label={t.schedules.paused}

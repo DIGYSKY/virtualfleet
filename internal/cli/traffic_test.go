@@ -23,6 +23,7 @@ func freePort(t *testing.T) string {
 }
 
 func TestTrafficFromTheCommandLine(t *testing.T) {
+	porttest.HTTPS(t) // the port must be free, even for what only shows a change
 	h := newHost(t)
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "hello") }))
 	defer site.Close()

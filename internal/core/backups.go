@@ -60,9 +60,10 @@ type Backup struct {
 	store.Backup
 
 	Destination string
-	Schedule    string // empty without one, or when it is gone
-	Read        int64  // so far, while it runs
-	Exists      bool   // its instance does
+	Schedule    string       // empty without one, or when it is gone
+	Read        int64        // so far, while it runs
+	Exists      bool         // its instance does
+	Trial       *store.Trial // the last one of its instance, if this backup was used
 }
 
 // StateBackup says that this is the state of VirtualFleet.
@@ -382,6 +383,7 @@ func (s *Service) ScanDestination(ctx context.Context, name string) (found, unre
 // completed gives what a manifest says to a backup that ended well.
 func completed(b store.Backup, m backup.Manifest) store.Backup {
 	b.Status, b.Error, b.Size, b.Consistency, b.Warnings = store.BackupSucceeded, "", m.Stored(), m.Consistency, m.Warnings
+	b.Export = m.Export
 	if b.FinishedAt.IsZero() {
 		b.FinishedAt = m.CreatedAt
 	}
@@ -430,6 +432,10 @@ func (s *Service) describeBackups(ctx context.Context, list []store.Backup) ([]B
 	if err != nil {
 		return nil, err
 	}
+	trials, err := s.store.Trials(ctx)
+	if err != nil {
+		return nil, err
+	}
 	names := map[string]string{}
 	for _, d := range destinations {
 		names[d.ID] = d.Name
@@ -449,6 +455,9 @@ func (s *Service) describeBackups(ctx context.Context, list []store.Backup) ([]B
 		}
 		if b.Status == store.BackupRunning {
 			one.Read = s.keeper.progress(b.ID)
+		}
+		if i := slices.IndexFunc(trials, func(t store.Trial) bool { return t.BackupID == b.ID }); i >= 0 {
+			one.Trial = &trials[i]
 		}
 		out = append(out, one)
 	}

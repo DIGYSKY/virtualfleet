@@ -71,6 +71,9 @@ const (
 	// ConnectionsAlert says that a PostgreSQL of the catalog has almost all the
 	// connections that it accepts.
 	ConnectionsAlert AlertKind = "connections"
+	// ImageAlert says that containers do not run the latest version of their
+	// images. There is one for all of them.
+	ImageAlert AlertKind = "image"
 )
 
 // StopReason says why an instance stopped, when it is known.
@@ -117,10 +120,19 @@ type AlertData struct {
 	Schedule   string          `json:"schedule,omitempty"`  // of a backup
 	// Destination is where the backup was going.
 	Destination string `json:"destination,omitempty"`
+	// Export says that the backup is good, but not the export before it.
+	Export bool `json:"export,omitempty"`
+	// Trial says that a copy made of the backup does not start.
+	Trial bool `json:"trial,omitempty"`
 
 	Channel   string    `json:"channel,omitempty"`   // of notifications
 	Error     string    `json:"error,omitempty"`     // what went wrong, in English
 	ExpiresAt time.Time `json:"expires_at,omitzero"` // of a certificate
+
+	// The images that have a newer version, and the containers that would take
+	// it, separated by commas.
+	Images     string `json:"images,omitempty"`
+	Containers string `json:"containers,omitempty"`
 
 	// Suggested names what a repository asks for.
 	Suggested string `json:"suggested,omitempty"`
@@ -245,10 +257,14 @@ func (w *sentinel) check(ctx context.Context, v view, r agent.Reading, other fac
 		f.found[alertSubject(FirewallAlert, "node")] = AlertData{Kind: FirewallAlert, Error: other.unguarded}
 	}
 	if settings.Backup {
-		judgeBackups(&f, other)
+		judgeBackups(&f, other, v)
+		judgeTrials(&f, other, v)
 	}
 	judgeChannels(&f, other.channels)
 	w.judgeConnections(&f, other.databases, settings.ConnectionsPercent)
+	if settings.Image {
+		judgeImages(&f, other.images, other.imagesKnown)
+	}
 	w.judgeEntrypoints(&f, other.entrypoints, v, settings, now)
 
 	for key, data := range f.found {
@@ -300,7 +316,7 @@ func (w *sentinel) record(ctx context.Context, key string, data AlertData, since
 		return
 	}
 	news := data.Drift != before.Drift || data.Release != before.Release || data.Critical && !before.Critical ||
-		data.Operation != before.Operation || data.Suggested != before.Suggested
+		data.Operation != before.Operation || data.Suggested != before.Suggested || anyNew(before.Images, data.Images)
 	if news {
 		a.SeenAt = time.Time{} // this is not what the user has seen
 	}

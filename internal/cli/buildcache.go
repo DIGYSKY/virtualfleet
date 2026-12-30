@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 
 	"github.com/spf13/cobra"
 
@@ -38,6 +39,11 @@ func listBuildCache(cmd *cobra.Command, c *client.Client, out *output) error {
 			rows = append(rows, []string{where, units.FormatSize(i.Size), units.FormatSize(i.Own)})
 		}
 		table(w, rows)
+		if limit := resp.JSON200.Limit; limit > 0 {
+			_, _ = fmt.Fprintf(w, "\nWhat VirtualFleet left is trimmed to %s after a build (\"vfctl settings build-cache-limit=…\").\n", units.FormatSize(limit))
+		} else {
+			_, _ = fmt.Fprintln(w, "\nNo limit (\"vfctl settings build-cache-limit=10G\" to set one).")
+		}
 	})
 }
 
@@ -58,11 +64,13 @@ func newClearCacheCommand() *cobra.Command {
 					return usageError{errors.New("the name of the project is empty")}
 				}
 			}
+			var going bool // docker goes on after the answer
 			call := func(ctx context.Context, api *client.Client, dryRun bool) (*apiv1.Plan, error) {
 				resp, err := api.ClearBuildCacheWithResponse(ctx, &apiv1.ClearBuildCacheParams{Project: project, All: all, DryRun: dryRun})
 				if err != nil {
 					return nil, client.Check(err, nil, nil)
 				}
+				going = resp.StatusCode() == http.StatusAccepted
 				return resp.JSON200, client.Check(nil, resp.HTTPResponse, resp.JSONDefault)
 			}
 			api, err := c.conn.open()
@@ -84,9 +92,16 @@ func newClearCacheCommand() *cobra.Command {
 			if _, err := call(cmd.Context(), api, false); err != nil {
 				return err
 			}
-			return c.out.print(cmd.OutOrStdout(), struct {
-				Cleared string `json:"cleared"`
-			}{cmp.Or(project, "node")}, func(w io.Writer) { _, _ = fmt.Fprintln(w, "the build cache is cleared") })
+			done, place := "the build cache is cleared", cmp.Or(project, "node")
+			var result struct {
+				Cleared  string `json:"cleared,omitempty"`
+				Clearing string `json:"clearing,omitempty"`
+			}
+			if result.Cleared = place; going {
+				result.Cleared, result.Clearing = "", place
+				done = "docker is still clearing the build cache: see what is left with \"vfctl list build-cache\""
+			}
+			return c.out.print(cmd.OutOrStdout(), result, func(w io.Writer) { _, _ = fmt.Fprintln(w, done) })
 		},
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
 			if len(args) > 0 {

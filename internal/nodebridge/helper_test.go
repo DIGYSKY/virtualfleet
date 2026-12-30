@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/roothelper"
 )
 
 const interfacesBefore = `source /etc/network/interfaces.d/*
@@ -388,7 +390,7 @@ func TestSocket(t *testing.T) {
 		t.Fatalf("answer = %+v %v", a, err)
 	}
 	b.until(Waiting)
-	for _, text := range []string{`{"op":"check","card":"enp1s0","path":"/etc/shadow"}`, "x", fmt.Sprintf(`{"op":"check","card":"%s"}`, strings.Repeat("a", maxOrder))} {
+	for _, text := range []string{`{"op":"check","card":"enp1s0","path":"/etc/shadow"}`, "x", fmt.Sprintf(`{"op":"check","card":"%s"}`, strings.Repeat("a", roothelper.MaxOrder))} {
 		conn, err := net.Dial("unix", socket)
 		if err != nil {
 			t.Fatal(err)
@@ -424,7 +426,7 @@ func (b *box) keepingAt(h *Helper, steps int) {
 		b.t.Fatal(err)
 	}
 	p := h.plan
-	if err := saveJSON(filepath.Join(h.State, keepingFile), keeping{Plan: p, Records: before}, privateMode); err != nil {
+	if err := roothelper.SaveJSON(filepath.Join(h.State, keepingFile), keeping{Plan: p, Records: before}, privateMode); err != nil {
 		b.t.Fatal(err)
 	}
 	for i, f := range p.Kept {
@@ -444,7 +446,7 @@ func (b *box) keepingAt(h *Helper, steps int) {
 		after = append(after, Record{Bridge: Bridge{Name: p.Bridge, Card: p.Card, Manager: p.Manager}, MAC: p.MAC, Kept: p.Kept})
 	}
 	if steps > len(p.Kept) {
-		if err := saveJSON(filepath.Join(h.State, recordsFile), after, privateMode); err != nil {
+		if err := roothelper.SaveJSON(filepath.Join(h.State, recordsFile), after, privateMode); err != nil {
 			b.t.Fatal(err)
 		}
 	}
@@ -601,7 +603,7 @@ func TestReadForgetsWhatWasUndone(t *testing.T) {
 		ago   time.Duration
 		told  bool
 	}{{Undone, time.Minute, true}, {Undone, 2 * time.Hour, false}, {Broken, 2 * time.Hour, true}} {
-		if err := saveJSON(filepath.Join(run, trialFile), Trial{Phase: c.phase, Started: time.Now().Add(-c.ago)}, publicMode); err != nil {
+		if err := roothelper.SaveJSON(filepath.Join(run, trialFile), Trial{Phase: c.phase, Started: time.Now().Add(-c.ago)}, publicMode); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := Read(run, state); err != nil || (got.Trial != nil) != c.told {

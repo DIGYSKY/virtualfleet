@@ -1,6 +1,7 @@
 package drivertest
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -95,6 +96,27 @@ func (f *Fake) DeleteCache(_ context.Context, steps []instance.CacheStep) ([]str
 	return nil, nil
 }
 
+// TrimCache implements driver.Builder.
+func (f *Fake) TrimCache(_ context.Context, steps []instance.CacheStep, limit int64) (freed int64, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down != nil {
+		return 0, f.down
+	}
+	var ours []string
+	for _, s := range steps {
+		if _, there := f.cache[s.ID]; there {
+			ours = append(ours, s.ID)
+		}
+	}
+	slices.SortFunc(ours, func(a, b string) int { return cmp.Or(f.cache[a].Compare(f.cache[b]), cmp.Compare(a, b)) })
+	for ; int64(len(ours))*StepSize > limit; ours = ours[1:] {
+		delete(f.cache, ours[0])
+		freed += StepSize
+	}
+	return freed, nil
+}
+
 // StepSize is what each step of the cache takes.
 const StepSize = 1 << 20
 
@@ -111,8 +133,21 @@ func (f *Fake) CacheUse(_ context.Context, steps []instance.CacheStep) (out inst
 	return out, f.down
 }
 
+// OnClear makes the next ClearCache take its time.
+func (f *Fake) OnClear(do func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clearing = do
+}
+
 // ClearCache implements driver.Builder.
 func (f *Fake) ClearCache(context.Context) error {
+	f.mu.Lock()
+	do := f.clearing
+	f.mu.Unlock()
+	if do != nil {
+		do()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.down == nil {

@@ -126,3 +126,23 @@ func TestRoutes6(t *testing.T) {
 		t.Errorf("routes = %s", got)
 	}
 }
+
+func TestDiscards(t *testing.T) {
+	const mounts = `22 1 254:1 / / rw,relatime shared:1 - ext4 /dev/vda1 rw,discard,errors=remount-ro
+30 22 254:2 / /var/lib/docker rw,relatime shared:2 - ext4 /dev/vdb rw
+31 22 254:3 / /var/lib/containerd rw,discard shared:3 - ext4 /dev/vdc rw
+32 22 0:40 / /var/lib/my\040disk rw,relatime - btrfs /dev/vdd rw,discard=async
+`
+	for path, want := range map[string]bool{
+		"/":                         true,
+		"/srv/data":                 true,
+		"/var/lib/docker":           false,
+		"/var/lib/docker/volumes":   false,
+		"/var/lib/containerd":       true,
+		"/var/lib/my disk/snapshot": false,
+	} {
+		if got := discards(mounts, path); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+}

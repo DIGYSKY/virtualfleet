@@ -275,3 +275,24 @@ func TestScriptSettings(t *testing.T) {
 		t.Errorf("a runner in a container: %v", err)
 	}
 }
+
+// Nobody knows how much disk the VM needs before its script is read.
+func TestScriptForASmallDisk(t *testing.T) {
+	n, f, port := newNode(t), sourcetest.New(t), listen(t)
+	n.vms.SetPools(instance.Pool{Name: "virtualfleet", Default: true, Active: true, Available: 8 * gib})
+	if a := n.scripted(f, "disk=6G port="+port, AppRequest{}); a.Live == nil {
+		t.Fatalf("6G of 8G: %+v", a)
+	}
+	large := func(m *store.Machine) { m.Disk = 9 * gib }
+	req := AppRequest{Project: "shop", Name: "large", Repository: new(f.URL + "/web"), Script: new("deploy-vm.sh"), Machine: large}
+	if _, err := n.CreateApp(t.Context(), req); instance.CodeOf(err) != instance.CodeNoSpace {
+		t.Errorf("9G of 8G: %v", err)
+	}
+	f.Commit("web", "more", script("disk=9G port="+port))
+	if _, err := n.Deploy(t.Context(), "web", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if a := n.settled("web", 2); a.Latest.Status != store.ReleaseFailed || !strings.Contains(a.Latest.Error, "only has 8G left") {
+		t.Errorf("9G of 8G, in the script: %+v", a.Latest)
+	}
+}
