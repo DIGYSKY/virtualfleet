@@ -238,12 +238,14 @@ func (d *desk) sessionOf(c caller) *session {
 	s = &session{desk: d, route: r, caller: c, control: departure(c.to)}
 	s.ctx, s.stop = context.WithCancel(d.ctx)
 	s.last.Store(time.Now().UnixNano())
+	s.count()
 	d.mu.Lock()
 	d.sessions[c] = s
 	d.mu.Unlock()
 	go func() {
 		s.run()
 		s.stop()
+		s.tally.Load().end()
 		d.mu.Lock()
 		delete(d.sessions, c)
 		d.mu.Unlock()
@@ -269,6 +271,7 @@ func (d *desk) sweep() {
 			d.mu.Unlock()
 			guarded := d.port.guarded()
 			for _, s := range list {
+				s.count()
 				if s.over(now) || guarded && !d.admits(s.caller) {
 					s.stop()
 				}
@@ -304,12 +307,25 @@ type session struct {
 	last    atomic.Int64 // when something last went through
 	many    atomic.Bool  // the visitor sent more than one datagram
 	backend atomic.Pointer[backend]
+	watch   *watch // that counts its visitor; only sweep changes it, once the session is known
+	tally   atomic.Pointer[tally]
 
 	mu     sync.Mutex
 	begun  bool
 	early  [][]byte // until there is an instance
 	server *net.UDPConn
 	broken error // what the instance answered to a datagram
+}
+
+// count follows the choice of the administrator: a session may last for months.
+func (s *session) count() {
+	if w := s.route.watch.Load(); w != s.watch {
+		s.watch = w
+		s.tally.Swap(s.route.guests.enter(w, s.caller.from.Addr())).end()
+	}
+	if s.ctx.Err() != nil { // it ended meanwhile
+		s.tally.Load().end()
+	}
 }
 
 // over says whether a session has nothing more to do, or nobody to do it with.
@@ -364,6 +380,7 @@ func (s *session) pass(datagram []byte) {
 		for _, m := range []*meter{&s.route.pool.meter, &s.backend.Load().meter} {
 			m.in.Add(uint64(len(datagram)))
 		}
+		s.tally.Load().add(len(datagram), 0)
 	case refusal(err): // of an earlier one: the socket says it only once
 		s.broken = err
 		_ = s.server.SetReadDeadline(time.Now())
@@ -440,6 +457,7 @@ func (s *session) exchange(chosen *backend, server *net.UDPConn, began time.Time
 			if err == nil {
 				s.route.pool.meter.out.Add(uint64(len(datagram)))
 				chosen.meter.out.Add(uint64(len(datagram)))
+				s.tally.Load().add(0, len(datagram))
 			}
 		})
 		if err == nil {

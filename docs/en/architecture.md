@@ -28,6 +28,7 @@ Each important choice has its [decision](../adr/README.md), with its reasons and
 | `api/openapi.yaml` | Contract of the public API, written by hand |
 | `sdk` | SDKs for the API in five languages, written by `internal/sdkgen` |
 | `internal/api` | HTTP API, `v1` is generated from the contract |
+| `internal/mcp` | Tools of the AI agents (MCP protocol), which call the API |
 | `internal/client` | Client of the API, through the socket or over HTTPS |
 | `internal/core` | Business rules |
 | `internal/catalog` | Apps of the catalog: a Compose file and a sheet each. `community` is written by `go run ./internal/catalog/convert`, never by hand |
@@ -35,6 +36,8 @@ Each important choice has its [decision](../adr/README.md), with its reasons and
 | `internal/credentials` | Administration token and certificate, created at the first start |
 | `internal/store` | State in SQLite (`/var/lib/virtualfleet/virtualfleet.db`), migrations |
 | `internal/metrics` | History of the load (`/var/lib/virtualfleet/metrics.db`) |
+| `internal/visits` | History of the visits (`/var/lib/virtualfleet/visits.db`) |
+| `internal/places` | Country, city and provider of an address, from a base kept on the node (`/var/lib/virtualfleet/places`) |
 | `internal/reconcile` | Runs the recorded operations, reports the drifts without correcting them |
 | `internal/agent` | What the core asks of a node, and its local version |
 | `internal/inside` | Script that prepares a VM to hold managed instances |

@@ -23,7 +23,10 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/host"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
+	"github.com/DIGYSKY/virtualfleet/internal/places"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
 	"github.com/DIGYSKY/virtualfleet/internal/recipe"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
@@ -74,6 +77,11 @@ type Agent interface {
 	// itself, and how the last update went. InstallUpdate begins one.
 	NodeUpdate(ctx context.Context) (nodeupdate.State, error)
 	InstallUpdate(ctx context.Context, version string) error
+	// Exposure tells the ports that something answers on, and from where they can be
+	// reached through the firewalls of the node. It changes nothing.
+	Exposure(ctx context.Context) (nodeguard.State, error)
+	// NodeWall gives an order to the helper that holds the firewall of the node.
+	NodeWall(ctx context.Context, o nodewall.Order) (nodewall.Answer, error)
 	// AddVolume makes a container volume that no instance owns.
 	AddVolume(ctx context.Context, target instance.Managed, place instance.VolumePlace) error
 	// DeleteVolume deletes a volume that was made for target, which may be gone.
@@ -145,6 +153,10 @@ type Agent interface {
 	CopyDatabase(ctx context.Context, order DatabaseCopy) (size int64, err error)
 	EmptyDatabase(ctx context.Context, target instance.Managed, engine DatabaseEngine) error
 	RunSQL(ctx context.Context, target instance.Managed, engine DatabaseEngine, script string) error
+	// DatabaseUsers lists those who can use a database, with its roles, and
+	// ChangeDatabaseUser makes, changes or deletes one.
+	DatabaseUsers(ctx context.Context, target instance.Managed, engine DatabaseEngine) (DatabaseUsers, error)
+	ChangeDatabaseUser(ctx context.Context, target instance.Managed, engine DatabaseEngine, change DatabaseUserChange) error
 	// ReadCode gives a file of a commit.
 	ReadCode(ctx context.Context, order LookOrder) (string, error)
 	// Apply carries out an order. Applying it twice is harmless.
@@ -208,6 +220,13 @@ type Agent interface {
 	CheckFirewall(ctx context.Context) error
 	// Traffic reads what the entrypoints measured since they started.
 	Traffic(ctx context.Context) []traffic.Reading
+	// Visits tells what the visitors did since the last call.
+	Visits(ctx context.Context) traffic.Visits
+	// Locate gets the base that tells where the visitors are, or a newer one, which takes
+	// minutes. It erases it once nobody wants it.
+	Locate(ctx context.Context, wanted bool)
+	// Places tells which base there is.
+	Places(ctx context.Context) traffic.PlacesState
 	// PortUse says whether an entrypoint could listen there. Without try, it only
 	// looks at who listens, and never disturbs a program that is about to.
 	PortUse(ctx context.Context, network, address string, port uint16, try bool) traffic.PortUse
@@ -438,6 +457,10 @@ type Machine interface {
 	// helper to begin one.
 	Update() (nodeupdate.State, error)
 	InstallUpdate(ctx context.Context, version string) error
+	// Exposure tells its ports, and from where they can be reached.
+	Exposure(ctx context.Context) (nodeguard.State, error)
+	// Wall gives an order to the helper that holds its firewall.
+	Wall(ctx context.Context, o nodewall.Order) (nodewall.Answer, error)
 	// Boot changes each time the machine starts. It is empty when it is not known.
 	Boot() string
 }
@@ -456,6 +479,10 @@ type Local struct {
 	// holds is deleted.
 	Builds string
 
+	// Base tells where the visitors are. It must be set before the first call to Serve.
+	// Without it, nobody knows.
+	Base *places.Base
+
 	// Transfers is the directory of the backups on their way to or from an S3 storage.
 	// Without it, they go with the temporary files of the system.
 	Transfers string
@@ -463,6 +490,7 @@ type Local struct {
 	// says of itself is waited for. The usual times when zero.
 	TrialSteady, TrialBegins time.Duration
 
+	serving  sync.Once
 	building sync.Mutex
 	trimming trimming
 	looking  sync.Mutex

@@ -2,6 +2,45 @@
 
 What changes for those who use VirtualFleet Core. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2027-01-02
+
+### Added
+
+- AI agents, such as Claude Code, can use VirtualFleet. Give one a token made for it, on the page "API tokens" or with `vfctl add token claude agent=yes`: it reads, starts, stops and deploys by itself, as far as its role allows, sees no secret, and never touches the accounts, the tokens, the firewall or the updates. It connects at the address of the interface followed by `/mcp`, or with `vfctl mcp` on the node or through SSH.
+- What an agent wants to create, change or delete waits for an administrator. The page "Agent requests" and `vfctl requests` show exactly what would be done; accepting does it, once. A request expires after 24 hours, and is dropped when things changed since. An alert tells that one waits, and the notifications can carry it. With `ask-to-deploy=yes`, deploying waits too; with `ask-to-operate=yes`, so do starting, stopping and restarting.
+- `vfctl` takes the token of the variable `VIRTUALFLEET_TOKEN`, even on the node, and ends with the code 6 when a person has to accept first.
+- A page "Security", for administrators, tells what your server is exposed to: the ports that answer, even those of programs installed outside VirtualFleet, and from where each one can be reached, after the rules of the firewall and those of Docker. Above all, it lists what to correct, from the worst, with what corrects it: a database open to the Internet, a virtual machine without a firewall, a container that controls Docker, a public entrypoint without HTTPS, an administrator without double authentication and more. Accept a point with a reason: it comes back only if its situation changes. A new serious point opens an alert. On the command line: `vfctl security`.
+- Manage the firewall of your server from the new page "Firewall", or with `vfctl firewall`: add, change, move, turn off and delete rules, for what comes in, goes out or goes through, in IPv4 and IPv6; choose what happens when no rule matches; read what was blocked. It works with UFW, whose rules it reads and keeps, and with nftables, which can also redirect ports; change from one to the other, and VirtualFleet first tells which rules would be lost. A rule also applies to the ports that containers publish, which Docker otherwise opens past the firewall. The rules of Docker, libvirt, fail2ban and your own nftables tables are shown, and never changed.
+- A change of the firewall cannot lock you out: VirtualFleet first tells what it would close, then tries it for 2 minutes. You keep it through a new connection, which proves that you can still come in. Otherwise everything goes back to what it was, even if the server restarts.
+- Give each person and each app its own user in a PostgreSQL or a MariaDB of the catalog, from the new tab "Users" of the database, or with `vfctl database`. See who may connect and with which rights, even those made by hand; add, disable and delete users, change their password, and gather them in roles. Three profiles, read, write and owner, apply to the whole database and to the tables made later. VirtualFleet makes the passwords and keeps them in the secrets of the project, and an app can connect as one of these users: `link=lea@base`. Deleting a user who owns tables asks who gets them.
+- The export of a database before a backup also keeps its users, their profiles and their roles. A restore makes again those that are missing.
+- The search of the interface finds everything that your role lets you see: also previews, domains, open ports, images, backups, snapshots, alerts, the catalog and, for an administrator, accounts, tokens, channels, accesses, scripts and the names of the secrets. It finds each setting by its name, even those of an instance, opens its page and highlights it. Its last answers search the activity and the audit log.
+- An entrypoint can count its visits, once you ask for it: a tab "Visits" shows the pages seen, the visitors, how many times each one came and what they went through, with their country, city and Internet provider, over 7 days to 12 months. Nothing is added to the site, and no IP address is kept nor sent anywhere. In TCP and UDP, it counts the visitors and the volume. Also with `vfctl visits`.
+- An optional line to paste in a site counts the pages of those that change page without loading again. The page `/.virtualfleet/visits` of a site tells its visitors what is counted, and lets them refuse.
+- `relays=cloudflare`, or the addresses of your own relay, tell an entrypoint whom to believe about the address of its visitors. It is then the one that the visits, `allow=`, the tries of the password and the app see.
+- Put a site in maintenance from the menu of its entrypoint, or with `vfctl set web-in maintenance=on message="Back at 6 pm"`: a page says so instead of the site, in the language of the visitor, and no alert opens meanwhile.
+- `visitor-limit=600` limits the requests that one address may send to a site in a minute. Beyond that, it is refused for a moment, with the code 429. Off by default. Behind a relay, name it first with `relays=`.
+- Settings for the visits: how long they are kept (13 months), the room that they may take (500 MB), and whether the node downloads the free base of DB-IP each month to tell the places.
+
+### Changed
+
+- When no instance of a site answers, people see a clean page, in French or in English, with a button to try again. Programs still get a line of text, with the same codes.
+
+### Fixed
+
+- On some long pages, the whole interface no longer slides up, with its header cut and an empty strip at the bottom.
+- "Export before each backup" is only offered once the container of the database exists: clicked while it was created, it failed.
+- On a slow node, a container that uses the network of another one no longer starts again when someone stops both, then starts the other one.
+
+### Not tried in real conditions yet
+
+The automatic tests pass for all of this, and we used it on test machines. Tell us what you see, [in the issues](https://github.com/DIGYSKY/virtualfleet/issues).
+
+- The firewall and the page "Security" on a rented server, with its public address and the firewall of its provider.
+- AI agents other than Claude Code, and `/mcp` at a domain of your own.
+- The visits behind the real Cloudflare, with the traffic of the Internet, and in Safari or on a phone.
+- The users of a database that runs in the virtual machine of a project.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

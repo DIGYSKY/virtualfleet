@@ -383,6 +383,14 @@ func (s *Service) describeSecrets(ctx context.Context, list []store.SharedSecret
 				files = variablesOf(one.Name, a.Config.Spec.FileSecrets)
 			}
 			variables := variablesOf(one.Name, waiting...)
+			var linked []string // it has the password of a user of a database
+			for _, l := range a.Config.Links {
+				i := slices.IndexFunc(apps, func(o store.App) bool { return o.ID == l.AppID })
+				if l.User != "" && i >= 0 && userSecret(apps[i].Name, l.User) == one.Name {
+					linked = append(linked, passwordVariables(apps[i], l)...)
+				}
+			}
+			variables = append(variables, linked...)
 			if len(variables)+len(files) == 0 {
 				continue
 			}
@@ -395,6 +403,9 @@ func (s *Service) describeSecrets(ctx context.Context, list []store.SharedSecret
 					}
 				}
 				stale = at.Before(one.ChangedAt)
+			}
+			if live := liveOf(releases, a.ID); live != nil && len(linked) > 0 {
+				stale = stale || live.StartedAt.Before(one.ChangedAt)
 			}
 			secret.Uses = append(secret.Uses, SecretUse{App: a.Name, Variables: variables, Files: files, Stale: stale})
 		}

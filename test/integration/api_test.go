@@ -41,7 +41,7 @@ func serve(t *testing.T, stateDir string, more ...string) (c *client.Client, sto
 		}
 	}
 	t.Cleanup(stop)
-	c, err := client.Unix(socket)
+	c, err := client.Unix(socket, "")
 	if err != nil {
 		t.Fatal(err)
 	}

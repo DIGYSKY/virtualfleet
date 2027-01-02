@@ -109,6 +109,37 @@ impl Client {
         self.json("DELETE", &format!("/tokens/{}", segment(name)), query, None::<&()>)
     }
 
+    /// List what the AI agents ask for.
+    ///
+    /// An agent only sees what it asked for itself, and needs no role for it. Who
+    /// is not an agent must be an administrator. What ended is kept for 30 days.
+    pub fn list_approvals(&self, options: &ListApprovalsOptions) -> Result<ApprovalList, Error> {
+        let mut query = Query::new();
+        query.add("status", options.status.as_ref());
+        self.json("GET", "/approvals", query, None::<&()>)
+    }
+
+    /// Show what an AI agent asks for.
+    pub fn get_approval(&self, id: &str, options: &GetApprovalOptions) -> Result<Approval, Error> {
+        let mut query = Query::new();
+        query.add("wait", options.wait.as_ref());
+        self.json("GET", &format!("/approvals/{}", segment(id)), query, None::<&()>)
+    }
+
+    /// Let an AI agent do what it asks for.
+    ///
+    /// It is done at once, one time, in the name of the agent. `status` says how it
+    /// went: `outdated` when the plan is no longer the one that was shown, and then
+    /// nothing was done. Only for a person: no token can do it.
+    pub fn accept_approval(&self, id: &str) -> Result<Approval, Error> {
+        self.json("POST", &format!("/approvals/{}/accept", segment(id)), Query::new(), None::<&()>)
+    }
+
+    /// Refuse what an AI agent asks for.
+    pub fn refuse_approval(&self, id: &str, body: Option<&ApprovalRefusal>) -> Result<Approval, Error> {
+        self.json("POST", &format!("/approvals/{}/refuse", segment(id)), Query::new(), body)
+    }
+
     /// Tell who did what.
     ///
     /// Every request that changes something, every console, every login, and
@@ -444,6 +475,37 @@ impl Client {
         self.json("GET", &format!("/entrypoints/{}/history", segment(name)), query, None::<&()>)
     }
 
+    /// Tell who visited an entrypoint.
+    ///
+    /// Only what was counted while `visits` was on. The address of a visitor is never
+    /// kept: a fingerprint stands for it, which means nothing on another entrypoint.
+    pub fn get_entrypoint_visits(&self, name: &str, options: &GetEntrypointVisitsOptions) -> Result<Visits, Error> {
+        let mut query = Query::new();
+        query.add("period", options.period.as_ref());
+        self.json("GET", &format!("/entrypoints/{}/visits", segment(name)), query, None::<&()>)
+    }
+
+    /// Forget every visitor of an entrypoint.
+    ///
+    /// Nothing gives them back. The fingerprints then change.
+    pub fn erase_entrypoint_visits(&self, name: &str) -> Result<(), Error> {
+        self.nothing("DELETE", &format!("/entrypoints/{}/visits", segment(name)), Query::new(), None::<&()>)
+    }
+
+    /// Tell what eraseEntrypointVisits would do, changing nothing.
+    pub fn plan_erase_entrypoint_visits(&self, name: &str) -> Result<Plan, Error> {
+        let mut query = Query::new();
+        query.add("dry_run", Some(&true));
+        self.json("DELETE", &format!("/entrypoints/{}/visits", segment(name)), query, None::<&()>)
+    }
+
+    /// Tell which pages a visitor saw, in order.
+    pub fn get_entrypoint_visitor(&self, name: &str, visitor: &str, options: &GetEntrypointVisitorOptions) -> Result<VisitTrail, Error> {
+        let mut query = Query::new();
+        query.add("period", options.period.as_ref());
+        self.json("GET", &format!("/entrypoints/{}/visits/{}", segment(name), segment(visitor)), query, None::<&()>)
+    }
+
     /// Send nothing more to an instance.
     ///
     /// It finishes the requests it has. The instance goes on running.
@@ -539,6 +601,66 @@ impl Client {
         query.add("dry_run", Some(&true));
         query.add("type", options.r#type.as_ref());
         self.json("DELETE", &format!("/networks/{}", segment(name)), query, None::<&()>)
+    }
+
+    /// Read the firewall of the node.
+    ///
+    /// It is the one that protects the node itself and the ports that containers publish,
+    /// held by UFW or by nftables. `others` are the rules of other programs, such as
+    /// Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+    /// them. Neither an API token nor the script of a routine can read it.
+    pub fn get_firewall(&self) -> Result<Firewall, Error> {
+        self.json("GET", "/firewall", Query::new(), None::<&()>)
+    }
+
+    /// Try another firewall.
+    ///
+    /// For an administrator who is logged in with their account, who gives their password
+    /// again, and a code if their account has the double authentication, or for the socket
+    /// of the node. The whole configuration replaces the one of `revision`: `outdated`
+    /// means that the rules changed in the meantime.
+    ///
+    /// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+    /// through a new connection, the node undoes it, even if VirtualFleet or the node
+    /// itself stops.
+    pub fn change_firewall(&self, body: &FirewallChange) -> Result<Firewall, Error> {
+        self.json("PUT", "/firewall", Query::new(), Some(body))
+    }
+
+    /// Tell what another firewall would close.
+    ///
+    /// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+    pub fn check_firewall(&self, body: &FirewallChange) -> Result<FirewallPlan, Error> {
+        self.json("POST", "/firewall/check", Query::new(), Some(body))
+    }
+
+    /// Keep the change that is tried.
+    ///
+    /// Only through a connection that opened after the change: what was open before shows
+    /// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+    /// the server closes this one: ask again. Through the socket of the node, it takes a
+    /// session that opened after the change.
+    pub fn keep_firewall(&self, body: &FirewallAnswer) -> Result<Firewall, Error> {
+        self.json("POST", "/firewall/keep", Query::new(), Some(body))
+    }
+
+    /// Undo the change that is tried.
+    pub fn undo_firewall(&self, body: &FirewallAnswer) -> Result<Firewall, Error> {
+        self.json("POST", "/firewall/undo", Query::new(), Some(body))
+    }
+
+    /// Tell what another program would take of the firewall.
+    ///
+    /// It changes nothing. Send `config` to `PUT /firewall` to go on.
+    pub fn translate_firewall(&self, options: &TranslateFirewallOptions) -> Result<TranslateFirewallResult, Error> {
+        let mut query = Query::new();
+        query.add("driver", Some(&options.driver));
+        self.json("GET", "/firewall/translation", query, None::<&()>)
+    }
+
+    /// Read what the firewall wrote in the journal of the node.
+    pub fn get_firewall_log(&self) -> Result<GetFirewallLogResult, Error> {
+        self.json("GET", "/firewall/log", Query::new(), None::<&()>)
     }
 
     /// List the bridges that VirtualFleet made on the node.
@@ -1686,6 +1808,66 @@ impl Client {
         self.json("GET", &format!("/apps/{}/access", segment(name)), Query::new(), None::<&()>)
     }
 
+    /// List the users of a database of the catalog, and its roles.
+    ///
+    /// For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+    /// is asked each time: whoever was added by hand is there too.
+    pub fn list_database_users(&self, name: &str) -> Result<DatabaseUsers, Error> {
+        self.json("GET", &format!("/apps/{}/database/users", segment(name)), Query::new(), None::<&()>)
+    }
+
+    /// Add a user to a database.
+    ///
+    /// VirtualFleet makes its password, and keeps it in a secret of the project, which
+    /// `secret` names. An app takes it with the `user` of its link.
+    pub fn create_database_user(&self, name: &str, body: &DatabaseUserCreate) -> Result<DatabaseUser, Error> {
+        self.json("POST", &format!("/apps/{}/database/users", segment(name)), Query::new(), Some(body))
+    }
+
+    /// Change what a user of a database may do, or disable it.
+    ///
+    /// A user that is disabled keeps its rights and its password, and its connections are
+    /// cut. The main user and those of the database itself cannot change.
+    pub fn change_database_user(&self, name: &str, user: &str, body: &DatabaseUserChange) -> Result<DatabaseUser, Error> {
+        self.json("PATCH", &format!("/apps/{}/database/users/{}", segment(name), segment(user)), Query::new(), Some(body))
+    }
+
+    /// Delete a user of a database, with its secret.
+    ///
+    /// Refused while an app uses it. Its connections are cut.
+    pub fn delete_database_user(&self, name: &str, user: &str, options: &DeleteDatabaseUserOptions) -> Result<(), Error> {
+        let mut query = Query::new();
+        query.add("give_to", options.give_to.as_ref());
+        self.nothing("DELETE", &format!("/apps/{}/database/users/{}", segment(name), segment(user)), query, None::<&()>)
+    }
+
+    /// Give a new password to a user of a database.
+    ///
+    /// The former one stops working at once for new connections. The secret of the project
+    /// has the new one, and `relaunchSecret` gives it to the apps that use it.
+    pub fn renew_database_password(&self, name: &str, user: &str) -> Result<DatabaseUser, Error> {
+        self.json("POST", &format!("/apps/{}/database/users/{}/password", segment(name), segment(user)), Query::new(), None::<&()>)
+    }
+
+    /// Add a role to a database, which gives its rights to several users.
+    pub fn create_database_role(&self, name: &str, body: &DatabaseRoleCreate) -> Result<DatabaseUser, Error> {
+        self.json("POST", &format!("/apps/{}/database/roles", segment(name)), Query::new(), Some(body))
+    }
+
+    /// Change what the users of a role may do.
+    pub fn change_database_role(&self, name: &str, user: &str, body: &DatabaseRoleChange) -> Result<DatabaseUser, Error> {
+        self.json("PATCH", &format!("/apps/{}/database/roles/{}", segment(name), segment(user)), Query::new(), Some(body))
+    }
+
+    /// Delete a role of a database.
+    ///
+    /// Its users stay, without what it gave them.
+    pub fn delete_database_role(&self, name: &str, user: &str, options: &DeleteDatabaseRoleOptions) -> Result<(), Error> {
+        let mut query = Query::new();
+        query.add("give_to", options.give_to.as_ref());
+        self.nothing("DELETE", &format!("/apps/{}/database/roles/{}", segment(name), segment(user)), query, None::<&()>)
+    }
+
     /// List the versions of an app.
     pub fn list_releases(&self, name: &str) -> Result<ReleaseList, Error> {
         self.json("GET", &format!("/apps/{}/releases", segment(name)), Query::new(), None::<&()>)
@@ -1773,6 +1955,28 @@ impl Client {
     /// A shorter history erases at once the measures that are older.
     pub fn change_settings(&self, body: &SettingsChange) -> Result<Settings, Error> {
         self.json("PATCH", "/settings", Query::new(), Some(body))
+    }
+
+    /// Tell what the node is exposed to, and what should be corrected.
+    ///
+    /// It looks at the ports that programs listen on, at the firewalls and at the
+    /// settings of VirtualFleet, and changes nothing. From where a port can be reached is
+    /// deduced from the node: a router or the firewall of a provider may refuse
+    /// before it, or send it ports.
+    pub fn get_security(&self) -> Result<Security, Error> {
+        self.json("GET", "/security", Query::new(), None::<&()>)
+    }
+
+    /// Live with a point that should be corrected.
+    ///
+    /// It comes back among the others once its situation changes.
+    pub fn accept_risk(&self, id: &str, body: &AcceptRiskBody) -> Result<SecurityPoint, Error> {
+        self.json("PUT", &format!("/security/points/{}/acceptance", segment(id)), Query::new(), Some(body))
+    }
+
+    /// Put a point back among those to correct.
+    pub fn reopen_risk(&self, id: &str) -> Result<SecurityPoint, Error> {
+        self.json("DELETE", &format!("/security/points/{}/acceptance", segment(id)), Query::new(), None::<&()>)
     }
 
     /// Tell which version runs, and whether a newer one was published.

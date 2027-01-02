@@ -17,7 +17,9 @@ cleanup() {
 	status=$?
 	if [ -n "$server" ]; then
 		# Only what bears the mark of this run: the node holds other things.
-		"$vfctl" delete app "$VF_PREFIX-app" --socket "$socket" --yes >/dev/null 2>&1 || true
+		for app in app sql; do
+			"$vfctl" delete app "$VF_PREFIX-$app" --socket "$socket" --yes >/dev/null 2>&1 || true
+		done
 		"$vfctl" list --socket "$socket" 2>/dev/null | awk -v p="$VF_PREFIX-" 'index($1, p) == 1 { print $1 }' |
 			while read -r name; do "$vfctl" delete "$name" --socket "$socket" --yes || true; done
 		"$vfctl" delete project "$VF_PREFIX-app" --socket "$socket" --yes >/dev/null 2>&1 || true

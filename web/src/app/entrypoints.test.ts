@@ -238,7 +238,7 @@ test("tells the most serious problem first", () => {
   const at = new Date(Date.now() + 3 * 86_400_000).toISOString();
   expect(health({ name: "a" })).toMatchObject({
     look: "running",
-    why: "Certificat valable jusqu'au 14 mars 2027",
+    why: "Certificat valable jusqu'au 14 mars 2099",
   });
   expect(health({ name: "a", state: "closed", problem: "port 443 is taken" })).toMatchObject({
     look: "failed",

@@ -14,7 +14,10 @@ install -D -m 755 "dist/vfctl-linux-$arch" "$root/usr/bin/vfctl"
 install -D -m 755 packaging/join-groups "$root/usr/lib/virtualfleet/join-groups"
 install -D -m 644 -t "$root/usr/lib/systemd/system" packaging/systemd/virtualfleet.service packaging/systemd/virtualfleet-firewall.service \
 	packaging/systemd/virtualfleet-network.socket packaging/systemd/virtualfleet-network.service packaging/systemd/virtualfleet-network-recover.service \
-	packaging/systemd/virtualfleet-update.socket packaging/systemd/virtualfleet-update.service packaging/systemd/virtualfleet-update-recover.service
+	packaging/systemd/virtualfleet-update.socket packaging/systemd/virtualfleet-update.service packaging/systemd/virtualfleet-update-recover.service \
+	packaging/systemd/virtualfleet-security.socket packaging/systemd/virtualfleet-security.service \
+	packaging/systemd/virtualfleet-nodewall.socket packaging/systemd/virtualfleet-nodewall.service \
+	packaging/systemd/virtualfleet-nodewall-recover.service packaging/systemd/virtualfleet-nodewall-load.service
 install -D -m 644 packaging/systemd/sysusers.conf "$root/usr/lib/sysusers.d/virtualfleet.conf"
 install -D -m 644 packaging/systemd/tmpfiles.conf "$root/usr/lib/tmpfiles.d/virtualfleet.conf"
 install -D -m 644 dist/completion/bash "$root/usr/share/bash-completion/completions/vfctl"

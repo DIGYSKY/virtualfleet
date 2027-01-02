@@ -69,6 +69,34 @@ sudo vfctl add vm web image=debian-13 network=lan ip=192.168.1.20/24 gw=192.168.
 
 The firewall refuses what comes in, except from the node, from its entrypoints and to the ports of `open`. It needs the package `nftables`, keeps its rules in a table of its own and does not touch the others, except to let through what stays inside a bridge that VirtualFleet created, which Docker can block. This rule comes before those of `DOCKER-USER` and of `ufw route`, which therefore do not filter this traffic. It can do nothing on a bridge set directly on a network card: VirtualFleet then warns that the VM is exposed ([ADR-0034](../adr/0034-ipv6-et-pare-feu.md)). Such a network made with version 1.0 blocks fixed or random IPv6 addresses: create it again.
 
+## The firewall of the server
+
+The page "Firewall", under "Network", and `vfctl firewall` set the firewall of the server itself, held by UFW or by nftables ([ADR-0070](../adr/0070-pare-feu-du-noeud.md)). Only administrators can:
+
+```sh
+vfctl firewall                                                 # the rules, in their order
+sudo vfctl firewall allow 22/tcp from=192.168.1.0/24 comment=admin
+sudo vfctl firewall limit 2222/tcp                             # unless an address comes back too often
+sudo vfctl firewall deny from=203.0.113.66 at=1                # first
+sudo vfctl firewall set 2 from=10.0.0.0/8                      # also move, disable, enable, delete
+sudo vfctl firewall default in=deny published=deny log=low     # when no rule matches
+sudo vfctl firewall redirect 8080/tcp to=192.168.1.20:80       # with nftables only
+sudo vfctl firewall on                                         # or off, which keeps the rules
+sudo vfctl firewall use nftables                               # change the program
+sudo vfctl firewall keep                                       # keep the trial, from another session
+```
+
+- **Every change is first a trial of 2 minutes.** VirtualFleet first tells what would close: SSH, the interface, an entrypoint, or your own access. You then have to keep it through a new connection, which the interface does by itself when you click "Keep". In a terminal, open another SSH session and run `sudo vfctl firewall keep` there. Without an answer, everything goes back to what it was, even if VirtualFleet stops or the server restarts.
+- **The first rule that matches decides.** A rule on what comes in also applies to a port published by a container, which Docker usually opens past the firewall. A published port that no rule names stays open, unless you set `published=deny`; once a rule lets someone in to this port, the others follow the choice for what comes in. Over IPv6, a port whose container has no IPv6 address is served by a program of Docker on the server: it follows the rules of what comes in, like any other program.
+- **One program at a time.** Changing it takes the rules along, and first shows those that the other cannot have. The rules added to UFW without VirtualFleet can be read and changed here; those it cannot represent can be moved or deleted, not changed.
+- **The rules of others stay.** Those of Docker, libvirt, fail2ban, the VMs, and those that you wrote for nftables still apply. The page shows them, and VirtualFleet never touches them. Its own rules are in a separate table, `inet virtualfleet_node`.
+- **What is already open goes on**: blocking an address stops its new connections, not those in progress.
+- It takes an account, its password, and its code with the double authentication. Neither an API token, a routine nor an AI agent can change the firewall; `vfctl` can only do it from the server.
+- With `firewalld`, the page shows the rules and cannot change them.
+- A rented server often has a second firewall at its provider, which VirtualFleet does not see.
+
+After the package `virtualfleet` is removed, the rules of UFW stay. Those of nftables are no longer put back when the server starts: change to UFW first, or set another firewall.
+
 ## Entrypoints and replicas
 
 ```sh
@@ -95,7 +123,25 @@ sudo vfctl set web-in password-file=password.txt                # password-file=
 sudo vfctl set web-in allow=203.0.113.7,2001:db8:1:2::/64       # allow=none opens it to all
 ```
 
-A visitor may come in IPv4 or in IPv6: give both, and in IPv6 rather its network in `/64`. The others get a page that does not exist. The password lasts 7 days in a browser, and VirtualFleet cannot show it again. Three limits: a port that the container publishes still leads to it without any protection; behind a relay such as the proxy of Cloudflare, all visitors have the address of the relay; an outside service, such as a webhook, cannot give the password ([ADR-0056](../adr/0056-proteger-un-point-d-entree.md)).
+A visitor may come in IPv4 or in IPv6: give both, and in IPv6 rather its network in `/64`. The others get a page that does not exist. The password lasts 7 days in a browser, and VirtualFleet cannot show it again. Three limits: a port that the container publishes still leads to it without any protection; behind a relay such as the proxy of Cloudflare, all visitors have the address of the relay, unless you [name it](visits.md#behind-cloudflare-or-another-relay); an outside service, such as a webhook, cannot give the password ([ADR-0056](../adr/0056-proteger-un-point-d-entree.md)).
+
+`visits=on` counts the pages seen and the visitors of an entrypoint, without adding anything to the site nor keeping any IP address: see [Visits of a site](visits.md).
+
+To tell your visitors about some work, put the site in maintenance. A page says so in its place, in French or in English after their browser, with your message if you give one. The instances keep running, and no alert opens if you stop them:
+
+```sh
+sudo vfctl set web-in maintenance=on message="Back at 6 pm"      # maintenance=off opens the site again
+```
+
+In the web interface, this is "Put in maintenance", in the menu "…" of the entrypoint. Everybody sees this page, you too; programs get the code 503 and a line of text. When no instance answers, VirtualFleet also shows a plain page, with nothing to set.
+
+So that a single address cannot keep the whole site busy, limit what it may ask for in a minute:
+
+```sh
+sudo vfctl set web-in visitor-limit=600                          # visitor-limit=none removes the limit
+```
+
+Beyond that, it gets the code 429 and the time to wait. It is off by default. A page often takes dozens of files, and the people of a same home or office share an address: start high. **Behind Cloudflare or another relay, [name it first](visits.md#behind-cloudflare-or-another-relay)**: otherwise all your visitors have the same address, so a single limit for all. This limit does not stop an attack from thousands of addresses. The maintenance and the limit only hold in HTTP and in HTTPS ([ADR-0075](../adr/0075-maintenance-et-limite-de-requetes.md)).
 
 For a program without a domain, over TCP or UDP:
 

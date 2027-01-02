@@ -6,6 +6,7 @@ import { appDeletionQuery, appQuery, previewsQuery, projectsQuery, releasesQuery
 import { actionIcons, useErrorText, useFollow } from "@/app/actions";
 import { ChangeApp } from "@/app/ChangeApp";
 import { causeText } from "@/app/causes";
+import { hasUsers } from "@/app/databaseUsers";
 import { ReleaseBadge, useDeployments } from "@/app/deployments";
 import { useManaged } from "@/app/HostField";
 import { AccessCard, CatalogUpdates, ChangeInstalled, useTemplate } from "@/app/InstalledApp";
@@ -35,11 +36,12 @@ import { useI18n } from "@/i18n/i18n";
 import { formatDuration, formatMoment } from "@/lib/format";
 import { Link } from "@/lib/link";
 import { Addresses, useAddresses } from "./AppsTable";
+import { DatabaseUsersCard } from "./DatabaseUsersCard";
 import { EntrypointsCard } from "./EntrypointsCard";
 import { LoadFailure } from "./LoadFailure";
 import { NotFoundPage } from "./NotFoundPage";
 
-const views = ["versions", "previews", "entrypoints", "log", "configuration"] as const;
+const views = ["versions", "previews", "users", "entrypoints", "log", "configuration"] as const;
 type View = (typeof views)[number];
 
 /** A version alone leads to its log: such links were given before there were tabs. */
@@ -86,7 +88,7 @@ export function AppPage() {
 
 function Details({ app, view, version }: { app: App; view?: View; version?: number }) {
   const { t } = useI18n();
-  const { denied } = useRights();
+  const { denied, can } = useRights();
   const deployments = useDeployments(app);
   const shown = version ?? app.latest?.number;
   const template = useTemplate(app);
@@ -96,6 +98,7 @@ function Details({ app, view, version }: { app: App; view?: View; version?: numb
   const tabs: [View, string][] = [
     ["versions", t.apps.versions],
     ...(own || app.previews ? [["previews", t.apps.previews] satisfies [View, string]] : []),
+    ...(hasUsers(app) && can("admin") ? [["users", t.databases.users] satisfies [View, string]] : []),
     ["entrypoints", t.traffic.title],
     ["log", t.apps.log],
     ["configuration", t.configuration.title],
@@ -152,6 +155,8 @@ function Details({ app, view, version }: { app: App; view?: View; version?: numb
         ) : (
           <PreviewsOffer app={app} />
         )
+      ) : current === "users" ? (
+        <DatabaseUsersCard app={app} />
       ) : current === "entrypoints" ? (
         <>
           <AppReach app={app} />

@@ -15,6 +15,12 @@ export async function accessible() {
     if (ending.length) quiet = -1;
     await Promise.all(ending.map((a) => a.finished.catch(() => undefined)));
   }
+  // On a wide screen, the parts of the page scroll, and never the document: its header would go away.
+  if (innerWidth >= 1024 && document.querySelectorAll("#content").length === 1) {
+    expect(document.documentElement.scrollHeight, "the height of the document").toBeLessThanOrEqual(
+      innerHeight,
+    );
+  }
   // In Safari, Base UI makes buttons of the two empty elements that keep the focus in
   // a window: VoiceOver would not go there otherwise. They need no name.
   const context = { include: document.body, exclude: ["[data-base-ui-focus-guard]"] };

@@ -3,6 +3,7 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -46,10 +47,14 @@ type Proxy struct {
 	// Set. It may be nil.
 	Kept *systemd.Store
 
-	log   *slog.Logger
-	tries *tries
-	crowd crowd
-	room  room
+	// Place says where an address is, set before the first call to Set. It may be nil.
+	Place func(netip.Addr) traffic.Place
+
+	log    *slog.Logger
+	tries  *tries
+	guests *guestbook
+	crowd  crowd
+	room   room
 
 	mu     sync.Mutex
 	set    bool // once
@@ -69,16 +74,21 @@ type Interface struct {
 
 // New returns a proxy that listens to nothing yet.
 func New(log *slog.Logger) *Proxy {
-	return &Proxy{log: log, tries: newTries(), room: room{places: map[netip.Prefix]int{}}, ports: map[spot]*port{}, routes: map[string]*route{}}
+	return &Proxy{log: log, tries: newTries(), guests: newGuestbook(), room: room{places: map[netip.Prefix]int{}}, ports: map[spot]*port{}, routes: map[string]*route{}}
 }
 
 // route is an entrypoint being served.
 type route struct {
+	id      string
 	pool    pool
 	handler http.Handler // for HTTP
 	cookie  string
 	open    atomic.Bool // the web interface, to the Internet
 	dial    func(ctx context.Context, in instance.Managed, address string) (net.Conn, error)
+	watch   atomic.Pointer[watch] // nil when nobody counts its visitors
+	guests  *guestbook
+	limit   atomic.Pointer[limiter] // nil when each visitor may ask as much as they want
+	notice  atomic.Pointer[string]  // what to say instead of serving the site, or nil
 
 	// Protected by the lock of the proxy.
 	spec      traffic.Route
@@ -101,6 +111,7 @@ type port struct {
 	routes map[string]*route // by domain
 	guards map[string]guard  // the same, for those that not everybody may use
 	gates  map[string]gate   // the same, for those that ask for a password
+	relays map[string]guard  // the same, for those behind a relay
 	tries  *tries
 	// redirects are the domains sent to HTTPS, when no route has them.
 	redirects map[string]traffic.Route
@@ -222,6 +233,13 @@ func (p *Proxy) Set(routes []traffic.Route) {
 			r.challenge, _ = load(spec.Challenge)
 		}
 		r.open.Store(spec.Open)
+		p.setWatch(r, spec.Counting)
+		r.notice.Store(spec.Maintenance)
+		if old := r.limit.Load(); spec.VisitorLimit == 0 {
+			r.limit.Store(nil)
+		} else if old == nil || old.each != spec.VisitorLimit {
+			r.limit.Store(newLimiter(spec.VisitorLimit, p.log.With("entrypoint", spec.Name)))
+		}
 		r.spec = spec
 		p.setBackends(r)
 		current[spec.ID] = r
@@ -272,6 +290,22 @@ func (p *Proxy) Set(routes []traffic.Route) {
 	}
 }
 
+// setWatch keeps the same one until it changes: the UDP sessions look at it.
+func (p *Proxy) setWatch(r *route, counting *traffic.Counting) {
+	old := r.watch.Load()
+	switch {
+	case counting == nil:
+		r.watch.Store(nil)
+	case old == nil || !bytes.Equal(old.Key, counting.Key) || !slices.Equal(old.Except, counting.Except):
+		p.guests.place = p.Place
+		p.guests.open()
+		r.watch.Store(&watch{entrypoint: r.id, Counting: *counting})
+	}
+}
+
+// Visits returns what the visitors did since the last call.
+func (p *Proxy) Visits() traffic.Visits { return p.guests.read(time.Now()) }
+
 func same(a, b *traffic.KeyPair) bool {
 	return b != nil && string(a.Chain) == string(b.Chain) && string(a.Key) == string(b.Key)
 }
@@ -298,7 +332,7 @@ func explain(err error) string {
 }
 
 func (p *port) share(to *wish) {
-	guards, gates := map[string]guard{}, map[string]gate{}
+	guards, gates, relays := map[string]guard{}, map[string]gate{}, map[string]guard{}
 	routes, keys, proofs := map[string]*route{}, map[string]*tls.Certificate{}, map[string]*tls.Certificate{}
 	for _, r := range to.routes {
 		host := r.spec.Host
@@ -308,6 +342,9 @@ func (p *port) share(to *wish) {
 		}
 		if r.spec.Password != "" {
 			gates[host] = gate{r.spec.ID, r.spec.Password}
+		}
+		if len(r.spec.Relays) > 0 {
+			relays[host] = r.spec.Relays
 		}
 		if r.keys != nil {
 			keys[host] = r.keys
@@ -321,7 +358,8 @@ func (p *port) share(to *wish) {
 		redirects[r.spec.Host] = r.spec
 	}
 	p.mu.Lock()
-	p.routes, p.guards, p.gates, p.keys, p.proofs, p.redirects = routes, guards, gates, keys, proofs, redirects
+	p.routes, p.guards, p.gates, p.relays = routes, guards, gates, relays
+	p.keys, p.proofs, p.redirects = keys, proofs, redirects
 	p.mu.Unlock()
 }
 
@@ -340,7 +378,7 @@ func (p *Proxy) dial(ctx context.Context, in instance.Managed, address string) (
 }
 
 func (p *Proxy) newRoute(spec traffic.Route) *route {
-	r := &route{cookie: "virtualfleet-" + tokenOf(spec.ID), dial: p.dial}
+	r := &route{id: spec.ID, cookie: "virtualfleet-" + tokenOf(spec.ID), dial: p.dial, guests: p.guests}
 	if !p.set {
 		r.pool.patience = time.Now().Add(warmUp)
 	}
@@ -586,6 +624,7 @@ func (p *Proxy) Close(ctx context.Context) {
 	case <-done:
 	case <-ctx.Done():
 	}
+	p.guests.close()
 	for _, r := range routes {
 		r.pool.mu.Lock()
 		for _, b := range r.pool.backends {

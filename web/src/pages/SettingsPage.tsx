@@ -12,6 +12,7 @@ import { CheckboxField, SelectField, TextField } from "@/components/Field";
 import { Notice, Skeleton } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
+import { formatSize, writeSize } from "@/lib/format";
 import { InterfaceCard } from "./InterfaceCard";
 import { LoadFailure } from "./LoadFailure";
 import { PageHeader, SectionTabs } from "./PageHeader";
@@ -30,11 +31,15 @@ type Form = {
   entrypoint: boolean;
   backup: boolean;
   image: boolean;
+  security: boolean;
   days: string;
   console: string;
+  visitMonths: string;
+  visitRoom: string;
+  visitPlaces: boolean;
 };
 
-const toForm = ({ alerts, history_days, console_idle_minutes }: Settings): Form => ({
+const toForm = ({ alerts, history_days, console_idle_minutes, ...rest }: Settings): Form => ({
   storage: String(alerts.storage_percent),
   memory: String(alerts.memory_percent),
   minutes: String(alerts.memory_minutes),
@@ -47,9 +52,15 @@ const toForm = ({ alerts, history_days, console_idle_minutes }: Settings): Form 
   entrypoint: alerts.entrypoint,
   backup: alerts.backup,
   image: alerts.image,
+  security: alerts.security,
   days: String(history_days),
   console: String(console_idle_minutes),
+  visitMonths: String(rest.visits_months),
+  visitRoom: String(rest.visits_limit),
+  visitPlaces: rest.visits_places,
 });
+
+const MiB = 1024 ** 2;
 
 const whole = (text: string, max: number) => /^\d{1,4}$/.test(text.trim()) && +text >= 1 && +text <= max;
 const onOff = (on: boolean) => (on ? "on" : "off");
@@ -89,8 +100,15 @@ const changes: Record<
   },
   backup: { word: (f) => `backup-alert=${onOff(f.backup)}`, body: (f) => ({ backup: f.backup }) },
   image: { word: (f) => `image-alert=${onOff(f.image)}`, body: (f) => ({ image: f.image }) },
+  security: {
+    word: (f) => `security-alert=${onOff(f.security)}`,
+    body: (f) => ({ security: f.security }),
+  },
   days: { word: (f) => `history=${f.days}d`, body: () => ({}) },
   console: { word: (f) => `console-idle=${+f.console}m`, body: () => ({}) },
+  visitMonths: { word: (f) => `visits-history=${f.visitMonths}mo`, body: () => ({}) },
+  visitRoom: { word: (f) => `visits-limit=${writeSize(+f.visitRoom)}`, body: () => ({}) },
+  visitPlaces: { word: (f) => `visits-places=${onOff(f.visitPlaces)}`, body: () => ({}) },
 };
 const keys = Object.keys(changes) as (keyof Form)[];
 
@@ -120,7 +138,7 @@ export function SettingsPage() {
 }
 
 function SettingsForm({ saved }: { saved: Settings }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const client = useQueryClient();
   const toast = useToast();
   const errorText = useErrorText();
@@ -141,6 +159,7 @@ function SettingsForm({ saved }: { saved: Settings }) {
   };
   const wrong = Object.values(errors).some(Boolean);
   const erases = +form.days < saved.history_days;
+  const erasesVisits = +form.visitMonths < saved.visits_months || +form.visitRoom < saved.visits_limit;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -153,6 +172,9 @@ function SettingsForm({ saved }: { saved: Settings }) {
             alerts: Object.assign({}, ...changed.map((k) => changes[k].body(form))),
             ...(changed.includes("days") && { history_days: +form.days }),
             ...(changed.includes("console") && { console_idle_minutes: +form.console }),
+            ...(changed.includes("visitMonths") && { visits_months: +form.visitMonths }),
+            ...(changed.includes("visitRoom") && { visits_limit: +form.visitRoom }),
+            ...(changed.includes("visitPlaces") && { visits_places: form.visitPlaces }),
           },
         }),
       );
@@ -178,6 +200,15 @@ function SettingsForm({ saved }: { saved: Settings }) {
     durations.push({ value: before.days, label: t.settings.days(saved.history_days) });
     durations.sort((a, b) => +a.value - +b.value);
   }
+  const months = [3, 6, 13, 25].map(String);
+  if (!months.includes(before.visitMonths)) months.push(before.visitMonths);
+  const rooms = [100, 250, 500, 1024, 2048, 5120].map((n) => String(n * MiB));
+  if (!rooms.includes(before.visitRoom)) rooms.push(before.visitRoom);
+  /** In order, the one of a new server being named. */
+  const options = (list: string[], usual: string, label: (n: number) => string) =>
+    list
+      .sort((a, b) => +a - +b)
+      .map((value) => ({ value, label: value === usual ? t.visits.usual(label(+value)) : label(+value) }));
   const number = { inputMode: "numeric", autoComplete: "off", maxLength: 4 } as const;
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-4.5">
@@ -260,32 +291,63 @@ function SettingsForm({ saved }: { saved: Settings }) {
               checked={form.image}
               onCheckedChange={(image) => change({ image })}
             />
-          </div>
-        </Card>
-        <Card title={t.settings.measures}>
-          <div className="flex flex-col gap-3.5 pt-1.5">
-            <SelectField
-              label={t.settings.keep}
-              options={durations}
-              value={form.days}
-              onValueChange={(days) => change({ days })}
-            />
-            <div role="status">{erases && <Notice tone="warning" title={t.settings.erases} />}</div>
-          </div>
-        </Card>
-        <Card title={t.console.title}>
-          <div className="pt-1.5">
-            <TextField
-              {...number}
-              label={t.settings.consoleIdle}
-              hint={t.settings.consoleIdleHint}
-              unit={t.settings.minutesUnit}
-              value={form.console}
-              error={errors.console}
-              onValueChange={(console) => change({ console })}
+            <CheckboxField
+              label={t.security.alertSetting}
+              checked={form.security}
+              onCheckedChange={(security) => change({ security })}
             />
           </div>
         </Card>
+        <div className="flex flex-col gap-5">
+          <Card title={t.settings.measures}>
+            <div className="flex flex-col gap-3.5 pt-1.5">
+              <SelectField
+                label={t.settings.keep}
+                options={durations}
+                value={form.days}
+                onValueChange={(days) => change({ days })}
+              />
+              <div role="status">{erases && <Notice tone="warning" title={t.settings.erases} />}</div>
+            </div>
+          </Card>
+          <Card title={t.console.title}>
+            <div className="pt-1.5">
+              <TextField
+                {...number}
+                label={t.settings.consoleIdle}
+                hint={t.settings.consoleIdleHint}
+                unit={t.settings.minutesUnit}
+                value={form.console}
+                error={errors.console}
+                onValueChange={(console) => change({ console })}
+              />
+            </div>
+          </Card>
+          <Card title={t.visits.title}>
+            <div className="flex flex-col gap-3.5 pt-1.5">
+              <SelectField
+                label={t.visits.keep}
+                options={options(months, "13", t.visits.months)}
+                value={form.visitMonths}
+                onValueChange={(visitMonths) => change({ visitMonths })}
+              />
+              <SelectField
+                label={t.visits.room}
+                hint={t.visits.roomHint}
+                options={options(rooms, String(500 * MiB), (n) => formatSize(n, locale))}
+                value={form.visitRoom}
+                onValueChange={(visitRoom) => change({ visitRoom })}
+              />
+              <div role="status">{erasesVisits && <Notice tone="warning" title={t.visits.erases} />}</div>
+              <CheckboxField
+                label={t.visits.places}
+                hint={t.visits.placesHint}
+                checked={form.visitPlaces}
+                onCheckedChange={(visitPlaces) => change({ visitPlaces })}
+              />
+            </div>
+          </Card>
+        </div>
       </div>
       {changed.length > 0 && (
         <Card>

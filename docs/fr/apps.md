@@ -165,3 +165,27 @@ VirtualFleet configure l'application et crée ses mots de passe, qu'il garde chi
 Une nouvelle version de VirtualFleet apporte celles des applications, et rien ne se met à jour tout seul. Les données sont sauvegardées avant le changement, pour 30 jours ; `backup=no` s'en passe. PostgreSQL et MariaDB gardent la version majeure de leur installation ([ADR-0040](../adr/0040-catalogue-d-applications.md)).
 
 La partie **Communauté** vient des modèles publics de Dokploy, convertis et embarqués. Personne ne les a essayés avec VirtualFleet, et aucun n'obtient de droit sur le nœud : ceux qui en demandent sont absents. Leur nom commence par `community/`, comme dans `template=community/ghost`. Avant d'installer, regardez les images téléchargées et leurs éditeurs, préférez un projet qui a sa propre VM, et changez le mot de passe par défaut s'il y en a un ([ADR-0046](../adr/0046-catalogue-de-la-communaute.md)).
+
+### Les utilisateurs d'une base de données
+
+Une PostgreSQL ou une MariaDB du catalogue commence avec un seul utilisateur, qui peut tout faire. Donnez à chaque personne et à chaque application le sien, avec les seuls droits dont elle a besoin : dans l'onglet « Utilisateurs » de la base, ou en ligne de commande ([ADR-0072](../adr/0072-utilisateurs-des-bases.md)). La base doit être en marche, et il faut être administrateur.
+
+```sh
+vfctl database base                                  # qui peut se connecter, avec quels droits
+vfctl database add-user base lea profile=read        # elle lit tout, même les tables à venir
+vfctl reveal boutique/base.lea                       # son mot de passe, gardé dans les secrets du projet
+vfctl database add-role base equipe profile=write && vfctl database add-user base tom roles=equipe
+vfctl set app vitrine link=lea@base && vfctl deploy vitrine   # vitrine se connecte comme lea
+vfctl database new-password base lea && vfctl relaunch boutique/base.lea
+vfctl database disable-user base tom                 # ses connexions sont coupées, rien n'est perdu
+vfctl database delete-user base tom --give-to=lea    # ce qu'il possède va à lea
+```
+
+- **Trois profils** valent pour toute la base, y compris les tables créées ensuite : lecture (`read`), lecture et écriture (`write`), propriétaire (`owner`), qui peut aussi créer, modifier et supprimer les tables. Réservez `owner` à des personnes de confiance : avec un déclencheur, un propriétaire peut agir avec les droits de l'utilisateur principal.
+- **Un rôle** donne le même profil à plusieurs utilisateurs. Dans MariaDB, un utilisateur en a un seul.
+- **Les utilisateurs créés à la main** apparaissent aussi, avec leurs droits. VirtualFleet ne connaît pas leur mot de passe : changez-le pour pouvoir les choisir dans une liaison.
+- **L'utilisateur principal** et ceux du système ne se modifient pas.
+- **Changer un mot de passe** refuse l'ancien tout de suite. Les connexions ouvertes continuent, et les applications prennent le nouveau quand elles sont relancées.
+- **Supprimer** un utilisateur de PostgreSQL qui possède des tables demande à qui les donner. Dans MariaDB, une vue ou un déclencheur qui s'exécute avec ses droits empêche de le supprimer : désactivez-le.
+- **Une sauvegarde** avec export garde les utilisateurs et leurs droits. Une restauration recrée ceux qui manquent, et laisse aux autres leur mot de passe d'aujourd'hui. Les droits donnés à la main ne reviennent pas.
+- PostgreSQL reçoit pour cela un schéma `virtualfleet` et trois rôles `virtualfleet_…` : ne les supprimez pas.

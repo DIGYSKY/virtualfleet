@@ -1,48 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import {
-  Box,
-  Boxes,
-  CalendarClock,
-  Database,
-  FileText,
-  GitBranch,
-  HardDrive,
-  Network,
-  Plus,
-  ScrollText,
-  Search,
-  SquareTerminal,
-  Waypoints,
-} from "lucide-react";
+import { Activity, ChevronsDown, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Instance } from "@/api/client";
-import {
-  entrypointsQuery,
-  groupsQuery,
-  instancesQuery,
-  networksQuery,
-  operationsQuery,
-  poolsQuery,
-  projectsQuery,
-  routinesQuery,
-  volumesQuery,
-} from "@/api/queries";
 import { Button } from "@/components/Button";
-import { Palette, type PaletteItem } from "@/components/Palette";
-import { StateIcon } from "@/components/State";
+import { Palette, type PaletteGroup, type PaletteItem } from "@/components/Palette";
 import { useI18n } from "@/i18n/i18n";
 import { isMac } from "@/lib/usKeyboard";
-import { actionIcons, useAct, useBusy, useCreate, useDenied } from "./actions";
-import { entrypointHref, listening } from "./entrypoints";
-import { actionsFor, instanceHref, instanceKey, viewHref } from "./instances";
-import { appHref, projectHref } from "./projects";
 import { useRights } from "./rights";
-import { routineHref } from "./routines";
-import { type Searchable, search } from "./search";
-import { sectionsOf } from "./sections";
-
-type Entry = Searchable & PaletteItem;
+import { type Kind, search } from "./search";
+import { type Entry, useEntries } from "./searchEntries";
 
 const small = { "aria-hidden": true, size: 16 } as const;
 
@@ -101,16 +66,69 @@ type ResultsProps = {
 
 function Results({ open, onOpenChange, text, onTextChange }: ResultsProps) {
   const { t } = useI18n();
-  const entries = useEntries(open);
-  const found = text.trim()
-    ? search(entries, text)
-    : (["actions", "pages"] as const).map((kind) => ({
-        kind,
-        items: entries.filter((e) => e.kind === kind && e.first),
-      }));
-  const groups = found
-    .filter((g) => g.items.length)
-    .map((g) => ({ label: t.search.kinds[g.kind], items: g.items }));
+  const router = useRouter();
+  const { can } = useRights();
+  const { entries, loading, failed } = useEntries(open);
+  // The kind that is shown in full, for this text only.
+  const [whole, setWhole] = useState<{ kind: Kind; text: string }>();
+  const wanted = text.trim();
+  const finished = ({ finish, ...e }: Entry): PaletteItem => ({ ...e, ...finish?.(wanted) });
+
+  const groups: PaletteGroup[] = [];
+  if (wanted) {
+    for (const { kind, items, more } of search(
+      entries,
+      wanted,
+      whole?.text === wanted ? whole.kind : undefined,
+    )) {
+      groups.push({
+        label: t.search.kinds[kind],
+        items: [
+          ...items.map(finished),
+          ...(more
+            ? [
+                {
+                  id: `more ${kind}`,
+                  label: t.search.more(more),
+                  icon: <ChevronsDown {...small} />,
+                  stays: true,
+                  onSelect: () => setWhole({ kind, text: wanted }),
+                },
+              ]
+            : []),
+        ],
+      });
+    }
+  } else {
+    for (const kind of ["actions", "pages"] as const) {
+      const items = entries.filter((e) => e.kind === kind && e.first);
+      if (items.length) groups.push({ label: t.search.kinds[kind], items });
+    }
+  }
+  const nothing = !!wanted && !groups.length;
+  if (wanted && open) {
+    // What is past can be long: its page searches it, and the server for the audit.
+    const past = (id: string, label: string, href: string): PaletteItem => ({
+      id,
+      label,
+      icon: <Activity {...small} />,
+      leaves: true,
+      onSelect: () => router.history.push(href),
+    });
+    const q = encodeURIComponent(wanted);
+    groups.push({
+      label: t.search.elsewhere,
+      items: [
+        past("past activity", t.search.activity(wanted), `/activity?q=${q}`),
+        ...(can("admin") ? [past("past audit", t.search.audit(wanted), `/activity?view=audit&q=${q}`)] : []),
+      ],
+    });
+  }
+  const status = [
+    nothing && !loading && t.search.empty,
+    !!wanted && loading && t.search.loading,
+    !!wanted && failed && t.search.partial,
+  ];
   return (
     <Palette
       open={open}
@@ -120,187 +138,8 @@ function Results({ open, onOpenChange, text, onTextChange }: ResultsProps) {
       value={text}
       onValueChange={onTextChange}
       groups={groups}
-      empty={t.search.empty}
+      status={status.filter(Boolean).join(" ")}
       close={t.close}
     />
   );
-}
-
-/** Everything that can be found. What the role does not allow is left out. */
-function useEntries(open: boolean): (Entry & { first?: boolean })[] {
-  const { t } = useI18n();
-  const router = useRouter();
-  const { can } = useRights();
-  const act = useAct();
-  const create = useCreate();
-  const denied = useDenied();
-  const enabled = open;
-  const { data: instances } = useQuery({ ...instancesQuery, enabled });
-  const { data: operations } = useQuery({ ...operationsQuery, enabled });
-  const { data: projects } = useQuery({ ...projectsQuery, enabled });
-  const { data: groups } = useQuery({ ...groupsQuery, enabled });
-  const { data: entrypoints } = useQuery({ ...entrypointsQuery, enabled });
-  const { data: networks } = useQuery({ ...networksQuery, enabled });
-  const { data: routines } = useQuery({ ...routinesQuery, enabled });
-  const { data: volumes } = useQuery({ ...volumesQuery, enabled });
-  const { data: pools } = useQuery({ ...poolsQuery, enabled });
-  const busy = useBusy(operations?.items);
-  if (!open) return [];
-
-  const go = (href: string) => ({ leaves: true, onSelect: () => router.history.push(href) });
-  const q = encodeURIComponent;
-  const engine = (name: string) => (name === "docker" ? "Docker" : "KVM");
-
-  const doing = (i: Instance): Entry[] => {
-    const id = instanceKey(i);
-    const words = [t.type[i.type]];
-    const exists = i.state !== "absent" && i.state !== "creating";
-    return [
-      // Nobody deletes something from a search.
-      ...actionsFor(i)
-        .filter((action) => action !== "delete" && !denied(i, action) && !busy(i))
-        .map((action) => ({
-          kind: "actions" as const,
-          id: `${action} ${id}`,
-          label: `${t.actions[action]} ${i.name}`,
-          words,
-          note: t.type[i.type],
-          icon: actionIcons[action],
-          onSelect: () => act(i, action),
-        })),
-      ...(exists && (i.type === "ctr" || !i.parent)
-        ? [
-            {
-              kind: "actions" as const,
-              id: `logs ${id}`,
-              label: t.logs.of(i.name),
-              words,
-              note: t.type[i.type],
-              icon: <ScrollText {...small} />,
-              ...go(viewHref(i, "logs")),
-            },
-          ]
-        : []),
-      ...(exists && i.ownership === "managed" && can("operator")
-        ? [
-            {
-              kind: "actions" as const,
-              id: `console ${id}`,
-              label: t.search.console(i.name),
-              words,
-              note: t.type[i.type],
-              icon: <SquareTerminal {...small} />,
-              ...go(viewHref(i, "console")),
-            },
-          ]
-        : []),
-    ];
-  };
-
-  const page = (label: string, href: string, need: "viewer" | "admin" = "viewer", first = true) =>
-    can(need)
-      ? [{ kind: "pages" as const, id: href, label, first, icon: <FileText {...small} />, ...go(href) }]
-      : [];
-
-  return [
-    ...(instances?.items ?? []).map((i) => ({
-      kind: "instances" as const,
-      id: `instance ${instanceKey(i)}`,
-      label: i.name,
-      words: [i.image, i.description, i.group, t.type[i.type], ...(i.addresses ?? []), ...(i.tags ?? [])],
-      note: [t.type[i.type], i.parent ?? i.group ?? t.instances.external].filter(Boolean).join(", "),
-      icon: <StateIcon state={i.state} health={i.health} />,
-      ...go(instanceHref(i)),
-    })),
-    ...(projects?.items ?? []).flatMap((p) => [
-      {
-        kind: "projects" as const,
-        id: `project ${p.name}`,
-        label: p.name,
-        icon: <GitBranch {...small} />,
-        ...go(projectHref(p.name)),
-      },
-      ...p.apps.map((a) => ({
-        kind: "apps" as const,
-        id: `app ${a.name}`,
-        label: a.name,
-        words: [p.name],
-        note: p.name,
-        icon: a.state ? <StateIcon state={a.state} /> : <Box {...small} />,
-        ...go(appHref(a.name)),
-      })),
-    ]),
-    ...(groups?.items ?? []).map((g) => ({
-      kind: "groups" as const,
-      id: `group ${g.name}`,
-      label: g.name,
-      words: [g.description],
-      icon: <Boxes {...small} />,
-      ...go(`/instances?group=${q(g.name)}`),
-    })),
-    ...(entrypoints?.items ?? []).map((e) => ({
-      kind: "entrypoints" as const,
-      id: `entrypoint ${e.name}`,
-      label: e.name,
-      words: [e.host, e.address, String(e.port), e.target],
-      note: listening(e),
-      icon: <Waypoints {...small} />,
-      ...go(entrypointHref(e.name)),
-    })),
-    ...(networks?.items ?? []).map((n) => ({
-      kind: "networks" as const,
-      id: `network ${n.engine} ${n.name}`,
-      label: n.name,
-      words: [engine(n.engine), ...(n.subnets ?? [])],
-      note: [engine(n.engine), ...(n.subnets ?? [])].join(", "),
-      icon: <Network {...small} />,
-      ...go(`/networks?q=${q(n.name)}`),
-    })),
-    ...(volumes?.items ?? []).map((v) => ({
-      kind: "volumes" as const,
-      id: `volume ${v.engine} ${v.pool ?? ""} ${v.name}`,
-      label: v.name,
-      words: [v.pool, engine(v.engine)],
-      note: v.pool ?? engine(v.engine),
-      icon: <HardDrive {...small} />,
-      ...go(`/storage?q=${q(v.name)}`),
-    })),
-    ...(pools?.items ?? []).map((p) => ({
-      kind: "pools" as const,
-      id: `pool ${p.name}`,
-      label: p.name,
-      icon: <Database {...small} />,
-      ...go("/storage?view=pools"),
-    })),
-    ...(routines?.items ?? []).map((r) => ({
-      kind: "routines" as const,
-      id: `routine ${r.name}`,
-      label: r.name,
-      words: [r.description, r.instance],
-      note: r.description,
-      icon: <CalendarClock {...small} />,
-      ...go(routineHref(r.name)),
-    })),
-    ...(can("admin")
-      ? (["vm", "ctr"] as const).map((type) => ({
-          kind: "actions" as const,
-          id: `create ${type}`,
-          label: t.create[type],
-          first: true,
-          icon: <Plus {...small} />,
-          onSelect: () => create(type),
-        }))
-      : []),
-    ...(instances?.items ?? []).flatMap(doing),
-    ...sectionsOf(t)
-      .filter((s) => s.id !== "settings")
-      .flatMap((s) => s.pages.flatMap((p) => page(p.label, p.href))),
-    ...page(t.settings.title, "/settings"),
-    ...page(t.channels.title, "/settings/notifications", "viewer", false),
-    ...page(t.accounts.title, "/settings/accounts", "admin", false),
-    ...page(t.tokens.title, "/settings/tokens", "admin", false),
-    ...page(t.secrets.title, "/settings/secrets", "admin", false),
-    ...page(t.library.title, "/settings/scripts", "admin", false),
-    ...page(t.account.title, "/account", "viewer", false),
-  ];
 }

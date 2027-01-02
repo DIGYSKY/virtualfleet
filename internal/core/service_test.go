@@ -27,6 +27,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/vault"
+	"github.com/DIGYSKY/virtualfleet/internal/visits"
 )
 
 // node is a whole server, on engines that live in memory.
@@ -40,6 +41,7 @@ type node struct {
 	path      string
 	state     *store.SQLite
 	past      *metrics.Store
+	seen      *visits.Store
 	host      *fakeMachine
 	nft       firewalltest.Fake
 	local     *agent.Local
@@ -93,6 +95,9 @@ func (n *node) boot() {
 	if n.past, _, err = metrics.Open(context.Background(), n.path+".metrics"); err != nil {
 		n.t.Fatal(err)
 	}
+	if n.seen, _, err = visits.Open(context.Background(), n.path+".visits"); err != nil {
+		n.t.Fatal(err)
+	}
 	var containers driver.Driver = n.ctrs
 	if n.engine != nil {
 		containers = n.engine
@@ -106,7 +111,7 @@ func (n *node) boot() {
 	local.Builds = n.path + ".builds"
 	local.TrialSteady, local.TrialBegins = 20*time.Millisecond, 60*time.Millisecond
 	n.local = local
-	n.Service = New(state, n.past, local, n.authority, "test", log)
+	n.Service = New(state, n.past, n.seen, local, n.authority, "test", log)
 	if n.names != nil {
 		n.UseDNS(n.names.Provider, n.names.Resolver())
 	}
@@ -135,6 +140,7 @@ func (n *node) shutdown() {
 	n.local.Close(context.Background())
 	_ = n.state.Close()
 	_ = n.past.Close()
+	_ = n.seen.Close()
 }
 
 func (n *node) wait(op Operation, err error) Operation {
@@ -438,12 +444,13 @@ func TestAnEngineThatIsNotInstalled(t *testing.T) {
 		_, volumes, err3 := n.Volumes(t.Context())
 		_, images, err4 := n.StoredImages(t.Context())
 		entrypoints, err5 := n.Entrypoints(t.Context())
-		if err := errors.Join(err, err2, err3, err4, err5); err != nil {
+		security, err6 := n.Security(t.Context())
+		if err := errors.Join(err, err2, err3, err4, err5, err6); err != nil {
 			t.Fatal(err)
 		}
 		return map[string]int{
 			"instances": len(instances.Warnings), "networks": len(networks.Warnings), "volumes": len(volumes),
-			"images": len(images), "entrypoints": len(entrypoints.Warnings),
+			"images": len(images), "entrypoints": len(entrypoints.Warnings), "security": len(security.Warnings),
 		}
 	}
 	for what, count := range warned() {

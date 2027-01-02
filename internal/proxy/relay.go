@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/access"
 )
 
 const (
@@ -76,7 +78,7 @@ type hall struct {
 type connKey struct{}
 
 func withConn(ctx context.Context, conn net.Conn) context.Context {
-	return context.WithValue(ctx, connKey{}, conn)
+	return context.WithValue(access.OpeningNow(ctx), connKey{}, conn)
 }
 
 func (h *hall) watch(conn net.Conn, state http.ConnState) {

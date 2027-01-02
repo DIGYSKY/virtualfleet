@@ -10,11 +10,11 @@ import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
-import { SelectField, TextField } from "@/components/Field";
+import { CheckboxField, SelectField, TextField } from "@/components/Field";
 import { EmptyState, Notice, Skeleton } from "@/components/Notice";
 import { type Column, Table } from "@/components/Table";
 import { useToast } from "@/components/Toast";
-import { useI18n } from "@/i18n/i18n";
+import { type Messages, useI18n } from "@/i18n/i18n";
 import { formatAt, formatDay, formatMoment } from "@/lib/format";
 import { Allowed } from "./Forbidden";
 import { LoadFailure } from "./LoadFailure";
@@ -114,10 +114,20 @@ function Tokens() {
         {made && (
           <div className="flex flex-col gap-4">
             <CodeBlock label={t.tokens.copyNow} code={made.secret} />
-            <CodeBlock
-              label={t.tokens.usage}
-              code={`server = "${location.origin}"\ntoken = "${made.secret}"`}
-            />
+            {made.token.agent ? (
+              <>
+                <CodeBlock
+                  label={t.tokens.connect}
+                  code={`claude mcp add --transport http virtualfleet ${location.origin}/mcp --header "Authorization: Bearer ${made.secret}"`}
+                />
+                <p className="m-0 text-muted text-sm">{t.tokens.connectHint}</p>
+              </>
+            ) : (
+              <CodeBlock
+                label={t.tokens.usage}
+                code={`server = "${location.origin}"\ntoken = "${made.secret}"`}
+              />
+            )}
           </div>
         )}
       </Dialog>
@@ -139,7 +149,12 @@ function TokenTable({ items, onRevoke }: { items: readonly Token[]; onRevoke: (n
       id: "name",
       header: t.tokens.name,
       sortBy: (x) => x.name,
-      cell: (x) => <span className="break-all font-medium font-mono text-sm">{x.name}</span>,
+      cell: (x) => (
+        <>
+          <span className="break-all font-medium font-mono text-sm">{x.name}</span>
+          {x.agent && <span className="block text-muted text-sm">{agentTag(x, t)}</span>}
+        </>
+      ),
     },
     { id: "role", header: t.tokens.role, width: "9rem", cell: (x) => t.roles[x.role] },
     { id: "owner", header: t.tokens.owner, width: "11rem", cell: (x) => x.owner || t.actors.local("") },
@@ -186,6 +201,12 @@ function TokenTable({ items, onRevoke }: { items: readonly Token[]; onRevoke: (n
   );
 }
 
+function agentTag({ ask_to_deploy: deploy, ask_to_operate: operate }: Token, t: Messages) {
+  const { agentTag, agentAsks } = t.tokens;
+  if (deploy && operate) return agentAsks.both;
+  return deploy ? agentAsks.deploy : operate ? agentAsks.operate : agentTag;
+}
+
 type Days = "30" | "90" | "365" | "0";
 const durations: readonly Days[] = ["30", "90", "365", "0"];
 
@@ -196,6 +217,9 @@ function Creation({ onCreated }: { onCreated: (made: Created) => void }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("viewer");
   const [days, setDays] = useState<Days>("90");
+  const [agent, setAgent] = useState(false);
+  const [askToDeploy, setAskToDeploy] = useState(false);
+  const [askToOperate, setAskToOperate] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -211,11 +235,27 @@ function Creation({ onCreated }: { onCreated: (made: Created) => void }) {
     setError("");
     try {
       onCreated(
-        (await ask(api.POST("/tokens", { body: { name: name.trim(), role, days: +days } }))) as Created,
+        (await ask(
+          api.POST("/tokens", {
+            body: {
+              name: name.trim(),
+              role,
+              days: +days,
+              ...(agent && {
+                agent,
+                ask_to_deploy: askToDeploy && role !== "viewer",
+                ask_to_operate: askToOperate && role !== "viewer",
+              }),
+            },
+          }),
+        )) as Created,
       );
       setName("");
       setRole("viewer");
       setDays("90");
+      setAgent(false);
+      setAskToDeploy(false);
+      setAskToOperate(false);
     } catch (why) {
       if (isRefusal(why, "name_taken")) wrong(t.errors.name_taken);
       else toast.failure(t.tokens.createFailed, errorText(why));
@@ -240,7 +280,7 @@ function Creation({ onCreated }: { onCreated: (made: Created) => void }) {
           />
           <SelectField
             label={t.tokens.role}
-            hint={t.roles.help[role]}
+            hint={agent ? t.tokens.agentRole[role] : t.roles.help[role]}
             options={roles.map((value) => ({ value, label: t.roles[value] }))}
             value={role}
             onValueChange={setRole}
@@ -252,6 +292,26 @@ function Creation({ onCreated }: { onCreated: (made: Created) => void }) {
             onValueChange={setDays}
           />
         </div>
+        <CheckboxField
+          label={t.tokens.agent}
+          hint={t.tokens.agentHint}
+          checked={agent}
+          onCheckedChange={setAgent}
+        />
+        {agent && role !== "viewer" && (
+          <>
+            <CheckboxField
+              label={t.tokens.askToDeploy}
+              checked={askToDeploy}
+              onCheckedChange={setAskToDeploy}
+            />
+            <CheckboxField
+              label={t.tokens.askToOperate}
+              checked={askToOperate}
+              onCheckedChange={setAskToOperate}
+            />
+          </>
+        )}
         <div role="status" className="empty:hidden">
           {days === "0" && (
             <Notice tone="warning" title={t.tokens.warning}>

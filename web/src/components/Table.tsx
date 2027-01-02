@@ -179,7 +179,7 @@ export function Table<Row>({
             {sorted(section.rows).map((row) => {
               const key = rowKey(row);
               return (
-                <tr key={key} {...as.row} className="hover:bg-hover">
+                <tr key={key} {...as.row} data-spot={key} className="hover:bg-hover">
                   {selection && (
                     <td {...as.cell} className={cell}>
                       <Checkbox

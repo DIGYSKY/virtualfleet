@@ -8,9 +8,17 @@ export type Role = "viewer" | "operator" | "admin";
  * administration token of the node. `local`: the socket of the node, with
  * the name of the system account. `routine`: a script, with the name of its
  * routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
- * logged in.
+ * logged in. `agent`: an AI agent, with the name of its token.
  */
-export type ActorKind = "account" | "token" | "admin_token" | "local" | "routine" | "virtualfleet" | "anonymous";
+export type ActorKind = "account" | "token" | "agent" | "admin_token" | "local" | "routine" | "virtualfleet" | "anonymous";
+
+/**
+ * `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+ * the server took it, and `operation` goes on by itself. `failed`: the server
+ * refused it, as `error` says. `expired`: nobody answered in 24 hours.
+ * `outdated`: things changed since, so nothing was done.
+ */
+export type ApprovalStatus = "waiting" | "running" | "done" | "failed" | "refused" | "expired" | "outdated";
 
 /**
  * `running`: the operation has not ended. `refused`: the role does not allow
@@ -44,6 +52,19 @@ export type Warnings = Array<string>;
 export type ConsoleMode = "screen" | "serial" | "shell";
 
 /**
+ * What happens to what comes in to a port that no rule names. `partly`: it
+ * depends on who comes, or cannot be told. Absent when the node has no such
+ * address.
+ */
+export type FirewallVerdict = "open" | "closed" | "partly";
+
+/**
+ * From where something can be reached. `node`: only from the node and its
+ * instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+ */
+export type SecurityZone = "node" | "local" | "internet";
+
+/**
  * `stopped`: an instance stopped without having been asked to, `health`: its
  * health check fails, `drift`: it is no longer as asked, `storage`: a storage
  * is almost full, `memory`: the node lacks memory, `operation`: the last one of
@@ -60,9 +81,11 @@ export type ConsoleMode = "screen" | "serial" | "shell";
  * Dockerfile of an app asks for settings that it does not have,
  * `connections`: a PostgreSQL of the catalog has almost all those that it
  * accepts, `image`: containers do not run the latest version of their
- * images. There is one for all of them.
+ * images. There is one for all of them. `security`: something serious exposes
+ * the node. There is one too. `approval`: an AI agent asks for
+ * something, and waits for a person.
  */
-export type AlertKind = "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image";
+export type AlertKind = "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image" | "approval" | "security";
 
 /** Cores in use. Absent until there are two measures to compare. */
 export type CpuLoad = number;
@@ -88,6 +111,8 @@ export type BalancingAlgorithm = "least-conn" | "round-robin" | "weighted" | "st
 /** What happens to the requests when every instance is full. */
 export type Overflow = "queue" | "reject";
 
+export type VisitSpan = "7d" | "30d" | "90d" | "12mo" | "all";
+
 export type OperationAction = "create" | "start" | "stop" | "restart" | "delete" | "change" | "clone" | "restore" | "adopt" | "settle" | "release" | "backup" | "recover" | "snapshot" | "revert" | "drop-snapshot";
 
 /**
@@ -96,6 +121,14 @@ export type OperationAction = "create" | "start" | "stop" | "restart" | "delete"
  * address of the local network.
  */
 export type NetworkKind = "nat" | "isolated" | "bridge";
+
+/** `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds. */
+export type FirewallAction = "allow" | "deny" | "reject" | "limit";
+
+/** `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine. */
+export type FirewallDirection = "in" | "out" | "forward";
+
+export type FirewallFamily = "ipv4" | "ipv6";
 
 export type VolumeKind = "volume" | "disk" | "iso" | "image";
 
@@ -175,6 +208,12 @@ export type PreviewKind = "pull" | "branch" | "tag" | "commit";
  */
 export type PreviewDatabaseMode = "empty" | "production" | "staging" | "staging-copy" | "script";
 
+/**
+ * What someone may do with the whole database, the tables to come included: read,
+ * also write, or also change the tables themselves.
+ */
+export type DatabaseProfile = "none" | "read" | "write" | "owner";
+
 /** `previous` was online, `skipped` waited until a later one took its place. */
 export type ReleaseStatus = "waiting" | "building" | "deploying" | "live" | "previous" | "failed" | "skipped" | "canceled";
 
@@ -225,6 +264,18 @@ export interface Session {
   totp?: boolean;
   /** The recovery codes that are left. */
   recovery_codes?: number;
+  agent?: AgentLimits;
+}
+
+/**
+ * Only for an AI agent. What it also needs the approval of a person for, besides
+ * creating, changing and deleting.
+ */
+export interface AgentLimits {
+  /** To deploy, to go back to a version and to start a preview. */
+  ask_to_deploy: boolean;
+  /** To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel. */
+  ask_to_operate: boolean;
 }
 
 export interface PasswordChange {
@@ -305,6 +356,12 @@ export interface InvitationAccept {
 export interface Token {
   name: string;
   role: Role;
+  /** It is for an AI agent, which needs the approval of a person for most changes. */
+  agent?: boolean;
+  /** This agent also needs one to deploy. */
+  ask_to_deploy?: boolean;
+  /** This agent also needs one to start, stop and restart. */
+  ask_to_operate?: boolean;
   /** The account that created it. Absent when it was created on the node itself. */
   owner?: string;
   created_at: string;
@@ -324,6 +381,19 @@ export interface TokenCreate {
   role: Role;
   /** How long it works. 90 by default, 0 for a token that never expires. */
   days?: number;
+  /**
+   * For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+   * and deploys by itself. As an administrator, it may also ask for the rest.
+   */
+  agent?: boolean;
+  /** With `agent`: it also asks before it deploys. */
+  ask_to_deploy?: boolean;
+  /**
+   * With `agent`: it also asks before it starts, stops or restarts, takes an
+   * instance out of the traffic or puts it back, and cancels a deployment or a
+   * routine.
+   */
+  ask_to_operate?: boolean;
 }
 
 export interface TokenCreated {
@@ -331,12 +401,49 @@ export interface TokenCreated {
   secret: string;
 }
 
+/** Something that an AI agent asks for, and that a person accepts or refuses. */
+export interface Approval {
+  id: string;
+  /** The name of its token. */
+  agent: string;
+  /** The operationId of the request. */
+  action: string;
+  /** What it is about, as in the audit log. */
+  target?: string;
+  method: string;
+  /** With its parameters, from the root of the API. */
+  path: string;
+  /** What the request holds, all of it. An agent cannot give a password, nor another secret. */
+  body?: Record<string, unknown>;
+  plan: Plan;
+  status: ApprovalStatus;
+  created_at: string;
+  expires_at: string;
+  decided_at?: string;
+  decided_by?: Actor;
+  /** Why it was refused. */
+  reason?: string;
+  /** The operation that it started. */
+  operation?: string;
+  /** Why it failed. */
+  error?: string;
+}
+
+export interface ApprovalList {
+  items: Array<Approval>;
+}
+
+export interface ApprovalRefusal {
+  /** The agent reads it. */
+  reason?: string;
+}
+
 export interface AuditEntry {
   id: number;
   time: string;
   actor: Actor;
   role?: Role;
-  /** The operationId of the request, or `closeConsole`. */
+  /** The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it. */
   action: string;
   /** What it was about: an instance, an entrypoint, an account... */
   target?: string;
@@ -589,6 +696,128 @@ export interface Usage {
   disk?: number;
 }
 
+export interface Security {
+  /** When the ports and the firewalls were read. */
+  checked_at: string;
+  /** The programs are not known: the service that looks as root is not installed. */
+  nameless: boolean;
+  /** Why the node could not be looked at. Its ports are then missing. */
+  problem?: string;
+  /** Those of the node that the whole Internet may reach. */
+  public_addresses: Array<string>;
+  firewall: NodeFirewall;
+  /** Why the firewall of the VMs does not work. Absent when it does. */
+  vm_firewall_problem?: string;
+  /** What answers on the node, from the most exposed. */
+  ports: Array<ExposedPort>;
+  networks: Array<ExposedNetwork>;
+  vms: Array<GuardedVM>;
+  /** What should be corrected, from the worst. Those that are accepted come last. */
+  points: Array<SecurityPoint>;
+  warnings?: Array<string>;
+}
+
+export interface NodeFirewall {
+  /** The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none. */
+  manager?: string;
+  ipv4?: FirewallVerdict;
+  ipv6?: FirewallVerdict;
+  /** Why its rules cannot be read. */
+  problem?: string;
+}
+
+export interface ExposedPort {
+  protocol: "tcp" | "udp";
+  port: number;
+  /** Where it answers. `0.0.0.0` and `::` are all the addresses of the node. */
+  addresses: Array<string>;
+  /** The only interface where it answers, when there is one. */
+  link?: string;
+  /** Absent when it is not known. */
+  program?: string;
+  /** The service of systemd that runs it. */
+  unit?: string;
+  /** The container that answers. */
+  instance?: string;
+  /** The one that answers, such as `PostgreSQL`. */
+  database?: string;
+  /** Those on this port. */
+  entrypoints?: Array<string>;
+  /** The web interface of VirtualFleet answers on it. */
+  interface?: boolean;
+  zone: SecurityZone;
+  /** Not everybody of the zone may reach it, or it is not sure. */
+  partly?: boolean;
+  /** A firewall closes it to others, who could reach it otherwise. */
+  filtered?: boolean;
+}
+
+export interface ExposedNetwork {
+  name: string;
+  engine: Engine;
+  kind?: NetworkKind;
+  /** Its instances may be reached without going through the node. */
+  direct: boolean;
+}
+
+export interface GuardedVM {
+  name: string;
+  managed: boolean;
+  /** The firewall of VirtualFleet refuses what comes in. */
+  guarded: boolean;
+  /** The ports that it lets in. */
+  open?: Array<string>;
+  /** The networks where others reach it without going through the node. */
+  direct: Array<string>;
+}
+
+/** Something to correct. Only what suits its kind is present. */
+export interface SecurityPoint {
+  /** It stays the same as long as the point is about the same thing. */
+  id: string;
+  /**
+   * `database_exposed`: others than the node reach it. `docker_exposed`: others
+   * may give orders to Docker. `vm_unguarded`: every port of a VM can be
+   * reached. `container_control`: it has as much power as the root of the
+   * node. `entrypoint_plain`: it is public, without HTTPS.
+   * `admin_without_totp`: an administrator has no double authentication.
+   * `token_endless`: a token of an administrator never ends.
+   * `update_available`: of VirtualFleet. `images_behind`: containers do not run
+   * the latest version of their images. `node_unfiltered`: the node has a
+   * public address and no firewall.
+   */
+  kind: "database_exposed" | "docker_exposed" | "vm_unguarded" | "container_control" | "entrypoint_plain" | "admin_without_totp" | "token_endless" | "update_available" | "images_behind" | "node_unfiltered";
+  severity: "high" | "medium" | "low";
+  instance?: string;
+  type?: InstanceType;
+  entrypoint?: string;
+  account?: string;
+  token?: string;
+  /** That answers, when it is not in an instance. */
+  program?: string;
+  database?: string;
+  /** Such as `5432/tcp`. */
+  ports?: Array<string>;
+  zone?: SecurityZone;
+  /** Not everybody of the zone, or it is not sure. */
+  partly?: boolean;
+  networks?: Array<string>;
+  /** `docker`: it has the socket of Docker. */
+  power?: "privileged" | "docker";
+  /** The one that can be installed. */
+  version?: string;
+  images?: Array<string>;
+  accepted?: RiskAcceptance;
+}
+
+export interface RiskAcceptance {
+  reason: string;
+  by: Actor;
+  at: string;
+  /** False once the situation changed: the point is to correct again. */
+  current: boolean;
+}
+
 /** Something that deserves a look. Only what suits its kind is present. */
 export interface Alert {
   id: string;
@@ -630,6 +859,11 @@ export interface Alert {
   release?: number;
   /** Of a subdomain. */
   host?: string;
+  /**
+   * The serious ones of the security, each with its kind, a space, then what it is
+   * about. Only administrators have them.
+   */
+  points?: Array<string>;
   /** The storage is about to be full, there is no valid certificate, or a database is about to refuse connections. */
   critical?: boolean;
   /** Connections of the database. */
@@ -646,6 +880,14 @@ export interface Alert {
   images?: Array<string>;
   /** The containers that do not run it. */
   containers?: Array<string>;
+  /** The AI agent that asks for something. */
+  agent?: string;
+  /** The ID of what it asks for. */
+  approval?: string;
+  /** The operationId of what it asks for. */
+  request?: string;
+  /** What this is about. */
+  target?: string;
 }
 
 export interface AlertList {
@@ -666,6 +908,16 @@ export interface Settings {
    * steps beyond it are deleted.
    */
   build_cache_limit: number;
+  /** How long the visits of the entrypoints are kept. */
+  visits_months: number;
+  /** In bytes, the room that the visits may take: the oldest days then go first. */
+  visits_limit: number;
+  /**
+   * Tell the country, the city and the Internet provider of the visitors. The node
+   * downloads the base of DB-IP each month, as soon as an entrypoint counts its
+   * visits. No address leaves the node.
+   */
+  visits_places: boolean;
   interface: InterfaceAccess;
   heartbeat: Heartbeat;
 }
@@ -697,6 +949,8 @@ export interface AlertSettings {
    * image. While it is on, the registries are asked once a day.
    */
   image: boolean;
+  /** Tell when something serious exposes the node. */
+  security: boolean;
 }
 
 /**
@@ -868,6 +1122,9 @@ export interface SettingsChange {
   console_idle_minutes?: number;
   check_updates?: boolean;
   build_cache_limit?: number;
+  visits_months?: number;
+  visits_limit?: number;
+  visits_places?: boolean;
   /** The sign of life. A new address is kept once a first call went through. */
   heartbeat?: HeartbeatChange;
   /** An automatic certificate means accepting the terms of the authority. */
@@ -887,6 +1144,7 @@ export interface AlertSettingsChange {
   entrypoint?: boolean;
   backup?: boolean;
   image?: boolean;
+  security?: boolean;
 }
 
 /** The sign of life. A new address is kept once a first call went through. */
@@ -1915,6 +2173,31 @@ export interface EntrypointChange {
    * back later. To change it closes what it had opened. Empty to ask for none.
    */
   password?: string;
+  /** Counts the visitors and the pages that they see. Off by default. */
+  visits?: boolean;
+  /** The IP addresses and the networks whose visits do not count, such as yours. */
+  uncounted?: Array<string>;
+  /**
+   * In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+   * entrypoint, or `cloudflare` for all of its own. They are believed when they
+   * say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+   * `allow` checks, that the visits count and that the program gets. From anyone
+   * else, this header is ignored.
+   */
+  relays?: Array<string>;
+  /**
+   * In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+   * 503. The instances keep running, and get nothing.
+   */
+  maintenance?: boolean;
+  /** What the page of the maintenance says, as plain text. Empty for the usual words. */
+  message?: string;
+  /**
+   * In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+   * or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+   * that `relays` does not name, all the visitors share one address, and so this limit.
+   */
+  visitor_limit?: number;
   /** Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443. */
   redirect?: boolean;
   check?: HealthCheck;
@@ -1952,6 +2235,18 @@ export interface Entrypoint {
   allow?: Array<string>;
   /** Visitors must give a password. */
   password?: boolean;
+  /** Its visitors are counted. */
+  visits?: boolean;
+  /** The addresses and networks whose visits do not count. Absent for none. */
+  uncounted?: Array<string>;
+  /** The relays that are believed about the address of the visitors. Absent for none. */
+  relays?: Array<string>;
+  /** A page says that the site is in maintenance. */
+  maintenance?: boolean;
+  /** What this page says, even when it is off. Absent for the usual words. */
+  message?: string;
+  /** The requests that one address may send in a minute. Absent for no limit. */
+  visitor_limit?: number;
   /** It leads to a preview: its password is the one of all the previews of the project. */
   preview?: boolean;
   /** Port 80, in HTTP, leads to it. */
@@ -1968,15 +2263,137 @@ export interface Entrypoint {
   queue: number;
   /**
    * `unavailable` when no instance can answer, `closed` when the port
-   * cannot be opened.
+   * cannot be opened, `maintenance` when a page says so instead of the site.
    */
-  state: "serving" | "unavailable" | "closed";
+  state: "serving" | "unavailable" | "closed" | "maintenance";
   /** Why it is closed. */
   problem?: string;
   traffic: Traffic;
   /** The origin, then its replicas. */
   instances: Array<EntrypointInstance>;
   created_at: string;
+}
+
+export interface VisitCount {
+  /** Each fingerprint counts once. A home, or an office, often has a single address. */
+  visitors: number;
+  /** How many times they came. A new visit begins after 30 minutes without a page. */
+  visits: number;
+  /** Pages seen, in HTTP and HTTPS only. */
+  views: number;
+  /** Bytes received from them, in TCP and UDP only. */
+  in: number;
+  /** Bytes sent to them, in TCP and UDP only. */
+  out: number;
+}
+
+/** The requests that are no page seen by somebody. */
+export interface VisitApart {
+  /** Requests of the robots that say so and of the programs. */
+  robots: number;
+  /** Requests that got an error. */
+  errors: number;
+  /** What the pages load, and what programs ask for. */
+  files: number;
+}
+
+/** Where an address probably is. What is not known is absent. */
+export interface VisitPlace {
+  /** Two letters, such as `FR`, or `local` for a private address. */
+  country?: string;
+  city?: string;
+  /** Who gives access to the Internet. */
+  provider?: string;
+}
+
+export interface VisitDay {
+  /** In the time zone of the node, such as 2027-01-31. */
+  date: string;
+  count: VisitCount;
+  apart: VisitApart;
+}
+
+export interface VisitGroup {
+  place: VisitPlace;
+  count: VisitCount;
+}
+
+export interface VisitedPage {
+  /** Without what follows `?`. What looks like a token is replaced by `…`. */
+  path: string;
+  count: VisitCount;
+}
+
+export interface Visitor {
+  /** The fingerprint, which comes from the address and from a key of this entrypoint. */
+  id: string;
+  place: VisitPlace;
+  count: VisitCount;
+  /** It may come before the period. */
+  first_at: string;
+  last_at: string;
+}
+
+export interface VisitedView {
+  time: string;
+  visitor: string;
+  place: VisitPlace;
+  path: string;
+}
+
+/** The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com. */
+export interface VisitPlaces {
+  /** False when the settings say not to. */
+  wanted: boolean;
+  /** Of the base in use, such as 2027-01. Absent until there is one. */
+  month?: string;
+  loading?: boolean;
+  /** Why there is none, or no newer one. */
+  failure?: string;
+}
+
+export interface Visits {
+  /** False when nobody counts the visitors now. What was counted stays. */
+  counting: boolean;
+  /** The visits of today alone take all the room that the settings give: no more are counted. */
+  full?: boolean;
+  /** The first day that is kept. */
+  since?: string;
+  total: VisitCount;
+  today: VisitCount;
+  apart: VisitApart;
+  /** Every day of the period, the last one being today. */
+  days: Array<VisitDay>;
+  /** The 50 first ones. */
+  countries: Array<VisitGroup>;
+  /** The 50 first ones. */
+  cities: Array<VisitGroup>;
+  /** The 50 first ones. */
+  providers: Array<VisitGroup>;
+  /** The 1000 most seen. */
+  pages: Array<VisitedPage>;
+  /** How many different pages were seen. */
+  pages_seen: number;
+  /** The last 100 who came. */
+  visitors: Array<Visitor>;
+  /** The last 50 pages seen. */
+  latest: Array<VisitedView>;
+  places: VisitPlaces;
+}
+
+export interface VisitTrail {
+  visitor: Visitor;
+  /** The pages, the first one first: the last 200 at most. */
+  steps: Array<VisitStep>;
+  /** There are older ones. */
+  more?: boolean;
+}
+
+export interface VisitStep {
+  time: string;
+  path: string;
+  /** Another visit begins. */
+  begins?: boolean;
 }
 
 /**
@@ -2233,6 +2650,165 @@ export interface Bridge {
   /** The networks that use it. */
   networks: Array<string>;
   created_at: string;
+}
+
+/** The first rule that matches decides. What is absent matches everything. */
+export interface FirewallRule {
+  action: FirewallAction;
+  direction: FirewallDirection;
+  /** One of the `protocols` of the driver, such as tcp. */
+  protocol?: string;
+  /** Of the destination: 22, 8000:8010, or several with commas. */
+  ports?: string;
+  source_ports?: string;
+  /** An address or a network, such as 192.168.1.0/24. */
+  from?: string;
+  to?: string;
+  /** The interface of the node that it comes through. */
+  enter?: string;
+  /** The interface of the node that it goes out by. */
+  leave?: string;
+  family?: FirewallFamily;
+  comment?: string;
+  /** What goes to the journal: the connections that begin, or every packet. */
+  log?: "new" | "all";
+  /** It is kept, and does nothing. */
+  disabled?: boolean;
+  /** The profile of UFW that the ports come from. */
+  app?: string;
+  /** A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed. */
+  foreign?: string;
+}
+
+export interface FirewallRedirect {
+  protocol: "tcp" | "udp";
+  /** The one of the node. */
+  port: number;
+  /** Another port of the node, or an address and a port such as 192.168.1.20:80. */
+  to: string;
+  /** Only for this address or network. */
+  from?: string;
+  enter?: string;
+  comment?: string;
+  disabled?: boolean;
+}
+
+/** What happens to what no rule matches. */
+export interface FirewallDefaults {
+  in: FirewallAction;
+  out: FirewallAction;
+  forward: FirewallAction;
+  /** For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others. */
+  published: FirewallAction;
+}
+
+export interface FirewallConfig {
+  /** `ufw` or `nftables`. Only one applies at a time. */
+  driver: string;
+  enabled: boolean;
+  defaults: FirewallDefaults;
+  /** One of the `logging` of the driver, from `off`. */
+  logging: string;
+  rules?: Array<FirewallRule>;
+  redirects?: Array<FirewallRedirect>;
+}
+
+export interface FirewallChange {
+  config: FirewallConfig;
+  /** The one of the firewall that was read. */
+  revision: string;
+  /** The one of the account. Neither a check nor the socket of the node needs it. */
+  password?: string;
+  /** Of the authenticator app, or a recovery code. Only with the double authentication. */
+  code?: string;
+}
+
+export interface FirewallDriver {
+  name: string;
+  installed: boolean;
+  active: boolean;
+  /** The one to install to have it. */
+  package: string;
+  protocols: Array<string>;
+  logging: Array<string>;
+  /** It can redirect ports. */
+  redirects: boolean;
+  /** A rule can log every packet. */
+  log_all: boolean;
+}
+
+export interface FirewallOthers {
+  /** The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet. */
+  owner?: string;
+  table: string;
+  lines: Array<string>;
+}
+
+/** The last change, unless it was kept. */
+export interface FirewallTrial {
+  id: string;
+  /**
+   * `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+   * `undone`, or `broken` when the node could not go back.
+   */
+  phase: "applying" | "waiting" | "undoing" | "undone" | "broken";
+  /** Seconds left to keep it, while it waits. */
+  remaining?: number;
+  /** Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied. */
+  cause?: "expired" | "canceled" | "failed";
+  /** The same in words. */
+  reason?: string;
+  started: string;
+}
+
+export interface Firewall {
+  config: FirewallConfig;
+  /** It changes with the rules, whoever changes them. */
+  revision: string;
+  drivers: Array<FirewallDriver>;
+  /** VirtualFleet changed it already. */
+  managed: boolean;
+  others: Array<FirewallOthers>;
+  /** A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs. */
+  blocker?: string;
+  trial?: FirewallTrial;
+}
+
+export interface FirewallClosure {
+  protocol: string;
+  port: number;
+  families: Array<FirewallFamily>;
+  /** What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program. */
+  role: "ssh" | "interface" | "entrypoint" | "instance" | "program";
+  name?: string;
+  /** Only for some of those who can come. */
+  partly: boolean;
+}
+
+export interface FirewallPlan {
+  /** The ports in use that it closes, those of the node that matter most first. */
+  closes: Array<FirewallClosure>;
+  /** You could not come back from where you are. */
+  session: boolean;
+  /** The node would no longer reach the Internet by itself: no name, no update. */
+  outgoing: boolean;
+}
+
+export interface FirewallAnswer {
+  /** The `id` of the change that is tried. */
+  trial: string;
+}
+
+export interface FirewallEntry {
+  at: string;
+  /** It was let in. */
+  passed: boolean;
+  enter?: string;
+  leave?: string;
+  from?: string;
+  to?: string;
+  protocol?: string;
+  port?: number;
 }
 
 /** The last change of the network, unless it was kept. */
@@ -3700,15 +4276,84 @@ export interface AppCreate {
   settings?: InstanceSettings;
 }
 
+export interface DatabaseUsers {
+  app: string;
+  project: string;
+  engine: "postgresql" | "mariadb";
+  /** Its name in the server. */
+  database: string;
+  users: Array<DatabaseUser>;
+  roles: Array<DatabaseUser>;
+}
+
+export interface DatabaseUser {
+  /** With its host when MariaDB restricts it, as in `lea@localhost`. */
+  name: string;
+  /** `main` is the user that the database was made with, and `system` one that the database needs. Neither can change. */
+  kind: "main" | "system" | "user" | "role";
+  disabled: boolean;
+  profile: DatabaseProfile;
+  /** Those that it has, and that give it more. */
+  roles: Array<string>;
+  /** What someone gave it by hand. */
+  rights: Array<DatabaseRight>;
+  /** How many others it has. */
+  more_rights?: number;
+  /** The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights. */
+  owns?: number;
+  /** It owns something in another database of the same server. */
+  owns_elsewhere?: boolean;
+  /** The secret of the project that has its password, when VirtualFleet gave it. */
+  secret?: string;
+  /** The apps that are linked to the database with this user. */
+  apps?: Array<string>;
+}
+
+export interface DatabaseRight {
+  kind: "server" | "database" | "schema" | "table" | "routine" | "member";
+  /** As in SQL. For `member`, a role that VirtualFleet does not manage. */
+  on?: string;
+  privileges: Array<string>;
+}
+
+export interface DatabaseUserCreate {
+  /** Lowercase letters, digits and underscores. */
+  name: string;
+  profile?: DatabaseProfile;
+  /** One at most in MariaDB. */
+  roles?: Array<string>;
+}
+
+export interface DatabaseUserChange {
+  profile?: DatabaseProfile;
+  /** All of them: one that is missing is taken away. */
+  roles?: Array<string>;
+  disabled?: boolean;
+}
+
+export interface DatabaseRoleCreate {
+  /** Lowercase letters, digits and underscores. */
+  name: string;
+  profile: DatabaseProfile;
+}
+
+export interface DatabaseRoleChange {
+  profile: DatabaseProfile;
+}
+
 export interface AppLinkCreate {
   app: string;
   /** Of the names of the variables, such as `STATS_`, when two apps give the same ones. */
   prefix?: string;
+  /** The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent. */
+  user?: string;
 }
 
 export interface AppLink {
   app: string;
   prefix?: string;
+  /** Of the database. The main one when absent. */
+  user?: string;
   /** Their names. */
   variables: Array<string>;
 }
@@ -4096,7 +4741,7 @@ export interface AdoptionStep {
 
 export interface Event {
   time: string;
-  kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup" | "routine";
+  kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup" | "routine" | "approval";
   /** What happened: start, die, succeeded... */
   action: string;
   instance?: string;
@@ -4108,9 +4753,24 @@ export interface Event {
 }
 
 export interface Error {
-  code: "invalid_request" | "unauthorized" | "forbidden" | "code_required" | "too_many_attempts" | "weak_password" | "last_admin" | "totp_required" | "local_only" | "cross_origin" | "read_only" | "not_found" | "name_taken" | "ambiguous_name" | "operation_in_progress" | "engine_unavailable" | "port_in_use" | "domain_in_use" | "local_state" | "restart_needed" | "protected" | "in_use" | "range_in_use" | "no_space" | "quota_exceeded" | "guest_agent" | "internal";
+  code: "invalid_request" | "unauthorized" | "forbidden" | "code_required" | "too_many_attempts" | "weak_password" | "last_admin" | "totp_required" | "local_only" | "approval_required" | "approval_closed" | "cross_origin" | "read_only" | "not_found" | "name_taken" | "ambiguous_name" | "operation_in_progress" | "engine_unavailable" | "port_in_use" | "domain_in_use" | "local_state" | "restart_needed" | "protected" | "in_use" | "range_in_use" | "outdated" | "old_connection" | "no_space" | "quota_exceeded" | "guest_agent" | "internal";
   message: string;
   details?: Record<string, string>;
+}
+
+export interface TranslateFirewallResult {
+  config: FirewallConfig;
+  /** The rules that it cannot have. */
+  lost: Array<string>;
+}
+
+export interface GetFirewallLogResult {
+  items: Array<FirewallEntry>;
+}
+
+export interface AcceptRiskBody {
+  /** Why it is accepted. */
+  reason: string;
 }
 
 export class Client extends Core {
@@ -4183,6 +4843,29 @@ export class Client extends Core {
 
   /** Tell what deleteToken would do, changing nothing. */
   planDeleteToken(name: string, options?: RequestOptions): Promise<Plan>;
+
+  /**
+   * List what the AI agents ask for.
+   *
+   * An agent only sees what it asked for itself, and needs no role for it. Who
+   * is not an agent must be an administrator. What ended is kept for 30 days.
+   */
+  listApprovals(options?: RequestOptions & { status?: ApprovalStatus }): Promise<ApprovalList>;
+
+  /** Show what an AI agent asks for. */
+  getApproval(id: string, options?: RequestOptions & { wait?: number }): Promise<Approval>;
+
+  /**
+   * Let an AI agent do what it asks for.
+   *
+   * It is done at once, one time, in the name of the agent. `status` says how it
+   * went: `outdated` when the plan is no longer the one that was shown, and then
+   * nothing was done. Only for a person: no token can do it.
+   */
+  acceptApproval(id: string, options?: RequestOptions): Promise<Approval>;
+
+  /** Refuse what an AI agent asks for. */
+  refuseApproval(id: string, body?: ApprovalRefusal, options?: RequestOptions): Promise<Approval>;
 
   /**
    * Tell who did what.
@@ -4360,6 +5043,27 @@ export class Client extends Core {
   getEntrypointHistory(name: string, options?: RequestOptions & { period?: HistoryPeriod; until?: string }): Promise<History>;
 
   /**
+   * Tell who visited an entrypoint.
+   *
+   * Only what was counted while `visits` was on. The address of a visitor is never
+   * kept: a fingerprint stands for it, which means nothing on another entrypoint.
+   */
+  getEntrypointVisits(name: string, options?: RequestOptions & { period?: VisitSpan }): Promise<Visits>;
+
+  /**
+   * Forget every visitor of an entrypoint.
+   *
+   * Nothing gives them back. The fingerprints then change.
+   */
+  eraseEntrypointVisits(name: string, options?: RequestOptions): Promise<void>;
+
+  /** Tell what eraseEntrypointVisits would do, changing nothing. */
+  planEraseEntrypointVisits(name: string, options?: RequestOptions): Promise<Plan>;
+
+  /** Tell which pages a visitor saw, in order. */
+  getEntrypointVisitor(name: string, visitor: string, options?: RequestOptions & { period?: VisitSpan }): Promise<VisitTrail>;
+
+  /**
    * Send nothing more to an instance.
    *
    * It finishes the requests it has. The instance goes on running.
@@ -4422,6 +5126,60 @@ export class Client extends Core {
 
   /** Tell what deleteNetwork would do, changing nothing. */
   planDeleteNetwork(name: string, options?: RequestOptions & { type?: InstanceType }): Promise<Plan>;
+
+  /**
+   * Read the firewall of the node.
+   *
+   * It is the one that protects the node itself and the ports that containers publish,
+   * held by UFW or by nftables. `others` are the rules of other programs, such as
+   * Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+   * them. Neither an API token nor the script of a routine can read it.
+   */
+  getFirewall(options?: RequestOptions): Promise<Firewall>;
+
+  /**
+   * Try another firewall.
+   *
+   * For an administrator who is logged in with their account, who gives their password
+   * again, and a code if their account has the double authentication, or for the socket
+   * of the node. The whole configuration replaces the one of `revision`: `outdated`
+   * means that the rules changed in the meantime.
+   *
+   * The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+   * through a new connection, the node undoes it, even if VirtualFleet or the node
+   * itself stops.
+   */
+  changeFirewall(body: FirewallChange, options?: RequestOptions): Promise<Firewall>;
+
+  /**
+   * Tell what another firewall would close.
+   *
+   * It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+   */
+  checkFirewall(body: FirewallChange, options?: RequestOptions): Promise<FirewallPlan>;
+
+  /**
+   * Keep the change that is tried.
+   *
+   * Only through a connection that opened after the change: what was open before shows
+   * nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+   * the server closes this one: ask again. Through the socket of the node, it takes a
+   * session that opened after the change.
+   */
+  keepFirewall(body: FirewallAnswer, options?: RequestOptions): Promise<Firewall>;
+
+  /** Undo the change that is tried. */
+  undoFirewall(body: FirewallAnswer, options?: RequestOptions): Promise<Firewall>;
+
+  /**
+   * Tell what another program would take of the firewall.
+   *
+   * It changes nothing. Send `config` to `PUT /firewall` to go on.
+   */
+  translateFirewall(options: RequestOptions & { driver: string }): Promise<TranslateFirewallResult>;
+
+  /** Read what the firewall wrote in the journal of the node. */
+  getFirewallLog(options?: RequestOptions): Promise<GetFirewallLogResult>;
 
   /** List the bridges that VirtualFleet made on the node. */
   listBridges(options?: RequestOptions): Promise<BridgeList>;
@@ -5281,6 +6039,58 @@ export class Client extends Core {
    */
   getAppAccess(name: string, options?: RequestOptions): Promise<AppAccess>;
 
+  /**
+   * List the users of a database of the catalog, and its roles.
+   *
+   * For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+   * is asked each time: whoever was added by hand is there too.
+   */
+  listDatabaseUsers(name: string, options?: RequestOptions): Promise<DatabaseUsers>;
+
+  /**
+   * Add a user to a database.
+   *
+   * VirtualFleet makes its password, and keeps it in a secret of the project, which
+   * `secret` names. An app takes it with the `user` of its link.
+   */
+  createDatabaseUser(name: string, body: DatabaseUserCreate, options?: RequestOptions): Promise<DatabaseUser>;
+
+  /**
+   * Change what a user of a database may do, or disable it.
+   *
+   * A user that is disabled keeps its rights and its password, and its connections are
+   * cut. The main user and those of the database itself cannot change.
+   */
+  changeDatabaseUser(name: string, user: string, body: DatabaseUserChange, options?: RequestOptions): Promise<DatabaseUser>;
+
+  /**
+   * Delete a user of a database, with its secret.
+   *
+   * Refused while an app uses it. Its connections are cut.
+   */
+  deleteDatabaseUser(name: string, user: string, options?: RequestOptions & { give_to?: string }): Promise<void>;
+
+  /**
+   * Give a new password to a user of a database.
+   *
+   * The former one stops working at once for new connections. The secret of the project
+   * has the new one, and `relaunchSecret` gives it to the apps that use it.
+   */
+  renewDatabasePassword(name: string, user: string, options?: RequestOptions): Promise<DatabaseUser>;
+
+  /** Add a role to a database, which gives its rights to several users. */
+  createDatabaseRole(name: string, body: DatabaseRoleCreate, options?: RequestOptions): Promise<DatabaseUser>;
+
+  /** Change what the users of a role may do. */
+  changeDatabaseRole(name: string, user: string, body: DatabaseRoleChange, options?: RequestOptions): Promise<DatabaseUser>;
+
+  /**
+   * Delete a role of a database.
+   *
+   * Its users stay, without what it gave them.
+   */
+  deleteDatabaseRole(name: string, user: string, options?: RequestOptions & { give_to?: string }): Promise<void>;
+
   /** List the versions of an app. */
   listReleases(name: string, options?: RequestOptions): Promise<ReleaseList>;
 
@@ -5354,6 +6164,26 @@ export class Client extends Core {
    * A shorter history erases at once the measures that are older.
    */
   changeSettings(body: SettingsChange, options?: RequestOptions): Promise<Settings>;
+
+  /**
+   * Tell what the node is exposed to, and what should be corrected.
+   *
+   * It looks at the ports that programs listen on, at the firewalls and at the
+   * settings of VirtualFleet, and changes nothing. From where a port can be reached is
+   * deduced from the node: a router or the firewall of a provider may refuse
+   * before it, or send it ports.
+   */
+  getSecurity(options?: RequestOptions): Promise<Security>;
+
+  /**
+   * Live with a point that should be corrected.
+   *
+   * It comes back among the others once its situation changes.
+   */
+  acceptRisk(id: string, body: AcceptRiskBody, options?: RequestOptions): Promise<SecurityPoint>;
+
+  /** Put a point back among those to correct. */
+  reopenRisk(id: string, options?: RequestOptions): Promise<SecurityPoint>;
 
   /**
    * Tell which version runs, and whether a newer one was published.

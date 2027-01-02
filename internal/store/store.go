@@ -82,6 +82,9 @@ type Store interface {
 	UpdateGroup(ctx context.Context, g Group, steps ...Step) error
 	// DeleteGroup returns ErrNotEmpty while it has instances, secrets, or a project.
 	DeleteGroup(ctx context.Context, name string) error
+	// Approvals returns what the AI agents asked for and that has this status, or all
+	// of it when it is empty, newest first.
+	Approvals(ctx context.Context, status ApprovalStatus) ([]Approval, error)
 	// SharedSecrets returns the secrets of every group, by group then by name.
 	SharedSecrets(ctx context.Context) ([]SharedSecret, error)
 	// AddSharedSecret returns ErrNameTaken, or ErrNotFound without its group.
@@ -262,6 +265,8 @@ type Store interface {
 	ForgetBuildCache(ctx context.Context, engine string, except []string) error
 
 	Accounts(ctx context.Context) ([]Account, error)
+	// Tokens returns the API tokens, by name.
+	Tokens(ctx context.Context) ([]Token, error)
 	// Setting reads what the user chose into a value that holds the defaults.
 	Setting(ctx context.Context, key string, into any) error
 	SetSetting(ctx context.Context, key string, value any) error

@@ -149,9 +149,11 @@ func TestAChannelThatFails(t *testing.T) {
 	n.eventually("the other channel tells it", func() bool {
 		return slices.ContainsFunc(box.alerts("https://good.example/x"), func(i notify.Item) bool { return i.Kind == string(ChannelAlert) })
 	})
-	if list, err := n.store.Notices(t.Context()); err != nil || len(list) != 1 || list[0].ChannelID != bad().ID {
-		t.Errorf("what waits = %+v %v", list, err)
-	}
+	// A message leaves before what it told is dropped.
+	n.eventually("only the broken channel waits", func() bool {
+		list, err := n.store.Notices(t.Context())
+		return err == nil && len(list) == 1 && list[0].ChannelID == bad().ID
+	})
 
 	box.breaks("https://bad.example/x", nil)
 	if _, err := n.sender.round(t.Context(), bad().NextAt); err != nil {

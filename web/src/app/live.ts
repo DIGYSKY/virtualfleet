@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { alertsQuery, sessionQuery, settingsQuery } from "@/api/queries";
+import { alertsQuery, approvalsQuery, sessionQuery, settingsQuery } from "@/api/queries";
 
 // Engines send events in bursts: one refresh is enough for each burst.
 const burst = 300;
@@ -55,6 +55,9 @@ export function useLive() {
       source.addEventListener("backup", () => client.invalidateQueries({ queryKey: ["backups"] }));
       source.addEventListener("routine", () => client.invalidateQueries({ queryKey: ["routines"] }));
       source.addEventListener("alert", () => client.invalidateQueries({ queryKey: alertsQuery.queryKey }));
+      source.addEventListener("approval", () =>
+        client.invalidateQueries({ queryKey: approvalsQuery.queryKey }),
+      );
       source.addEventListener("settings", () =>
         client.invalidateQueries({ queryKey: settingsQuery.queryKey }),
       );

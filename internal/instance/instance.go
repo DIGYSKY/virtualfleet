@@ -109,6 +109,8 @@ type Observed struct {
 	NetworkOf string `json:"network_of,omitempty"`
 	// NoNetwork says that it could not start, since that container did not run.
 	NoNetwork bool `json:"no_network,omitempty"`
+	// Power says what makes a container as strong as the root of its node, if anything does.
+	Power Power `json:"power,omitempty"`
 	// StartedAt is when a container last started, by the clock of its engine.
 	StartedAt time.Time `json:"started_at,omitzero"`
 	// Settings is nil when VirtualFleet does not manage it. It holds secrets: the values

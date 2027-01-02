@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,7 +21,11 @@ import (
 type connection struct {
 	socket string
 	config string
+	token  string // of an agent, which then has its rights and no more
 }
+
+// tokenVariable holds a token to use instead of the rights that the socket gives.
+const tokenVariable = "VIRTUALFLEET_TOKEN"
 
 func (c *connection) addFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&c.socket, "socket", "", "Unix socket of the server (default "+defaultSocket+")")
@@ -37,14 +42,15 @@ type remote struct {
 
 // open prefers what was asked, then the local socket, then the configuration.
 func (c *connection) open() (*client.Client, error) {
+	token := cmp.Or(c.token, strings.TrimSpace(os.Getenv(tokenVariable)))
 	if c.socket != "" {
-		return client.Unix(c.socket)
+		return client.Unix(c.socket, token)
 	}
 	refused := false
 	if c.config == "" {
 		_, err := os.Stat(defaultSocket)
 		if err == nil {
-			return client.Unix(defaultSocket)
+			return client.Unix(defaultSocket, token)
 		}
 		refused = errors.Is(err, fs.ErrPermission)
 	}
@@ -70,7 +76,7 @@ func (c *connection) open() (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return client.HTTPS(r.Server, r.Token, r.Fingerprint)
+	return client.HTTPS(r.Server, cmp.Or(token, r.Token), r.Fingerprint)
 }
 
 func readRemote(path string) (remote, error) {

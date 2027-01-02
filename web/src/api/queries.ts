@@ -18,6 +18,7 @@ import {
   type Schemas,
   type Session,
   type Updates,
+  type VisitSpan,
 } from "./client";
 
 const isUnauthorized = (error: unknown) => error instanceof ApiError && error.code === "unauthorized";
@@ -51,6 +52,13 @@ export const accountsQuery = queryOptions({
 export const tokensQuery = queryOptions({
   queryKey: ["tokens"],
   queryFn: () => ask(api.GET("/tokens")),
+  refetchOnMount: "always",
+});
+
+/** What the AI agents ask for. Only for administrators. */
+export const approvalsQuery = queryOptions({
+  queryKey: ["approvals"],
+  queryFn: () => ask(api.GET("/approvals")),
   refetchOnMount: "always",
 });
 
@@ -183,10 +191,10 @@ export const backupsQuery = (instance = "") =>
       state.data?.items.some((b) => b.status === "waiting" || b.status === "running") ? 3000 : false,
   });
 
-/** The snapshots of a VM, newest first. */
-export const snapshotsQuery = (instance: string) =>
+/** The snapshots of a VM, or of all of them, newest first. */
+export const snapshotsQuery = (instance?: string) =>
   queryOptions({
-    queryKey: ["snapshots", instance],
+    queryKey: ["snapshots", instance ?? ""],
     queryFn: () => ask(api.GET("/snapshots", { params: { query: { instance } } })),
   });
 
@@ -341,6 +349,14 @@ export const appQuery = (name: string) =>
     queryFn: () => ask(api.GET("/apps/{name}", { params: { path: { name } } })),
   });
 
+/** Read in the database itself, which must be running. Only for administrators. */
+export const databaseUsersQuery = (app: string) =>
+  queryOptions({
+    queryKey: ["projects", "database", app],
+    queryFn: () => ask(api.GET("/apps/{name}/database/users", { params: { path: { name: app } } })),
+    retry: false,
+  });
+
 export const previewsQuery = (app: string) =>
   queryOptions({
     queryKey: ["projects", "previews", app],
@@ -411,6 +427,27 @@ export const alertsQuery = queryOptions({ queryKey: ["alerts"], queryFn: () => a
 export const settingsQuery = queryOptions({
   queryKey: ["settings"],
   queryFn: () => ask(api.GET("/settings")),
+});
+
+/** What the node is exposed to. Looking again costs it a moment: no event tells what changed. */
+export const securityQuery = queryOptions({
+  queryKey: ["security"],
+  queryFn: () => ask(api.GET("/security")),
+  refetchOnMount: "always",
+  refetchInterval: 60_000,
+});
+
+/** The firewall of the node. A change is followed from close by, while it may still be undone. */
+export const firewallQuery = queryOptions({
+  queryKey: ["firewall"],
+  // A trial may cut the connection: asking again finds when the server is back.
+  queryFn: ({ signal }) =>
+    ask(api.GET("/firewall", { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) })),
+  refetchOnMount: "always",
+  refetchInterval: ({ state }) => {
+    const phase = state.data?.trial?.phase;
+    return phase === "applying" || phase === "undoing" ? 1000 : phase === "waiting" ? 5000 : false;
+  },
 });
 
 /** Whether an update goes on. The server is away for a part of it. */
@@ -559,6 +596,27 @@ export const entrypointHistoryQuery = (name: string, period: Period) =>
     queryFn: () =>
       ask(api.GET("/entrypoints/{name}/history", { params: { path: { name }, query: { period } } })),
     ...historyOptions(period),
+  });
+
+/** What the visitors of an entrypoint did. A long period takes a while to read. */
+export const entrypointVisitsQuery = (name: string, period: VisitSpan) =>
+  queryOptions({
+    queryKey: ["visits", name, period],
+    queryFn: () =>
+      ask(api.GET("/entrypoints/{name}/visits", { params: { path: { name }, query: { period } } })),
+    placeholderData: keepPreviousData,
+    refetchInterval: period === "12mo" || period === "all" ? 300_000 : 30_000,
+  });
+
+export const visitTrailQuery = (name: string, visitor: string, period: VisitSpan) =>
+  queryOptions({
+    queryKey: ["visits", name, period, visitor],
+    queryFn: () =>
+      ask(
+        api.GET("/entrypoints/{name}/visits/{visitor}", {
+          params: { path: { name, visitor }, query: { period } },
+        }),
+      ),
   });
 
 /** Waits for the end of an operation, however long it takes. Survives a cut of about a minute. */

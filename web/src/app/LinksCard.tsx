@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { type App, api, ask } from "@/api/client";
-import { catalogQuery, projectsQuery } from "@/api/queries";
+import { catalogQuery, databaseUsersQuery, projectsQuery } from "@/api/queries";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Dialog } from "@/components/Dialog";
-import { CheckboxField, TextField } from "@/components/Field";
+import { CheckboxField, SelectField, TextField } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
@@ -59,6 +59,7 @@ export function LinksCard({ app }: { app: App }) {
               >
                 {l.app}
               </Link>
+              {l.user && <span className="text-muted"> {t.databases.asUser(l.user)}</span>}
               <span className="block break-words font-mono text-muted text-sm">{l.variables.join(", ")}</span>
             </li>
           ))}
@@ -180,6 +181,14 @@ export function LinkFields({
             )
           }
         />
+        {link && (o.users || link.user) && (
+          <UserField
+            database={o.name}
+            several={links.length > 1}
+            user={link.user}
+            onChange={(user) => onChange(links.map((l) => (l === link ? { ...l, user } : l)))}
+          />
+        )}
         {link && (
           <TextField
             label={links.length > 1 ? t.catalog.prefixOf(o.name) : t.catalog.prefix}
@@ -199,4 +208,44 @@ export function LinkFields({
       </div>
     );
   });
+}
+
+/** Who the app is in the database. Only those whose password VirtualFleet knows. */
+function UserField({
+  database,
+  several,
+  user,
+  onChange,
+}: {
+  database: string;
+  several: boolean;
+  user?: string;
+  onChange: (user?: string) => void;
+}) {
+  const { t } = useI18n();
+  const { data } = useQuery(databaseUsersQuery(database));
+  const known = data?.users.filter((u) => u.secret && (!u.disabled || u.name === user)) ?? [];
+  const missing = user && !known.some((u) => u.name === user);
+  if (!known.length && !missing) return null;
+  return (
+    <SelectField
+      label={several ? t.databases.connectAsOf(database) : t.databases.connectAs}
+      value={user ?? ""}
+      options={[
+        { value: "", label: t.databases.mainUser },
+        ...known.map((u) => ({
+          value: u.name,
+          label: u.name,
+          note: [
+            (u.profile !== "none" || !u.roles.length) && t.databases.profiles[u.profile],
+            u.roles.length > 0 && t.databases.hasRoles(u.roles.join(", ")),
+          ]
+            .filter(Boolean)
+            .join(". "),
+        })),
+        ...(missing ? [{ value: user, label: user }] : []),
+      ]}
+      onValueChange={(next) => onChange(next || undefined)}
+    />
+  );
 }

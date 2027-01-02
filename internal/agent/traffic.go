@@ -29,7 +29,30 @@ func (l *Local) SetInterface(i proxy.Interface) { l.proxy.Interface = &i }
 func (l *Local) KeepPorts(s *systemd.Store) { l.proxy.Kept = s }
 
 // Serve implements Agent.
-func (l *Local) Serve(_ context.Context, routes []traffic.Route) { l.proxy.Set(routes) }
+func (l *Local) Serve(_ context.Context, routes []traffic.Route) {
+	if l.Base != nil {
+		l.serving.Do(func() { l.proxy.Place = l.Base.Find })
+	}
+	l.proxy.Set(routes)
+}
+
+// Visits implements Agent.
+func (l *Local) Visits(context.Context) traffic.Visits { return l.proxy.Visits() }
+
+// Locate implements Agent.
+func (l *Local) Locate(ctx context.Context, wanted bool) {
+	if l.Base != nil {
+		l.Base.Refresh(ctx, wanted)
+	}
+}
+
+// Places implements Agent.
+func (l *Local) Places(context.Context) traffic.PlacesState {
+	if l.Base == nil {
+		return traffic.PlacesState{}
+	}
+	return l.Base.State()
+}
 
 // Protect implements Agent.
 func (l *Local) Protect(ctx context.Context, guards []firewall.Guard) error {

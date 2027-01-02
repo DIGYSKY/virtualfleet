@@ -44,6 +44,7 @@ type Kind string
 const (
 	Account      Kind = "account"
 	Token        Kind = "token"
+	Agent        Kind = "agent"        // an AI agent, with the name of its token
 	AdminToken   Kind = "admin_token"  // the file of the node
 	Local        Kind = "local"        // the socket of the node
 	Routine      Kind = "routine"      // a script, with the name of its routine
@@ -59,6 +60,16 @@ type Actor struct {
 	// AccountID is the account behind the actor: itself, or the owner of the
 	// token. Empty when there is none.
 	AccountID string
+	// Agent is set for an AI agent only.
+	Agent Agency
+}
+
+// Agency is what the API must know of the AI agent that makes a request.
+type Agency struct {
+	TokenID      string
+	AsksToDeploy bool // and not only to create, to change or to delete
+	// AsksToOperate: also to start, to stop, and for whatever it otherwise does by itself.
+	AsksToOperate bool
 }
 
 // Via is how a request came.

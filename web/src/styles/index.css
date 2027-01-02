@@ -44,6 +44,23 @@
   /* biome-ignore-end lint/complexity/noImportantStyles: end */
 }
 
+/* What the search leads to, for a moment. */
+@keyframes lit {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
+[data-lit] {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+  animation: lit 2.4s ease-in;
+}
+/* The edge of a table would hide it. */
+tr[data-lit] {
+  outline-offset: -3px;
+}
+
 /*
  * On a phone, each row of a table is a block, and each value has its header next to it:
  * nothing is out of sight on the right.

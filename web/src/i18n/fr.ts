@@ -1,11 +1,13 @@
 import { accessFr } from "./access.fr";
 import { adoptionFr } from "./adoption.fr";
+import { agentsFr } from "./agents.fr";
 import { backupsFr } from "./backups.fr";
 import { catalogFr } from "./catalog.fr";
 import { composeFr } from "./compose.fr";
 import { databasesFr } from "./databases.fr";
 import { domainsFr } from "./domains.fr";
 import { envFr } from "./env.fr";
+import { firewallFr } from "./firewall.fr";
 import { groupsFr } from "./groups.fr";
 import { imageFr } from "./image.fr";
 import { insideFr } from "./inside.fr";
@@ -18,9 +20,11 @@ import { resourcesFr } from "./resources.fr";
 import { routinesFr } from "./routines.fr";
 import { scriptFr } from "./script.fr";
 import { secretsFr } from "./secrets.fr";
+import { securityFr } from "./security.fr";
 import { settingsFr } from "./settings.fr";
 import { sharingFr } from "./sharing.fr";
 import { updatesFr } from "./updates.fr";
+import { visitsFr } from "./visits.fr";
 
 /** French wording: neutral or « vous », never « tu » (EF-87). */
 export const fr = {
@@ -35,18 +39,22 @@ export const fr = {
   ...catalogFr,
   ...composeFr,
   ...envFr,
+  ...agentsFr,
   ...secretsFr,
   ...imageFr,
   ...scriptFr,
   ...libraryFr,
   ...databasesFr,
   ...routinesFr,
+  ...visitsFr,
   ...domainsFr,
   ...reachFr,
   ...backupsFr,
   ...notificationsFr,
   ...updatesFr,
   ...sharingFr,
+  ...securityFr,
+  ...firewallFr,
   close: "Fermer",
   cancel: "Annuler",
   copy: "Copier",
@@ -173,20 +181,41 @@ export const fr = {
   search: {
     open: "Rechercher",
     title: "Rechercher dans VirtualFleet",
-    placeholder: "Un nom, une page ou une action",
+    placeholder: "Un nom, un réglage, une alerte, une page…",
     empty: "Rien ne correspond.",
     console: (name: string) => `Console de ${name}`,
+    loading: "Chargement de la suite…",
+    partial: "Une partie n'a pas pu être lue : il manque peut-être des réponses.",
+    more: (n: number) => `Tout afficher (${n} de plus)`,
+    configuration: (name: string) => `Configuration de ${name}`,
+    visits: (name: string) => `Visites de ${name}`,
+    subdomainOf: (domain: string) => `Sous-domaine de ${domain}`,
+    elsewhere: "Dans l'historique",
+    activity: (text: string) => `Chercher « ${text} » dans l'activité`,
+    audit: (text: string) => `Chercher « ${text} » dans l'audit`,
     kinds: {
       instances: "Instances",
       apps: "Applications",
       projects: "Projets",
+      previews: "Aperçus",
       groups: "Groupes",
       entrypoints: "Points d'entrée",
+      domains: "Domaines",
       networks: "Réseaux",
+      ports: "Ports ouverts",
       volumes: "Volumes",
       pools: "Pools de stockage",
+      images: "Images",
+      backups: "Sauvegardes",
+      snapshots: "Instantanés",
       routines: "Routines",
+      alerts: "Alertes",
+      settings: "Réglages",
+      secrets: "Secrets",
+      scripts: "Scripts",
+      access: "Comptes et accès",
       actions: "Actions",
+      catalog: "Catalogue",
       pages: "Pages",
     },
   },
@@ -228,9 +257,13 @@ export const fr = {
     protected: "Cette instance est protégée contre la suppression. Retirez d'abord sa protection.",
     in_use: "Cet élément sert encore.",
     range_in_use: "Cette plage d'adresses est déjà utilisée.",
+    outdated: "Cela a changé entre-temps. Relisez-le.",
+    old_connection: "Cette connexion date d'avant le changement. Confirmez par une connexion neuve.",
     guest_agent: "L'agent invité de la VM ne répond pas.",
     no_space: "Il n'y a pas assez de place libre dans ce pool.",
     quota_exceeded: "Le quota du groupe serait dépassé.",
+    approval_required: "Il faut d'abord l'accord d'un administrateur.",
+    approval_closed: "Cette demande n'attend plus de réponse.",
     restart_needed: "Ce changement demande un redémarrage.",
     internal: "Le serveur a rencontré une erreur. Son journal en donne la cause.",
     unreachable: "Le serveur ne répond pas.",

@@ -17,6 +17,7 @@ export function Card({ title, note, actions, flush, className, children }: CardP
   return (
     <section
       aria-labelledby={title ? id : undefined}
+      data-spot={title}
       className={clsx("min-w-0 overflow-hidden rounded-lg border border-line bg-surface", className)}
     >
       {(title || actions) && (
@@ -49,6 +50,7 @@ export function Facts({
       {items.map((i) => (
         <div
           key={i.label}
+          data-spot={i.label}
           className="flex flex-wrap gap-x-3.5 gap-y-0.5 border-line border-t py-2.25 first:border-t-0"
         >
           <dt className={clsx("flex-none text-muted", wide ? "w-44" : "w-32")}>{i.label}</dt>

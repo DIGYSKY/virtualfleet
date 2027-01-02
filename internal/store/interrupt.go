@@ -24,6 +24,7 @@ func (s *SQLite) Interrupt(ctx context.Context, reason string) (int, error) {
 			`UPDATE backups SET status = 'failed', error = ?1, finished_at = ?2 WHERE status IN ('waiting', 'running')`,
 			`UPDATE releases SET status = 'failed', error = ?1, finished_at = ?2 WHERE status IN ('waiting', 'building', 'deploying')`,
 			`UPDATE runs SET status = 'failed', error = ?1, finished_at = ?2 WHERE status IN ('waiting', 'running')`,
+			`UPDATE approvals SET status = 'failed', error = ?1, decided_at = ?2 WHERE status IN ('waiting', 'running')`,
 		} {
 			if _, err := tx.ExecContext(ctx, query, reason, now); err != nil {
 				return err

@@ -3,6 +3,7 @@ package client
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -52,14 +53,18 @@ func (e *Error) Error() string { return e.Message }
 // ErrUnreachable means that no server answered.
 var ErrUnreachable = errors.New("cannot reach the VirtualFleet server")
 
-// Unix connects through the local socket.
-func Unix(path string) (*Client, error) {
+// Unix connects through the local socket, which gives every right unless there is a token.
+func Unix(path, token string) (*Client, error) {
+	var header http.Header
+	if token != "" {
+		header = http.Header{"Authorization": {"Bearer " + token}}
+	}
 	return build("http://virtualfleet", &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			d := net.Dialer{Timeout: dialTimeout}
 			return d.DialContext(ctx, "unix", path)
 		},
-	}, nil)
+	}, header)
 }
 
 // HTTPS connects over the network. With a fingerprint (SHA-256 of the
@@ -110,6 +115,29 @@ func connect(base string, with *http.Client, header http.Header) (*Client, error
 	}
 	out.ClientWithResponsesInterface = c
 	return out, nil
+}
+
+// maxRaw is more than any answer of the API that is not a file.
+const maxRaw = 8 << 20
+
+// Raw makes any request to the API. path starts after the root of the API.
+func (c *Client) Raw(ctx context.Context, method, path string, body []byte) (status int, answer []byte, err error) {
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(c.base, "/")+path, bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	maps.Copy(req.Header, c.header)
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, Check(err, nil, nil)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	answer, err = io.ReadAll(io.LimitReader(resp.Body, maxRaw))
+	return resp.StatusCode, answer, err
 }
 
 const logoutTimeout = 5 * time.Second

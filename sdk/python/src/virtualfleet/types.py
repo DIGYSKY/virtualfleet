@@ -10,8 +10,13 @@ Role: TypeAlias = Literal["viewer", "operator", "admin"]
 # administration token of the node. `local`: the socket of the node, with
 # the name of the system account. `routine`: a script, with the name of its
 # routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-# logged in.
-ActorKind: TypeAlias = Literal["account", "token", "admin_token", "local", "routine", "virtualfleet", "anonymous"]
+# logged in. `agent`: an AI agent, with the name of its token.
+ActorKind: TypeAlias = Literal["account", "token", "agent", "admin_token", "local", "routine", "virtualfleet", "anonymous"]
+# `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+# the server took it, and `operation` goes on by itself. `failed`: the server
+# refused it, as `error` says. `expired`: nobody answered in 24 hours.
+# `outdated`: things changed since, so nothing was done.
+ApprovalStatus: TypeAlias = Literal["waiting", "running", "done", "failed", "refused", "expired", "outdated"]
 # `running`: the operation has not ended. `refused`: the role does not allow
 # it, or the login is wrong. `failed`: it could not be done.
 AuditResult: TypeAlias = Literal["done", "running", "refused", "failed"]
@@ -28,6 +33,13 @@ Warnings: TypeAlias = list[str]
 # `screen` is what a VM displays, `serial` the text console of a VM and
 # `shell` a new terminal in a container.
 ConsoleMode: TypeAlias = Literal["screen", "serial", "shell"]
+# What happens to what comes in to a port that no rule names. `partly`: it
+# depends on who comes, or cannot be told. Absent when the node has no such
+# address.
+FirewallVerdict: TypeAlias = Literal["open", "closed", "partly"]
+# From where something can be reached. `node`: only from the node and its
+# instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+SecurityZone: TypeAlias = Literal["node", "local", "internet"]
 # `stopped`: an instance stopped without having been asked to, `health`: its
 # health check fails, `drift`: it is no longer as asked, `storage`: a storage
 # is almost full, `memory`: the node lacks memory, `operation`: the last one of
@@ -44,8 +56,10 @@ ConsoleMode: TypeAlias = Literal["screen", "serial", "shell"]
 # Dockerfile of an app asks for settings that it does not have,
 # `connections`: a PostgreSQL of the catalog has almost all those that it
 # accepts, `image`: containers do not run the latest version of their
-# images. There is one for all of them.
-AlertKind: TypeAlias = Literal["stopped", "health", "drift", "storage", "memory", "operation", "certificate", "entrypoint", "deployment", "repository", "version", "script", "routine", "subdomain", "firewall", "backup", "channel", "suggestion", "connections", "image"]
+# images. There is one for all of them. `security`: something serious exposes
+# the node. There is one too. `approval`: an AI agent asks for
+# something, and waits for a person.
+AlertKind: TypeAlias = Literal["stopped", "health", "drift", "storage", "memory", "operation", "certificate", "entrypoint", "deployment", "repository", "version", "script", "routine", "subdomain", "firewall", "backup", "channel", "suggestion", "connections", "image", "approval", "security"]
 # Cores in use. Absent until there are two measures to compare.
 CpuLoad: TypeAlias = float
 HistoryPeriod: TypeAlias = Literal["1h", "24h", "30d", "1y", "all"]
@@ -60,11 +74,17 @@ EntrypointProtocol: TypeAlias = Literal["https", "http", "tcp", "udp"]
 BalancingAlgorithm: TypeAlias = Literal["least-conn", "round-robin", "weighted", "sticky"]
 # What happens to the requests when every instance is full.
 Overflow: TypeAlias = Literal["queue", "reject"]
+VisitSpan: TypeAlias = Literal["7d", "30d", "90d", "12mo", "all"]
 OperationAction: TypeAlias = Literal["create", "start", "stop", "restart", "delete", "change", "clone", "restore", "adopt", "settle", "release", "backup", "recover", "snapshot", "revert", "drop-snapshot"]
 # `nat` reaches the Internet through the node. `isolated` does not: its
 # instances only reach each other. On a `bridge`, each instance has an
 # address of the local network.
 NetworkKind: TypeAlias = Literal["nat", "isolated", "bridge"]
+# `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+FirewallAction: TypeAlias = Literal["allow", "deny", "reject", "limit"]
+# `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine.
+FirewallDirection: TypeAlias = Literal["in", "out", "forward"]
+FirewallFamily: TypeAlias = Literal["ipv4", "ipv6"]
 VolumeKind: TypeAlias = Literal["volume", "disk", "iso", "image"]
 # How a running instance is copied. `pause`: frozen for the time of a copy for a
 # container, for an instant for a VM. `stop`: stopped, for the cleanest copy. `live`:
@@ -109,6 +129,9 @@ PreviewKind: TypeAlias = Literal["pull", "branch", "tag", "commit"]
 # previews share the data of another app, which stay. `staging-copy`: each one has a
 # copy of them. `script`: what an SQL script of the repository puts there.
 PreviewDatabaseMode: TypeAlias = Literal["empty", "production", "staging", "staging-copy", "script"]
+# What someone may do with the whole database, the tables to come included: read,
+# also write, or also change the tables themselves.
+DatabaseProfile: TypeAlias = Literal["none", "read", "write", "owner"]
 # `previous` was online, `skipped` waited until a later one took its place.
 ReleaseStatus: TypeAlias = Literal["waiting", "building", "deploying", "live", "previous", "failed", "skipped", "canceled"]
 
@@ -159,6 +182,18 @@ class Session(TypedDict):
     totp: NotRequired[bool]
     # The recovery codes that are left.
     recovery_codes: NotRequired[int]
+    agent: NotRequired[AgentLimits]
+
+
+class AgentLimits(TypedDict):
+    """Only for an AI agent. What it also needs the approval of a person for, besides
+    creating, changing and deleting.
+    """
+
+    # To deploy, to go back to a version and to start a preview.
+    ask_to_deploy: bool
+    # To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel.
+    ask_to_operate: bool
 
 
 class PasswordChange(TypedDict):
@@ -239,6 +274,12 @@ class InvitationAccept(TypedDict):
 class Token(TypedDict):
     name: str
     role: Role
+    # It is for an AI agent, which needs the approval of a person for most changes.
+    agent: NotRequired[bool]
+    # This agent also needs one to deploy.
+    ask_to_deploy: NotRequired[bool]
+    # This agent also needs one to start, stop and restart.
+    ask_to_operate: NotRequired[bool]
     # The account that created it. Absent when it was created on the node itself.
     owner: NotRequired[str]
     created_at: str
@@ -258,6 +299,15 @@ class TokenCreate(TypedDict):
     role: Role
     # How long it works. 90 by default, 0 for a token that never expires.
     days: NotRequired[int]
+    # For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+    # and deploys by itself. As an administrator, it may also ask for the rest.
+    agent: NotRequired[bool]
+    # With `agent`: it also asks before it deploys.
+    ask_to_deploy: NotRequired[bool]
+    # With `agent`: it also asks before it starts, stops or restarts, takes an
+    # instance out of the traffic or puts it back, and cancels a deployment or a
+    # routine.
+    ask_to_operate: NotRequired[bool]
 
 
 class TokenCreated(TypedDict):
@@ -265,12 +315,50 @@ class TokenCreated(TypedDict):
     secret: str
 
 
+class Approval(TypedDict):
+    """Something that an AI agent asks for, and that a person accepts or refuses."""
+
+    id: str
+    # The name of its token.
+    agent: str
+    # The operationId of the request.
+    action: str
+    # What it is about, as in the audit log.
+    target: NotRequired[str]
+    method: str
+    # With its parameters, from the root of the API.
+    path: str
+    # What the request holds, all of it. An agent cannot give a password, nor another secret.
+    body: NotRequired[dict[str, Any]]
+    plan: Plan
+    status: ApprovalStatus
+    created_at: str
+    expires_at: str
+    decided_at: NotRequired[str]
+    decided_by: NotRequired[Actor]
+    # Why it was refused.
+    reason: NotRequired[str]
+    # The operation that it started.
+    operation: NotRequired[str]
+    # Why it failed.
+    error: NotRequired[str]
+
+
+class ApprovalList(TypedDict):
+    items: list[Approval]
+
+
+class ApprovalRefusal(TypedDict):
+    # The agent reads it.
+    reason: NotRequired[str]
+
+
 class AuditEntry(TypedDict):
     id: int
     time: str
     actor: Actor
     role: NotRequired[Role]
-    # The operationId of the request, or `closeConsole`.
+    # The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it.
     action: str
     # What it was about: an instance, an entrypoint, an account...
     target: NotRequired[str]
@@ -506,6 +594,127 @@ class Usage(TypedDict):
     disk: NotRequired[int]
 
 
+class Security(TypedDict):
+    # When the ports and the firewalls were read.
+    checked_at: str
+    # The programs are not known: the service that looks as root is not installed.
+    nameless: bool
+    # Why the node could not be looked at. Its ports are then missing.
+    problem: NotRequired[str]
+    # Those of the node that the whole Internet may reach.
+    public_addresses: list[str]
+    firewall: NodeFirewall
+    # Why the firewall of the VMs does not work. Absent when it does.
+    vm_firewall_problem: NotRequired[str]
+    # What answers on the node, from the most exposed.
+    ports: list[ExposedPort]
+    networks: list[ExposedNetwork]
+    vms: list[GuardedVM]
+    # What should be corrected, from the worst. Those that are accepted come last.
+    points: list[SecurityPoint]
+    warnings: NotRequired[list[str]]
+
+
+class NodeFirewall(TypedDict):
+    # The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none.
+    manager: NotRequired[str]
+    ipv4: NotRequired[FirewallVerdict]
+    ipv6: NotRequired[FirewallVerdict]
+    # Why its rules cannot be read.
+    problem: NotRequired[str]
+
+
+class ExposedPort(TypedDict):
+    protocol: Literal["tcp", "udp"]
+    port: int
+    # Where it answers. `0.0.0.0` and `::` are all the addresses of the node.
+    addresses: list[str]
+    # The only interface where it answers, when there is one.
+    link: NotRequired[str]
+    # Absent when it is not known.
+    program: NotRequired[str]
+    # The service of systemd that runs it.
+    unit: NotRequired[str]
+    # The container that answers.
+    instance: NotRequired[str]
+    # The one that answers, such as `PostgreSQL`.
+    database: NotRequired[str]
+    # Those on this port.
+    entrypoints: NotRequired[list[str]]
+    # The web interface of VirtualFleet answers on it.
+    interface: NotRequired[bool]
+    zone: SecurityZone
+    # Not everybody of the zone may reach it, or it is not sure.
+    partly: NotRequired[bool]
+    # A firewall closes it to others, who could reach it otherwise.
+    filtered: NotRequired[bool]
+
+
+class ExposedNetwork(TypedDict):
+    name: str
+    engine: Engine
+    kind: NotRequired[NetworkKind]
+    # Its instances may be reached without going through the node.
+    direct: bool
+
+
+class GuardedVM(TypedDict):
+    name: str
+    managed: bool
+    # The firewall of VirtualFleet refuses what comes in.
+    guarded: bool
+    # The ports that it lets in.
+    open: NotRequired[list[str]]
+    # The networks where others reach it without going through the node.
+    direct: list[str]
+
+
+class SecurityPoint(TypedDict):
+    """Something to correct. Only what suits its kind is present."""
+
+    # It stays the same as long as the point is about the same thing.
+    id: str
+    # `database_exposed`: others than the node reach it. `docker_exposed`: others
+    # may give orders to Docker. `vm_unguarded`: every port of a VM can be
+    # reached. `container_control`: it has as much power as the root of the
+    # node. `entrypoint_plain`: it is public, without HTTPS.
+    # `admin_without_totp`: an administrator has no double authentication.
+    # `token_endless`: a token of an administrator never ends.
+    # `update_available`: of VirtualFleet. `images_behind`: containers do not run
+    # the latest version of their images. `node_unfiltered`: the node has a
+    # public address and no firewall.
+    kind: Literal["database_exposed", "docker_exposed", "vm_unguarded", "container_control", "entrypoint_plain", "admin_without_totp", "token_endless", "update_available", "images_behind", "node_unfiltered"]
+    severity: Literal["high", "medium", "low"]
+    instance: NotRequired[str]
+    type: NotRequired[InstanceType]
+    entrypoint: NotRequired[str]
+    account: NotRequired[str]
+    token: NotRequired[str]
+    # That answers, when it is not in an instance.
+    program: NotRequired[str]
+    database: NotRequired[str]
+    # Such as `5432/tcp`.
+    ports: NotRequired[list[str]]
+    zone: NotRequired[SecurityZone]
+    # Not everybody of the zone, or it is not sure.
+    partly: NotRequired[bool]
+    networks: NotRequired[list[str]]
+    # `docker`: it has the socket of Docker.
+    power: NotRequired[Literal["privileged", "docker"]]
+    # The one that can be installed.
+    version: NotRequired[str]
+    images: NotRequired[list[str]]
+    accepted: NotRequired[RiskAcceptance]
+
+
+class RiskAcceptance(TypedDict):
+    reason: str
+    by: Actor
+    at: str
+    # False once the situation changed: the point is to correct again.
+    current: bool
+
+
 class Alert(TypedDict):
     """Something that deserves a look. Only what suits its kind is present."""
 
@@ -548,6 +757,9 @@ class Alert(TypedDict):
     release: NotRequired[int]
     # Of a subdomain.
     host: NotRequired[str]
+    # The serious ones of the security, each with its kind, a space, then what it is
+    # about. Only administrators have them.
+    points: NotRequired[list[str]]
     # The storage is about to be full, there is no valid certificate, or a database is about to refuse connections.
     critical: NotRequired[bool]
     # Connections of the database.
@@ -564,6 +776,14 @@ class Alert(TypedDict):
     images: NotRequired[list[str]]
     # The containers that do not run it.
     containers: NotRequired[list[str]]
+    # The AI agent that asks for something.
+    agent: NotRequired[str]
+    # The ID of what it asks for.
+    approval: NotRequired[str]
+    # The operationId of what it asks for.
+    request: NotRequired[str]
+    # What this is about.
+    target: NotRequired[str]
 
 
 class AlertList(TypedDict):
@@ -582,6 +802,14 @@ class Settings(TypedDict):
     # node and in the VM of each project: 0 for no limit. After a build, the oldest
     # steps beyond it are deleted.
     build_cache_limit: int
+    # How long the visits of the entrypoints are kept.
+    visits_months: int
+    # In bytes, the room that the visits may take: the oldest days then go first.
+    visits_limit: int
+    # Tell the country, the city and the Internet provider of the visitors. The node
+    # downloads the base of DB-IP each month, as soon as an entrypoint counts its
+    # visits. No address leaves the node.
+    visits_places: bool
     interface: InterfaceAccess
     heartbeat: Heartbeat
 
@@ -611,6 +839,8 @@ class AlertSettings(TypedDict):
     # Tell when a container does not run the latest version of its
     # image. While it is on, the registries are asked once a day.
     image: bool
+    # Tell when something serious exposes the node.
+    security: bool
 
 
 class Heartbeat(TypedDict):
@@ -785,6 +1015,9 @@ class SettingsChange(TypedDict):
     console_idle_minutes: NotRequired[int]
     check_updates: NotRequired[bool]
     build_cache_limit: NotRequired[int]
+    visits_months: NotRequired[int]
+    visits_limit: NotRequired[int]
+    visits_places: NotRequired[bool]
     # The sign of life. A new address is kept once a first call went through.
     heartbeat: NotRequired[HeartbeatChange]
     # An automatic certificate means accepting the terms of the authority.
@@ -804,6 +1037,7 @@ class AlertSettingsChange(TypedDict):
     entrypoint: NotRequired[bool]
     backup: NotRequired[bool]
     image: NotRequired[bool]
+    security: NotRequired[bool]
 
 
 class HeartbeatChange(TypedDict):
@@ -1792,6 +2026,25 @@ EntrypointChange = TypedDict(
         # Visitors must give it before anything else, over HTTPS only. Nothing gives it
         # back later. To change it closes what it had opened. Empty to ask for none.
         "password": "NotRequired[str]",
+        # Counts the visitors and the pages that they see. Off by default.
+        "visits": "NotRequired[bool]",
+        # The IP addresses and the networks whose visits do not count, such as yours.
+        "uncounted": "NotRequired[list[str]]",
+        # In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+        # entrypoint, or `cloudflare` for all of its own. They are believed when they
+        # say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+        # `allow` checks, that the visits count and that the program gets. From anyone
+        # else, this header is ignored.
+        "relays": "NotRequired[list[str]]",
+        # In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+        # 503. The instances keep running, and get nothing.
+        "maintenance": "NotRequired[bool]",
+        # What the page of the maintenance says, as plain text. Empty for the usual words.
+        "message": "NotRequired[str]",
+        # In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+        # or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+        # that `relays` does not name, all the visitors share one address, and so this limit.
+        "visitor_limit": "NotRequired[int]",
         # Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443.
         "redirect": "NotRequired[bool]",
         "check": "NotRequired[HealthCheck]",
@@ -1833,6 +2086,18 @@ Entrypoint = TypedDict(
         "allow": "NotRequired[list[str]]",
         # Visitors must give a password.
         "password": "NotRequired[bool]",
+        # Its visitors are counted.
+        "visits": "NotRequired[bool]",
+        # The addresses and networks whose visits do not count. Absent for none.
+        "uncounted": "NotRequired[list[str]]",
+        # The relays that are believed about the address of the visitors. Absent for none.
+        "relays": "NotRequired[list[str]]",
+        # A page says that the site is in maintenance.
+        "maintenance": "NotRequired[bool]",
+        # What this page says, even when it is off. Absent for the usual words.
+        "message": "NotRequired[str]",
+        # The requests that one address may send in a minute. Absent for no limit.
+        "visitor_limit": "NotRequired[int]",
         # It leads to a preview: its password is the one of all the previews of the project.
         "preview": "NotRequired[bool]",
         # Port 80, in HTTP, leads to it.
@@ -1848,8 +2113,8 @@ Entrypoint = TypedDict(
         "over": "Overflow",
         "queue": "int",
         # `unavailable` when no instance can answer, `closed` when the port
-        # cannot be opened.
-        "state": "Literal['serving', 'unavailable', 'closed']",
+        # cannot be opened, `maintenance` when a page says so instead of the site.
+        "state": "Literal['serving', 'unavailable', 'closed', 'maintenance']",
         # Why it is closed.
         "problem": "NotRequired[str]",
         "traffic": "Traffic",
@@ -1858,6 +2123,135 @@ Entrypoint = TypedDict(
         "created_at": "str",
     },
 )
+
+
+VisitCount = TypedDict(
+    "VisitCount",
+    {
+        # Each fingerprint counts once. A home, or an office, often has a single address.
+        "visitors": "int",
+        # How many times they came. A new visit begins after 30 minutes without a page.
+        "visits": "int",
+        # Pages seen, in HTTP and HTTPS only.
+        "views": "int",
+        # Bytes received from them, in TCP and UDP only.
+        "in": "int",
+        # Bytes sent to them, in TCP and UDP only.
+        "out": "int",
+    },
+)
+
+
+class VisitApart(TypedDict):
+    """The requests that are no page seen by somebody."""
+
+    # Requests of the robots that say so and of the programs.
+    robots: int
+    # Requests that got an error.
+    errors: int
+    # What the pages load, and what programs ask for.
+    files: int
+
+
+class VisitPlace(TypedDict):
+    """Where an address probably is. What is not known is absent."""
+
+    # Two letters, such as `FR`, or `local` for a private address.
+    country: NotRequired[str]
+    city: NotRequired[str]
+    # Who gives access to the Internet.
+    provider: NotRequired[str]
+
+
+class VisitDay(TypedDict):
+    # In the time zone of the node, such as 2027-01-31.
+    date: str
+    count: VisitCount
+    apart: VisitApart
+
+
+class VisitGroup(TypedDict):
+    place: VisitPlace
+    count: VisitCount
+
+
+class VisitedPage(TypedDict):
+    # Without what follows `?`. What looks like a token is replaced by `…`.
+    path: str
+    count: VisitCount
+
+
+class Visitor(TypedDict):
+    # The fingerprint, which comes from the address and from a key of this entrypoint.
+    id: str
+    place: VisitPlace
+    count: VisitCount
+    # It may come before the period.
+    first_at: str
+    last_at: str
+
+
+class VisitedView(TypedDict):
+    time: str
+    visitor: str
+    place: VisitPlace
+    path: str
+
+
+class VisitPlaces(TypedDict):
+    """The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com."""
+
+    # False when the settings say not to.
+    wanted: bool
+    # Of the base in use, such as 2027-01. Absent until there is one.
+    month: NotRequired[str]
+    loading: NotRequired[bool]
+    # Why there is none, or no newer one.
+    failure: NotRequired[str]
+
+
+class Visits(TypedDict):
+    # False when nobody counts the visitors now. What was counted stays.
+    counting: bool
+    # The visits of today alone take all the room that the settings give: no more are counted.
+    full: NotRequired[bool]
+    # The first day that is kept.
+    since: NotRequired[str]
+    total: VisitCount
+    today: VisitCount
+    apart: VisitApart
+    # Every day of the period, the last one being today.
+    days: list[VisitDay]
+    # The 50 first ones.
+    countries: list[VisitGroup]
+    # The 50 first ones.
+    cities: list[VisitGroup]
+    # The 50 first ones.
+    providers: list[VisitGroup]
+    # The 1000 most seen.
+    pages: list[VisitedPage]
+    # How many different pages were seen.
+    pages_seen: int
+    # The last 100 who came.
+    visitors: list[Visitor]
+    # The last 50 pages seen.
+    latest: list[VisitedView]
+    places: VisitPlaces
+
+
+class VisitTrail(TypedDict):
+    visitor: Visitor
+    # The pages, the first one first: the last 200 at most.
+    steps: list[VisitStep]
+    # There are older ones.
+    more: NotRequired[bool]
+
+
+class VisitStep(TypedDict):
+    time: str
+    path: str
+    # Another visit begins.
+    begins: NotRequired[bool]
 
 
 class EntrypointReach(TypedDict):
@@ -2098,6 +2492,180 @@ class Bridge(TypedDict):
     # The networks that use it.
     networks: list[str]
     created_at: str
+
+
+# The first rule that matches decides. What is absent matches everything.
+FirewallRule = TypedDict(
+    "FirewallRule",
+    {
+        "action": "FirewallAction",
+        "direction": "FirewallDirection",
+        # One of the `protocols` of the driver, such as tcp.
+        "protocol": "NotRequired[str]",
+        # Of the destination: 22, 8000:8010, or several with commas.
+        "ports": "NotRequired[str]",
+        "source_ports": "NotRequired[str]",
+        # An address or a network, such as 192.168.1.0/24.
+        "from": "NotRequired[str]",
+        "to": "NotRequired[str]",
+        # The interface of the node that it comes through.
+        "enter": "NotRequired[str]",
+        # The interface of the node that it goes out by.
+        "leave": "NotRequired[str]",
+        "family": "NotRequired[FirewallFamily]",
+        "comment": "NotRequired[str]",
+        # What goes to the journal: the connections that begin, or every packet.
+        "log": "NotRequired[Literal['new', 'all']]",
+        # It is kept, and does nothing.
+        "disabled": "NotRequired[bool]",
+        # The profile of UFW that the ports come from.
+        "app": "NotRequired[str]",
+        # A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed.
+        "foreign": "NotRequired[str]",
+    },
+)
+
+
+FirewallRedirect = TypedDict(
+    "FirewallRedirect",
+    {
+        "protocol": "Literal['tcp', 'udp']",
+        # The one of the node.
+        "port": "int",
+        # Another port of the node, or an address and a port such as 192.168.1.20:80.
+        "to": "str",
+        # Only for this address or network.
+        "from": "NotRequired[str]",
+        "enter": "NotRequired[str]",
+        "comment": "NotRequired[str]",
+        "disabled": "NotRequired[bool]",
+    },
+)
+
+
+# What happens to what no rule matches.
+FirewallDefaults = TypedDict(
+    "FirewallDefaults",
+    {
+        "in": "FirewallAction",
+        "out": "FirewallAction",
+        "forward": "FirewallAction",
+        # For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others.
+        "published": "FirewallAction",
+    },
+)
+
+
+class FirewallConfig(TypedDict):
+    # `ufw` or `nftables`. Only one applies at a time.
+    driver: str
+    enabled: bool
+    defaults: FirewallDefaults
+    # One of the `logging` of the driver, from `off`.
+    logging: str
+    rules: NotRequired[list[FirewallRule]]
+    redirects: NotRequired[list[FirewallRedirect]]
+
+
+class FirewallChange(TypedDict):
+    config: FirewallConfig
+    # The one of the firewall that was read.
+    revision: str
+    # The one of the account. Neither a check nor the socket of the node needs it.
+    password: NotRequired[str]
+    # Of the authenticator app, or a recovery code. Only with the double authentication.
+    code: NotRequired[str]
+
+
+class FirewallDriver(TypedDict):
+    name: str
+    installed: bool
+    active: bool
+    # The one to install to have it.
+    package: str
+    protocols: list[str]
+    logging: list[str]
+    # It can redirect ports.
+    redirects: bool
+    # A rule can log every packet.
+    log_all: bool
+
+
+class FirewallOthers(TypedDict):
+    # The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet.
+    owner: NotRequired[str]
+    table: str
+    lines: list[str]
+
+
+class FirewallTrial(TypedDict):
+    """The last change, unless it was kept."""
+
+    id: str
+    # `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+    # `undone`, or `broken` when the node could not go back.
+    phase: Literal["applying", "waiting", "undoing", "undone", "broken"]
+    # Seconds left to keep it, while it waits.
+    remaining: NotRequired[int]
+    # Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+    cause: NotRequired[Literal["expired", "canceled", "failed"]]
+    # The same in words.
+    reason: NotRequired[str]
+    started: str
+
+
+class Firewall(TypedDict):
+    config: FirewallConfig
+    # It changes with the rules, whoever changes them.
+    revision: str
+    drivers: list[FirewallDriver]
+    # VirtualFleet changed it already.
+    managed: bool
+    others: list[FirewallOthers]
+    # A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs.
+    blocker: NotRequired[str]
+    trial: NotRequired[FirewallTrial]
+
+
+class FirewallClosure(TypedDict):
+    protocol: str
+    port: int
+    families: list[FirewallFamily]
+    # What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+    role: Literal["ssh", "interface", "entrypoint", "instance", "program"]
+    name: NotRequired[str]
+    # Only for some of those who can come.
+    partly: bool
+
+
+class FirewallPlan(TypedDict):
+    # The ports in use that it closes, those of the node that matter most first.
+    closes: list[FirewallClosure]
+    # You could not come back from where you are.
+    session: bool
+    # The node would no longer reach the Internet by itself: no name, no update.
+    outgoing: bool
+
+
+class FirewallAnswer(TypedDict):
+    # The `id` of the change that is tried.
+    trial: str
+
+
+FirewallEntry = TypedDict(
+    "FirewallEntry",
+    {
+        "at": "str",
+        # It was let in.
+        "passed": "bool",
+        "enter": "NotRequired[str]",
+        "leave": "NotRequired[str]",
+        "from": "NotRequired[str]",
+        "to": "NotRequired[str]",
+        "protocol": "NotRequired[str]",
+        "port": "NotRequired[int]",
+    },
+)
 
 
 class BridgeTrial(TypedDict):
@@ -3564,15 +4132,84 @@ class AppCreate(TypedDict):
     settings: NotRequired[InstanceSettings]
 
 
+class DatabaseUsers(TypedDict):
+    app: str
+    project: str
+    engine: Literal["postgresql", "mariadb"]
+    # Its name in the server.
+    database: str
+    users: list[DatabaseUser]
+    roles: list[DatabaseUser]
+
+
+class DatabaseUser(TypedDict):
+    # With its host when MariaDB restricts it, as in `lea@localhost`.
+    name: str
+    # `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+    kind: Literal["main", "system", "user", "role"]
+    disabled: bool
+    profile: DatabaseProfile
+    # Those that it has, and that give it more.
+    roles: list[str]
+    # What someone gave it by hand.
+    rights: list[DatabaseRight]
+    # How many others it has.
+    more_rights: NotRequired[int]
+    # The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights.
+    owns: NotRequired[int]
+    # It owns something in another database of the same server.
+    owns_elsewhere: NotRequired[bool]
+    # The secret of the project that has its password, when VirtualFleet gave it.
+    secret: NotRequired[str]
+    # The apps that are linked to the database with this user.
+    apps: NotRequired[list[str]]
+
+
+class DatabaseRight(TypedDict):
+    kind: Literal["server", "database", "schema", "table", "routine", "member"]
+    # As in SQL. For `member`, a role that VirtualFleet does not manage.
+    on: NotRequired[str]
+    privileges: list[str]
+
+
+class DatabaseUserCreate(TypedDict):
+    # Lowercase letters, digits and underscores.
+    name: str
+    profile: NotRequired[DatabaseProfile]
+    # One at most in MariaDB.
+    roles: NotRequired[list[str]]
+
+
+class DatabaseUserChange(TypedDict):
+    profile: NotRequired[DatabaseProfile]
+    # All of them: one that is missing is taken away.
+    roles: NotRequired[list[str]]
+    disabled: NotRequired[bool]
+
+
+class DatabaseRoleCreate(TypedDict):
+    # Lowercase letters, digits and underscores.
+    name: str
+    profile: DatabaseProfile
+
+
+class DatabaseRoleChange(TypedDict):
+    profile: DatabaseProfile
+
+
 class AppLinkCreate(TypedDict):
     app: str
     # Of the names of the variables, such as `STATS_`, when two apps give the same ones.
     prefix: NotRequired[str]
+    # The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent.
+    user: NotRequired[str]
 
 
 class AppLink(TypedDict):
     app: str
     prefix: NotRequired[str]
+    # Of the database. The main one when absent.
+    user: NotRequired[str]
     # Their names.
     variables: list[str]
 
@@ -3964,7 +4601,7 @@ class AdoptionStep(TypedDict):
 
 class Event(TypedDict):
     time: str
-    kind: Literal["instance", "operation", "alert", "settings", "entrypoint", "network", "storage", "adoption", "project", "group", "domain", "backup", "routine"]
+    kind: Literal["instance", "operation", "alert", "settings", "entrypoint", "network", "storage", "adoption", "project", "group", "domain", "backup", "routine", "approval"]
     # What happened: start, die, succeeded...
     action: str
     instance: NotRequired[str]
@@ -3976,6 +4613,21 @@ class Event(TypedDict):
 
 
 class Error(TypedDict):
-    code: Literal["invalid_request", "unauthorized", "forbidden", "code_required", "too_many_attempts", "weak_password", "last_admin", "totp_required", "local_only", "cross_origin", "read_only", "not_found", "name_taken", "ambiguous_name", "operation_in_progress", "engine_unavailable", "port_in_use", "domain_in_use", "local_state", "restart_needed", "protected", "in_use", "range_in_use", "no_space", "quota_exceeded", "guest_agent", "internal"]
+    code: Literal["invalid_request", "unauthorized", "forbidden", "code_required", "too_many_attempts", "weak_password", "last_admin", "totp_required", "local_only", "approval_required", "approval_closed", "cross_origin", "read_only", "not_found", "name_taken", "ambiguous_name", "operation_in_progress", "engine_unavailable", "port_in_use", "domain_in_use", "local_state", "restart_needed", "protected", "in_use", "range_in_use", "outdated", "old_connection", "no_space", "quota_exceeded", "guest_agent", "internal"]
     message: str
     details: NotRequired[dict[str, str]]
+
+
+class TranslateFirewallResult(TypedDict):
+    config: FirewallConfig
+    # The rules that it cannot have.
+    lost: list[str]
+
+
+class GetFirewallLogResult(TypedDict):
+    items: list[FirewallEntry]
+
+
+class AcceptRiskBody(TypedDict):
+    # Why it is accepted.
+    reason: str

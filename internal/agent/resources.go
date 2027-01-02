@@ -8,7 +8,9 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/driver"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
 )
 
 // StoredImages implements Agent.
@@ -33,6 +35,16 @@ func (l *Local) NodeUpdate(context.Context) (nodeupdate.State, error) { return l
 // InstallUpdate implements Agent.
 func (l *Local) InstallUpdate(ctx context.Context, version string) error {
 	return l.Machine.InstallUpdate(ctx, version)
+}
+
+// NodeWall gives an order to the helper that holds the firewall of the node.
+func (l *Local) NodeWall(ctx context.Context, o nodewall.Order) (nodewall.Answer, error) {
+	return l.Machine.Wall(ctx, o)
+}
+
+// Exposure implements Agent.
+func (l *Local) Exposure(ctx context.Context) (nodeguard.State, error) {
+	return l.Machine.Exposure(ctx)
 }
 
 // MoveNetwork implements Agent.

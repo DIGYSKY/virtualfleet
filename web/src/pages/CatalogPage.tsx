@@ -4,6 +4,7 @@ import type { CatalogApp } from "@/api/client";
 import { catalogQuery } from "@/api/queries";
 import { Choice, InstallWindow } from "@/app/InstallApp";
 import { useRights } from "@/app/rights";
+import { useAskedSpot } from "@/app/spot";
 import { useTitle } from "@/app/title";
 import { Notice, Skeleton } from "@/components/Notice";
 import { useI18n } from "@/i18n/i18n";
@@ -18,6 +19,7 @@ export function CatalogPage() {
   const [chosen, setChosen] = useState<{ app: CatalogApp; round: number }>();
   const [open, setOpen] = useState(false);
   const why = denied("admin");
+  const asked = useAskedSpot();
   useTitle(t.catalog.title);
   return (
     <>
@@ -30,6 +32,8 @@ export function CatalogPage() {
         <Skeleton lines={8} />
       ) : (
         <Choice
+          key={asked}
+          asked={asked}
           apps={list.data?.items ?? []}
           disabled={!!why}
           onPick={(app) => {

@@ -22,7 +22,7 @@ import (
 func (h *host) join(name, password string) {
 	h.t.Helper()
 	_, token, _ := strings.Cut(strings.TrimSpace(h.ok("add account "+name)), "/invitation#")
-	c, err := client.Unix(h.socket)
+	c, err := client.Unix(h.socket, "")
 	if err != nil {
 		h.t.Fatal(err)
 	}

@@ -11,7 +11,8 @@ namespace VirtualFleet;
  * What the API takes and gives are arrays. Their types only help an editor and PHPStan.
  *
  * @phpstan-type Role 'viewer'|'operator'|'admin'
- * @phpstan-type ActorKind 'account'|'token'|'admin_token'|'local'|'routine'|'virtualfleet'|'anonymous'
+ * @phpstan-type ActorKind 'account'|'token'|'agent'|'admin_token'|'local'|'routine'|'virtualfleet'|'anonymous'
+ * @phpstan-type ApprovalStatus 'waiting'|'running'|'done'|'failed'|'refused'|'expired'|'outdated'
  * @phpstan-type AuditResult 'done'|'running'|'refused'|'failed'
  * @phpstan-type InstanceType 'vm'|'ctr'
  * @phpstan-type Ownership 'managed'|'external'|'orphan'
@@ -19,15 +20,21 @@ namespace VirtualFleet;
  * @phpstan-type Engine 'docker'|'libvirt'
  * @phpstan-type Warnings list<string>
  * @phpstan-type ConsoleMode 'screen'|'serial'|'shell'
- * @phpstan-type AlertKind 'stopped'|'health'|'drift'|'storage'|'memory'|'operation'|'certificate'|'entrypoint'|'deployment'|'repository'|'version'|'script'|'routine'|'subdomain'|'firewall'|'backup'|'channel'|'suggestion'|'connections'|'image'
+ * @phpstan-type FirewallVerdict 'open'|'closed'|'partly'
+ * @phpstan-type SecurityZone 'node'|'local'|'internet'
+ * @phpstan-type AlertKind 'stopped'|'health'|'drift'|'storage'|'memory'|'operation'|'certificate'|'entrypoint'|'deployment'|'repository'|'version'|'script'|'routine'|'subdomain'|'firewall'|'backup'|'channel'|'suggestion'|'connections'|'image'|'approval'|'security'
  * @phpstan-type CpuLoad float|int
  * @phpstan-type HistoryPeriod '1h'|'24h'|'30d'|'1y'|'all'
  * @phpstan-type Measure 'conn'|'cpu'|'mem'|'out'|'in'|'lat'
  * @phpstan-type EntrypointProtocol 'https'|'http'|'tcp'|'udp'
  * @phpstan-type BalancingAlgorithm 'least-conn'|'round-robin'|'weighted'|'sticky'
  * @phpstan-type Overflow 'queue'|'reject'
+ * @phpstan-type VisitSpan '7d'|'30d'|'90d'|'12mo'|'all'
  * @phpstan-type OperationAction 'create'|'start'|'stop'|'restart'|'delete'|'change'|'clone'|'restore'|'adopt'|'settle'|'release'|'backup'|'recover'|'snapshot'|'revert'|'drop-snapshot'
  * @phpstan-type NetworkKind 'nat'|'isolated'|'bridge'
+ * @phpstan-type FirewallAction 'allow'|'deny'|'reject'|'limit'
+ * @phpstan-type FirewallDirection 'in'|'out'|'forward'
+ * @phpstan-type FirewallFamily 'ipv4'|'ipv6'
  * @phpstan-type VolumeKind 'volume'|'disk'|'iso'|'image'
  * @phpstan-type BackupMode 'pause'|'stop'|'live'
  * @phpstan-type DatabaseEngine 'postgresql'|'mariadb'
@@ -48,6 +55,7 @@ namespace VirtualFleet;
  * @phpstan-type AppHealth 'starting'|'healthy'|'unhealthy'
  * @phpstan-type PreviewKind 'pull'|'branch'|'tag'|'commit'
  * @phpstan-type PreviewDatabaseMode 'empty'|'production'|'staging'|'staging-copy'|'script'
+ * @phpstan-type DatabaseProfile 'none'|'read'|'write'|'owner'
  * @phpstan-type ReleaseStatus 'waiting'|'building'|'deploying'|'live'|'previous'|'failed'|'skipped'|'canceled'
  * @phpstan-type Actor array{
  *   'kind': ActorKind,
@@ -78,6 +86,11 @@ namespace VirtualFleet;
  *   'expires_at'?: string,
  *   'totp'?: bool,
  *   'recovery_codes'?: int,
+ *   'agent'?: AgentLimits,
+ * }
+ * @phpstan-type AgentLimits array{
+ *   'ask_to_deploy': bool,
+ *   'ask_to_operate': bool,
  * }
  * @phpstan-type PasswordChange array{
  *   'current': string,
@@ -136,6 +149,9 @@ namespace VirtualFleet;
  * @phpstan-type Token array{
  *   'name': string,
  *   'role': Role,
+ *   'agent'?: bool,
+ *   'ask_to_deploy'?: bool,
+ *   'ask_to_operate'?: bool,
  *   'owner'?: string,
  *   'created_at': string,
  *   'expires_at'?: string,
@@ -148,10 +164,37 @@ namespace VirtualFleet;
  *   'name': string,
  *   'role': Role,
  *   'days'?: int,
+ *   'agent'?: bool,
+ *   'ask_to_deploy'?: bool,
+ *   'ask_to_operate'?: bool,
  * }
  * @phpstan-type TokenCreated array{
  *   'token': Token,
  *   'secret': string,
+ * }
+ * @phpstan-type Approval array{
+ *   'id': string,
+ *   'agent': string,
+ *   'action': string,
+ *   'target'?: string,
+ *   'method': string,
+ *   'path': string,
+ *   'body'?: array<string, mixed>|object,
+ *   'plan': Plan,
+ *   'status': ApprovalStatus,
+ *   'created_at': string,
+ *   'expires_at': string,
+ *   'decided_at'?: string,
+ *   'decided_by'?: Actor,
+ *   'reason'?: string,
+ *   'operation'?: string,
+ *   'error'?: string,
+ * }
+ * @phpstan-type ApprovalList array{
+ *   'items': list<Approval>,
+ * }
+ * @phpstan-type ApprovalRefusal array{
+ *   'reason'?: string,
  * }
  * @phpstan-type AuditEntry array{
  *   'id': int,
@@ -304,6 +347,79 @@ namespace VirtualFleet;
  *   'memory'?: int,
  *   'disk'?: int,
  * }
+ * @phpstan-type Security array{
+ *   'checked_at': string,
+ *   'nameless': bool,
+ *   'problem'?: string,
+ *   'public_addresses': list<string>,
+ *   'firewall': NodeFirewall,
+ *   'vm_firewall_problem'?: string,
+ *   'ports': list<ExposedPort>,
+ *   'networks': list<ExposedNetwork>,
+ *   'vms': list<GuardedVM>,
+ *   'points': list<SecurityPoint>,
+ *   'warnings'?: list<string>,
+ * }
+ * @phpstan-type NodeFirewall array{
+ *   'manager'?: string,
+ *   'ipv4'?: FirewallVerdict,
+ *   'ipv6'?: FirewallVerdict,
+ *   'problem'?: string,
+ * }
+ * @phpstan-type ExposedPort array{
+ *   'protocol': 'tcp'|'udp',
+ *   'port': int,
+ *   'addresses': list<string>,
+ *   'link'?: string,
+ *   'program'?: string,
+ *   'unit'?: string,
+ *   'instance'?: string,
+ *   'database'?: string,
+ *   'entrypoints'?: list<string>,
+ *   'interface'?: bool,
+ *   'zone': SecurityZone,
+ *   'partly'?: bool,
+ *   'filtered'?: bool,
+ * }
+ * @phpstan-type ExposedNetwork array{
+ *   'name': string,
+ *   'engine': Engine,
+ *   'kind'?: NetworkKind,
+ *   'direct': bool,
+ * }
+ * @phpstan-type GuardedVM array{
+ *   'name': string,
+ *   'managed': bool,
+ *   'guarded': bool,
+ *   'open'?: list<string>,
+ *   'direct': list<string>,
+ * }
+ * @phpstan-type SecurityPoint array{
+ *   'id': string,
+ *   'kind': 'database_exposed'|'docker_exposed'|'vm_unguarded'|'container_control'|'entrypoint_plain'|'admin_without_totp'|'token_endless'|'update_available'|'images_behind'|'node_unfiltered',
+ *   'severity': 'high'|'medium'|'low',
+ *   'instance'?: string,
+ *   'type'?: InstanceType,
+ *   'entrypoint'?: string,
+ *   'account'?: string,
+ *   'token'?: string,
+ *   'program'?: string,
+ *   'database'?: string,
+ *   'ports'?: list<string>,
+ *   'zone'?: SecurityZone,
+ *   'partly'?: bool,
+ *   'networks'?: list<string>,
+ *   'power'?: 'privileged'|'docker',
+ *   'version'?: string,
+ *   'images'?: list<string>,
+ *   'accepted'?: RiskAcceptance,
+ * }
+ * @phpstan-type RiskAcceptance array{
+ *   'reason': string,
+ *   'by': Actor,
+ *   'at': string,
+ *   'current': bool,
+ * }
  * @phpstan-type Alert array{
  *   'id': string,
  *   'kind': AlertKind,
@@ -332,6 +448,7 @@ namespace VirtualFleet;
  *   'destination'?: string,
  *   'release'?: int,
  *   'host'?: string,
+ *   'points'?: list<string>,
  *   'critical'?: bool,
  *   'used'?: int,
  *   'limit'?: int,
@@ -340,6 +457,10 @@ namespace VirtualFleet;
  *   'pooled'?: bool,
  *   'images'?: list<string>,
  *   'containers'?: list<string>,
+ *   'agent'?: string,
+ *   'approval'?: string,
+ *   'request'?: string,
+ *   'target'?: string,
  * }
  * @phpstan-type AlertList array{
  *   'items': list<Alert>,
@@ -350,6 +471,9 @@ namespace VirtualFleet;
  *   'console_idle_minutes': int,
  *   'check_updates': bool,
  *   'build_cache_limit': int,
+ *   'visits_months': int,
+ *   'visits_limit': int,
+ *   'visits_places': bool,
  *   'interface': InterfaceAccess,
  *   'heartbeat': Heartbeat,
  * }
@@ -366,6 +490,7 @@ namespace VirtualFleet;
  *   'entrypoint': bool,
  *   'backup': bool,
  *   'image': bool,
+ *   'security': bool,
  * }
  * @phpstan-type Heartbeat array{
  *   'host': string,
@@ -463,6 +588,9 @@ namespace VirtualFleet;
  *   'console_idle_minutes'?: int,
  *   'check_updates'?: bool,
  *   'build_cache_limit'?: int,
+ *   'visits_months'?: int,
+ *   'visits_limit'?: int,
+ *   'visits_places'?: bool,
  *   'heartbeat'?: HeartbeatChange,
  *   'interface'?: InterfaceChange,
  * }
@@ -479,6 +607,7 @@ namespace VirtualFleet;
  *   'entrypoint'?: bool,
  *   'backup'?: bool,
  *   'image'?: bool,
+ *   'security'?: bool,
  * }
  * @phpstan-type HeartbeatChange array{
  *   'url'?: string,
@@ -958,6 +1087,12 @@ namespace VirtualFleet;
  *   'from'?: list<string>,
  *   'allow'?: list<string>,
  *   'password'?: string,
+ *   'visits'?: bool,
+ *   'uncounted'?: list<string>,
+ *   'relays'?: list<string>,
+ *   'maintenance'?: bool,
+ *   'message'?: string,
+ *   'visitor_limit'?: int,
  *   'redirect'?: bool,
  *   'check'?: HealthCheck,
  *   'algorithm'?: BalancingAlgorithm,
@@ -986,6 +1121,12 @@ namespace VirtualFleet;
  *   'from'?: list<string>,
  *   'allow'?: list<string>,
  *   'password'?: bool,
+ *   'visits'?: bool,
+ *   'uncounted'?: list<string>,
+ *   'relays'?: list<string>,
+ *   'maintenance'?: bool,
+ *   'message'?: string,
+ *   'visitor_limit'?: int,
  *   'preview'?: bool,
  *   'redirect'?: bool,
  *   'redirect_problem'?: string,
@@ -997,11 +1138,87 @@ namespace VirtualFleet;
  *   'max_active': int,
  *   'over': Overflow,
  *   'queue': int,
- *   'state': 'serving'|'unavailable'|'closed',
+ *   'state': 'serving'|'unavailable'|'closed'|'maintenance',
  *   'problem'?: string,
  *   'traffic': Traffic,
  *   'instances': list<EntrypointInstance>,
  *   'created_at': string,
+ * }
+ * @phpstan-type VisitCount array{
+ *   'visitors': int,
+ *   'visits': int,
+ *   'views': int,
+ *   'in': int,
+ *   'out': int,
+ * }
+ * @phpstan-type VisitApart array{
+ *   'robots': int,
+ *   'errors': int,
+ *   'files': int,
+ * }
+ * @phpstan-type VisitPlace array{
+ *   'country'?: string,
+ *   'city'?: string,
+ *   'provider'?: string,
+ * }
+ * @phpstan-type VisitDay array{
+ *   'date': string,
+ *   'count': VisitCount,
+ *   'apart': VisitApart,
+ * }
+ * @phpstan-type VisitGroup array{
+ *   'place': VisitPlace,
+ *   'count': VisitCount,
+ * }
+ * @phpstan-type VisitedPage array{
+ *   'path': string,
+ *   'count': VisitCount,
+ * }
+ * @phpstan-type Visitor array{
+ *   'id': string,
+ *   'place': VisitPlace,
+ *   'count': VisitCount,
+ *   'first_at': string,
+ *   'last_at': string,
+ * }
+ * @phpstan-type VisitedView array{
+ *   'time': string,
+ *   'visitor': string,
+ *   'place': VisitPlace,
+ *   'path': string,
+ * }
+ * @phpstan-type VisitPlaces array{
+ *   'wanted': bool,
+ *   'month'?: string,
+ *   'loading'?: bool,
+ *   'failure'?: string,
+ * }
+ * @phpstan-type Visits array{
+ *   'counting': bool,
+ *   'full'?: bool,
+ *   'since'?: string,
+ *   'total': VisitCount,
+ *   'today': VisitCount,
+ *   'apart': VisitApart,
+ *   'days': list<VisitDay>,
+ *   'countries': list<VisitGroup>,
+ *   'cities': list<VisitGroup>,
+ *   'providers': list<VisitGroup>,
+ *   'pages': list<VisitedPage>,
+ *   'pages_seen': int,
+ *   'visitors': list<Visitor>,
+ *   'latest': list<VisitedView>,
+ *   'places': VisitPlaces,
+ * }
+ * @phpstan-type VisitTrail array{
+ *   'visitor': Visitor,
+ *   'steps': list<VisitStep>,
+ *   'more'?: bool,
+ * }
+ * @phpstan-type VisitStep array{
+ *   'time': string,
+ *   'path': string,
+ *   'begins'?: bool,
  * }
  * @phpstan-type EntrypointReach array{
  *   'state': 'confirmed'|'unconfirmed'|'elsewhere'|'nowhere',
@@ -1141,6 +1358,110 @@ namespace VirtualFleet;
  *   'files': list<string>,
  *   'networks': list<string>,
  *   'created_at': string,
+ * }
+ * @phpstan-type FirewallRule array{
+ *   'action': FirewallAction,
+ *   'direction': FirewallDirection,
+ *   'protocol'?: string,
+ *   'ports'?: string,
+ *   'source_ports'?: string,
+ *   'from'?: string,
+ *   'to'?: string,
+ *   'enter'?: string,
+ *   'leave'?: string,
+ *   'family'?: FirewallFamily,
+ *   'comment'?: string,
+ *   'log'?: 'new'|'all',
+ *   'disabled'?: bool,
+ *   'app'?: string,
+ *   'foreign'?: string,
+ * }
+ * @phpstan-type FirewallRedirect array{
+ *   'protocol': 'tcp'|'udp',
+ *   'port': int,
+ *   'to': string,
+ *   'from'?: string,
+ *   'enter'?: string,
+ *   'comment'?: string,
+ *   'disabled'?: bool,
+ * }
+ * @phpstan-type FirewallDefaults array{
+ *   'in': FirewallAction,
+ *   'out': FirewallAction,
+ *   'forward': FirewallAction,
+ *   'published': FirewallAction,
+ * }
+ * @phpstan-type FirewallConfig array{
+ *   'driver': string,
+ *   'enabled': bool,
+ *   'defaults': FirewallDefaults,
+ *   'logging': string,
+ *   'rules'?: list<FirewallRule>,
+ *   'redirects'?: list<FirewallRedirect>,
+ * }
+ * @phpstan-type FirewallChange array{
+ *   'config': FirewallConfig,
+ *   'revision': string,
+ *   'password'?: string,
+ *   'code'?: string,
+ * }
+ * @phpstan-type FirewallDriver array{
+ *   'name': string,
+ *   'installed': bool,
+ *   'active': bool,
+ *   'package': string,
+ *   'protocols': list<string>,
+ *   'logging': list<string>,
+ *   'redirects': bool,
+ *   'log_all': bool,
+ * }
+ * @phpstan-type FirewallOthers array{
+ *   'owner'?: string,
+ *   'table': string,
+ *   'lines': list<string>,
+ * }
+ * @phpstan-type FirewallTrial array{
+ *   'id': string,
+ *   'phase': 'applying'|'waiting'|'undoing'|'undone'|'broken',
+ *   'remaining'?: int,
+ *   'cause'?: 'expired'|'canceled'|'failed',
+ *   'reason'?: string,
+ *   'started': string,
+ * }
+ * @phpstan-type Firewall array{
+ *   'config': FirewallConfig,
+ *   'revision': string,
+ *   'drivers': list<FirewallDriver>,
+ *   'managed': bool,
+ *   'others': list<FirewallOthers>,
+ *   'blocker'?: string,
+ *   'trial'?: FirewallTrial,
+ * }
+ * @phpstan-type FirewallClosure array{
+ *   'protocol': string,
+ *   'port': int,
+ *   'families': list<FirewallFamily>,
+ *   'role': 'ssh'|'interface'|'entrypoint'|'instance'|'program',
+ *   'name'?: string,
+ *   'partly': bool,
+ * }
+ * @phpstan-type FirewallPlan array{
+ *   'closes': list<FirewallClosure>,
+ *   'session': bool,
+ *   'outgoing': bool,
+ * }
+ * @phpstan-type FirewallAnswer array{
+ *   'trial': string,
+ * }
+ * @phpstan-type FirewallEntry array{
+ *   'at': string,
+ *   'passed': bool,
+ *   'enter'?: string,
+ *   'leave'?: string,
+ *   'from'?: string,
+ *   'to'?: string,
+ *   'protocol'?: string,
+ *   'port'?: int,
  * }
  * @phpstan-type BridgeTrial array{
  *   'bridge': string,
@@ -2030,13 +2351,58 @@ namespace VirtualFleet;
  *   'https'?: bool,
  *   'settings'?: InstanceSettings,
  * }
+ * @phpstan-type DatabaseUsers array{
+ *   'app': string,
+ *   'project': string,
+ *   'engine': 'postgresql'|'mariadb',
+ *   'database': string,
+ *   'users': list<DatabaseUser>,
+ *   'roles': list<DatabaseUser>,
+ * }
+ * @phpstan-type DatabaseUser array{
+ *   'name': string,
+ *   'kind': 'main'|'system'|'user'|'role',
+ *   'disabled': bool,
+ *   'profile': DatabaseProfile,
+ *   'roles': list<string>,
+ *   'rights': list<DatabaseRight>,
+ *   'more_rights'?: int,
+ *   'owns'?: int,
+ *   'owns_elsewhere'?: bool,
+ *   'secret'?: string,
+ *   'apps'?: list<string>,
+ * }
+ * @phpstan-type DatabaseRight array{
+ *   'kind': 'server'|'database'|'schema'|'table'|'routine'|'member',
+ *   'on'?: string,
+ *   'privileges': list<string>,
+ * }
+ * @phpstan-type DatabaseUserCreate array{
+ *   'name': string,
+ *   'profile'?: DatabaseProfile,
+ *   'roles'?: list<string>,
+ * }
+ * @phpstan-type DatabaseUserChange array{
+ *   'profile'?: DatabaseProfile,
+ *   'roles'?: list<string>,
+ *   'disabled'?: bool,
+ * }
+ * @phpstan-type DatabaseRoleCreate array{
+ *   'name': string,
+ *   'profile': DatabaseProfile,
+ * }
+ * @phpstan-type DatabaseRoleChange array{
+ *   'profile': DatabaseProfile,
+ * }
  * @phpstan-type AppLinkCreate array{
  *   'app': string,
  *   'prefix'?: string,
+ *   'user'?: string,
  * }
  * @phpstan-type AppLink array{
  *   'app': string,
  *   'prefix'?: string,
+ *   'user'?: string,
  *   'variables': list<string>,
  * }
  * @phpstan-type AppUpdateStart array{
@@ -2288,7 +2654,7 @@ namespace VirtualFleet;
  * }
  * @phpstan-type Event array{
  *   'time': string,
- *   'kind': 'instance'|'operation'|'alert'|'settings'|'entrypoint'|'network'|'storage'|'adoption'|'project'|'group'|'domain'|'backup'|'routine',
+ *   'kind': 'instance'|'operation'|'alert'|'settings'|'entrypoint'|'network'|'storage'|'adoption'|'project'|'group'|'domain'|'backup'|'routine'|'approval',
  *   'action': string,
  *   'instance'?: string,
  *   'type'?: InstanceType,
@@ -2298,9 +2664,19 @@ namespace VirtualFleet;
  *   'routine'?: string,
  * }
  * @phpstan-type Error array{
- *   'code': 'invalid_request'|'unauthorized'|'forbidden'|'code_required'|'too_many_attempts'|'weak_password'|'last_admin'|'totp_required'|'local_only'|'cross_origin'|'read_only'|'not_found'|'name_taken'|'ambiguous_name'|'operation_in_progress'|'engine_unavailable'|'port_in_use'|'domain_in_use'|'local_state'|'restart_needed'|'protected'|'in_use'|'range_in_use'|'no_space'|'quota_exceeded'|'guest_agent'|'internal',
+ *   'code': 'invalid_request'|'unauthorized'|'forbidden'|'code_required'|'too_many_attempts'|'weak_password'|'last_admin'|'totp_required'|'local_only'|'approval_required'|'approval_closed'|'cross_origin'|'read_only'|'not_found'|'name_taken'|'ambiguous_name'|'operation_in_progress'|'engine_unavailable'|'port_in_use'|'domain_in_use'|'local_state'|'restart_needed'|'protected'|'in_use'|'range_in_use'|'outdated'|'old_connection'|'no_space'|'quota_exceeded'|'guest_agent'|'internal',
  *   'message': string,
  *   'details'?: array<string, string>|object,
+ * }
+ * @phpstan-type TranslateFirewallResult array{
+ *   'config': FirewallConfig,
+ *   'lost': list<string>,
+ * }
+ * @phpstan-type GetFirewallLogResult array{
+ *   'items': list<FirewallEntry>,
+ * }
+ * @phpstan-type AcceptRiskBody array{
+ *   'reason': string,
  * }
  */
 final class Client extends Core
@@ -2475,6 +2851,56 @@ final class Client extends Core
     public function planDeleteToken(string $name): array
     {
         return $this->json('DELETE', '/tokens/' . self::segment($name), query: ['dry_run' => true]);
+    }
+
+    /**
+     * List what the AI agents ask for.
+     *
+     * An agent only sees what it asked for itself, and needs no role for it. Who
+     * is not an agent must be an administrator. What ended is kept for 30 days.
+     *
+     * @param ApprovalStatus|null $status
+     * @return ApprovalList
+     */
+    public function listApprovals(?string $status = null): array
+    {
+        return $this->json('GET', '/approvals', query: ['status' => $status]);
+    }
+
+    /**
+     * Show what an AI agent asks for.
+     *
+     * @param int|null $wait Seconds to wait for an answer, if there is none yet.
+     * @return Approval
+     */
+    public function getApproval(string $id, ?int $wait = null): array
+    {
+        return $this->json('GET', '/approvals/' . self::segment($id), query: ['wait' => $wait]);
+    }
+
+    /**
+     * Let an AI agent do what it asks for.
+     *
+     * It is done at once, one time, in the name of the agent. `status` says how it
+     * went: `outdated` when the plan is no longer the one that was shown, and then
+     * nothing was done. Only for a person: no token can do it.
+     *
+     * @return Approval
+     */
+    public function acceptApproval(string $id): array
+    {
+        return $this->json('POST', '/approvals/' . self::segment($id) . '/accept');
+    }
+
+    /**
+     * Refuse what an AI agent asks for.
+     *
+     * @param ApprovalRefusal|null $body
+     * @return Approval
+     */
+    public function refuseApproval(string $id, ?array $body = null): array
+    {
+        return $this->json('POST', '/approvals/' . self::segment($id) . '/refuse', body: $body);
     }
 
     /**
@@ -2985,6 +3411,51 @@ final class Client extends Core
     }
 
     /**
+     * Tell who visited an entrypoint.
+     *
+     * Only what was counted while `visits` was on. The address of a visitor is never
+     * kept: a fingerprint stands for it, which means nothing on another entrypoint.
+     *
+     * @param VisitSpan|null $period The last days, today included, in the time zone of the node.
+     * @return Visits
+     */
+    public function getEntrypointVisits(string $name, ?string $period = null): array
+    {
+        return $this->json('GET', '/entrypoints/' . self::segment($name) . '/visits', query: ['period' => $period]);
+    }
+
+    /**
+     * Forget every visitor of an entrypoint.
+     *
+     * Nothing gives them back. The fingerprints then change.
+     */
+    public function eraseEntrypointVisits(string $name): void
+    {
+        $this->json('DELETE', '/entrypoints/' . self::segment($name) . '/visits');
+    }
+
+    /**
+     * Tell what eraseEntrypointVisits would do, changing nothing.
+     *
+     * @return Plan
+     */
+    public function planEraseEntrypointVisits(string $name): array
+    {
+        return $this->json('DELETE', '/entrypoints/' . self::segment($name) . '/visits', query: ['dry_run' => true]);
+    }
+
+    /**
+     * Tell which pages a visitor saw, in order.
+     *
+     * @param VisitSpan|null $period The last days, today included, in the time zone of the node.
+     * @return VisitTrail
+     */
+    public function getEntrypointVisitor(string $name, string $visitor, ?string $period = null): array
+    {
+        return $this->json('GET', '/entrypoints/' . self::segment($name) . '/visits/' . self::segment($visitor), query: ['period' => $period]);
+    }
+
+    /**
      * Send nothing more to an instance.
      *
      * It finishes the requests it has. The instance goes on running.
@@ -3150,6 +3621,104 @@ final class Client extends Core
     public function planDeleteNetwork(string $name, ?string $type = null): array
     {
         return $this->json('DELETE', '/networks/' . self::segment($name), query: ['dry_run' => true, 'type' => $type]);
+    }
+
+    /**
+     * Read the firewall of the node.
+     *
+     * It is the one that protects the node itself and the ports that containers publish,
+     * held by UFW or by nftables. `others` are the rules of other programs, such as
+     * Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+     * them. Neither an API token nor the script of a routine can read it.
+     *
+     * @return Firewall
+     */
+    public function getFirewall(): array
+    {
+        return $this->json('GET', '/firewall');
+    }
+
+    /**
+     * Try another firewall.
+     *
+     * For an administrator who is logged in with their account, who gives their password
+     * again, and a code if their account has the double authentication, or for the socket
+     * of the node. The whole configuration replaces the one of `revision`: `outdated`
+     * means that the rules changed in the meantime.
+     *
+     * The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+     * through a new connection, the node undoes it, even if VirtualFleet or the node
+     * itself stops.
+     *
+     * @param FirewallChange $body
+     * @return Firewall
+     */
+    public function changeFirewall(array $body): array
+    {
+        return $this->json('PUT', '/firewall', body: $body);
+    }
+
+    /**
+     * Tell what another firewall would close.
+     *
+     * It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+     *
+     * @param FirewallChange $body
+     * @return FirewallPlan
+     */
+    public function checkFirewall(array $body): array
+    {
+        return $this->json('POST', '/firewall/check', body: $body);
+    }
+
+    /**
+     * Keep the change that is tried.
+     *
+     * Only through a connection that opened after the change: what was open before shows
+     * nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+     * the server closes this one: ask again. Through the socket of the node, it takes a
+     * session that opened after the change.
+     *
+     * @param FirewallAnswer $body
+     * @return Firewall
+     */
+    public function keepFirewall(array $body): array
+    {
+        return $this->json('POST', '/firewall/keep', body: $body);
+    }
+
+    /**
+     * Undo the change that is tried.
+     *
+     * @param FirewallAnswer $body
+     * @return Firewall
+     */
+    public function undoFirewall(array $body): array
+    {
+        return $this->json('POST', '/firewall/undo', body: $body);
+    }
+
+    /**
+     * Tell what another program would take of the firewall.
+     *
+     * It changes nothing. Send `config` to `PUT /firewall` to go on.
+     *
+     * @param string $driver
+     * @return TranslateFirewallResult
+     */
+    public function translateFirewall(string $driver): array
+    {
+        return $this->json('GET', '/firewall/translation', query: ['driver' => $driver]);
+    }
+
+    /**
+     * Read what the firewall wrote in the journal of the node.
+     *
+     * @return GetFirewallLogResult
+     */
+    public function getFirewallLog(): array
+    {
+        return $this->json('GET', '/firewall/log');
     }
 
     /**
@@ -4966,6 +5535,106 @@ final class Client extends Core
     }
 
     /**
+     * List the users of a database of the catalog, and its roles.
+     *
+     * For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+     * is asked each time: whoever was added by hand is there too.
+     *
+     * @return DatabaseUsers
+     */
+    public function listDatabaseUsers(string $name): array
+    {
+        return $this->json('GET', '/apps/' . self::segment($name) . '/database/users');
+    }
+
+    /**
+     * Add a user to a database.
+     *
+     * VirtualFleet makes its password, and keeps it in a secret of the project, which
+     * `secret` names. An app takes it with the `user` of its link.
+     *
+     * @param DatabaseUserCreate $body
+     * @return DatabaseUser
+     */
+    public function createDatabaseUser(string $name, array $body): array
+    {
+        return $this->json('POST', '/apps/' . self::segment($name) . '/database/users', body: $body);
+    }
+
+    /**
+     * Change what a user of a database may do, or disable it.
+     *
+     * A user that is disabled keeps its rights and its password, and its connections are
+     * cut. The main user and those of the database itself cannot change.
+     *
+     * @param DatabaseUserChange $body
+     * @return DatabaseUser
+     */
+    public function changeDatabaseUser(string $name, string $user, array $body): array
+    {
+        return $this->json('PATCH', '/apps/' . self::segment($name) . '/database/users/' . self::segment($user), body: $body);
+    }
+
+    /**
+     * Delete a user of a database, with its secret.
+     *
+     * Refused while an app uses it. Its connections are cut.
+     *
+     * @param string|null $giveTo Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+     */
+    public function deleteDatabaseUser(string $name, string $user, ?string $giveTo = null): void
+    {
+        $this->json('DELETE', '/apps/' . self::segment($name) . '/database/users/' . self::segment($user), query: ['give_to' => $giveTo]);
+    }
+
+    /**
+     * Give a new password to a user of a database.
+     *
+     * The former one stops working at once for new connections. The secret of the project
+     * has the new one, and `relaunchSecret` gives it to the apps that use it.
+     *
+     * @return DatabaseUser
+     */
+    public function renewDatabasePassword(string $name, string $user): array
+    {
+        return $this->json('POST', '/apps/' . self::segment($name) . '/database/users/' . self::segment($user) . '/password');
+    }
+
+    /**
+     * Add a role to a database, which gives its rights to several users.
+     *
+     * @param DatabaseRoleCreate $body
+     * @return DatabaseUser
+     */
+    public function createDatabaseRole(string $name, array $body): array
+    {
+        return $this->json('POST', '/apps/' . self::segment($name) . '/database/roles', body: $body);
+    }
+
+    /**
+     * Change what the users of a role may do.
+     *
+     * @param DatabaseRoleChange $body
+     * @return DatabaseUser
+     */
+    public function changeDatabaseRole(string $name, string $user, array $body): array
+    {
+        return $this->json('PATCH', '/apps/' . self::segment($name) . '/database/roles/' . self::segment($user), body: $body);
+    }
+
+    /**
+     * Delete a role of a database.
+     *
+     * Its users stay, without what it gave them.
+     *
+     * @param string|null $giveTo Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+     */
+    public function deleteDatabaseRole(string $name, string $user, ?string $giveTo = null): void
+    {
+        $this->json('DELETE', '/apps/' . self::segment($name) . '/database/roles/' . self::segment($user), query: ['give_to' => $giveTo]);
+    }
+
+    /**
      * List the versions of an app.
      *
      * @return ReleaseList
@@ -5110,6 +5779,44 @@ final class Client extends Core
     public function changeSettings(array $body): array
     {
         return $this->json('PATCH', '/settings', body: $body);
+    }
+
+    /**
+     * Tell what the node is exposed to, and what should be corrected.
+     *
+     * It looks at the ports that programs listen on, at the firewalls and at the
+     * settings of VirtualFleet, and changes nothing. From where a port can be reached is
+     * deduced from the node: a router or the firewall of a provider may refuse
+     * before it, or send it ports.
+     *
+     * @return Security
+     */
+    public function getSecurity(): array
+    {
+        return $this->json('GET', '/security');
+    }
+
+    /**
+     * Live with a point that should be corrected.
+     *
+     * It comes back among the others once its situation changes.
+     *
+     * @param AcceptRiskBody $body
+     * @return SecurityPoint
+     */
+    public function acceptRisk(string $id, array $body): array
+    {
+        return $this->json('PUT', '/security/points/' . self::segment($id) . '/acceptance', body: $body);
+    }
+
+    /**
+     * Put a point back among those to correct.
+     *
+     * @return SecurityPoint
+     */
+    public function reopenRisk(string $id): array
+    {
+        return $this->json('DELETE', '/security/points/' . self::segment($id) . '/acceptance');
     }
 
     /**

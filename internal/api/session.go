@@ -28,12 +28,13 @@ type (
 
 // Local says that every request comes from the socket of the node, whose file
 // permissions are the only guard. user names the system account behind a
-// request, if it is known. Whoever opened a session there is that account, and
+// request, if it is known. A request that brings a token is the one of that token: an
+// agent that runs on the node has no other right (ADR-0069). Whoever opened a session there is that account, and
 // no more: only it may change its own password.
 func Local(user func(context.Context) string, keeper *accounts.Keeper, sessions *session.Sessions, next http.Handler) http.Handler {
 	known := identified(keeper, sessions, func(*http.Request) access.Origin { return access.Origin{Via: access.Socket} }, next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := r.Cookie(session.CookieName); err == nil {
+		if _, err := r.Cookie(session.CookieName); err == nil || r.Header.Get("Authorization") != "" {
 			known.ServeHTTP(w, r)
 			return
 		}
@@ -327,6 +328,9 @@ func (h *handler) GetSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := apiv1.Session{Actor: toActor(actor), Role: apiv1.Role(actor.Role)}
+	if actor.Kind == access.Agent {
+		out.Agent = &apiv1.AgentLimits{AskToDeploy: actor.Agent.AsksToDeploy, AskToOperate: actor.Agent.AsksToOperate}
+	}
 	if current != nil {
 		out.ExpiresAt = &current.Expires
 	}

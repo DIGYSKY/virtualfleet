@@ -3,13 +3,25 @@ export const kinds = [
   "instances",
   "apps",
   "projects",
+  "previews",
   "groups",
   "entrypoints",
+  "domains",
   "networks",
+  "ports",
   "volumes",
   "pools",
+  "images",
+  "backups",
+  "snapshots",
   "routines",
+  "alerts",
+  "settings",
+  "secrets",
+  "scripts",
+  "access",
   "actions",
+  "catalog",
   "pages",
 ] as const;
 export type Kind = (typeof kinds)[number];
@@ -42,11 +54,15 @@ function rank(entry: Searchable, wanted: string, words: string[]): number | unde
 
 const shown = 6;
 
-/** What answers a search, by kind: the kind with the best answer comes first. */
-export function search<T extends Searchable>(
-  entries: readonly T[],
-  text: string,
-): { kind: Kind; items: T[] }[] {
+export type Found<T> = {
+  kind: Kind;
+  items: T[];
+  /** How many more there are. */
+  more: number;
+};
+
+/** What answers a search, by kind: the kind with the best answer comes first. `whole` is a kind to show in full. */
+export function search<T extends Searchable>(entries: readonly T[], text: string, whole?: Kind): Found<T>[] {
   const wanted = plain(text.trim());
   const words = wanted.split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -57,13 +73,16 @@ export function search<T extends Searchable>(
   return kinds
     .map((kind) => {
       const best = found.filter((f) => f.entry.kind === kind).sort((a, b) => a.score - b.score);
+      // One line that offers a single answer would take its place.
+      const all = kind === whole || best.length <= shown + 1;
       return {
         kind,
         score: best[0]?.score ?? Number.POSITIVE_INFINITY,
-        items: best.slice(0, shown).map((f) => f.entry),
+        items: best.slice(0, all ? undefined : shown).map((f) => f.entry),
+        more: all ? 0 : best.length - shown,
       };
     })
     .filter((group) => group.items.length)
     .sort((a, b) => a.score - b.score)
-    .map(({ kind, items }) => ({ kind, items }));
+    .map(({ kind, items, more }) => ({ kind, items, more }));
 }

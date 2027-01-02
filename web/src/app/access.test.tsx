@@ -6,7 +6,7 @@ import type { Account, AuditEntry, Role } from "@/api/client";
 import { newQueryClient } from "@/api/queries";
 import { accessible } from "@/test/accessible";
 import { fromMenu } from "@/test/menu";
-import { entrypoint, startServer } from "@/test/server";
+import { approval, entrypoint, startServer } from "@/test/server";
 import { App, newRouter } from "./App";
 import "@/styles/index.css";
 
@@ -199,7 +199,7 @@ test("a read-only account sees everything and can change nothing", async () => {
   await accessible();
   root.unmount();
 
-  for (const address of ["/settings/accounts", "/settings/tokens", "/activity?view=audit"]) {
+  for (const address of ["/settings/accounts", "/settings/tokens", "/approvals", "/activity?view=audit"]) {
     visit(address);
     await expect.element(text(/Il faut le rôle Administrateur.*peut changer votre rôle/)).toBeVisible();
     root.unmount();
@@ -315,6 +315,83 @@ test("creates a token that shows once, and revokes it", async () => {
   await button("Révoquer ci").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Révoquer" }).click();
   await expect.element(text("Le jeton ci est révoqué")).toBeVisible();
+});
+
+test("creates the token of an agent, and says how it connects", async () => {
+  visit("/settings/tokens");
+  await field("Nom").fill("claude");
+  await page.getByRole("checkbox", { name: "Pour un agent IA" }).click();
+  await expect.element(text("Il lit, et rien d'autre.")).toBeVisible();
+  await expect
+    .element(page.getByRole("checkbox", { name: "Demander aussi l'accord pour déployer" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("combobox", { name: "Droits" }).click();
+  await option("Administrateur").click();
+  await page.getByRole("checkbox", { name: "Demander aussi l'accord pour déployer" }).click();
+  await page
+    .getByRole("checkbox", { name: "Demander aussi l'accord pour démarrer, arrêter et redémarrer" })
+    .click();
+  await accessible();
+  await button("Créer le jeton").click();
+  await expect
+    .element(
+      text(/^claude mcp add --transport http virtualfleet http.+\/mcp --header "Authorization: Bearer/),
+    )
+    .toBeVisible();
+  await accessible();
+  await button("J'ai copié").click();
+  expect(server.changes).toEqual([
+    {
+      name: "claude",
+      role: "admin",
+      days: 90,
+      agent: true,
+      ask_to_deploy: true,
+      ask_to_operate: true,
+    },
+  ]);
+  await expect.element(text("Agent IA, accord aussi pour déployer et arrêter")).toBeVisible();
+});
+
+test("answers what the agents ask for", async () => {
+  as("camille", "admin");
+  server.approvals = [
+    approval({ id: "a1" }),
+    approval({
+      id: "a2",
+      action: "changeInstance",
+      method: "PATCH",
+      body: { memory: 1024 ** 3, command: ["sh", "-c", "curl exemple.fr"] },
+      plan: {
+        actions: ["change the container web"],
+        changes: [{ setting: "memory", before: 512 * 1024 ** 2, after: 1024 ** 3, effect: "live" }],
+      },
+    }),
+    approval({ id: "a3", target: "changed", plan: { actions: ["x"] }, method: "POST" }),
+    approval({ id: "a4", target: "ancien", status: "expired" }),
+  ];
+  visit("/approvals");
+  await expect.element(heading("Suppression : web")).toBeVisible();
+  await expect.element(text(/curl exemple\.fr/)).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /Mémoire.*512.*1/ })).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /ancien.*Expirée/ })).toBeVisible();
+  await accessible();
+
+  await button("Refuser : Modification : web").click();
+  await accessible();
+  await field("Raison").fill("pas ce soir");
+  await page.getByRole("dialog").getByRole("button", { name: "Refuser" }).click();
+  await expect.element(page.getByRole("row", { name: /Modification.*Refusée.*pas ce soir/ })).toBeVisible();
+
+  await button("Accepter : Suppression : changed").click();
+  await expect.element(text(/l'agent doit la refaire/)).toBeVisible();
+
+  await button("Accepter : Suppression : web").click();
+  expect(server.approvals[0]?.status).toBe("waiting");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Accepter" }).click();
+  await expect.element(text("La demande est acceptée")).toBeVisible();
+  await expect.element(text("Aucun agent n'attend de réponse")).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /Suppression : web.*Acceptée.*camille/ })).toBeVisible();
 });
 
 test("changes a password, and turns the double authentication on then off", async () => {

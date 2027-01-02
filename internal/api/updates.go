@@ -56,7 +56,7 @@ func (h *handler) answerUpdates(w http.ResponseWriter, r *http.Request, status i
 			StartedAt: a.Started, EndedAt: optionalTime(a.Ended),
 		}
 		// What apt says may name the machines of the network.
-		if actor, _ := access.Of(r.Context()); actor.Role.Allows(access.Admin) {
+		if actor, _ := access.Of(r.Context()); actor.Role.Allows(access.Admin) && actor.Kind != access.Agent {
 			out.Attempt.Message = a.Message
 		}
 	}

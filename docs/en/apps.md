@@ -165,3 +165,27 @@ VirtualFleet configures the app and creates its passwords, which it keeps encryp
 A new version of VirtualFleet brings those of the apps, and nothing updates by itself. The data are backed up before the change, for 30 days; `backup=no` does without. PostgreSQL and MariaDB keep the major version of their installation ([ADR-0040](../adr/0040-catalogue-d-applications.md)).
 
 The **Community** part comes from the public templates of Dokploy, converted and embedded. Nobody has tried them with VirtualFleet, and none of them gets a right on the node: those that ask for one are absent. Their name starts with `community/`, as in `template=community/ghost`. Before you install one, look at the images that it downloads and at who publishes them, prefer a project with its own VM, and change the default password if there is one ([ADR-0046](../adr/0046-catalogue-de-la-communaute.md)).
+
+### The users of a database
+
+A PostgreSQL or a MariaDB of the catalog starts with a single user, who can do everything. Give each person and each app its own, with only the rights that it needs: in the tab "Users" of the database, or on the command line ([ADR-0072](../adr/0072-utilisateurs-des-bases.md), in French). The database must be running, and you must be an administrator.
+
+```sh
+vfctl database base                                  # who may connect, and with which rights
+vfctl database add-user base lea profile=read        # reads everything, even the tables to come
+vfctl reveal shop/base.lea                           # the password, kept in the secrets of the project
+vfctl database add-role base team profile=write && vfctl database add-user base tom roles=team
+vfctl set app front link=lea@base && vfctl deploy front   # front connects as lea
+vfctl database new-password base lea && vfctl relaunch shop/base.lea
+vfctl database disable-user base tom                 # the connections are cut, nothing is lost
+vfctl database delete-user base tom --give-to=lea    # what tom owns goes to lea
+```
+
+- **Three profiles** apply to the whole database, the tables made later included: `read`, `write`, which also reads, and `owner`, which can also make, change and delete the tables. Keep `owner` for people that you trust: with a trigger, an owner can act with the rights of the main user.
+- **A role** gives the same profile to several users. In MariaDB, a user has only one.
+- **The users made by hand** show too, with their rights. VirtualFleet does not know their password: change it to be able to choose them in a link.
+- **The main user** and those of the system cannot be changed.
+- **A new password** makes the former one refused at once. The connections that are open go on, and the apps take the new one when they are relaunched.
+- **Deleting** a user of PostgreSQL who owns tables asks who gets them. In MariaDB, a view or a trigger that runs with the rights of a user keeps it from being deleted: disable it instead.
+- **A backup** with an export keeps the users and their rights. A restore makes again those that are missing, and leaves the others their password of today. The rights given by hand do not come back.
+- PostgreSQL gets a schema `virtualfleet` and three roles `virtualfleet_…` for this: do not delete them.

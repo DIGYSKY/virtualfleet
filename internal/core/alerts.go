@@ -74,6 +74,11 @@ const (
 	// ImageAlert says that containers do not run the latest version of their
 	// images. There is one for all of them.
 	ImageAlert AlertKind = "image"
+	// ApprovalAlert says that an AI agent asks for something, and waits for a person.
+	ApprovalAlert AlertKind = "approval"
+	// SecurityAlert says that the node is exposed to something serious. There is one for
+	// all that should be corrected.
+	SecurityAlert AlertKind = "security"
 )
 
 // StopReason says why an instance stopped, when it is known.
@@ -134,6 +139,10 @@ type AlertData struct {
 	Images     string `json:"images,omitempty"`
 	Containers string `json:"containers,omitempty"`
 
+	// Points are the serious ones of the security of the node, each with its kind then what
+	// it is about, separated by commas.
+	Points string `json:"points,omitempty"`
+
 	// Suggested names what a repository asks for.
 	Suggested string `json:"suggested,omitempty"`
 
@@ -145,6 +154,12 @@ type AlertData struct {
 	Used   int  `json:"used,omitempty"`
 	Limit  int  `json:"limit,omitempty"`
 	Pooled bool `json:"pooled,omitempty"`
+
+	// What an AI agent asks for.
+	Agent    string `json:"agent,omitempty"`
+	Approval string `json:"approval,omitempty"` // its ID
+	Request  string `json:"request,omitempty"`  // the operation of the API
+	Target   string `json:"target,omitempty"`
 }
 
 // sentinel compares each reading with what is expected.
@@ -261,9 +276,13 @@ func (w *sentinel) check(ctx context.Context, v view, r agent.Reading, other fac
 		judgeTrials(&f, other, v)
 	}
 	judgeChannels(&f, other.channels)
+	judgeApprovals(&f, other.approvals)
 	w.judgeConnections(&f, other.databases, settings.ConnectionsPercent)
 	if settings.Image {
 		judgeImages(&f, other.images, other.imagesKnown)
+	}
+	if settings.Security {
+		judgeSecurity(&f, other.points, other.pointsKnown)
 	}
 	w.judgeEntrypoints(&f, other.entrypoints, v, settings, now)
 
@@ -316,7 +335,8 @@ func (w *sentinel) record(ctx context.Context, key string, data AlertData, since
 		return
 	}
 	news := data.Drift != before.Drift || data.Release != before.Release || data.Critical && !before.Critical ||
-		data.Operation != before.Operation || data.Suggested != before.Suggested || anyNew(before.Images, data.Images)
+		data.Operation != before.Operation || data.Suggested != before.Suggested || anyNew(before.Images, data.Images) ||
+		anyNew(before.Points, data.Points)
 	if news {
 		a.SeenAt = time.Time{} // this is not what the user has seen
 	}

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/DIGYSKY/virtualfleet/internal/agent"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -97,6 +98,26 @@ func TestDatabasesOfTheCatalogAreExported(t *testing.T) {
 	}
 	if b := n.backup("data-postgres"); b.Export != nil {
 		t.Errorf("a refused export was made: %+v", b.Export)
+	}
+}
+
+func TestNothingToExportBeforeTheContainerExists(t *testing.T) {
+	record := store.Instance{Kind: instance.Container, Spec: instance.Spec{Image: "postgres:18"}}
+	for _, one := range []struct {
+		actual instance.State
+		doing  instance.Action
+		want   agent.DatabaseEngine
+	}{
+		{instance.Absent, instance.Create, ""},
+		{instance.Running, instance.Create, ""}, // its creation is not over
+		{instance.Absent, "", ""},
+		{instance.Unknown, "", ""},
+		{instance.Running, "", "postgresql"},
+		{instance.Stopped, "", "postgresql"},
+	} {
+		if got := merge(record, instance.Observed{Kind: record.Kind, State: one.actual}, one.doing).Exportable(); got != one.want {
+			t.Errorf("%s, %q under way: exportable = %q, want %q", one.actual, one.doing, got, one.want)
+		}
 	}
 }
 

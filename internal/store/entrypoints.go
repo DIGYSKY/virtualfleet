@@ -51,6 +51,17 @@ type EntrypointSpec struct {
 	Shared string `json:"shared,omitempty"`
 	// Password is the hash of the one that visitors must give.
 	Password string `json:"password,omitempty"`
+	// Visits says that VirtualFleet counts the visitors, but those of Uncounted.
+	Visits    bool     `json:"visits,omitempty"`
+	Uncounted []string `json:"uncounted,omitempty"`
+	// Relays are the only ones believed about the address of a visitor.
+	Relays []string `json:"relays,omitempty"`
+	// Maintenance shows a page instead of the site, with the words of Message. They stay
+	// for the next time.
+	Maintenance bool   `json:"maintenance,omitempty"`
+	Message     string `json:"message,omitempty"`
+	// VisitorLimit is how many requests an address may send in a minute, 0 for no limit.
+	VisitorLimit int `json:"visitor_limit,omitempty"`
 }
 
 // Certified is the name that the automatic certificate is for.

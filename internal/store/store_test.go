@@ -308,6 +308,8 @@ func TestShippedMigrationsNeverChange(t *testing.T) {
 		"d41fe6f13a520022538482246bae4787eb9943278d7f9767fe8a8f55d9ab408b",
 		"72547a53fade72574ad2859c5dce9b3f732a8216ddf150d1b8d3eb1c43cf9f45",
 		"ac140d85f3259f6b4b75bc88dc93eb43e237125c616d1e74e2690c138100ab2b",
+		"42788586460da3f8872e4919e08a02f290aa5be8ee2fb34dc24a81acab5b08c9",
+		"774cb55ec81639b5bdc094f439dea9377242ed62cad831e6d75e80cc386a85cb",
 	}
 	migrations, err := load(embedded)
 	must(t, err)

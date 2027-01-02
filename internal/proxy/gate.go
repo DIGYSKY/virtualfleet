@@ -57,7 +57,10 @@ func placeOf(client string) netip.Prefix {
 	if err != nil {
 		return netip.Prefix{}
 	}
-	address := from.Addr().Unmap().WithZone("")
+	return placeAt(from.Addr().Unmap().WithZone(""))
+}
+
+func placeAt(address netip.Addr) netip.Prefix {
 	bits := 32
 	if address.Is6() {
 		bits = 64
@@ -174,9 +177,7 @@ func (g gate) pass(w http.ResponseWriter, r *http.Request, t *tries) bool {
 	if g.opened(r) {
 		return true
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	ownPage(w.Header())
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if r.Method != http.MethodPost || kind != "application/x-www-form-urlencoded" {
@@ -232,15 +233,20 @@ func ask(w http.ResponseWriter, r *http.Request, status int, problem string) {
 		problems = map[string]string{"wrong": "Ce n'est pas le bon mot de passe.", "wait": "Trop d'essais. Attendez une minute."}
 	}
 	words.Problem, words.Field = problems[problem], gateField
-	words.Site = r.Host
-	if name, _, err := net.SplitHostPort(r.Host); err == nil {
-		words.Site = name
-	}
+	words.Site = siteOf(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {
 		_ = gatePage.Execute(w, words) // the client may have left
 	}
+}
+
+// siteOf is the domain that the visitor sees.
+func siteOf(r *http.Request) string {
+	if name, _, err := net.SplitHostPort(r.Host); err == nil {
+		return name
+	}
+	return r.Host
 }
 
 // speaksFrench says whether French is the first of French and English.
@@ -256,13 +262,8 @@ func speaksFrench(accepted string) bool {
 	return false
 }
 
-var gatePage = template.Must(template.New("gate").Parse(`<!doctype html>
-<html lang="{{.Lang}}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}}</title>
-<style>
+// pageStyle is the look of the few pages that an entrypoint shows itself.
+const pageStyle = `<style>
 :root { color-scheme: light dark; --page: #f6f7f9; --card: #fff; --text: #16181d; --soft: #5b6270; --line: #c9ced8; --strong: #1f4fd8; --on: #fff; --bad: #b42318 }
 @media (prefers-color-scheme: dark) { :root { --page: #101216; --card: #191c22; --text: #eceef2; --soft: #a3aab8; --line: #3b414d; --strong: #8fb0ff; --on: #101216; --bad: #ff9b8f } }
 * { box-sizing: border-box }
@@ -272,13 +273,22 @@ h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.3 }
 p { margin: 0 0 20px; color: var(--soft) }
 .site { margin: 0 0 16px; font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere }
 label { display: block; margin-bottom: 6px; font-weight: 600 }
-input, button { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; font: inherit }
+input, button, .button { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; font: inherit }
 input { background: transparent; color: inherit; border: 1px solid var(--line) }
-button { margin-top: 16px; border: 0; background: var(--strong); color: var(--on); font-weight: 600; cursor: pointer }
+.button { display: grid; place-items: center; text-decoration: none }
+button, .button { margin-top: 16px; border: 0; background: var(--strong); color: var(--on); font-weight: 600; cursor: pointer }
 :focus-visible { outline: 2px solid var(--strong); outline-offset: 2px }
 .bad { margin: 8px 0 0; color: var(--bad) }
 </style>
-</head>
+`
+
+var gatePage = template.Must(template.New("gate").Parse(`<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+` + pageStyle + `</head>
 <body>
 <main>
 <p class="site">{{.Site}}</p>

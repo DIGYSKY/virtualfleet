@@ -67,20 +67,8 @@ var entrySettings = []keyed[entry]{
 		e.Dns = new(v == "on")
 		return nil
 	}},
-	{"from", "web, the only isolated groups that may use it, separated by commas, or none for everybody", func(e *entry, v string) error {
-		e.From = &[]string{}
-		if v != noneWord {
-			*e.From = strings.Split(v, ",")
-		}
-		return nil
-	}},
-	{"allow", "203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody", func(e *entry, v string) error {
-		e.Allow = &[]string{}
-		if v != noneWord {
-			*e.Allow = strings.Split(v, ",")
-		}
-		return nil
-	}},
+	{"from", "web, the only isolated groups that may use it, separated by commas, or none for everybody", setNames(func(e *entry) **[]string { return &e.From })},
+	{"allow", "203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody", setNames(func(e *entry) **[]string { return &e.Allow })},
 	{"password-file", "a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none", func(e *entry, v string) error {
 		if v == noneWord {
 			e.Password = new("")
@@ -89,6 +77,17 @@ var entrySettings = []keyed[entry]{
 		password, err := readSecret(v)
 		e.Password = &password
 		return err
+	}},
+	{"visits", "on to count its visitors and the pages that they see, or off", func(e *entry, v string) error { return setSwitch(&e.Visits, v) }},
+	{"uncounted", "203.0.113.7, the addresses and networks whose visits do not count, such as yours, or none", setNames(func(e *entry) **[]string { return &e.Uncounted })},
+	{"relays", "cloudflare, or the addresses and networks of the relays that stand before it: they say where the visitors come from. none to believe nobody", setNames(func(e *entry) **[]string { return &e.Relays })},
+	{"maintenance", "on to show a page that says so instead of the site, or off", func(e *entry, v string) error { return setSwitch(&e.Maintenance, v) }},
+	{"message", "\"Back at 6 pm\", what the maintenance page says, or empty for the usual words", setText(func(e *entry) **string { return &e.Message })},
+	{"visitor-limit", "300, the requests that one address may send in a minute, or none. Behind a relay, set relays= first", func(e *entry, v string) error {
+		if v == noneWord {
+			v = "0"
+		}
+		return setNumber(&e.VisitorLimit, v)
 	}},
 	{"tls", "auto for a certificate from Let's Encrypt, or off", func(e *entry, v string) error {
 		switch v {
@@ -145,6 +144,18 @@ func (e *entry) check() *apiv1.HealthCheck {
 func setText[T any, S ~string](field func(*T) **S) func(*T, string) error {
 	return func(t *T, v string) error {
 		*field(t) = new(S(v))
+		return nil
+	}
+}
+
+// setNames reads names separated by commas.
+func setNames(field func(*entry) **[]string) func(*entry, string) error {
+	return func(e *entry, v string) error {
+		names := []string{}
+		if v != noneWord {
+			names = strings.Split(v, ",")
+		}
+		*field(e) = &names
 		return nil
 	}
 }
@@ -442,6 +453,22 @@ func entrypointStatus(w io.Writer, e apiv1.Entrypoint) {
 	}
 	if e.Password {
 		rows = append(rows, []string{"password", "visitors must give one"})
+	}
+	if len(e.Relays) > 0 {
+		rows = append(rows, []string{"behind the relays", strings.Join(e.Relays, ", ")})
+	}
+	if e.Visits {
+		text := "counted, see \"vfctl visits " + e.Name + "\""
+		if len(e.Uncounted) > 0 {
+			text += ", but those of " + strings.Join(e.Uncounted, ", ")
+		}
+		rows = append(rows, []string{"visits", text})
+	}
+	if e.VisitorLimit > 0 {
+		rows = append(rows, []string{"limit per visitor", fmt.Sprintf("%d requests a minute", e.VisitorLimit)})
+	}
+	if e.Message != "" {
+		rows = append(rows, []string{"maintenance says", strings.Join(strings.Fields(e.Message), " ")})
 	}
 	if e.Reach != nil {
 		rows = append(rows, []string{"from the Internet", reachable(e.Host, e.Reach)})

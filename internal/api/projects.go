@@ -70,7 +70,7 @@ func toApp(a core.App) apiv1.App {
 		out.Updates = append(out.Updates, apiv1.CatalogLine{Line: u.Line, Version: u.Version})
 	}
 	for _, l := range a.Links {
-		out.Links = append(out.Links, apiv1.AppLink{App: l.App, Prefix: l.Prefix, Variables: append([]string{}, l.Names...)})
+		out.Links = append(out.Links, apiv1.AppLink{App: l.App, Prefix: l.Prefix, User: l.User, Variables: append([]string{}, l.Names...)})
 	}
 	for _, s := range a.Services {
 		one := apiv1.AppService{Name: s.Name}
@@ -294,7 +294,7 @@ func fromAppChange(entry *observed, name string, c apiv1.AppChange) (core.AppReq
 	if c.Links != nil {
 		list, names := []core.AppLinkRequest{}, []string{}
 		for _, l := range *c.Links {
-			list, names = append(list, core.AppLinkRequest{App: l.App, Prefix: l.Prefix}), append(names, l.App)
+			list, names = append(list, core.AppLinkRequest{App: l.App, Prefix: l.Prefix, User: l.User}), append(names, linkName(l))
 		}
 		req.Links = &list
 		entry.details("links", strings.Join(names, ", "))
@@ -512,4 +512,12 @@ func (h *handler) sendLog(w http.ResponseWriter, r *http.Request, name string, n
 		}
 		return "log", l.Time.Format(time.RFC3339Nano), toLogLine(*l)
 	})
+}
+
+// linkName tells an app that another one is linked to, and the user of its database.
+func linkName(l apiv1.AppLinkCreate) string {
+	if l.User == "" {
+		return l.App
+	}
+	return l.App + " as " + l.User
 }

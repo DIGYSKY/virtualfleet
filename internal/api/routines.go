@@ -100,6 +100,9 @@ func toRoutine(ctx context.Context, r core.Routine) apiv1.Routine {
 	}
 	if actor, _ := access.Of(ctx); actor.Role.Allows(access.Admin) {
 		out.Text, out.Values = r.Work.Body, r.Work.Values
+		if actor.Kind == access.Agent {
+			out.Text, out.Values = hidden, maskValues(out.Values)
+		}
 	}
 	if r.Last != nil {
 		last := toExecution(*r.Last)

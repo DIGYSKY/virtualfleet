@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -34,6 +36,7 @@ func (p *port) serve(w http.ResponseWriter, r *http.Request) {
 		host = name
 	}
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	r.RemoteAddr = p.visitor(host, r)
 	route, at, to := p.route(host, r.RemoteAddr)
 	if to != nil {
 		redirect(w, r, host, *to)
@@ -43,10 +46,59 @@ func (p *port) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "404 No site has this name here", http.StatusNotFound)
 		return
 	}
+	if limit := route.limit.Load(); limit != nil {
+		if wait := limit.take(placeOf(r.RemoteAddr), time.Now()); wait > 0 {
+			tellToWait(w, r, wait)
+			return
+		}
+	}
+	if notice := route.notice.Load(); notice != nil {
+		tellMaintenance(w, r, *notice)
+		return
+	}
 	if at.hash != "" && !at.pass(w, r, p.tries) {
 		return
 	}
+	if watched := route.watch.Load(); watched != nil && route.guests.answer(watched, w, r) {
+		return
+	}
 	route.handler.ServeHTTP(w, r)
+}
+
+// visitor is the address that a request comes from, with its port. Behind a relay that
+// the entrypoint trusts, it is the one that the relay speaks for. Anyone else could
+// write what they want there: it is then ignored.
+func (p *port) visitor(host string, r *http.Request) string {
+	p.mu.RLock()
+	relays := p.relays[host]
+	if p.routes[host] == nil {
+		relays = p.relays[""]
+	}
+	p.mu.RUnlock()
+	if len(relays) == 0 || !relays.admits(r.RemoteAddr) {
+		return r.RemoteAddr
+	}
+	_, port, _ := net.SplitHostPort(r.RemoteAddr)
+	out := r.RemoteAddr
+	// Each relay adds at the end who it heard: what comes before the last one that is
+	// not a relay was written by the visitor.
+	said := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for _, one := range slices.Backward(said) {
+		one = strings.TrimSpace(one)
+		address, err := netip.ParseAddr(strings.Trim(one, "[]"))
+		if err != nil {
+			from, err := netip.ParseAddrPort(one)
+			if err != nil {
+				break
+			}
+			address = from.Addr()
+		}
+		out = net.JoinHostPort(address.Unmap().WithZone("").String(), port)
+		if !relays.admits(out) {
+			break
+		}
+	}
+	return out
 }
 
 // redirect sends to the same page in HTTPS.
@@ -134,6 +186,9 @@ func (p *Proxy) newHandler(r *route) http.Handler {
 			} else {
 				r.pool.refused(o)
 			}
+			if w := r.watch.Load(); w != nil {
+				r.guests.request(w, req, out.Header(), out.status, x.began)
+			}
 			if interrupted != nil {
 				panic(interrupted)
 			}
@@ -151,9 +206,9 @@ func (r *route) fail(w http.ResponseWriter, req *http.Request, err error) {
 		w.WriteHeader(statusCanceled) // nobody will read it
 	case errors.Is(err, errNobody), errors.Is(err, errFull):
 		w.Header().Set("Retry-After", "5")
-		http.Error(w, "503 This site is not available right now, please try again later", http.StatusServiceUnavailable)
+		tellUnavailable(w, req, http.StatusServiceUnavailable, "503 This site is not available right now, please try again later")
 	default:
-		http.Error(w, "502 This site did not answer properly", http.StatusBadGateway)
+		tellUnavailable(w, req, http.StatusBadGateway, "502 This site did not answer properly")
 	}
 }
 

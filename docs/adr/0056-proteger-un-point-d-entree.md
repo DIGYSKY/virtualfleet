@@ -41,7 +41,7 @@ Un point d'entrée public est ouvert à tout Internet. Une application sans conn
 ## Conséquences
 
 - Un service extérieur, comme un webhook ou une application mobile, ne sait pas répondre au mot de passe. La liste d'adresses peut lui convenir, sinon un autre point d'entrée.
-- Derrière un relais, comme le proxy de Cloudflare, tous les visiteurs ont l'adresse du relais : la liste ne les distingue pas. Croire un en-tête demanderait de déclarer les relais de confiance.
+- Derrière un relais, comme le proxy de Cloudflare, tous les visiteurs ont l'adresse du relais : la liste ne les distingue pas. Croire un en-tête demande de déclarer les relais de confiance, ce que permet l'[ADR-0073](0073-visites-des-points-d-entree.md).
 - Un visiteur peut arriver en IPv4 ou en IPv6 : il faut souvent ses deux adresses.
 - La protection est celle du point d'entrée, pas de l'application : un port publié par le conteneur, ou un autre point d'entrée, y mène toujours sans elle.
 - Un seul mot de passe pour tous : il ne dit pas qui est entré.

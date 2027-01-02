@@ -1,0 +1,35 @@
+[Unit]
+Description=Look of VirtualFleet at the ports and the firewall of this node
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Only runs for the time of a question: the socket starts it.
+Requires=virtualfleet-security.socket
+
+[Service]
+ExecStart=/usr/bin/vfctl security-helper
+# It starts every few minutes: the journal does not need to tell each time.
+LogLevelMax=notice
+SyslogLevel=notice
+UMask=0077
+
+# Root, to know which program has a port and to read every rule. It changes nothing: it
+# cannot write anywhere.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

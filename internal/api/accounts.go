@@ -116,7 +116,7 @@ func (h *handler) ListTokens(w http.ResponseWriter, r *http.Request) {
 func toToken(t store.Token) apiv1.Token {
 	return apiv1.Token{
 		Name: t.Name, Role: apiv1.Role(t.Role), Owner: t.Owner, CreatedAt: t.CreatedAt,
-		ExpiresAt: optionalTime(t.ExpiresAt), LastUsedAt: optionalTime(t.LastUsedAt),
+		ExpiresAt: optionalTime(t.ExpiresAt), LastUsedAt: optionalTime(t.LastUsedAt), Agent: t.Agent, AskToDeploy: t.AsksToDeploy, AskToOperate: t.AsksToOperate,
 	}
 }
 
@@ -128,7 +128,17 @@ func (h *handler) CreateToken(w http.ResponseWriter, r *http.Request, p apiv1.Cr
 	}
 	note(w).entry.Target = body.Name
 	note(w).details("role", string(body.Role))
-	t, secret, plan, err := h.keeper.CreateToken(r.Context(), accounts.NewToken{Name: body.Name, Role: access.Role(body.Role), Days: body.Days}, p.DryRun)
+	if body.Agent {
+		note(w).details("agent", "true")
+		for option, chosen := range map[string]bool{"ask_to_deploy": body.AskToDeploy, "ask_to_operate": body.AskToOperate} {
+			if chosen {
+				note(w).details(option, "true")
+			}
+		}
+	}
+	t, secret, plan, err := h.keeper.CreateToken(r.Context(), accounts.NewToken{
+		Name: body.Name, Role: access.Role(body.Role), Days: body.Days, Agent: body.Agent, AsksToDeploy: body.AskToDeploy, AsksToOperate: body.AskToOperate,
+	}, p.DryRun)
 	if err != nil || plan != nil {
 		h.answerPlan(w, core.Plan{Actions: plan}, err)
 		return

@@ -58,6 +58,9 @@ func EngineOfImage(image string) DatabaseEngine {
 type databaseScripts struct {
 	wait, size, dump, empty, load, run string
 
+	// ask runs some SQL like run, and gives its answer. One line is one row.
+	ask string
+
 	// export writes what a backup keeps, and restore replaces the database by it. keeps
 	// says that one that fails leaves what was there.
 	export, restore string
@@ -99,6 +102,7 @@ CREATE DATABASE :"name";
 SQL`,
 		load: postgresNames + `exec pg_restore -U "$u" -d "$d" --no-owner --no-privileges --exit-on-error`,
 		run:  postgresNames + `exec psql -Xq -v ON_ERROR_STOP=1 -U "$u" -d "$d" -f -`,
+		ask:  postgresNames + `exec psql -XAtq -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$u" -d "$d" -f -`,
 		// The backup compresses it better. It has the owners, for who loads it by hand.
 		export: postgresNames + `exec pg_dump -U "$u" -d "$d" -Fc -Z0`,
 		// Beside, then in its place: what uses the database would write in a new one that
@@ -129,6 +133,8 @@ i=0; until $a ping -h 127.0.0.1 -u "$u" --silent >/dev/null 2>&1; do i=$((i+1));
 		empty: mariadbNames + mariadbEmpty,
 		load:  mariadbNames + `exec $c -u "$u" "$d"`,
 		run:   mariadbNames + `exec $c -u "$u" "$d"`,
+		ask: mariadbNames + `m=$(either USER | sed 's/\\/\\\\/g' | sed "s/'/''/g")
+{ printf "SET @vf_main = '%s';\n" "$m"; cat; } | $c -u "$u" -N -B -r "$d"`,
 
 		export:  mariadbNames + mariadbDump,
 		restore: mariadbNames + mariadbEmpty + "\n" + `exec $c -u "$u" "$d"`,
@@ -203,7 +209,18 @@ func (l *Local) CopyDatabase(ctx context.Context, o DatabaseCopy) (int64, error)
 	if err != nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}
-	return size, err
+	if err != nil {
+		return size, err
+	}
+	return size, l.settle(ctx, o.To, o.Engine)
+}
+
+func (l *Local) settle(ctx context.Context, target instance.Managed, engine DatabaseEngine) error {
+	ask, err := l.asker(target, engine)
+	if err != nil {
+		return err
+	}
+	return ask.settle(ctx, engine)
 }
 
 var errStopped = errors.New("the copy stopped")
@@ -242,7 +259,10 @@ func (l *Local) EmptyDatabase(ctx context.Context, target instance.Managed, engi
 	if err != nil {
 		return err
 	}
-	return d.Stream(ctx, target, shell(scripts.empty), strings.NewReader(""), io.Discard)
+	if err := d.Stream(ctx, target, shell(scripts.empty), strings.NewReader(""), io.Discard); err != nil {
+		return err
+	}
+	return l.settle(ctx, target, engine)
 }
 
 // RunSQL implements Agent.

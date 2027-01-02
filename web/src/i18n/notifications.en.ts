@@ -145,6 +145,8 @@ export const notificationsEn: typeof notificationsFr = {
       channel: "Another channel down",
       connections: "Database almost out of connections",
       image: "Newer version of an image",
+      approval: "Request of an AI agent",
+      security: "Security",
     },
     ended: "Also tell when an alert ends",
     pause: "Paused",

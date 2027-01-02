@@ -55,7 +55,7 @@ vfctl fetch-export 1f0c93ab base.dump                # le fichier, pour s'en ser
 - **Un export qui échoue** ne fait pas échouer la sauvegarde. La sauvegarde dit pourquoi, et une alerte s'ouvre. `exporttime=600` abandonne l'export au bout de 10 minutes, au lieu d'une heure.
 - **Recharger un export** remplace la base d'une instance qui tourne. Ce qu'elle contient est d'abord sauvegardé, pour 7 jours. Ce qui l'utilise perd sa connexion un instant, et ce qui s'écrit pendant ce temps est perdu : arrêtez d'abord l'application si cela compte. Si le chargement échoue, l'ancienne base revient.
 - Un fichier de PostgreSQL se lit avec `pg_restore`, un fichier de MariaDB avec le client `mariadb` ou `mysql`. Il n'est plus chiffré.
-- Les droits donnés à d'autres comptes dans la base ne reviennent pas : donnez-les de nouveau.
+- Les [utilisateurs de la base](apps.md#les-utilisateurs-dune-base-de-données) sont gardés avec l'export, avec leur profil et leurs rôles : ceux qui manquent sont recréés. Les droits donnés à la main ne reviennent pas : donnez-les de nouveau.
 
 Les VM n'ont pas d'export.
 

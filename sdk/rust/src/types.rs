@@ -16,9 +16,16 @@ pub type Role = String;
 /// administration token of the node. `local`: the socket of the node, with
 /// the name of the system account. `routine`: a script, with the name of its
 /// routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-/// logged in.
-/// One of: account, token, admin_token, local, routine, virtualfleet, anonymous.
+/// logged in. `agent`: an AI agent, with the name of its token.
+/// One of: account, token, agent, admin_token, local, routine, virtualfleet, anonymous.
 pub type ActorKind = String;
+
+/// `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+/// the server took it, and `operation` goes on by itself. `failed`: the server
+/// refused it, as `error` says. `expired`: nobody answered in 24 hours.
+/// `outdated`: things changed since, so nothing was done.
+/// One of: waiting, running, done, failed, refused, expired, outdated.
+pub type ApprovalStatus = String;
 
 /// `running`: the operation has not ended. `refused`: the role does not allow
 /// it, or the login is wrong. `failed`: it could not be done.
@@ -49,6 +56,17 @@ pub type Warnings = Vec<String>;
 /// One of: screen, serial, shell.
 pub type ConsoleMode = String;
 
+/// What happens to what comes in to a port that no rule names. `partly`: it
+/// depends on who comes, or cannot be told. Absent when the node has no such
+/// address.
+/// One of: open, closed, partly.
+pub type FirewallVerdict = String;
+
+/// From where something can be reached. `node`: only from the node and its
+/// instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+/// One of: node, local, internet.
+pub type SecurityZone = String;
+
 /// `stopped`: an instance stopped without having been asked to, `health`: its
 /// health check fails, `drift`: it is no longer as asked, `storage`: a storage
 /// is almost full, `memory`: the node lacks memory, `operation`: the last one of
@@ -65,8 +83,10 @@ pub type ConsoleMode = String;
 /// Dockerfile of an app asks for settings that it does not have,
 /// `connections`: a PostgreSQL of the catalog has almost all those that it
 /// accepts, `image`: containers do not run the latest version of their
-/// images. There is one for all of them.
-/// One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
+/// images. There is one for all of them. `security`: something serious exposes
+/// the node. There is one too. `approval`: an AI agent asks for
+/// something, and waits for a person.
+/// One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security.
 pub type AlertKind = String;
 
 /// Cores in use. Absent until there are two measures to compare.
@@ -94,6 +114,9 @@ pub type BalancingAlgorithm = String;
 /// One of: queue, reject.
 pub type Overflow = String;
 
+/// One of: 7d, 30d, 90d, 12mo, all.
+pub type VisitSpan = String;
+
 /// One of: create, start, stop, restart, delete, change, clone, restore, adopt, settle, release, backup, recover, snapshot, revert, drop-snapshot.
 pub type OperationAction = String;
 
@@ -102,6 +125,17 @@ pub type OperationAction = String;
 /// address of the local network.
 /// One of: nat, isolated, bridge.
 pub type NetworkKind = String;
+
+/// `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+/// One of: allow, deny, reject, limit.
+pub type FirewallAction = String;
+
+/// `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine.
+/// One of: in, out, forward.
+pub type FirewallDirection = String;
+
+/// One of: ipv4, ipv6.
+pub type FirewallFamily = String;
 
 /// One of: volume, disk, iso, image.
 pub type VolumeKind = String;
@@ -185,6 +219,11 @@ pub type PreviewKind = String;
 /// copy of them. `script`: what an SQL script of the repository puts there.
 /// One of: empty, production, staging, staging-copy, script.
 pub type PreviewDatabaseMode = String;
+
+/// What someone may do with the whole database, the tables to come included: read,
+/// also write, or also change the tables themselves.
+/// One of: none, read, write, owner.
+pub type DatabaseProfile = String;
 
 /// `previous` was online, `skipped` waited until a later one took its place.
 /// One of: waiting, building, deploying, live, previous, failed, skipped, canceled.
@@ -271,6 +310,22 @@ pub struct Session {
     /// The recovery codes that are left.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_codes: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<AgentLimits>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// Only for an AI agent. What it also needs the approval of a person for, besides
+/// creating, changing and deleting.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentLimits {
+    /// To deploy, to go back to a version and to start a preview.
+    pub ask_to_deploy: bool,
+    /// To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel.
+    pub ask_to_operate: bool,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -424,6 +479,15 @@ pub struct InvitationAccept {
 pub struct Token {
     pub name: String,
     pub role: Role,
+    /// It is for an AI agent, which needs the approval of a person for most changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<bool>,
+    /// This agent also needs one to deploy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask_to_deploy: Option<bool>,
+    /// This agent also needs one to start, stop and restart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask_to_operate: Option<bool>,
     /// The account that created it. Absent when it was created on the node itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
@@ -457,6 +521,18 @@ pub struct TokenCreate {
     /// How long it works. 90 by default, 0 for a token that never expires.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub days: Option<i64>,
+    /// For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+    /// and deploys by itself. As an administrator, it may also ask for the rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<bool>,
+    /// With `agent`: it also asks before it deploys.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask_to_deploy: Option<bool>,
+    /// With `agent`: it also asks before it starts, stops or restarts, takes an
+    /// instance out of the traffic or puts it back, and cancels a deployment or a
+    /// routine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask_to_operate: Option<bool>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -472,6 +548,66 @@ pub struct TokenCreated {
     pub extra_fields: Map<String, Value>,
 }
 
+/// Something that an AI agent asks for, and that a person accepts or refuses.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Approval {
+    pub id: String,
+    /// The name of its token.
+    pub agent: String,
+    /// The operationId of the request.
+    pub action: String,
+    /// What it is about, as in the audit log.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    pub method: String,
+    /// With its parameters, from the root of the API.
+    pub path: String,
+    /// What the request holds, all of it. An agent cannot give a password, nor another secret.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<BTreeMap<String, serde_json::Value>>,
+    pub plan: Plan,
+    pub status: ApprovalStatus,
+    pub created_at: String,
+    pub expires_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_by: Option<Actor>,
+    /// Why it was refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The operation that it started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operation: Option<String>,
+    /// Why it failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ApprovalList {
+    pub items: Vec<Approval>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ApprovalRefusal {
+    /// The agent reads it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AuditEntry {
@@ -480,7 +616,7 @@ pub struct AuditEntry {
     pub actor: Actor,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<Role>,
-    /// The operationId of the request, or `closeConsole`.
+    /// The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it.
     pub action: String,
     /// What it was about: an instance, an entrypoint, an account...
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -876,6 +1012,198 @@ pub struct Usage {
     pub extra_fields: Map<String, Value>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Security {
+    /// When the ports and the firewalls were read.
+    pub checked_at: String,
+    /// The programs are not known: the service that looks as root is not installed.
+    pub nameless: bool,
+    /// Why the node could not be looked at. Its ports are then missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// Those of the node that the whole Internet may reach.
+    pub public_addresses: Vec<String>,
+    pub firewall: NodeFirewall,
+    /// Why the firewall of the VMs does not work. Absent when it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm_firewall_problem: Option<String>,
+    /// What answers on the node, from the most exposed.
+    pub ports: Vec<ExposedPort>,
+    pub networks: Vec<ExposedNetwork>,
+    pub vms: Vec<GuardedVM>,
+    /// What should be corrected, from the worst. Those that are accepted come last.
+    pub points: Vec<SecurityPoint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<Vec<String>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NodeFirewall {
+    /// The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manager: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ipv4: Option<FirewallVerdict>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ipv6: Option<FirewallVerdict>,
+    /// Why its rules cannot be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExposedPort {
+    /// One of: tcp, udp.
+    pub protocol: String,
+    pub port: i64,
+    /// Where it answers. `0.0.0.0` and `::` are all the addresses of the node.
+    pub addresses: Vec<String>,
+    /// The only interface where it answers, when there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    /// Absent when it is not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+    /// The service of systemd that runs it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// The container that answers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// The one that answers, such as `PostgreSQL`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
+    /// Those on this port.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entrypoints: Option<Vec<String>>,
+    /// The web interface of VirtualFleet answers on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interface: Option<bool>,
+    pub zone: SecurityZone,
+    /// Not everybody of the zone may reach it, or it is not sure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partly: Option<bool>,
+    /// A firewall closes it to others, who could reach it otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filtered: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExposedNetwork {
+    pub name: String,
+    pub engine: Engine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<NetworkKind>,
+    /// Its instances may be reached without going through the node.
+    pub direct: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuardedVM {
+    pub name: String,
+    pub managed: bool,
+    /// The firewall of VirtualFleet refuses what comes in.
+    pub guarded: bool,
+    /// The ports that it lets in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<Vec<String>>,
+    /// The networks where others reach it without going through the node.
+    pub direct: Vec<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// Something to correct. Only what suits its kind is present.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SecurityPoint {
+    /// It stays the same as long as the point is about the same thing.
+    pub id: String,
+    /// `database_exposed`: others than the node reach it. `docker_exposed`: others
+    /// may give orders to Docker. `vm_unguarded`: every port of a VM can be
+    /// reached. `container_control`: it has as much power as the root of the
+    /// node. `entrypoint_plain`: it is public, without HTTPS.
+    /// `admin_without_totp`: an administrator has no double authentication.
+    /// `token_endless`: a token of an administrator never ends.
+    /// `update_available`: of VirtualFleet. `images_behind`: containers do not run
+    /// the latest version of their images. `node_unfiltered`: the node has a
+    /// public address and no firewall.
+    /// One of: database_exposed, docker_exposed, vm_unguarded, container_control, entrypoint_plain, admin_without_totp, token_endless, update_available, images_behind, node_unfiltered.
+    pub kind: String,
+    /// One of: high, medium, low.
+    pub severity: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<InstanceType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entrypoint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    /// That answers, when it is not in an instance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
+    /// Such as `5432/tcp`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ports: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zone: Option<SecurityZone>,
+    /// Not everybody of the zone, or it is not sure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partly: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub networks: Option<Vec<String>>,
+    /// `docker`: it has the socket of Docker.
+    /// One of: privileged, docker.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power: Option<String>,
+    /// The one that can be installed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub images: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<RiskAcceptance>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RiskAcceptance {
+    pub reason: String,
+    pub by: Actor,
+    pub at: String,
+    /// False once the situation changed: the point is to correct again.
+    pub current: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
 /// Something that deserves a look. Only what suits its kind is present.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -944,6 +1272,10 @@ pub struct Alert {
     /// Of a subdomain.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
+    /// The serious ones of the security, each with its kind, a space, then what it is
+    /// about. Only administrators have them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points: Option<Vec<String>>,
     /// The storage is about to be full, there is no valid certificate, or a database is about to refuse connections.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub critical: Option<bool>,
@@ -968,6 +1300,18 @@ pub struct Alert {
     /// The containers that do not run it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub containers: Option<Vec<String>>,
+    /// The AI agent that asks for something.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// The ID of what it asks for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approval: Option<String>,
+    /// The operationId of what it asks for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request: Option<String>,
+    /// What this is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -996,6 +1340,14 @@ pub struct Settings {
     /// node and in the VM of each project: 0 for no limit. After a build, the oldest
     /// steps beyond it are deleted.
     pub build_cache_limit: i64,
+    /// How long the visits of the entrypoints are kept.
+    pub visits_months: i64,
+    /// In bytes, the room that the visits may take: the oldest days then go first.
+    pub visits_limit: i64,
+    /// Tell the country, the city and the Internet provider of the visitors. The node
+    /// downloads the base of DB-IP each month, as soon as an entrypoint counts its
+    /// visits. No address leaves the node.
+    pub visits_places: bool,
     pub interface: InterfaceAccess,
     pub heartbeat: Heartbeat,
     /// The other fields. In a request, they are sent as they are.
@@ -1030,6 +1382,8 @@ pub struct AlertSettings {
     /// Tell when a container does not run the latest version of its
     /// image. While it is on, the registries are asked once a day.
     pub image: bool,
+    /// Tell when something serious exposes the node.
+    pub security: bool,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -1287,6 +1641,12 @@ pub struct SettingsChange {
     pub check_updates: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub build_cache_limit: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visits_months: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visits_limit: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visits_places: Option<bool>,
     /// The sign of life. A new address is kept once a first call went through.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heartbeat: Option<HeartbeatChange>,
@@ -1325,6 +1685,8 @@ pub struct AlertSettingsChange {
     pub backup: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security: Option<bool>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -2861,6 +3223,31 @@ pub struct EntrypointChange {
     /// back later. To change it closes what it had opened. Empty to ask for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
+    /// Counts the visitors and the pages that they see. Off by default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visits: Option<bool>,
+    /// The IP addresses and the networks whose visits do not count, such as yours.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Vec<String>>,
+    /// In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+    /// entrypoint, or `cloudflare` for all of its own. They are believed when they
+    /// say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+    /// `allow` checks, that the visits count and that the program gets. From anyone
+    /// else, this header is ignored.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relays: Option<Vec<String>>,
+    /// In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+    /// 503. The instances keep running, and get nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<bool>,
+    /// What the page of the maintenance says, as plain text. Empty for the usual words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+    /// or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+    /// that `relays` does not name, all the visitors share one address, and so this limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visitor_limit: Option<i64>,
     /// Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect: Option<bool>,
@@ -2925,6 +3312,24 @@ pub struct Entrypoint {
     /// Visitors must give a password.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub password: Option<bool>,
+    /// Its visitors are counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visits: Option<bool>,
+    /// The addresses and networks whose visits do not count. Absent for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Vec<String>>,
+    /// The relays that are believed about the address of the visitors. Absent for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relays: Option<Vec<String>>,
+    /// A page says that the site is in maintenance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<bool>,
+    /// What this page says, even when it is off. Absent for the usual words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// The requests that one address may send in a minute. Absent for no limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visitor_limit: Option<i64>,
     /// It leads to a preview: its password is the one of all the previews of the project.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<bool>,
@@ -2944,8 +3349,8 @@ pub struct Entrypoint {
     pub over: Overflow,
     pub queue: i64,
     /// `unavailable` when no instance can answer, `closed` when the port
-    /// cannot be opened.
-    /// One of: serving, unavailable, closed.
+    /// cannot be opened, `maintenance` when a page says so instead of the site.
+    /// One of: serving, unavailable, closed, maintenance.
     pub state: String,
     /// Why it is closed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2954,6 +3359,198 @@ pub struct Entrypoint {
     /// The origin, then its replicas.
     pub instances: Vec<EntrypointInstance>,
     pub created_at: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitCount {
+    /// Each fingerprint counts once. A home, or an office, often has a single address.
+    pub visitors: i64,
+    /// How many times they came. A new visit begins after 30 minutes without a page.
+    pub visits: i64,
+    /// Pages seen, in HTTP and HTTPS only.
+    pub views: i64,
+    /// Bytes received from them, in TCP and UDP only.
+    pub r#in: i64,
+    /// Bytes sent to them, in TCP and UDP only.
+    pub out: i64,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The requests that are no page seen by somebody.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitApart {
+    /// Requests of the robots that say so and of the programs.
+    pub robots: i64,
+    /// Requests that got an error.
+    pub errors: i64,
+    /// What the pages load, and what programs ask for.
+    pub files: i64,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// Where an address probably is. What is not known is absent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitPlace {
+    /// Two letters, such as `FR`, or `local` for a private address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    /// Who gives access to the Internet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitDay {
+    /// In the time zone of the node, such as 2027-01-31.
+    pub date: String,
+    pub count: VisitCount,
+    pub apart: VisitApart,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitGroup {
+    pub place: VisitPlace,
+    pub count: VisitCount,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitedPage {
+    /// Without what follows `?`. What looks like a token is replaced by `…`.
+    pub path: String,
+    pub count: VisitCount,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Visitor {
+    /// The fingerprint, which comes from the address and from a key of this entrypoint.
+    pub id: String,
+    pub place: VisitPlace,
+    pub count: VisitCount,
+    /// It may come before the period.
+    pub first_at: String,
+    pub last_at: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitedView {
+    pub time: String,
+    pub visitor: String,
+    pub place: VisitPlace,
+    pub path: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitPlaces {
+    /// False when the settings say not to.
+    pub wanted: bool,
+    /// Of the base in use, such as 2027-01. Absent until there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub month: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loading: Option<bool>,
+    /// Why there is none, or no newer one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Visits {
+    /// False when nobody counts the visitors now. What was counted stays.
+    pub counting: bool,
+    /// The visits of today alone take all the room that the settings give: no more are counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub full: Option<bool>,
+    /// The first day that is kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    pub total: VisitCount,
+    pub today: VisitCount,
+    pub apart: VisitApart,
+    /// Every day of the period, the last one being today.
+    pub days: Vec<VisitDay>,
+    /// The 50 first ones.
+    pub countries: Vec<VisitGroup>,
+    /// The 50 first ones.
+    pub cities: Vec<VisitGroup>,
+    /// The 50 first ones.
+    pub providers: Vec<VisitGroup>,
+    /// The 1000 most seen.
+    pub pages: Vec<VisitedPage>,
+    /// How many different pages were seen.
+    pub pages_seen: i64,
+    /// The last 100 who came.
+    pub visitors: Vec<Visitor>,
+    /// The last 50 pages seen.
+    pub latest: Vec<VisitedView>,
+    pub places: VisitPlaces,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitTrail {
+    pub visitor: Visitor,
+    /// The pages, the first one first: the last 200 at most.
+    pub steps: Vec<VisitStep>,
+    /// There are older ones.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VisitStep {
+    pub time: String,
+    pub path: String,
+    /// Another visit begins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub begins: Option<bool>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -3342,6 +3939,267 @@ pub struct Bridge {
     /// The networks that use it.
     pub networks: Vec<String>,
     pub created_at: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The first rule that matches decides. What is absent matches everything.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallRule {
+    pub action: FirewallAction,
+    pub direction: FirewallDirection,
+    /// One of the `protocols` of the driver, such as tcp.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<String>,
+    /// Of the destination: 22, 8000:8010, or several with commas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ports: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_ports: Option<String>,
+    /// An address or a network, such as 192.168.1.0/24.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// The interface of the node that it comes through.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enter: Option<String>,
+    /// The interface of the node that it goes out by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leave: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<FirewallFamily>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    /// What goes to the journal: the connections that begin, or every packet.
+    /// One of: new, all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log: Option<String>,
+    /// It is kept, and does nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled: Option<bool>,
+    /// The profile of UFW that the ports come from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+    /// A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foreign: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallRedirect {
+    /// One of: tcp, udp.
+    pub protocol: String,
+    /// The one of the node.
+    pub port: i64,
+    /// Another port of the node, or an address and a port such as 192.168.1.20:80.
+    pub to: String,
+    /// Only for this address or network.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// What happens to what no rule matches.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallDefaults {
+    pub r#in: FirewallAction,
+    pub out: FirewallAction,
+    pub forward: FirewallAction,
+    /// For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others.
+    pub published: FirewallAction,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallConfig {
+    /// `ufw` or `nftables`. Only one applies at a time.
+    pub driver: String,
+    pub enabled: bool,
+    pub defaults: FirewallDefaults,
+    /// One of the `logging` of the driver, from `off`.
+    pub logging: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<Vec<FirewallRule>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirects: Option<Vec<FirewallRedirect>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallChange {
+    pub config: FirewallConfig,
+    /// The one of the firewall that was read.
+    pub revision: String,
+    /// The one of the account. Neither a check nor the socket of the node needs it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    /// Of the authenticator app, or a recovery code. Only with the double authentication.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallDriver {
+    pub name: String,
+    pub installed: bool,
+    pub active: bool,
+    /// The one to install to have it.
+    pub package: String,
+    pub protocols: Vec<String>,
+    pub logging: Vec<String>,
+    /// It can redirect ports.
+    pub redirects: bool,
+    /// A rule can log every packet.
+    pub log_all: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallOthers {
+    /// The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    pub table: String,
+    pub lines: Vec<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// The last change, unless it was kept.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallTrial {
+    pub id: String,
+    /// `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+    /// `undone`, or `broken` when the node could not go back.
+    /// One of: applying, waiting, undoing, undone, broken.
+    pub phase: String,
+    /// Seconds left to keep it, while it waits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining: Option<i64>,
+    /// Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+    /// One of: expired, canceled, failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<String>,
+    /// The same in words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub started: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Firewall {
+    pub config: FirewallConfig,
+    /// It changes with the rules, whoever changes them.
+    pub revision: String,
+    pub drivers: Vec<FirewallDriver>,
+    /// VirtualFleet changed it already.
+    pub managed: bool,
+    pub others: Vec<FirewallOthers>,
+    /// A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocker: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trial: Option<FirewallTrial>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallClosure {
+    pub protocol: String,
+    pub port: i64,
+    pub families: Vec<FirewallFamily>,
+    /// What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+    /// One of: ssh, interface, entrypoint, instance, program.
+    pub role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Only for some of those who can come.
+    pub partly: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallPlan {
+    /// The ports in use that it closes, those of the node that matter most first.
+    pub closes: Vec<FirewallClosure>,
+    /// You could not come back from where you are.
+    pub session: bool,
+    /// The node would no longer reach the Internet by itself: no name, no update.
+    pub outgoing: bool,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallAnswer {
+    /// The `id` of the change that is tried.
+    pub trial: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FirewallEntry {
+    pub at: String,
+    /// It was let in.
+    pub passed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leave: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<i64>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -5732,11 +6590,128 @@ pub struct AppCreate {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct DatabaseUsers {
+    pub app: String,
+    pub project: String,
+    /// One of: postgresql, mariadb.
+    pub engine: String,
+    /// Its name in the server.
+    pub database: String,
+    pub users: Vec<DatabaseUser>,
+    pub roles: Vec<DatabaseUser>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseUser {
+    /// With its host when MariaDB restricts it, as in `lea@localhost`.
+    pub name: String,
+    /// `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+    /// One of: main, system, user, role.
+    pub kind: String,
+    pub disabled: bool,
+    pub profile: DatabaseProfile,
+    /// Those that it has, and that give it more.
+    pub roles: Vec<String>,
+    /// What someone gave it by hand.
+    pub rights: Vec<DatabaseRight>,
+    /// How many others it has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more_rights: Option<i64>,
+    /// The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owns: Option<i64>,
+    /// It owns something in another database of the same server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owns_elsewhere: Option<bool>,
+    /// The secret of the project that has its password, when VirtualFleet gave it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secret: Option<String>,
+    /// The apps that are linked to the database with this user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apps: Option<Vec<String>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseRight {
+    /// One of: server, database, schema, table, routine, member.
+    pub kind: String,
+    /// As in SQL. For `member`, a role that VirtualFleet does not manage.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<String>,
+    pub privileges: Vec<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseUserCreate {
+    /// Lowercase letters, digits and underscores.
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<DatabaseProfile>,
+    /// One at most in MariaDB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<Vec<String>>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseUserChange {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<DatabaseProfile>,
+    /// All of them: one that is missing is taken away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disabled: Option<bool>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseRoleCreate {
+    /// Lowercase letters, digits and underscores.
+    pub name: String,
+    pub profile: DatabaseProfile,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseRoleChange {
+    pub profile: DatabaseProfile,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppLinkCreate {
     pub app: String,
     /// Of the names of the variables, such as `STATS_`, when two apps give the same ones.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
+    /// The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
@@ -5748,6 +6723,9 @@ pub struct AppLink {
     pub app: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
+    /// Of the database. The main one when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
     /// Their names.
     pub variables: Vec<String>,
     /// The other fields. In a request, they are sent as they are.
@@ -6390,7 +7368,7 @@ pub struct AdoptionStep {
 #[serde(default)]
 pub struct Event {
     pub time: String,
-    /// One of: instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine.
+    /// One of: instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine, approval.
     pub kind: String,
     /// What happened: start, die, succeeded...
     pub action: String,
@@ -6414,7 +7392,7 @@ pub struct Event {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Error {
-    /// One of: invalid_request, unauthorized, forbidden, code_required, too_many_attempts, weak_password, last_admin, totp_required, local_only, cross_origin, read_only, not_found, name_taken, ambiguous_name, operation_in_progress, engine_unavailable, port_in_use, domain_in_use, local_state, restart_needed, protected, in_use, range_in_use, no_space, quota_exceeded, guest_agent, internal.
+    /// One of: invalid_request, unauthorized, forbidden, code_required, too_many_attempts, weak_password, last_admin, totp_required, local_only, approval_required, approval_closed, cross_origin, read_only, not_found, name_taken, ambiguous_name, operation_in_progress, engine_unavailable, port_in_use, domain_in_use, local_state, restart_needed, protected, in_use, range_in_use, outdated, old_connection, no_space, quota_exceeded, guest_agent, internal.
     pub code: String,
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -6422,6 +7400,49 @@ pub struct Error {
     /// The other fields. In a request, they are sent as they are.
     #[serde(flatten)]
     pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TranslateFirewallResult {
+    pub config: FirewallConfig,
+    /// The rules that it cannot have.
+    pub lost: Vec<String>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GetFirewallLogResult {
+    pub items: Vec<FirewallEntry>,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AcceptRiskBody {
+    /// Why it is accepted.
+    pub reason: String,
+    /// The other fields. In a request, they are sent as they are.
+    #[serde(flatten)]
+    pub extra_fields: Map<String, Value>,
+}
+
+/// What [`crate::Client::list_approvals`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct ListApprovalsOptions {
+    pub status: Option<ApprovalStatus>,
+}
+
+/// What [`crate::Client::get_approval`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct GetApprovalOptions {
+    /// Seconds to wait for an answer, if there is none yet.
+    pub wait: Option<i64>,
 }
 
 /// What [`crate::Client::list_audit`] also accepts.
@@ -6583,6 +7604,20 @@ pub struct GetEntrypointHistoryOptions {
     pub until: Option<String>,
 }
 
+/// What [`crate::Client::get_entrypoint_visits`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct GetEntrypointVisitsOptions {
+    /// The last days, today included, in the time zone of the node.
+    pub period: Option<VisitSpan>,
+}
+
+/// What [`crate::Client::get_entrypoint_visitor`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct GetEntrypointVisitorOptions {
+    /// The last days, today included, in the time zone of the node.
+    pub period: Option<VisitSpan>,
+}
+
 /// What [`crate::Client::list_operations`] also accepts.
 #[derive(Clone, Debug, Default)]
 pub struct ListOperationsOptions {
@@ -6601,6 +7636,12 @@ pub struct GetOperationOptions {
 pub struct DeleteNetworkOptions {
     /// Needed only when Docker and libvirt both have a network with this name.
     pub r#type: Option<InstanceType>,
+}
+
+/// What [`crate::Client::translate_firewall`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct TranslateFirewallOptions {
+    pub driver: String,
 }
 
 /// What [`crate::Client::delete_volume`] also accepts.
@@ -6725,6 +7766,20 @@ pub struct DeleteAppOptions {
 pub struct StartPreviewOptions {
     /// Fill its databases again, as for a new preview.
     pub fresh: Option<bool>,
+}
+
+/// What [`crate::Client::delete_database_user`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct DeleteDatabaseUserOptions {
+    /// Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+    pub give_to: Option<String>,
+}
+
+/// What [`crate::Client::delete_database_role`] also accepts.
+#[derive(Clone, Debug, Default)]
+pub struct DeleteDatabaseRoleOptions {
+    /// Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+    pub give_to: Option<String>,
 }
 
 /// What [`crate::Client::list_images`] also accepts.

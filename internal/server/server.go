@@ -15,6 +15,8 @@ import (
 	"os"
 	"syscall"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/access"
 )
 
 const (
@@ -56,6 +58,7 @@ func New(cfg Config) *Server {
 	s.local = s.newHTTP(cfg.Local)
 	s.local.ConnContext = withPeer
 	s.remote = s.newHTTP(cfg.Remote)
+	s.remote.ConnContext = func(ctx context.Context, _ net.Conn) context.Context { return access.OpeningNow(ctx) }
 	s.remote.TLSConfig = &tls.Config{
 		Certificates: []tls.Certificate{cfg.Certificate},
 		MinVersion:   tls.VersionTLS13,

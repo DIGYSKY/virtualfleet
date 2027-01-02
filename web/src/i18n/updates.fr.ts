@@ -42,6 +42,7 @@ export const updatesFr = {
       script: "Une VM exécute ses premiers scripts. Attendez qu'elle ait fini.",
       adoption: "Une adoption est en cours. Attendez qu'elle se termine.",
       bridge: "Un changement du réseau du nœud attend votre réponse.",
+      firewall: "Un changement du pare-feu attend votre réponse.",
     } as Record<string, string>,
     going: {
       downloading: (to: string) => `Téléchargement de la version ${to}`,

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -11,7 +12,12 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
 
-const maxAllowed = 200 // addresses of an entrypoint: each request goes through them
+const (
+	maxAllowed      = 200 // addresses of an entrypoint: each request goes through them
+	maxWords        = 500 // characters
+	minVisitorLimit = 10  // requests in a minute
+	maxVisitorLimit = 100_000
+)
 
 // hashVisitors hides the password of an entrypoint, which nothing gives back.
 func hashVisitors(password string) (string, error) {
@@ -31,13 +37,39 @@ func visitorsPassword(password string) (string, error) {
 	return hashVisitors(password)
 }
 
-// allowed puts addresses and networks in their usual form.
+// allowed puts the addresses and networks that may come in in their usual form.
 func allowed(list []string) ([]string, error) {
+	return networks(list, "%s is everybody: to let everybody in, give no address")
+}
+
+// uncounted does the same for those who are not counted.
+func uncounted(list []string) ([]string, error) {
+	return networks(list, "%s is everybody: to count nobody, stop counting the visits")
+}
+
+// Cloudflare stands for all the addresses of its relays.
+const Cloudflare = "cloudflare"
+
+// trusted does the same for the relays.
+func trusted(list []string) ([]string, error) {
+	named := func(text string) bool { return strings.EqualFold(strings.TrimSpace(text), Cloudflare) }
+	out, err := networks(slices.DeleteFunc(slices.Clone(list), named), "%s is everybody: anyone could then choose their address. Give those of the relay")
+	if err == nil && slices.ContainsFunc(list, named) {
+		out = append(out, Cloudflare)
+	}
+	return out, err
+}
+
+// networks reads a list. everybody is what to say of a network that has all of them.
+func networks(list []string, everybody string) ([]string, error) {
 	var out []string
 	for _, text := range list {
 		p, err := clientsOf(text)
 		if err != nil {
 			return nil, err
+		}
+		if p.Bits() == 0 {
+			return nil, invalid(everybody, p)
 		}
 		if p.IsSingleIP() {
 			out = append(out, p.Addr().String())
@@ -47,7 +79,7 @@ func allowed(list []string) ([]string, error) {
 	}
 	slices.Sort(out)
 	if out = slices.Compact(out); len(out) > maxAllowed {
-		return nil, invalid("an entrypoint lets in %d addresses at most: use networks, such as 203.0.113.0/24", maxAllowed)
+		return nil, invalid("an entrypoint takes %d addresses at most: use networks, such as 203.0.113.0/24", maxAllowed)
 	}
 	return out, nil
 }
@@ -68,10 +100,36 @@ func clientsOf(text string) (netip.Prefix, error) {
 	if err != nil || p.Addr().Is4In6() { // clients in IPv4 are compared as such
 		return netip.Prefix{}, wrong
 	}
-	if p.Bits() == 0 {
-		return netip.Prefix{}, invalid("%s is everybody: to let everybody in, give no address", text)
-	}
 	return p.Masked(), nil
+}
+
+// cloudflareNetworks come from https://www.cloudflare.com/ips-v4 and ips-v6. They
+// rarely change.
+var cloudflareNetworks = []string{
+	"173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+	"190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+	"104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+	"2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+}
+
+// networksOf reads a list that was checked. What cannot be read is nobody.
+func networksOf(list []string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, text := range list {
+		if p, err := clientsOf(text); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// relays gives those that a route believes about the address of a visitor.
+func relays(spec store.EntrypointSpec) []netip.Prefix {
+	list := slices.Clone(spec.Relays)
+	if i := slices.Index(list, Cloudflare); i >= 0 {
+		list = slices.Concat(list[:i], list[i+1:], cloudflareNetworks)
+	}
+	return networksOf(list)
 }
 
 // visitors gives the clients that a route lets in. An address that cannot be read
@@ -80,15 +138,11 @@ func visitors(spec store.EntrypointSpec, groups map[string][]netip.Prefix) (rest
 	for _, name := range spec.From {
 		from = append(from, groups[name]...)
 	}
-	for _, text := range spec.Allow {
-		if p, err := clientsOf(text); err == nil {
-			from = append(from, p)
-		}
-	}
+	from = append(from, networksOf(spec.Allow)...)
 	return len(spec.From)+len(spec.Allow) > 0, from
 }
 
-// protecting says what keeps strangers out.
+// protecting says what keeps strangers out, and what becomes of the visitors.
 func protecting(spec store.EntrypointSpec) []string {
 	var out []string
 	if len(spec.From) > 0 {
@@ -99,6 +153,18 @@ func protecting(spec store.EntrypointSpec) []string {
 	}
 	if spec.Password != "" {
 		out = append(out, "ask visitors for a password")
+	}
+	if len(spec.Relays) > 0 {
+		out = append(out, "believe "+strings.Join(spec.Relays, ", ")+" about the address of the visitors")
+	}
+	if spec.Visits {
+		out = append(out, "count the visitors")
+	}
+	if spec.VisitorLimit > 0 {
+		out = append(out, fmt.Sprintf("take %d requests a minute from each address", spec.VisitorLimit))
+	}
+	if spec.Maintenance {
+		out = append(out, "show the maintenance page instead of the site")
 	}
 	return out
 }

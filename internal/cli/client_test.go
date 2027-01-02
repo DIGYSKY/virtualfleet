@@ -40,13 +40,18 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard/nodeguardtest"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall/nodewalltest"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/vault"
+	"github.com/DIGYSKY/virtualfleet/internal/visits"
 )
 
 // host is a real server on engines in memory, used through the command line.
@@ -56,6 +61,8 @@ type host struct {
 	vms      *drivertest.Fake
 	names    *dnstest.Host
 	network  *nodebridgetest.Fake
+	guard    *nodeguardtest.Fake
+	wall     *nodewalltest.Fake
 	firewall *firewalltest.Fake
 	inner    *drivertest.Fake // the Docker inside every VM
 	socket   string
@@ -84,6 +91,8 @@ func (a address) WithGroup(string) slog.Handler            { return a }
 type roomy struct {
 	agent.Machine
 	network *nodebridgetest.Fake
+	guard   *nodeguardtest.Fake
+	wall    *nodewalltest.Fake
 }
 
 func (r roomy) Bridges() (nodebridge.State, error) { return r.network.Bridges() }
@@ -91,6 +100,12 @@ func (r roomy) Bridges() (nodebridge.State, error) { return r.network.Bridges() 
 func (r roomy) ChangeBridge(ctx context.Context, o nodebridge.Order) (nodebridge.Answer, error) {
 	return r.network.ChangeBridge(ctx, o)
 }
+
+func (r roomy) Wall(_ context.Context, o nodewall.Order) (nodewall.Answer, error) {
+	return r.wall.Wall(o)
+}
+
+func (r roomy) Exposure(ctx context.Context) (nodeguard.State, error) { return r.guard.Exposure(ctx) }
 
 // Update hides the helper of the machine that runs the tests.
 func (roomy) Update() (nodeupdate.State, error) { return nodeupdate.State{}, nil }
@@ -139,7 +154,7 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	h := &host{t: t, network: new(nodebridgetest.Fake), firewall: new(firewalltest.Fake), ctrs: drivertest.New(instance.Container), vms: drivertest.New(instance.VM), inner: drivertest.New(instance.Container), socket: filepath.Join(dir, "a.sock")}
+	h := &host{t: t, network: new(nodebridgetest.Fake), guard: new(nodeguardtest.Fake), wall: new(nodewalltest.Fake), firewall: new(firewalltest.Fake), ctrs: drivertest.New(instance.Container), vms: drivertest.New(instance.VM), inner: drivertest.New(instance.Container), socket: filepath.Join(dir, "a.sock")}
 	state, err := store.Open(t.Context(), filepath.Join(dir, statefile.Database), func(sealed bool) (*vault.Vault, error) {
 		return credentials.Vault(dir, sealed)
 	})
@@ -155,13 +170,17 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seen, _, err := visits.Open(t.Context(), filepath.Join(dir, "v.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	local := agent.NewLocal(log, h.ctrs, drivertest.VMs{Fake: h.vms})
-	local.Machine, local.Firewall = roomy{local.Machine, h.network}, h.firewall.Firewall()
+	local.Machine, local.Firewall = roomy{local.Machine, h.network, h.guard, h.wall}, h.firewall.Firewall()
 	local.Inner = map[instance.Kind]func(agent.Dial) (driver.Driver, error){
 		instance.Container: func(agent.Dial) (driver.Driver, error) { return h.inner, nil },
 	}
 	local.Builds = filepath.Join(dir, "builds")
-	service := core.New(state, history, local, certs.Authority{}, "test", log)
+	service := core.New(state, history, seen, local, certs.Authority{}, "test", log)
 	h.names = names
 	h.reports = new([]string)
 	project := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -202,6 +221,7 @@ func newHostWith(t *testing.T, names *dnstest.Host) *host {
 		local.Close(context.Background()) // the next test, or another package, may want the port 443
 		_ = state.Close()
 		_ = history.Close()
+		_ = seen.Close()
 	})
 	select {
 	case a := <-listening:

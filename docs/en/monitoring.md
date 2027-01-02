@@ -42,6 +42,26 @@ vfctl settings image-alert=off                # neither alert nor daily search
 - Not followed: the images of VMs, the containers that run inside a VM, the images built on the node, the images asked for by their digest, and the containers set to `pull=never`.
 - Each search counts in the limit of a registry (Docker Hub allows [100 every 6 hours without an account](https://docs.docker.com/docker-hub/usage/pulls/)). A registry that refuses opens no alert: what had been found stands.
 
+## Security
+
+The page "Security", in "Monitoring", tells an administrator what the server is exposed to, and what to correct, from the worst, with what corrects it ([ADR-0068](../adr/0068-poste-de-controle-de-la-securite.md)):
+
+```sh
+vfctl security                                          # what to correct, and the ports that others reach
+vfctl security --all                                    # also those that only the server reaches
+vfctl accept-risk 0a1b2c3d reason="a client connects to it"
+vfctl reopen-risk 0a1b2c3d                              # no longer accept it
+vfctl settings security-alert=off                       # no alert for the serious points
+```
+
+- **The ports** are all those that answer on the server, even for a program installed outside VirtualFleet. From where each one can be reached is worked out from the real rules of the firewall, those that Docker adds included: a port published by a container often goes past UFW.
+- **"The Internet" is a deduction.** A home router or the firewall of your provider may refuse before the server, or on the contrary send it ports. "In part" means that only some addresses may come in, or that a rule could not be read.
+- **Accepting a point** asks for a reason, kept with your name. The point comes back if its situation changes: another port, a wider reach. An API token cannot accept one: with `vfctl`, only from the server itself.
+- **A serious point opens an alert**, within 5 minutes. Only administrators see what it is about.
+- The page changes nothing on the server: the firewall is set in [its own](network.md#the-firewall-of-the-server). It does not look at the ports inside the virtual machines: only at their firewall.
+
+If the names of the programs are missing, the service that reads them does not answer: `sudo systemctl status virtualfleet-security.socket`.
+
 ## Be told
 
 A **channel** repeats the alerts elsewhere: e-mail, Discord, Slack, Telegram, ntfy or a webhook ([ADR-0037](../adr/0037-notifications.md)). A deployment or a backup that fails opens an alert, so it tells you as well.

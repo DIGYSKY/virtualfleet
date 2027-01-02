@@ -10,6 +10,8 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/nodenet"
 )
 
 const publicTimeout = 10 * time.Second
@@ -19,18 +21,11 @@ const publicTimeout = 10 * time.Second
 // and learn nothing else.
 var seers = map[bool]string{false: "1.1.1.1", true: "2606:4700:4700::1111"}
 
-// carrier is the range that some providers put their customers behind, and that
-// Tailscale uses.
-var carrier = netip.MustParsePrefix("100.64.0.0/10")
-
 // ErrNoRoute means that the machine cannot reach the Internet that way.
 var ErrNoRoute = errors.New("no route to the Internet")
 
 // IsPublic says whether the whole Internet may reach an address.
-func IsPublic(a netip.Addr) bool {
-	a = a.Unmap()
-	return a.IsGlobalUnicast() && !a.IsPrivate() && !carrier.Contains(a)
-}
+func IsPublic(a netip.Addr) bool { return nodenet.IsPublic(a) }
 
 // PublicAddress returns the address of the machine on the Internet, in IPv4 or in
 // IPv6. Behind a router, it asks a server which address it sees. It returns

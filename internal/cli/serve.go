@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,8 +31,10 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/driver/docker"
 	"github.com/DIGYSKY/virtualfleet/internal/driver/libvirt"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/mcp"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/places"
 	"github.com/DIGYSKY/virtualfleet/internal/proxy"
 	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/server"
@@ -41,6 +45,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/systemd"
 	"github.com/DIGYSKY/virtualfleet/internal/vault"
 	"github.com/DIGYSKY/virtualfleet/internal/version"
+	"github.com/DIGYSKY/virtualfleet/internal/visits"
 	"github.com/DIGYSKY/virtualfleet/internal/web"
 )
 
@@ -50,6 +55,8 @@ const (
 	defaultListen   = "127.0.0.1:7443"
 	stateFile       = statefile.Database
 	historyFile     = "metrics.db"
+	visitsFile      = "visits.db"
+	placesDir       = "places"
 	downloadDir     = "downloads"
 	buildsDir       = "builds"    // the code, for the time of a build
 	transfersDir    = "transfers" // the backups on their way to or from an S3 storage
@@ -196,6 +203,14 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	if aside != "" {
 		logger.Warn("the history of the load was unreadable, it starts afresh", "old", aside)
 	}
+	seen, aside, err := visits.Open(ctx, filepath.Join(stateDir, visitsFile))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = seen.Close() }()
+	if aside != "" {
+		logger.Warn("the history of the visits was unreadable, it starts afresh", "old", aside)
+	}
 	machines := libvirt.New(filepath.Join(stateDir, downloadDir))
 	defer func() { _ = machines.Close() }()
 	containers, err := docker.New("")
@@ -217,8 +232,9 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 		return err
 	}
 	local.Firewall.File = filepath.Join(stateDir, firewallFile)
+	local.Base = places.New(filepath.Join(stateDir, placesDir), places.Site, logger)
 	local.KeepPorts(kept)
-	service := core.New(state, history, local, authority, version.Version(), logger)
+	service := core.New(state, history, seen, local, authority, version.Version(), logger)
 	service.StateDir, service.ReleaseSite, service.ReportSite = stateDir, release.Site, sharing.Site
 	service.Journal, service.Crashed = o.journal, crashed
 	destinations, err := state.Destinations(ctx)
@@ -236,6 +252,10 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	keeper := accounts.New(state, token, logger)
 	handler := api.New(service, keeper, sessions, logger)
 	service.OpenDoor = api.Doors(handler)
+	if _, port, err := net.SplitHostPort(listen); err == nil {
+		n, _ := strconv.ParseUint(port, 10, 16) // 0 for the name of a service: it only loses its label
+		service.ListenPort = uint16(n)
+	}
 	needed, err := keeper.NeedsSetup(ctx)
 	if err != nil {
 		return err
@@ -255,6 +275,7 @@ func serve(ctx context.Context, logger *slog.Logger, o serveOptions) error {
 	}
 	remote := http.NewServeMux()
 	remote.Handle(api.BasePath+"/", api.Protect(keeper, sessions, handler))
+	remote.Handle(mcp.Path, api.Protect(keeper, sessions, mcp.Handler(handler, logger)))
 	remote.Handle("/", pages)
 	quick := server.Hurry(remote) // the proxy leaves its time to each program
 	local.SetInterface(proxy.Interface{Handler: quick, Open: api.Outside(quick), Certificate: certificate, Networks: networks})

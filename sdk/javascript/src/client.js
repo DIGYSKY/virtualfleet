@@ -66,6 +66,22 @@ export class Client extends Core {
     return this.json("DELETE", `/tokens/${segment(name)}`, { query: { dry_run: true }, signal: options.signal });
   }
 
+  listApprovals(options = {}) {
+    return this.json("GET", `/approvals`, { query: { status: options.status }, signal: options.signal });
+  }
+
+  getApproval(id, options = {}) {
+    return this.json("GET", `/approvals/${segment(id)}`, { query: { wait: options.wait }, signal: options.signal });
+  }
+
+  acceptApproval(id, options = {}) {
+    return this.json("POST", `/approvals/${segment(id)}/accept`, { signal: options.signal });
+  }
+
+  refuseApproval(id, body, options = {}) {
+    return this.json("POST", `/approvals/${segment(id)}/refuse`, { body, signal: options.signal });
+  }
+
   listAudit(options = {}) {
     return this.json("GET", `/audit`, { query: { q: options.q, action: options.action, actor: options.actor, actor_kind: options.actor_kind, result: options.result, before: options.before, limit: options.limit }, signal: options.signal });
   }
@@ -230,6 +246,22 @@ export class Client extends Core {
     return this.json("GET", `/entrypoints/${segment(name)}/history`, { query: { period: options.period, until: options.until }, signal: options.signal });
   }
 
+  getEntrypointVisits(name, options = {}) {
+    return this.json("GET", `/entrypoints/${segment(name)}/visits`, { query: { period: options.period }, signal: options.signal });
+  }
+
+  eraseEntrypointVisits(name, options = {}) {
+    return this.json("DELETE", `/entrypoints/${segment(name)}/visits`, { signal: options.signal });
+  }
+
+  planEraseEntrypointVisits(name, options = {}) {
+    return this.json("DELETE", `/entrypoints/${segment(name)}/visits`, { query: { dry_run: true }, signal: options.signal });
+  }
+
+  getEntrypointVisitor(name, visitor, options = {}) {
+    return this.json("GET", `/entrypoints/${segment(name)}/visits/${segment(visitor)}`, { query: { period: options.period }, signal: options.signal });
+  }
+
   pauseInstance(name, instance, options = {}) {
     return this.json("PUT", `/entrypoints/${segment(name)}/instances/${segment(instance)}/paused`, { signal: options.signal });
   }
@@ -288,6 +320,34 @@ export class Client extends Core {
 
   planDeleteNetwork(name, options = {}) {
     return this.json("DELETE", `/networks/${segment(name)}`, { query: { dry_run: true, type: options.type }, signal: options.signal });
+  }
+
+  getFirewall(options = {}) {
+    return this.json("GET", `/firewall`, { signal: options.signal });
+  }
+
+  changeFirewall(body, options = {}) {
+    return this.json("PUT", `/firewall`, { body, signal: options.signal });
+  }
+
+  checkFirewall(body, options = {}) {
+    return this.json("POST", `/firewall/check`, { body, signal: options.signal });
+  }
+
+  keepFirewall(body, options = {}) {
+    return this.json("POST", `/firewall/keep`, { body, signal: options.signal });
+  }
+
+  undoFirewall(body, options = {}) {
+    return this.json("POST", `/firewall/undo`, { body, signal: options.signal });
+  }
+
+  translateFirewall(options = {}) {
+    return this.json("GET", `/firewall/translation`, { query: { driver: options.driver }, signal: options.signal });
+  }
+
+  getFirewallLog(options = {}) {
+    return this.json("GET", `/firewall/log`, { signal: options.signal });
   }
 
   listBridges(options = {}) {
@@ -910,6 +970,38 @@ export class Client extends Core {
     return this.json("GET", `/apps/${segment(name)}/access`, { signal: options.signal });
   }
 
+  listDatabaseUsers(name, options = {}) {
+    return this.json("GET", `/apps/${segment(name)}/database/users`, { signal: options.signal });
+  }
+
+  createDatabaseUser(name, body, options = {}) {
+    return this.json("POST", `/apps/${segment(name)}/database/users`, { body, signal: options.signal });
+  }
+
+  changeDatabaseUser(name, user, body, options = {}) {
+    return this.json("PATCH", `/apps/${segment(name)}/database/users/${segment(user)}`, { body, signal: options.signal });
+  }
+
+  deleteDatabaseUser(name, user, options = {}) {
+    return this.json("DELETE", `/apps/${segment(name)}/database/users/${segment(user)}`, { query: { give_to: options.give_to }, signal: options.signal });
+  }
+
+  renewDatabasePassword(name, user, options = {}) {
+    return this.json("POST", `/apps/${segment(name)}/database/users/${segment(user)}/password`, { signal: options.signal });
+  }
+
+  createDatabaseRole(name, body, options = {}) {
+    return this.json("POST", `/apps/${segment(name)}/database/roles`, { body, signal: options.signal });
+  }
+
+  changeDatabaseRole(name, user, body, options = {}) {
+    return this.json("PATCH", `/apps/${segment(name)}/database/roles/${segment(user)}`, { body, signal: options.signal });
+  }
+
+  deleteDatabaseRole(name, user, options = {}) {
+    return this.json("DELETE", `/apps/${segment(name)}/database/roles/${segment(user)}`, { query: { give_to: options.give_to }, signal: options.signal });
+  }
+
   listReleases(name, options = {}) {
     return this.json("GET", `/apps/${segment(name)}/releases`, { signal: options.signal });
   }
@@ -956,6 +1048,18 @@ export class Client extends Core {
 
   changeSettings(body, options = {}) {
     return this.json("PATCH", `/settings`, { body, signal: options.signal });
+  }
+
+  getSecurity(options = {}) {
+    return this.json("GET", `/security`, { signal: options.signal });
+  }
+
+  acceptRisk(id, body, options = {}) {
+    return this.json("PUT", `/security/points/${segment(id)}/acceptance`, { body, signal: options.signal });
+  }
+
+  reopenRisk(id, options = {}) {
+    return this.json("DELETE", `/security/points/${segment(id)}/acceptance`, { signal: options.signal });
   }
 
   getUpdates(options = {}) {

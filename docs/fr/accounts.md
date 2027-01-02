@@ -12,11 +12,13 @@ Un jeton d'API n'a jamais plus de droits que le compte qui l'a créé, et dispar
 
 ```sh
 sudo vfctl add account dora role=operator   # donne un lien d'invitation
-sudo vfctl add token ci role=viewer         # un accès pour un programme
+sudo vfctl add token ci role=viewer         # un accès pour un programme ; pour un agent IA, voir plus bas
 sudo vfctl passwd dora                      # changer son propre mot de passe ; aussi : totp on, totp off
 sudo vfctl operations                       # ce que VirtualFleet a fait ou fait en ce moment
 sudo vfctl audit --result refused           # qui a tenté quoi
 ```
+
+Un jeton fait pour un agent IA (`agent=yes`) a d'autres limites : voir [Agents IA](agents.md).
 
 ## La ligne de commande à distance
 
@@ -27,5 +29,7 @@ server = "https://192.168.1.10:7443"
 token = "vf_…"        # donné par « vfctl add token »
 fingerprint = "…"         # l'empreinte affichée par « vfctl setup »
 ```
+
+La variable `VIRTUALFLEET_TOKEN` remplace le jeton de ce fichier. Sur le nœud, elle remplace aussi tous les droits que donne la socket par ceux du jeton.
 
 Avec le paquet, bash, zsh et fish complètent les commandes avec la touche Tab.

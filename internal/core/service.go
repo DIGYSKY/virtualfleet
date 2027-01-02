@@ -26,6 +26,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/statefile"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
+	"github.com/DIGYSKY/virtualfleet/internal/visits"
 )
 
 const latestShown = 10 // operations and events in the details of an instance
@@ -48,6 +49,9 @@ type Service struct {
 	ReportSite string
 	Journal    *sharing.Journal
 	Crashed    bool
+	// ListenPort is the port of the web interface without its domain, 0 without one.
+	// The same goes for it.
+	ListenPort uint16
 	// OpenDoor makes a socket in a directory, by which a routine reaches the API as this
 	// actor, until it is closed. Without it, no routine can.
 	OpenDoor func(directory string, actor access.Actor) (io.Closer, error)
@@ -70,7 +74,9 @@ type Service struct {
 	scout      *scout
 	updater    *updater
 	sharer     *sharer
+	counter    *counter
 	freshness  *freshness
+	lookout    *lookout
 
 	sampleEvery   time.Duration // between two looks at the traffic
 	clearWait     time.Duration // how long a request waits for a cache to be cleared
@@ -86,6 +92,7 @@ type Service struct {
 	// groupLock is held while something takes room in a group. groupNetworkLock comes
 	// after it, and resourceLock last.
 	groupLock        sync.Mutex
+	databaseLock     sync.Mutex // while the users of a database change
 	groupNetworkLock sync.Mutex
 	groupWork        chan struct{} // an instance may have left a network
 	images           *imageKeeper
@@ -123,18 +130,19 @@ func (s *Service) SealState(ctx context.Context, to io.Writer) error {
 
 // New returns a service. Operations are only carried out, and the load only
 // measured, during Run. authority issues the certificates of the entrypoints.
-func New(s store.Store, h *metrics.Store, a agent.Agent, authority certs.Authority, version string, log *slog.Logger) *Service {
+func New(s store.Store, h *metrics.Store, seen *visits.Store, a agent.Agent, authority certs.Authority, version string, log *slog.Logger) *Service {
 	svc := &Service{store: s, agent: a, version: version, hub: newHub(), images: newImageKeeper(), sampleEvery: sampleInterval, clearWait: clearWait, trimBatch: trimBatch, trimPause: trimPause, interfacePort: 443, groupWork: make(chan struct{}, 1)}
 	svc.router, svc.scaler, svc.certifier = newRouter(svc, log), newScaler(svc, log), newCertifier(svc, authority, log)
 	svc.registrar, svc.scout = newRegistrar(svc, log), newScout(svc, log)
 	svc.updater, svc.sharer = newUpdater(svc, log), newSharer(svc, log)
-	svc.freshness = newFreshness(svc, log)
+	svc.freshness, svc.lookout = newFreshness(svc, log), newLookout(svc, log)
+	svc.counter = newCounter(svc, seen, log)
 	svc.adopter = &adopter{service: svc, log: log, work: make(chan struct{}, 1)}
 	svc.deployer, svc.watcher, svc.previewer = newDeployer(svc, log), newWatcher(svc, log), newPreviewer(svc, log)
 	svc.setups = &setups{service: svc, log: log, work: make(chan struct{}, 1), going: map[string]bool{}}
 	svc.routines = newRoutines(svc, log)
 	svc.keeper = newKeeper(svc, log)
-	svc.relinker = &relinker{service: svc, log: log, work: make(chan struct{}, 1), done: map[string]time.Time{}}
+	svc.relinker = &relinker{service: svc, look: svc.look, log: log, work: make(chan struct{}, 1), done: map[string]int64{}}
 	svc.forges = forges{clients: map[string]*forgeClient{}, register: map[string]registration{}}
 	svc.sender = newSender(svc, log)
 	svc.heartbeat = newHeartbeat(svc, log)
@@ -165,12 +173,14 @@ func (s *Service) Run(ctx context.Context) {
 	wg.Go(func() { s.monitor.run(ctx) })
 	wg.Go(func() { s.census.run(ctx) })
 	wg.Go(func() { s.router.run(ctx) })
+	wg.Go(func() { s.counter.run(ctx) })
 	wg.Go(func() { s.certifier.run(ctx) })
 	wg.Go(func() { s.registrar.run(ctx) })
 	wg.Go(func() { s.scout.run(ctx) })
 	wg.Go(func() { s.updater.run(ctx) })
 	wg.Go(func() { s.updater.follow(ctx) })
 	wg.Go(func() { s.freshness.run(ctx) })
+	wg.Go(func() { s.lookout.run(ctx) })
 	wg.Go(func() { s.sharer.run(ctx) })
 	wg.Go(func() { s.adopter.run(ctx) })
 	wg.Go(func() { s.images.run(ctx) })

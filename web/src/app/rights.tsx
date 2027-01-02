@@ -43,6 +43,8 @@ export function actorName(a: Actor, t: Messages) {
       return a.name ?? "";
     case "token":
       return t.actors.token(a.name ?? "");
+    case "agent":
+      return t.actors.agent(a.name ?? "");
     case "routine":
       return t.actors.routine(a.name ?? "");
     case "local":

@@ -152,6 +152,8 @@ const (
 	BackupEvent EventKind = "backup"
 	// RoutineEvent is about the routine that it names.
 	RoutineEvent EventKind = "routine"
+	// ApprovalEvent says that what the AI agents ask for has changed.
+	ApprovalEvent EventKind = "approval"
 )
 
 // Event is something that just happened.

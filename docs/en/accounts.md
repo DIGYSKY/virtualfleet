@@ -12,11 +12,13 @@ An API token never has more rights than the account that created it, and goes aw
 
 ```sh
 sudo vfctl add account dora role=operator   # gives an invitation link
-sudo vfctl add token ci role=viewer         # an access for a program
+sudo vfctl add token ci role=viewer         # an access for a program; for an AI agent, see below
 sudo vfctl passwd dora                      # change your own password; also: totp on, totp off
 sudo vfctl operations                       # what VirtualFleet did, or is doing now
 sudo vfctl audit --result refused           # who tried what
 ```
+
+A token made for an AI agent (`agent=yes`) has other limits: see [AI agents](agents.md).
 
 ## The remote command line
 
@@ -27,5 +29,7 @@ server = "https://192.168.1.10:7443"
 token = "vf_…"        # given by "vfctl add token"
 fingerprint = "…"         # the one that "vfctl setup" prints
 ```
+
+The variable `VIRTUALFLEET_TOKEN` takes the place of the token of this file. On the node, it also replaces every right that the socket gives with those of the token.
 
 With the package, bash, zsh and fish complete the commands with the Tab key.

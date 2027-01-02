@@ -35,7 +35,7 @@ func (n *node) databases() *shelves {
 		defer s.mu.Unlock()
 		script, what := command[2], ""
 		switch {
-		case strings.Contains(script, "pg_isready"):
+		case strings.Contains(script, "pg_isready") || strings.Contains(script, "VERBOSITY=terse"): // the profiles of its users
 			return nil
 		case strings.Contains(script, "pg_database_size"):
 			_, err = io.WriteString(out, s.size+"\n")

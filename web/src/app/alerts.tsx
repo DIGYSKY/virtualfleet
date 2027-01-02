@@ -17,6 +17,7 @@ import { appHref } from "./projects";
 import { useRights } from "./rights";
 import { routineHref } from "./routines";
 import { type SectionId, sectionAt, sectionsOf } from "./sections";
+import { alertPoints } from "./security";
 import { driftText } from "./settingText";
 
 /** The alerts, apart from those the person already knows about. */
@@ -82,8 +83,9 @@ export function useAlertText() {
         ? { href: viewHref(known, "logs"), action: t.alerts.seeLogs, page: instance }
         : { href: instance, action: t.alerts.understand };
     const danger =
-      ["stopped", "health", "operation", "entrypoint", "firewall", "backup", "channel"].includes(a.kind) ||
-      a.critical;
+      ["stopped", "health", "operation", "entrypoint", "firewall", "backup", "channel", "security"].includes(
+        a.kind,
+      ) || a.critical;
     const look = { tone: danger ? ("danger" as const) : ("warning" as const) };
     // Without a name, it is about the interface itself.
     const where = a.entrypoint
@@ -179,6 +181,14 @@ export function useAlertText() {
           href: "/instances?type=vm",
           action: t.alerts.seeInstances,
         };
+      case "security":
+        return {
+          ...look,
+          title: t.security.alert,
+          text: a.points?.length ? t.security.alertText(alertPoints(t, a).join(". ")) : "",
+          href: "/security",
+          action: t.security.alertSee,
+        };
       case "image":
         return {
           ...look,
@@ -273,6 +283,14 @@ export function useAlertText() {
           href: appHref(a.app ?? ""),
           action: t.alerts.seeApp,
         };
+      case "approval":
+        return {
+          ...look,
+          title: t.agents.alert(a.agent ?? ""),
+          text: t.agents.request(t.activity.actions[a.request ?? ""] ?? a.request ?? "", a.target ?? ""),
+          href: "/approvals",
+          action: t.agents.see,
+        };
       case "memory":
         return {
           ...look,
@@ -356,6 +374,7 @@ export function AlertList({
             return (
               <li
                 key={a.id}
+                data-spot={a.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-line border-t py-2.5 first:border-t-0"
               >
                 <ToneIcon tone={tone} />

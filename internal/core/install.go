@@ -9,6 +9,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/access"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
 	"github.com/DIGYSKY/virtualfleet/internal/release"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -142,6 +143,10 @@ func (s *Service) checkIdle(ctx context.Context) error {
 	}
 	if bridges.Trial.Active() {
 		return busyWith("bridge", "a change of the network of the node waits for an answer"+wait)
+	}
+	// Without its service, no change can be in progress.
+	if wall, err := s.agent.NodeWall(ctx, nodewall.Order{Op: nodewall.OpMend}); err == nil && wall.State != nil && wall.State.Trial.Active() {
+		return busyWith("firewall", "a change of the firewall of the node waits for an answer"+wait)
 	}
 	return nil
 }

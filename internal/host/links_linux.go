@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
+	"github.com/DIGYSKY/virtualfleet/internal/nodenet"
 )
 
 // Links says how the machine is connected. It leaves out what only exists inside
@@ -44,13 +45,13 @@ func (Machine) Links() (instance.Links, error) {
 			ranges = append(ranges, prefix.Masked())
 			addresses = append(addresses, prefix.String())
 		}
-		if outside("/sys/class/net", i.Name) {
+		if nodenet.Outside("/sys/class/net", i.Name) {
 			link := instance.Link{Name: i.Name, Addresses: addresses}
 			if gateway, ok := gateways[i.Name]; ok {
 				link.Gateway = gateway.String()
 			}
-			link.Bridge = exists("/sys/class/net", i.Name, "bridge")
-			link.Wireless = exists("/sys/class/net", i.Name, "wireless") || exists("/sys/class/net", i.Name, "phy80211")
+			link.Bridge = nodenet.Exists("/sys/class/net", i.Name, "bridge")
+			link.Wireless = nodenet.Exists("/sys/class/net", i.Name, "wireless") || nodenet.Exists("/sys/class/net", i.Name, "phy80211")
 			out.Links = append(out.Links, link)
 		}
 	}
@@ -74,35 +75,4 @@ func (Machine) Links() (instance.Links, error) {
 func setting(card, name string) string {
 	data, _ := os.ReadFile(filepath.Join("/proc/sys/net/ipv6/conf", card, name)) //nolint:gosec // a card that the kernel named
 	return strings.TrimSpace(string(data))
-}
-
-// maxStacked is how deep the cards go: a VLAN of a bridge of a bond.
-const maxStacked = 4
-
-func exists(parts ...string) bool {
-	_, err := os.Stat(filepath.Join(parts...))
-	return err == nil
-}
-
-// outside says whether an interface leads out of the machine: a card, or what
-// holds one. A card that belongs to a bridge has no use by itself, and a macvtap
-// is the card of a VM.
-func outside(root, name string) bool {
-	return !exists(root, name, "master") && !exists(root, name, "macvtap") && hasCard(root, name, 0)
-}
-
-func hasCard(root, name string, depth int) bool {
-	if exists(root, name, "device") {
-		return true
-	}
-	if depth > maxStacked {
-		return false
-	}
-	lower, _ := filepath.Glob(filepath.Join(root, name, "lower_*"))
-	for _, l := range lower {
-		if hasCard(root, filepath.Base(l)[len("lower_"):], depth+1) {
-			return true
-		}
-	}
-	return false
 }

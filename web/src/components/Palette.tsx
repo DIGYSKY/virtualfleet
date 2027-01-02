@@ -12,6 +12,8 @@ export type PaletteItem = {
   onSelect: () => void;
   /** It leads to another page, which then takes the keyboard. */
   leaves?: boolean;
+  /** It changes what the window shows, which stays open. */
+  stays?: boolean;
 };
 export type PaletteGroup = { label: string; items: PaletteItem[] };
 
@@ -24,16 +26,17 @@ export type PaletteProps = {
   onValueChange: (value: string) => void;
   /** The caller searches. */
   groups: readonly PaletteGroup[];
-  /** When nothing answers. */
-  empty: string;
+  /** What to know of the answers: that there is none, or that some may be missing. */
+  status?: string;
   close: string;
 };
 
 /** One field above everything, and what answers it. The arrows and Enter are enough. */
 export function Palette(props: PaletteProps) {
-  const { open, onOpenChange, title, placeholder, value, onValueChange, groups, empty, close } = props;
+  const { open, onOpenChange, title, placeholder, value, onValueChange, groups, status, close } = props;
   const chosen = useRef<PaletteItem>(undefined);
   const select = (item: PaletteItem) => {
+    if (item.stays) return item.onSelect();
     chosen.current = item;
     onOpenChange(false);
     if (item.leaves) item.onSelect();
@@ -46,7 +49,9 @@ export function Palette(props: PaletteProps) {
         const item = chosen.current;
         chosen.current = undefined;
         if (now || !item) return;
-        if (item.leaves) document.getElementById("content")?.focus();
+        const content = document.getElementById("content");
+        // What the page shows may have the keyboard already.
+        if (item.leaves) content?.contains(document.activeElement) || content?.focus();
         // A window that opens before this one is gone would lose the keyboard to it.
         else item.onSelect();
       }}
@@ -88,7 +93,9 @@ export function Palette(props: PaletteProps) {
                   {close}
                 </BaseDialog.Close>
               </div>
-              <Autocomplete.Empty className="px-4 text-muted not-empty:py-4">{empty}</Autocomplete.Empty>
+              <Autocomplete.Status className="flex-none px-4 text-muted not-empty:pt-4 not-empty:pb-1">
+                {status}
+              </Autocomplete.Status>
               <Autocomplete.List className="min-h-0 flex-1 overflow-y-auto not-empty:py-2 outline-none">
                 {(group: { value: string; items: PaletteItem[] }) => (
                   <Autocomplete.Group key={group.value} items={group.items}>

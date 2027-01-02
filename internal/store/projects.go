@@ -354,6 +354,7 @@ type AppUpdate struct {
 type AppLink struct {
 	AppID  string `json:"app_id"`
 	Prefix string `json:"prefix,omitempty"` // of the names of the variables
+	User   string `json:"user,omitempty"`   // of the database, instead of its main one
 }
 
 // AppGiven is what the links put in the settings of the instance of an app that has a

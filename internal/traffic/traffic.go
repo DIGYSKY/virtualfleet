@@ -117,6 +117,16 @@ type Route struct {
 	From       []netip.Prefix `json:"from,omitempty"`
 	// Password is the hash, with bcrypt, of the one to give before anything else.
 	Password string `json:"password,omitempty"`
+	// Relays are the only clients believed about the address of the visitor that they
+	// speak for.
+	Relays []netip.Prefix `json:"relays,omitempty"`
+	// Counting is nil when nobody counts the visitors.
+	Counting *Counting `json:"counting,omitempty"`
+	// Maintenance is what to say instead of serving the site, or nil. Empty stands for
+	// the usual words.
+	Maintenance *string `json:"maintenance,omitempty"`
+	// VisitorLimit is how many requests an address may send in a minute, or 0.
+	VisitorLimit int `json:"visitor_limit,omitempty"`
 	// Interface is for the web interface of VirtualFleet, on its own node: it has no
 	// instance, and shows the certificate of VirtualFleet when it has no other.
 	Interface bool `json:"interface,omitempty"`

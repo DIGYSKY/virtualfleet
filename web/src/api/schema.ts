@@ -266,6 +266,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the AI agents ask for
+         * @description An agent only sees what it asked for itself, and needs no role for it. Who
+         *     is not an agent must be an administrator. What ended is kept for 30 days.
+         */
+        get: operations["listApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        /** Show what an AI agent asks for */
+        get: operations["getApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let an AI agent do what it asks for
+         * @description It is done at once, one time, in the name of the agent. `status` says how it
+         *     went: `outdated` when the plan is no longer the one that was shown, and then
+         *     nothing was done. Only for a person: no token can do it.
+         */
+        post: operations["acceptApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse what an AI agent asks for */
+        post: operations["refuseApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -740,6 +823,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entrypoints/{name}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Tell who visited an entrypoint
+         * @description Only what was counted while `visits` was on. The address of a visitor is never
+         *     kept: a fingerprint stands for it, which means nothing on another entrypoint.
+         */
+        get: operations["getEntrypointVisits"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget every visitor of an entrypoint
+         * @description Nothing gives them back. The fingerprints then change.
+         */
+        delete: operations["eraseEntrypointVisits"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entrypoints/{name}/visits/{visitor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The fingerprint of a visitor. */
+                visitor: string;
+            };
+            cookie?: never;
+        };
+        /** Tell which pages a visitor saw, in order */
+        get: operations["getEntrypointVisitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entrypoints/{name}/instances/{instance}/paused": {
         parameters: {
             query?: never;
@@ -934,6 +1065,137 @@ export interface paths {
         post?: never;
         /** Delete a network that no instance uses */
         delete: operations["deleteNetwork"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the firewall of the node
+         * @description It is the one that protects the node itself and the ports that containers publish,
+         *     held by UFW or by nftables. `others` are the rules of other programs, such as
+         *     Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+         *     them. Neither an API token nor the script of a routine can read it.
+         */
+        get: operations["getFirewall"];
+        /**
+         * Try another firewall
+         * @description For an administrator who is logged in with their account, who gives their password
+         *     again, and a code if their account has the double authentication, or for the socket
+         *     of the node. The whole configuration replaces the one of `revision`: `outdated`
+         *     means that the rules changed in the meantime.
+         *
+         *     The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+         *     through a new connection, the node undoes it, even if VirtualFleet or the node
+         *     itself stops.
+         */
+        put: operations["changeFirewall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell what another firewall would close
+         * @description It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+         */
+        post: operations["checkFirewall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the change that is tried
+         * @description Only through a connection that opened after the change: what was open before shows
+         *     nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+         *     the server closes this one: ask again. Through the socket of the node, it takes a
+         *     session that opened after the change.
+         */
+        post: operations["keepFirewall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the change that is tried */
+        post: operations["undoFirewall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall/translation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell what another program would take of the firewall
+         * @description It changes nothing. Send `config` to `PUT /firewall` to go on.
+         */
+        get: operations["translateFirewall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/firewall/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what the firewall wrote in the journal of the node */
+        get: operations["getFirewallLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2927,6 +3189,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apps/{name}/database/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the users of a database of the catalog, and its roles
+         * @description For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+         *     is asked each time: whoever was added by hand is there too.
+         */
+        get: operations["listDatabaseUsers"];
+        put?: never;
+        /**
+         * Add a user to a database
+         * @description VirtualFleet makes its password, and keeps it in a secret of the project, which
+         *     `secret` names. An app takes it with the `user` of its link.
+         */
+        post: operations["createDatabaseUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{name}/database/users/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a user of a database, with its secret
+         * @description Refused while an app uses it. Its connections are cut.
+         */
+        delete: operations["deleteDatabaseUser"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what a user of a database may do, or disable it
+         * @description A user that is disabled keeps its rights and its password, and its connections are
+         *     cut. The main user and those of the database itself cannot change.
+         */
+        patch: operations["changeDatabaseUser"];
+        trace?: never;
+    };
+    "/apps/{name}/database/users/{user}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a new password to a user of a database
+         * @description The former one stops working at once for new connections. The secret of the project
+         *     has the new one, and `relaunchSecret` gives it to the apps that use it.
+         */
+        post: operations["renewDatabasePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{name}/database/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a role to a database, which gives its rights to several users */
+        post: operations["createDatabaseRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{name}/database/roles/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a role of a database
+         * @description Its users stay, without what it gave them.
+         */
+        delete: operations["deleteDatabaseRole"];
+        options?: never;
+        head?: never;
+        /** Change what the users of a role may do */
+        patch: operations["changeDatabaseRole"];
+        trace?: never;
+    };
     "/apps/{name}/releases": {
         parameters: {
             query?: never;
@@ -3129,6 +3514,52 @@ export interface paths {
         patch: operations["changeSettings"];
         trace?: never;
     };
+    "/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tell what the node is exposed to, and what should be corrected
+         * @description It looks at the ports that programs listen on, at the firewalls and at the
+         *     settings of VirtualFleet, and changes nothing. From where a port can be reached is
+         *     deduced from the node: a router or the firewall of a provider may refuse
+         *     before it, or send it ports.
+         */
+        get: operations["getSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/points/{id}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Live with a point that should be corrected
+         * @description It comes back among the others once its situation changes.
+         */
+        put: operations["acceptRisk"];
+        post?: never;
+        /** Put a point back among those to correct */
+        delete: operations["reopenRisk"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates": {
         parameters: {
             query?: never;
@@ -3276,10 +3707,10 @@ export interface components {
          *     administration token of the node. `local`: the socket of the node, with
          *     the name of the system account. `routine`: a script, with the name of its
          *     routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-         *     logged in.
+         *     logged in. `agent`: an AI agent, with the name of its token.
          * @enum {string}
          */
-        ActorKind: "account" | "token" | "admin_token" | "local" | "routine" | "virtualfleet" | "anonymous";
+        ActorKind: "account" | "token" | "agent" | "admin_token" | "local" | "routine" | "virtualfleet" | "anonymous";
         Actor: {
             kind: components["schemas"]["ActorKind"];
             /** @description Of the account, the token or the system account. */
@@ -3325,6 +3756,17 @@ export interface components {
             totp?: boolean;
             /** @description The recovery codes that are left. */
             recovery_codes?: number;
+            agent?: components["schemas"]["AgentLimits"];
+        };
+        /**
+         * @description Only for an AI agent. What it also needs the approval of a person for, besides
+         *     creating, changing and deleting.
+         */
+        AgentLimits: {
+            /** @description To deploy, to go back to a version and to start a preview. */
+            ask_to_deploy: boolean;
+            /** @description To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel. */
+            ask_to_operate: boolean;
         };
         PasswordChange: {
             current: string;
@@ -3401,6 +3843,12 @@ export interface components {
         Token: {
             name: string;
             role: components["schemas"]["Role"];
+            /** @description It is for an AI agent, which needs the approval of a person for most changes. */
+            agent?: boolean;
+            /** @description This agent also needs one to deploy. */
+            ask_to_deploy?: boolean;
+            /** @description This agent also needs one to start, stop and restart. */
+            ask_to_operate?: boolean;
             /** @description The account that created it. Absent when it was created on the node itself. */
             owner?: string;
             /** Format: date-time */
@@ -3425,10 +3873,70 @@ export interface components {
             role: components["schemas"]["Role"];
             /** @description How long it works. 90 by default, 0 for a token that never expires. */
             days?: number;
+            /**
+             * @description For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+             *     and deploys by itself. As an administrator, it may also ask for the rest.
+             */
+            agent?: boolean;
+            /** @description With `agent`: it also asks before it deploys. */
+            ask_to_deploy?: boolean;
+            /**
+             * @description With `agent`: it also asks before it starts, stops or restarts, takes an
+             *     instance out of the traffic or puts it back, and cancels a deployment or a
+             *     routine.
+             */
+            ask_to_operate?: boolean;
         };
         TokenCreated: {
             token: components["schemas"]["Token"];
             secret: string;
+        };
+        /**
+         * @description `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+         *     the server took it, and `operation` goes on by itself. `failed`: the server
+         *     refused it, as `error` says. `expired`: nobody answered in 24 hours.
+         *     `outdated`: things changed since, so nothing was done.
+         * @enum {string}
+         */
+        ApprovalStatus: "waiting" | "running" | "done" | "failed" | "refused" | "expired" | "outdated";
+        /** @description Something that an AI agent asks for, and that a person accepts or refuses. */
+        Approval: {
+            id: string;
+            /** @description The name of its token. */
+            agent: string;
+            /** @description The operationId of the request. */
+            action: string;
+            /** @description What it is about, as in the audit log. */
+            target?: string;
+            method: string;
+            /** @description With its parameters, from the root of the API. */
+            path: string;
+            /** @description What the request holds, all of it. An agent cannot give a password, nor another secret. */
+            body?: {
+                [key: string]: unknown;
+            };
+            plan: components["schemas"]["Plan"];
+            status: components["schemas"]["ApprovalStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            decided_at?: string;
+            decided_by?: components["schemas"]["Actor"];
+            /** @description Why it was refused. */
+            reason?: string;
+            /** @description The operation that it started. */
+            operation?: string;
+            /** @description Why it failed. */
+            error?: string;
+        };
+        ApprovalList: {
+            items: components["schemas"]["Approval"][];
+        };
+        ApprovalRefusal: {
+            /** @description The agent reads it. */
+            reason?: string;
         };
         /**
          * @description `running`: the operation has not ended. `refused`: the role does not allow
@@ -3443,7 +3951,7 @@ export interface components {
             time: string;
             actor: components["schemas"]["Actor"];
             role?: components["schemas"]["Role"];
-            /** @description The operationId of the request, or `closeConsole`. */
+            /** @description The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it. */
             action: string;
             /** @description What it was about: an instance, an entrypoint, an account... */
             target?: string;
@@ -3691,6 +4199,144 @@ export interface components {
              */
             disk?: number;
         };
+        Security: {
+            /**
+             * Format: date-time
+             * @description When the ports and the firewalls were read.
+             */
+            checked_at: string;
+            /** @description The programs are not known: the service that looks as root is not installed. */
+            nameless: boolean;
+            /** @description Why the node could not be looked at. Its ports are then missing. */
+            problem?: string;
+            /** @description Those of the node that the whole Internet may reach. */
+            public_addresses: string[];
+            firewall: components["schemas"]["NodeFirewall"];
+            /** @description Why the firewall of the VMs does not work. Absent when it does. */
+            vm_firewall_problem?: string;
+            /** @description What answers on the node, from the most exposed. */
+            ports: components["schemas"]["ExposedPort"][];
+            networks: components["schemas"]["ExposedNetwork"][];
+            vms: components["schemas"]["GuardedVM"][];
+            /** @description What should be corrected, from the worst. Those that are accepted come last. */
+            points: components["schemas"]["SecurityPoint"][];
+            warnings?: string[];
+        };
+        NodeFirewall: {
+            /** @description The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none. */
+            manager?: string;
+            ipv4?: components["schemas"]["FirewallVerdict"];
+            ipv6?: components["schemas"]["FirewallVerdict"];
+            /** @description Why its rules cannot be read. */
+            problem?: string;
+        };
+        /**
+         * @description What happens to what comes in to a port that no rule names. `partly`: it
+         *     depends on who comes, or cannot be told. Absent when the node has no such
+         *     address.
+         * @enum {string}
+         */
+        FirewallVerdict: "open" | "closed" | "partly";
+        /**
+         * @description From where something can be reached. `node`: only from the node and its
+         *     instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+         * @enum {string}
+         */
+        SecurityZone: "node" | "local" | "internet";
+        ExposedPort: {
+            /** @enum {string} */
+            protocol: "tcp" | "udp";
+            port: number;
+            /** @description Where it answers. `0.0.0.0` and `::` are all the addresses of the node. */
+            addresses: string[];
+            /** @description The only interface where it answers, when there is one. */
+            link?: string;
+            /** @description Absent when it is not known. */
+            program?: string;
+            /** @description The service of systemd that runs it. */
+            unit?: string;
+            /** @description The container that answers. */
+            instance?: string;
+            /** @description The one that answers, such as `PostgreSQL`. */
+            database?: string;
+            /** @description Those on this port. */
+            entrypoints?: string[];
+            /** @description The web interface of VirtualFleet answers on it. */
+            interface?: boolean;
+            zone: components["schemas"]["SecurityZone"];
+            /** @description Not everybody of the zone may reach it, or it is not sure. */
+            partly?: boolean;
+            /** @description A firewall closes it to others, who could reach it otherwise. */
+            filtered?: boolean;
+        };
+        ExposedNetwork: {
+            name: string;
+            engine: components["schemas"]["Engine"];
+            kind?: components["schemas"]["NetworkKind"];
+            /** @description Its instances may be reached without going through the node. */
+            direct: boolean;
+        };
+        GuardedVM: {
+            name: string;
+            managed: boolean;
+            /** @description The firewall of VirtualFleet refuses what comes in. */
+            guarded: boolean;
+            /** @description The ports that it lets in. */
+            open?: string[];
+            /** @description The networks where others reach it without going through the node. */
+            direct: string[];
+        };
+        /** @description Something to correct. Only what suits its kind is present. */
+        SecurityPoint: {
+            /** @description It stays the same as long as the point is about the same thing. */
+            id: string;
+            /**
+             * @description `database_exposed`: others than the node reach it. `docker_exposed`: others
+             *     may give orders to Docker. `vm_unguarded`: every port of a VM can be
+             *     reached. `container_control`: it has as much power as the root of the
+             *     node. `entrypoint_plain`: it is public, without HTTPS.
+             *     `admin_without_totp`: an administrator has no double authentication.
+             *     `token_endless`: a token of an administrator never ends.
+             *     `update_available`: of VirtualFleet. `images_behind`: containers do not run
+             *     the latest version of their images. `node_unfiltered`: the node has a
+             *     public address and no firewall.
+             * @enum {string}
+             */
+            kind: "database_exposed" | "docker_exposed" | "vm_unguarded" | "container_control" | "entrypoint_plain" | "admin_without_totp" | "token_endless" | "update_available" | "images_behind" | "node_unfiltered";
+            /** @enum {string} */
+            severity: "high" | "medium" | "low";
+            instance?: string;
+            type?: components["schemas"]["InstanceType"];
+            entrypoint?: string;
+            account?: string;
+            token?: string;
+            /** @description That answers, when it is not in an instance. */
+            program?: string;
+            database?: string;
+            /** @description Such as `5432/tcp`. */
+            ports?: string[];
+            zone?: components["schemas"]["SecurityZone"];
+            /** @description Not everybody of the zone, or it is not sure. */
+            partly?: boolean;
+            networks?: string[];
+            /**
+             * @description `docker`: it has the socket of Docker.
+             * @enum {string}
+             */
+            power?: "privileged" | "docker";
+            /** @description The one that can be installed. */
+            version?: string;
+            images?: string[];
+            accepted?: components["schemas"]["RiskAcceptance"];
+        };
+        RiskAcceptance: {
+            reason: string;
+            by: components["schemas"]["Actor"];
+            /** Format: date-time */
+            at: string;
+            /** @description False once the situation changed: the point is to correct again. */
+            current: boolean;
+        };
         /**
          * @description `stopped`: an instance stopped without having been asked to, `health`: its
          *     health check fails, `drift`: it is no longer as asked, `storage`: a storage
@@ -3708,10 +4354,12 @@ export interface components {
          *     Dockerfile of an app asks for settings that it does not have,
          *     `connections`: a PostgreSQL of the catalog has almost all those that it
          *     accepts, `image`: containers do not run the latest version of their
-         *     images. There is one for all of them.
+         *     images. There is one for all of them. `security`: something serious exposes
+         *     the node. There is one too. `approval`: an AI agent asks for
+         *     something, and waits for a person.
          * @enum {string}
          */
-        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image";
+        AlertKind: "stopped" | "health" | "drift" | "storage" | "memory" | "operation" | "certificate" | "entrypoint" | "deployment" | "repository" | "version" | "script" | "routine" | "subdomain" | "firewall" | "backup" | "channel" | "suggestion" | "connections" | "image" | "approval" | "security";
         /** @description Something that deserves a look. Only what suits its kind is present. */
         Alert: {
             id: string;
@@ -3764,6 +4412,11 @@ export interface components {
             release?: number;
             /** @description Of a subdomain. */
             host?: string;
+            /**
+             * @description The serious ones of the security, each with its kind, a space, then what it is
+             *     about. Only administrators have them.
+             */
+            points?: string[];
             /** @description The storage is about to be full, there is no valid certificate, or a database is about to refuse connections. */
             critical?: boolean;
             /** @description Connections of the database. */
@@ -3780,6 +4433,14 @@ export interface components {
             images?: string[];
             /** @description The containers that do not run it. */
             containers?: string[];
+            /** @description The AI agent that asks for something. */
+            agent?: string;
+            /** @description The ID of what it asks for. */
+            approval?: string;
+            /** @description The operationId of what it asks for. */
+            request?: string;
+            /** @description What this is about. */
+            target?: string;
         };
         AlertList: {
             items: components["schemas"]["Alert"][];
@@ -3812,6 +4473,8 @@ export interface components {
                  *     image. While it is on, the registries are asked once a day.
                  */
                 image: boolean;
+                /** @description Tell when something serious exposes the node. */
+                security: boolean;
             };
             /** @description How long the load is remembered. */
             history_days: number;
@@ -3826,6 +4489,19 @@ export interface components {
              *     steps beyond it are deleted.
              */
             build_cache_limit: number;
+            /** @description How long the visits of the entrypoints are kept. */
+            visits_months: number;
+            /**
+             * Format: int64
+             * @description In bytes, the room that the visits may take: the oldest days then go first.
+             */
+            visits_limit: number;
+            /**
+             * @description Tell the country, the city and the Internet provider of the visitors. The node
+             *     downloads the base of DB-IP each month, as soon as an entrypoint counts its
+             *     visits. No address leaves the node.
+             */
+            visits_places: boolean;
             interface: components["schemas"]["InterfaceAccess"];
             heartbeat: components["schemas"]["Heartbeat"];
         };
@@ -4018,12 +4694,17 @@ export interface components {
                 entrypoint?: boolean;
                 backup?: boolean;
                 image?: boolean;
+                security?: boolean;
             };
             history_days?: number;
             console_idle_minutes?: number;
             check_updates?: boolean;
             /** Format: int64 */
             build_cache_limit?: number;
+            visits_months?: number;
+            /** Format: int64 */
+            visits_limit?: number;
+            visits_places?: boolean;
             /** @description The sign of life. A new address is kept once a first call went through. */
             heartbeat?: {
                 /** @description The address to call, with a GET. It is a secret. Empty to stop. */
@@ -4782,6 +5463,31 @@ export interface components {
              *     back later. To change it closes what it had opened. Empty to ask for none.
              */
             password?: string;
+            /** @description Counts the visitors and the pages that they see. Off by default. */
+            visits?: boolean;
+            /** @description The IP addresses and the networks whose visits do not count, such as yours. */
+            uncounted?: string[];
+            /**
+             * @description In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+             *     entrypoint, or `cloudflare` for all of its own. They are believed when they
+             *     say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+             *     `allow` checks, that the visits count and that the program gets. From anyone
+             *     else, this header is ignored.
+             */
+            relays?: string[];
+            /**
+             * @description In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+             *     503. The instances keep running, and get nothing.
+             */
+            maintenance?: boolean;
+            /** @description What the page of the maintenance says, as plain text. Empty for the usual words. */
+            message?: string;
+            /**
+             * @description In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+             *     or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+             *     that `relays` does not name, all the visitors share one address, and so this limit.
+             */
+            visitor_limit?: number;
             /** @description Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443. */
             redirect?: boolean;
             check?: components["schemas"]["HealthCheck"];
@@ -4825,6 +5531,18 @@ export interface components {
             allow?: string[];
             /** @description Visitors must give a password. */
             password?: boolean;
+            /** @description Its visitors are counted. */
+            visits?: boolean;
+            /** @description The addresses and networks whose visits do not count. Absent for none. */
+            uncounted?: string[];
+            /** @description The relays that are believed about the address of the visitors. Absent for none. */
+            relays?: string[];
+            /** @description A page says that the site is in maintenance. */
+            maintenance?: boolean;
+            /** @description What this page says, even when it is off. Absent for the usual words. */
+            message?: string;
+            /** @description The requests that one address may send in a minute. Absent for no limit. */
+            visitor_limit?: number;
             /** @description It leads to a preview: its password is the one of all the previews of the project. */
             preview?: boolean;
             /** @description Port 80, in HTTP, leads to it. */
@@ -4841,10 +5559,10 @@ export interface components {
             queue: number;
             /**
              * @description `unavailable` when no instance can answer, `closed` when the port
-             *     cannot be opened.
+             *     cannot be opened, `maintenance` when a page says so instead of the site.
              * @enum {string}
              */
-            state: "serving" | "unavailable" | "closed";
+            state: "serving" | "unavailable" | "closed" | "maintenance";
             /** @description Why it is closed. */
             problem?: string;
             traffic: components["schemas"]["Traffic"];
@@ -4852,6 +5570,156 @@ export interface components {
             instances: components["schemas"]["EntrypointInstance"][];
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * @default 30d
+         * @enum {string}
+         */
+        VisitSpan: "7d" | "30d" | "90d" | "12mo" | "all";
+        VisitCount: {
+            /**
+             * Format: int64
+             * @description Each fingerprint counts once. A home, or an office, often has a single address.
+             */
+            visitors: number;
+            /**
+             * Format: int64
+             * @description How many times they came. A new visit begins after 30 minutes without a page.
+             */
+            visits: number;
+            /**
+             * Format: int64
+             * @description Pages seen, in HTTP and HTTPS only.
+             */
+            views: number;
+            /**
+             * Format: int64
+             * @description Bytes received from them, in TCP and UDP only.
+             */
+            in: number;
+            /**
+             * Format: int64
+             * @description Bytes sent to them, in TCP and UDP only.
+             */
+            out: number;
+        };
+        /** @description The requests that are no page seen by somebody. */
+        VisitApart: {
+            /**
+             * Format: int64
+             * @description Requests of the robots that say so and of the programs.
+             */
+            robots: number;
+            /**
+             * Format: int64
+             * @description Requests that got an error.
+             */
+            errors: number;
+            /**
+             * Format: int64
+             * @description What the pages load, and what programs ask for.
+             */
+            files: number;
+        };
+        /** @description Where an address probably is. What is not known is absent. */
+        VisitPlace: {
+            /** @description Two letters, such as `FR`, or `local` for a private address. */
+            country?: string;
+            city?: string;
+            /** @description Who gives access to the Internet. */
+            provider?: string;
+        };
+        VisitDay: {
+            /** @description In the time zone of the node, such as 2027-01-31. */
+            date: string;
+            count: components["schemas"]["VisitCount"];
+            apart: components["schemas"]["VisitApart"];
+        };
+        VisitGroup: {
+            place: components["schemas"]["VisitPlace"];
+            count: components["schemas"]["VisitCount"];
+        };
+        VisitedPage: {
+            /** @description Without what follows `?`. What looks like a token is replaced by `…`. */
+            path: string;
+            count: components["schemas"]["VisitCount"];
+        };
+        Visitor: {
+            /** @description The fingerprint, which comes from the address and from a key of this entrypoint. */
+            id: string;
+            place: components["schemas"]["VisitPlace"];
+            count: components["schemas"]["VisitCount"];
+            /**
+             * Format: date-time
+             * @description It may come before the period.
+             */
+            first_at: string;
+            /** Format: date-time */
+            last_at: string;
+        };
+        VisitedView: {
+            /** Format: date-time */
+            time: string;
+            visitor: string;
+            place: components["schemas"]["VisitPlace"];
+            path: string;
+        };
+        /** @description The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com. */
+        VisitPlaces: {
+            /** @description False when the settings say not to. */
+            wanted: boolean;
+            /** @description Of the base in use, such as 2027-01. Absent until there is one. */
+            month?: string;
+            loading?: boolean;
+            /** @description Why there is none, or no newer one. */
+            failure?: string;
+        };
+        Visits: {
+            /** @description False when nobody counts the visitors now. What was counted stays. */
+            counting: boolean;
+            /** @description The visits of today alone take all the room that the settings give: no more are counted. */
+            full?: boolean;
+            /**
+             * Format: date-time
+             * @description The first day that is kept.
+             */
+            since?: string;
+            total: components["schemas"]["VisitCount"];
+            today: components["schemas"]["VisitCount"];
+            apart: components["schemas"]["VisitApart"];
+            /** @description Every day of the period, the last one being today. */
+            days: components["schemas"]["VisitDay"][];
+            /** @description The 50 first ones. */
+            countries: components["schemas"]["VisitGroup"][];
+            /** @description The 50 first ones. */
+            cities: components["schemas"]["VisitGroup"][];
+            /** @description The 50 first ones. */
+            providers: components["schemas"]["VisitGroup"][];
+            /** @description The 1000 most seen. */
+            pages: components["schemas"]["VisitedPage"][];
+            /**
+             * Format: int64
+             * @description How many different pages were seen.
+             */
+            pages_seen: number;
+            /** @description The last 100 who came. */
+            visitors: components["schemas"]["Visitor"][];
+            /** @description The last 50 pages seen. */
+            latest: components["schemas"]["VisitedView"][];
+            places: components["schemas"]["VisitPlaces"];
+        };
+        VisitTrail: {
+            visitor: components["schemas"]["Visitor"];
+            /** @description The pages, the first one first: the last 200 at most. */
+            steps: {
+                /** Format: date-time */
+                time: string;
+                path: string;
+                /** @description Another visit begins. */
+                begins?: boolean;
+            }[];
+            /** @description There are older ones. */
+            more?: boolean;
         };
         /**
          * @description Whether the Internet reaches it by its domain. Absent without a domain,
@@ -5135,6 +6003,177 @@ export interface components {
             networks: string[];
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * @description `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+         * @enum {string}
+         */
+        FirewallAction: "allow" | "deny" | "reject" | "limit";
+        /**
+         * @description `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine.
+         * @enum {string}
+         */
+        FirewallDirection: "in" | "out" | "forward";
+        /** @enum {string} */
+        FirewallFamily: "ipv4" | "ipv6";
+        /** @description The first rule that matches decides. What is absent matches everything. */
+        FirewallRule: {
+            action: components["schemas"]["FirewallAction"];
+            direction: components["schemas"]["FirewallDirection"];
+            /** @description One of the `protocols` of the driver, such as tcp. */
+            protocol?: string;
+            /** @description Of the destination: 22, 8000:8010, or several with commas. */
+            ports?: string;
+            source_ports?: string;
+            /** @description An address or a network, such as 192.168.1.0/24. */
+            from?: string;
+            to?: string;
+            /** @description The interface of the node that it comes through. */
+            enter?: string;
+            /** @description The interface of the node that it goes out by. */
+            leave?: string;
+            family?: components["schemas"]["FirewallFamily"];
+            comment?: string;
+            /**
+             * @description What goes to the journal: the connections that begin, or every packet.
+             * @enum {string}
+             */
+            log?: "new" | "all";
+            /** @description It is kept, and does nothing. */
+            disabled?: boolean;
+            /** @description The profile of UFW that the ports come from. */
+            app?: string;
+            /** @description A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed. */
+            foreign?: string;
+        };
+        FirewallRedirect: {
+            /** @enum {string} */
+            protocol: "tcp" | "udp";
+            /** @description The one of the node. */
+            port: number;
+            /** @description Another port of the node, or an address and a port such as 192.168.1.20:80. */
+            to: string;
+            /** @description Only for this address or network. */
+            from?: string;
+            enter?: string;
+            comment?: string;
+            disabled?: boolean;
+        };
+        /** @description What happens to what no rule matches. */
+        FirewallDefaults: {
+            in: components["schemas"]["FirewallAction"];
+            out: components["schemas"]["FirewallAction"];
+            forward: components["schemas"]["FirewallAction"];
+            /** @description For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others. */
+            published: components["schemas"]["FirewallAction"];
+        };
+        FirewallConfig: {
+            /** @description `ufw` or `nftables`. Only one applies at a time. */
+            driver: string;
+            enabled: boolean;
+            defaults: components["schemas"]["FirewallDefaults"];
+            /** @description One of the `logging` of the driver, from `off`. */
+            logging: string;
+            rules?: components["schemas"]["FirewallRule"][];
+            redirects?: components["schemas"]["FirewallRedirect"][];
+        };
+        FirewallChange: {
+            config: components["schemas"]["FirewallConfig"];
+            /** @description The one of the firewall that was read. */
+            revision: string;
+            /** @description The one of the account. Neither a check nor the socket of the node needs it. */
+            password?: string;
+            /** @description Of the authenticator app, or a recovery code. Only with the double authentication. */
+            code?: string;
+        };
+        FirewallDriver: {
+            name: string;
+            installed: boolean;
+            active: boolean;
+            /** @description The one to install to have it. */
+            package: string;
+            protocols: string[];
+            logging: string[];
+            /** @description It can redirect ports. */
+            redirects: boolean;
+            /** @description A rule can log every packet. */
+            log_all: boolean;
+        };
+        FirewallOthers: {
+            /** @description The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet. */
+            owner?: string;
+            table: string;
+            lines: string[];
+        };
+        /** @description The last change, unless it was kept. */
+        FirewallTrial: {
+            id: string;
+            /**
+             * @description `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+             *     `undone`, or `broken` when the node could not go back.
+             * @enum {string}
+             */
+            phase: "applying" | "waiting" | "undoing" | "undone" | "broken";
+            /** @description Seconds left to keep it, while it waits. */
+            remaining?: number;
+            /**
+             * @description Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+             * @enum {string}
+             */
+            cause?: "expired" | "canceled" | "failed";
+            /** @description The same in words. */
+            reason?: string;
+            /** Format: date-time */
+            started: string;
+        };
+        Firewall: {
+            config: components["schemas"]["FirewallConfig"];
+            /** @description It changes with the rules, whoever changes them. */
+            revision: string;
+            drivers: components["schemas"]["FirewallDriver"][];
+            /** @description VirtualFleet changed it already. */
+            managed: boolean;
+            others: components["schemas"]["FirewallOthers"][];
+            /** @description A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs. */
+            blocker?: string;
+            trial?: components["schemas"]["FirewallTrial"];
+        };
+        FirewallClosure: {
+            protocol: string;
+            port: number;
+            families: components["schemas"]["FirewallFamily"][];
+            /**
+             * @description What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+             * @enum {string}
+             */
+            role: "ssh" | "interface" | "entrypoint" | "instance" | "program";
+            name?: string;
+            /** @description Only for some of those who can come. */
+            partly: boolean;
+        };
+        FirewallPlan: {
+            /** @description The ports in use that it closes, those of the node that matter most first. */
+            closes: components["schemas"]["FirewallClosure"][];
+            /** @description You could not come back from where you are. */
+            session: boolean;
+            /** @description The node would no longer reach the Internet by itself: no name, no update. */
+            outgoing: boolean;
+        };
+        FirewallAnswer: {
+            /** @description The `id` of the change that is tried. */
+            trial: string;
+        };
+        FirewallEntry: {
+            /** Format: date-time */
+            at: string;
+            /** @description It was let in. */
+            passed: boolean;
+            enter?: string;
+            leave?: string;
+            from?: string;
+            to?: string;
+            protocol?: string;
+            port?: number;
         };
         /** @description The last change of the network, unless it was kept. */
         BridgeTrial: {
@@ -6716,14 +7755,87 @@ export interface components {
             https?: boolean;
             settings?: components["schemas"]["InstanceSettings"];
         };
+        /**
+         * @description What someone may do with the whole database, the tables to come included: read,
+         *     also write, or also change the tables themselves.
+         * @enum {string}
+         */
+        DatabaseProfile: "none" | "read" | "write" | "owner";
+        DatabaseUsers: {
+            app: string;
+            project: string;
+            /** @enum {string} */
+            engine: "postgresql" | "mariadb";
+            /** @description Its name in the server. */
+            database: string;
+            users: components["schemas"]["DatabaseUser"][];
+            roles: components["schemas"]["DatabaseUser"][];
+        };
+        DatabaseUser: {
+            /** @description With its host when MariaDB restricts it, as in `lea@localhost`. */
+            name: string;
+            /**
+             * @description `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+             * @enum {string}
+             */
+            kind: "main" | "system" | "user" | "role";
+            disabled: boolean;
+            profile: components["schemas"]["DatabaseProfile"];
+            /** @description Those that it has, and that give it more. */
+            roles: string[];
+            /** @description What someone gave it by hand. */
+            rights: components["schemas"]["DatabaseRight"][];
+            /** @description How many others it has. */
+            more_rights?: number;
+            /** @description The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights. */
+            owns?: number;
+            /** @description It owns something in another database of the same server. */
+            owns_elsewhere?: boolean;
+            /** @description The secret of the project that has its password, when VirtualFleet gave it. */
+            secret?: string;
+            /** @description The apps that are linked to the database with this user. */
+            apps?: string[];
+        };
+        DatabaseRight: {
+            /** @enum {string} */
+            kind: "server" | "database" | "schema" | "table" | "routine" | "member";
+            /** @description As in SQL. For `member`, a role that VirtualFleet does not manage. */
+            on?: string;
+            privileges: string[];
+        };
+        DatabaseUserCreate: {
+            /** @description Lowercase letters, digits and underscores. */
+            name: string;
+            profile?: components["schemas"]["DatabaseProfile"];
+            /** @description One at most in MariaDB. */
+            roles?: string[];
+        };
+        DatabaseUserChange: {
+            profile?: components["schemas"]["DatabaseProfile"];
+            /** @description All of them: one that is missing is taken away. */
+            roles?: string[];
+            disabled?: boolean;
+        };
+        DatabaseRoleCreate: {
+            /** @description Lowercase letters, digits and underscores. */
+            name: string;
+            profile: components["schemas"]["DatabaseProfile"];
+        };
+        DatabaseRoleChange: {
+            profile: components["schemas"]["DatabaseProfile"];
+        };
         AppLinkCreate: {
             app: string;
             /** @description Of the names of the variables, such as `STATS_`, when two apps give the same ones. */
             prefix?: string;
+            /** @description The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent. */
+            user?: string;
         };
         AppLink: {
             app: string;
             prefix?: string;
+            /** @description Of the database. The main one when absent. */
+            user?: string;
             /** @description Their names. */
             variables: string[];
         };
@@ -7095,7 +8207,7 @@ export interface components {
             /** Format: date-time */
             time: string;
             /** @enum {string} */
-            kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup" | "routine";
+            kind: "instance" | "operation" | "alert" | "settings" | "entrypoint" | "network" | "storage" | "adoption" | "project" | "group" | "domain" | "backup" | "routine" | "approval";
             /** @description What happened: start, die, succeeded... */
             action: string;
             instance?: string;
@@ -7107,7 +8219,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "code_required" | "too_many_attempts" | "weak_password" | "last_admin" | "totp_required" | "local_only" | "cross_origin" | "read_only" | "not_found" | "name_taken" | "ambiguous_name" | "operation_in_progress" | "engine_unavailable" | "port_in_use" | "domain_in_use" | "local_state" | "restart_needed" | "protected" | "in_use" | "range_in_use" | "no_space" | "quota_exceeded" | "guest_agent" | "internal";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "code_required" | "too_many_attempts" | "weak_password" | "last_admin" | "totp_required" | "local_only" | "approval_required" | "approval_closed" | "cross_origin" | "read_only" | "not_found" | "name_taken" | "ambiguous_name" | "operation_in_progress" | "engine_unavailable" | "port_in_use" | "domain_in_use" | "local_state" | "restart_needed" | "protected" | "in_use" | "range_in_use" | "outdated" | "old_connection" | "no_space" | "quota_exceeded" | "guest_agent" | "internal";
             message: string;
             details?: {
                 [key: string]: string;
@@ -7142,6 +8254,24 @@ export interface components {
                 "application/json": components["schemas"]["Invitation"];
             };
         };
+        /** @description The request */
+        Approval: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        /** @description The point, as it is now */
+        SecurityPoint: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SecurityPoint"];
+            };
+        };
         /** @description The alert */
         Alert: {
             headers: {
@@ -7158,6 +8288,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Settings"];
+            };
+        };
+        /** @description The firewall of the node */
+        Firewall: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Firewall"];
             };
         };
         /** @description The version that runs, and the last one that was published */
@@ -7203,6 +8342,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Group"];
+            };
+        };
+        /** @description The user or the role, without its password */
+        DatabaseUser: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["DatabaseUser"];
             };
         };
         /** @description The secret, without its value */
@@ -7316,12 +8464,16 @@ export interface components {
         FilePath: string;
         /** @description The ID of a backup, or its last characters: 8 or more. */
         BackupId: string;
+        ApprovalId: string;
         /** @description The number of a version, or of a script. */
         Number: number;
         /** @description The number of a pull request, or the `key` of a preview. */
         PreviewKey: string;
         Name: string;
         SecretName: string;
+        DatabaseUserName: string;
+        /** @description Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some. */
+        GiveTo: string;
         /** @description Needed only when an external VM and an external container share a name. */
         TypeQuery: components["schemas"]["InstanceType"];
         /**
@@ -7336,6 +8488,8 @@ export interface components {
          *     15 seconds, 5 minutes, 2 hours or day.
          */
         Period: components["schemas"]["HistoryPeriod"];
+        /** @description The last days, today included, in the time zone of the node. */
+        VisitPeriod: components["schemas"]["VisitSpan"];
         /** @description End of the period, now by default. */
         Until: string;
     };
@@ -7787,6 +8941,81 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApprovalStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests, most recent first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApproval: {
+        parameters: {
+            query?: {
+                /** @description Seconds to wait for an answer, if there is none yet. */
+                wait?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Approval"];
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Approval"];
+            default: components["responses"]["Error"];
+        };
+    };
+    refuseApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRefusal"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Approval"];
             default: components["responses"]["Error"];
         };
     };
@@ -8527,6 +9756,85 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getEntrypointVisits: {
+        parameters: {
+            query?: {
+                /** @description The last days, today included, in the time zone of the node. */
+                period?: components["parameters"]["VisitPeriod"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visits"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    eraseEntrypointVisits: {
+        parameters: {
+            query?: {
+                /** @description Check everything and answer 200 with the plan, changing nothing. */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Plan"];
+            /** @description Everything is erased */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEntrypointVisitor: {
+        parameters: {
+            query?: {
+                /** @description The last days, today included, in the time zone of the node. */
+                period?: components["parameters"]["VisitPeriod"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                /** @description The fingerprint of a visitor. */
+                visitor: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visitor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitTrail"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     pauseInstance: {
         parameters: {
             query?: never;
@@ -8821,6 +10129,145 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Firewall"];
+            default: components["responses"]["Error"];
+        };
+    };
+    changeFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirewallChange"];
+            };
+        };
+        responses: {
+            202: components["responses"]["Firewall"];
+            default: components["responses"]["Error"];
+        };
+    };
+    checkFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirewallChange"];
+            };
+        };
+        responses: {
+            /** @description What it would close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    keepFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirewallAnswer"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Firewall"];
+            default: components["responses"]["Error"];
+        };
+    };
+    undoFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirewallAnswer"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Firewall"];
+            default: components["responses"]["Error"];
+        };
+    };
+    translateFirewall: {
+        parameters: {
+            query: {
+                driver: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What it would apply, and what it cannot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        config: components["schemas"]["FirewallConfig"];
+                        /** @description The rules that it cannot have. */
+                        lost: string[];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFirewallLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest first, 200 at most */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FirewallEntry"][];
+                    };
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -11620,6 +13067,173 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listDatabaseUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The users and the roles, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseUsers"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatabaseUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseUserCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["DatabaseUser"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatabaseUser: {
+        parameters: {
+            query?: {
+                /** @description Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some. */
+                give_to?: components["parameters"]["GiveTo"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user is gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeDatabaseUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseUserChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["DatabaseUser"];
+            default: components["responses"]["Error"];
+        };
+    };
+    renewDatabasePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["DatabaseUser"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatabaseRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseRoleCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["DatabaseUser"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatabaseRole: {
+        parameters: {
+            query?: {
+                /** @description Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some. */
+                give_to?: components["parameters"]["GiveTo"];
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role is gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeDatabaseRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["Name"];
+                user: components["parameters"]["DatabaseUserName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseRoleChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["DatabaseUser"];
+            default: components["responses"]["Error"];
+        };
+    };
     listReleases: {
         parameters: {
             query?: never;
@@ -11829,6 +13443,64 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Settings"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the node is exposed to */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Security"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why it is accepted. */
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["SecurityPoint"];
+            default: components["responses"]["Error"];
+        };
+    };
+    reopenRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SecurityPoint"];
             default: components["responses"]["Error"];
         };
     };

@@ -14,7 +14,7 @@ public final class Types {
     private Types() {}
 
     public static class Actor extends Data {
-        /** One of: account, token, admin_token, local, routine, virtualfleet, anonymous. */
+        /** One of: account, token, agent, admin_token, local, routine, virtualfleet, anonymous. */
         @JsonProperty("kind")
         public String kind;
         /** Of the account, the token or the system account. */
@@ -80,6 +80,21 @@ public final class Types {
         /** The recovery codes that are left. */
         @JsonProperty("recovery_codes")
         public Long recoveryCodes;
+        @JsonProperty("agent")
+        public AgentLimits agent;
+    }
+
+    /**
+     * Only for an AI agent. What it also needs the approval of a person for, besides
+     * creating, changing and deleting.
+     */
+    public static class AgentLimits extends Data {
+        /** To deploy, to go back to a version and to start a preview. */
+        @JsonProperty("ask_to_deploy")
+        public Boolean askToDeploy;
+        /** To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel. */
+        @JsonProperty("ask_to_operate")
+        public Boolean askToOperate;
     }
 
     public static class PasswordChange extends Data {
@@ -198,6 +213,15 @@ public final class Types {
         /** One of: viewer, operator, admin. */
         @JsonProperty("role")
         public String role;
+        /** It is for an AI agent, which needs the approval of a person for most changes. */
+        @JsonProperty("agent")
+        public Boolean agent;
+        /** This agent also needs one to deploy. */
+        @JsonProperty("ask_to_deploy")
+        public Boolean askToDeploy;
+        /** This agent also needs one to start, stop and restart. */
+        @JsonProperty("ask_to_operate")
+        public Boolean askToOperate;
         /** The account that created it. Absent when it was created on the node itself. */
         @JsonProperty("owner")
         public String owner;
@@ -226,6 +250,22 @@ public final class Types {
         /** How long it works. 90 by default, 0 for a token that never expires. */
         @JsonProperty("days")
         public Long days;
+        /**
+         * For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+         * and deploys by itself. As an administrator, it may also ask for the rest.
+         */
+        @JsonProperty("agent")
+        public Boolean agent;
+        /** With `agent`: it also asks before it deploys. */
+        @JsonProperty("ask_to_deploy")
+        public Boolean askToDeploy;
+        /**
+         * With `agent`: it also asks before it starts, stops or restarts, takes an
+         * instance out of the traffic or puts it back, and cancels a deployment or a
+         * routine.
+         */
+        @JsonProperty("ask_to_operate")
+        public Boolean askToOperate;
     }
 
     public static class TokenCreated extends Data {
@@ -233,6 +273,62 @@ public final class Types {
         public Token token;
         @JsonProperty("secret")
         public String secret;
+    }
+
+    /** Something that an AI agent asks for, and that a person accepts or refuses. */
+    public static class Approval extends Data {
+        @JsonProperty("id")
+        public String id;
+        /** The name of its token. */
+        @JsonProperty("agent")
+        public String agent;
+        /** The operationId of the request. */
+        @JsonProperty("action")
+        public String action;
+        /** What it is about, as in the audit log. */
+        @JsonProperty("target")
+        public String target;
+        @JsonProperty("method")
+        public String method;
+        /** With its parameters, from the root of the API. */
+        @JsonProperty("path")
+        public String path;
+        /** What the request holds, all of it. An agent cannot give a password, nor another secret. */
+        @JsonProperty("body")
+        public Map<String, Object> body;
+        @JsonProperty("plan")
+        public Plan plan;
+        /** One of: waiting, running, done, failed, refused, expired, outdated. */
+        @JsonProperty("status")
+        public String status;
+        @JsonProperty("created_at")
+        public String createdAt;
+        @JsonProperty("expires_at")
+        public String expiresAt;
+        @JsonProperty("decided_at")
+        public String decidedAt;
+        @JsonProperty("decided_by")
+        public Actor decidedBy;
+        /** Why it was refused. */
+        @JsonProperty("reason")
+        public String reason;
+        /** The operation that it started. */
+        @JsonProperty("operation")
+        public String operation;
+        /** Why it failed. */
+        @JsonProperty("error")
+        public String error;
+    }
+
+    public static class ApprovalList extends Data {
+        @JsonProperty("items")
+        public List<Approval> items;
+    }
+
+    public static class ApprovalRefusal extends Data {
+        /** The agent reads it. */
+        @JsonProperty("reason")
+        public String reason;
     }
 
     public static class AuditEntry extends Data {
@@ -245,7 +341,7 @@ public final class Types {
         /** One of: viewer, operator, admin. */
         @JsonProperty("role")
         public String role;
-        /** The operationId of the request, or `closeConsole`. */
+        /** The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it. */
         @JsonProperty("action")
         public String action;
         /** What it was about: an instance, an entrypoint, an account... */
@@ -645,11 +741,205 @@ public final class Types {
         public Long disk;
     }
 
+    public static class Security extends Data {
+        /** When the ports and the firewalls were read. */
+        @JsonProperty("checked_at")
+        public String checkedAt;
+        /** The programs are not known: the service that looks as root is not installed. */
+        @JsonProperty("nameless")
+        public Boolean nameless;
+        /** Why the node could not be looked at. Its ports are then missing. */
+        @JsonProperty("problem")
+        public String problem;
+        /** Those of the node that the whole Internet may reach. */
+        @JsonProperty("public_addresses")
+        public List<String> publicAddresses;
+        @JsonProperty("firewall")
+        public NodeFirewall firewall;
+        /** Why the firewall of the VMs does not work. Absent when it does. */
+        @JsonProperty("vm_firewall_problem")
+        public String vmFirewallProblem;
+        /** What answers on the node, from the most exposed. */
+        @JsonProperty("ports")
+        public List<ExposedPort> ports;
+        @JsonProperty("networks")
+        public List<ExposedNetwork> networks;
+        @JsonProperty("vms")
+        public List<GuardedVM> vms;
+        /** What should be corrected, from the worst. Those that are accepted come last. */
+        @JsonProperty("points")
+        public List<SecurityPoint> points;
+        @JsonProperty("warnings")
+        public List<String> warnings;
+    }
+
+    public static class NodeFirewall extends Data {
+        /** The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none. */
+        @JsonProperty("manager")
+        public String manager;
+        /** One of: open, closed, partly. */
+        @JsonProperty("ipv4")
+        public String ipv4;
+        /** One of: open, closed, partly. */
+        @JsonProperty("ipv6")
+        public String ipv6;
+        /** Why its rules cannot be read. */
+        @JsonProperty("problem")
+        public String problem;
+    }
+
+    public static class ExposedPort extends Data {
+        /** One of: tcp, udp. */
+        @JsonProperty("protocol")
+        public String protocol;
+        @JsonProperty("port")
+        public Long port;
+        /** Where it answers. `0.0.0.0` and `::` are all the addresses of the node. */
+        @JsonProperty("addresses")
+        public List<String> addresses;
+        /** The only interface where it answers, when there is one. */
+        @JsonProperty("link")
+        public String link;
+        /** Absent when it is not known. */
+        @JsonProperty("program")
+        public String program;
+        /** The service of systemd that runs it. */
+        @JsonProperty("unit")
+        public String unit;
+        /** The container that answers. */
+        @JsonProperty("instance")
+        public String instance;
+        /** The one that answers, such as `PostgreSQL`. */
+        @JsonProperty("database")
+        public String database;
+        /** Those on this port. */
+        @JsonProperty("entrypoints")
+        public List<String> entrypoints;
+        /** The web interface of VirtualFleet answers on it. */
+        @JsonProperty("interface")
+        public Boolean interface_;
+        /** One of: node, local, internet. */
+        @JsonProperty("zone")
+        public String zone;
+        /** Not everybody of the zone may reach it, or it is not sure. */
+        @JsonProperty("partly")
+        public Boolean partly;
+        /** A firewall closes it to others, who could reach it otherwise. */
+        @JsonProperty("filtered")
+        public Boolean filtered;
+    }
+
+    public static class ExposedNetwork extends Data {
+        @JsonProperty("name")
+        public String name;
+        /** One of: docker, libvirt. */
+        @JsonProperty("engine")
+        public String engine;
+        /** One of: nat, isolated, bridge. */
+        @JsonProperty("kind")
+        public String kind;
+        /** Its instances may be reached without going through the node. */
+        @JsonProperty("direct")
+        public Boolean direct;
+    }
+
+    public static class GuardedVM extends Data {
+        @JsonProperty("name")
+        public String name;
+        @JsonProperty("managed")
+        public Boolean managed;
+        /** The firewall of VirtualFleet refuses what comes in. */
+        @JsonProperty("guarded")
+        public Boolean guarded;
+        /** The ports that it lets in. */
+        @JsonProperty("open")
+        public List<String> open;
+        /** The networks where others reach it without going through the node. */
+        @JsonProperty("direct")
+        public List<String> direct;
+    }
+
+    /** Something to correct. Only what suits its kind is present. */
+    public static class SecurityPoint extends Data {
+        /** It stays the same as long as the point is about the same thing. */
+        @JsonProperty("id")
+        public String id;
+        /**
+         * `database_exposed`: others than the node reach it. `docker_exposed`: others
+         * may give orders to Docker. `vm_unguarded`: every port of a VM can be
+         * reached. `container_control`: it has as much power as the root of the
+         * node. `entrypoint_plain`: it is public, without HTTPS.
+         * `admin_without_totp`: an administrator has no double authentication.
+         * `token_endless`: a token of an administrator never ends.
+         * `update_available`: of VirtualFleet. `images_behind`: containers do not run
+         * the latest version of their images. `node_unfiltered`: the node has a
+         * public address and no firewall.
+         * One of: database_exposed, docker_exposed, vm_unguarded, container_control, entrypoint_plain, admin_without_totp, token_endless, update_available, images_behind, node_unfiltered.
+         */
+        @JsonProperty("kind")
+        public String kind;
+        /** One of: high, medium, low. */
+        @JsonProperty("severity")
+        public String severity;
+        @JsonProperty("instance")
+        public String instance;
+        /** One of: vm, ctr. */
+        @JsonProperty("type")
+        public String type;
+        @JsonProperty("entrypoint")
+        public String entrypoint;
+        @JsonProperty("account")
+        public String account;
+        @JsonProperty("token")
+        public String token;
+        /** That answers, when it is not in an instance. */
+        @JsonProperty("program")
+        public String program;
+        @JsonProperty("database")
+        public String database;
+        /** Such as `5432/tcp`. */
+        @JsonProperty("ports")
+        public List<String> ports;
+        /** One of: node, local, internet. */
+        @JsonProperty("zone")
+        public String zone;
+        /** Not everybody of the zone, or it is not sure. */
+        @JsonProperty("partly")
+        public Boolean partly;
+        @JsonProperty("networks")
+        public List<String> networks;
+        /**
+         * `docker`: it has the socket of Docker.
+         * One of: privileged, docker.
+         */
+        @JsonProperty("power")
+        public String power;
+        /** The one that can be installed. */
+        @JsonProperty("version")
+        public String version;
+        @JsonProperty("images")
+        public List<String> images;
+        @JsonProperty("accepted")
+        public RiskAcceptance accepted;
+    }
+
+    public static class RiskAcceptance extends Data {
+        @JsonProperty("reason")
+        public String reason;
+        @JsonProperty("by")
+        public Actor by;
+        @JsonProperty("at")
+        public String at;
+        /** False once the situation changed: the point is to correct again. */
+        @JsonProperty("current")
+        public Boolean current;
+    }
+
     /** Something that deserves a look. Only what suits its kind is present. */
     public static class Alert extends Data {
         @JsonProperty("id")
         public String id;
-        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image. */
+        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security. */
         @JsonProperty("kind")
         public String kind;
         @JsonProperty("since")
@@ -719,6 +1009,12 @@ public final class Types {
         /** Of a subdomain. */
         @JsonProperty("host")
         public String host;
+        /**
+         * The serious ones of the security, each with its kind, a space, then what it is
+         * about. Only administrators have them.
+         */
+        @JsonProperty("points")
+        public List<String> points;
         /** The storage is about to be full, there is no valid certificate, or a database is about to refuse connections. */
         @JsonProperty("critical")
         public Boolean critical;
@@ -743,6 +1039,18 @@ public final class Types {
         /** The containers that do not run it. */
         @JsonProperty("containers")
         public List<String> containers;
+        /** The AI agent that asks for something. */
+        @JsonProperty("agent")
+        public String agent;
+        /** The ID of what it asks for. */
+        @JsonProperty("approval")
+        public String approval;
+        /** The operationId of what it asks for. */
+        @JsonProperty("request")
+        public String request;
+        /** What this is about. */
+        @JsonProperty("target")
+        public String target;
     }
 
     public static class AlertList extends Data {
@@ -769,6 +1077,19 @@ public final class Types {
          */
         @JsonProperty("build_cache_limit")
         public Long buildCacheLimit;
+        /** How long the visits of the entrypoints are kept. */
+        @JsonProperty("visits_months")
+        public Long visitsMonths;
+        /** In bytes, the room that the visits may take: the oldest days then go first. */
+        @JsonProperty("visits_limit")
+        public Long visitsLimit;
+        /**
+         * Tell the country, the city and the Internet provider of the visitors. The node
+         * downloads the base of DB-IP each month, as soon as an entrypoint counts its
+         * visits. No address leaves the node.
+         */
+        @JsonProperty("visits_places")
+        public Boolean visitsPlaces;
         @JsonProperty("interface")
         public InterfaceAccess interface_;
         @JsonProperty("heartbeat")
@@ -814,6 +1135,9 @@ public final class Types {
          */
         @JsonProperty("image")
         public Boolean image;
+        /** Tell when something serious exposes the node. */
+        @JsonProperty("security")
+        public Boolean security;
     }
 
     /**
@@ -1069,6 +1393,12 @@ public final class Types {
         public Boolean checkUpdates;
         @JsonProperty("build_cache_limit")
         public Long buildCacheLimit;
+        @JsonProperty("visits_months")
+        public Long visitsMonths;
+        @JsonProperty("visits_limit")
+        public Long visitsLimit;
+        @JsonProperty("visits_places")
+        public Boolean visitsPlaces;
         /** The sign of life. A new address is kept once a first call went through. */
         @JsonProperty("heartbeat")
         public HeartbeatChange heartbeat;
@@ -1102,6 +1432,8 @@ public final class Types {
         public Boolean backup;
         @JsonProperty("image")
         public Boolean image;
+        @JsonProperty("security")
+        public Boolean security;
     }
 
     /** The sign of life. A new address is kept once a first call went through. */
@@ -2718,6 +3050,37 @@ public final class Types {
          */
         @JsonProperty("password")
         public String password;
+        /** Counts the visitors and the pages that they see. Off by default. */
+        @JsonProperty("visits")
+        public Boolean visits;
+        /** The IP addresses and the networks whose visits do not count, such as yours. */
+        @JsonProperty("uncounted")
+        public List<String> uncounted;
+        /**
+         * In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+         * entrypoint, or `cloudflare` for all of its own. They are believed when they
+         * say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+         * `allow` checks, that the visits count and that the program gets. From anyone
+         * else, this header is ignored.
+         */
+        @JsonProperty("relays")
+        public List<String> relays;
+        /**
+         * In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+         * 503. The instances keep running, and get nothing.
+         */
+        @JsonProperty("maintenance")
+        public Boolean maintenance;
+        /** What the page of the maintenance says, as plain text. Empty for the usual words. */
+        @JsonProperty("message")
+        public String message;
+        /**
+         * In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+         * or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+         * that `relays` does not name, all the visitors share one address, and so this limit.
+         */
+        @JsonProperty("visitor_limit")
+        public Long visitorLimit;
         /** Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443. */
         @JsonProperty("redirect")
         public Boolean redirect;
@@ -2782,6 +3145,24 @@ public final class Types {
         /** Visitors must give a password. */
         @JsonProperty("password")
         public Boolean password;
+        /** Its visitors are counted. */
+        @JsonProperty("visits")
+        public Boolean visits;
+        /** The addresses and networks whose visits do not count. Absent for none. */
+        @JsonProperty("uncounted")
+        public List<String> uncounted;
+        /** The relays that are believed about the address of the visitors. Absent for none. */
+        @JsonProperty("relays")
+        public List<String> relays;
+        /** A page says that the site is in maintenance. */
+        @JsonProperty("maintenance")
+        public Boolean maintenance;
+        /** What this page says, even when it is off. Absent for the usual words. */
+        @JsonProperty("message")
+        public String message;
+        /** The requests that one address may send in a minute. Absent for no limit. */
+        @JsonProperty("visitor_limit")
+        public Long visitorLimit;
         /** It leads to a preview: its password is the one of all the previews of the project. */
         @JsonProperty("preview")
         public Boolean preview;
@@ -2811,8 +3192,8 @@ public final class Types {
         public Long queue;
         /**
          * `unavailable` when no instance can answer, `closed` when the port
-         * cannot be opened.
-         * One of: serving, unavailable, closed.
+         * cannot be opened, `maintenance` when a page says so instead of the site.
+         * One of: serving, unavailable, closed, maintenance.
          */
         @JsonProperty("state")
         public String state;
@@ -2826,6 +3207,180 @@ public final class Types {
         public List<EntrypointInstance> instances;
         @JsonProperty("created_at")
         public String createdAt;
+    }
+
+    public static class VisitCount extends Data {
+        /** Each fingerprint counts once. A home, or an office, often has a single address. */
+        @JsonProperty("visitors")
+        public Long visitors;
+        /** How many times they came. A new visit begins after 30 minutes without a page. */
+        @JsonProperty("visits")
+        public Long visits;
+        /** Pages seen, in HTTP and HTTPS only. */
+        @JsonProperty("views")
+        public Long views;
+        /** Bytes received from them, in TCP and UDP only. */
+        @JsonProperty("in")
+        public Long in;
+        /** Bytes sent to them, in TCP and UDP only. */
+        @JsonProperty("out")
+        public Long out;
+    }
+
+    /** The requests that are no page seen by somebody. */
+    public static class VisitApart extends Data {
+        /** Requests of the robots that say so and of the programs. */
+        @JsonProperty("robots")
+        public Long robots;
+        /** Requests that got an error. */
+        @JsonProperty("errors")
+        public Long errors;
+        /** What the pages load, and what programs ask for. */
+        @JsonProperty("files")
+        public Long files;
+    }
+
+    /** Where an address probably is. What is not known is absent. */
+    public static class VisitPlace extends Data {
+        /** Two letters, such as `FR`, or `local` for a private address. */
+        @JsonProperty("country")
+        public String country;
+        @JsonProperty("city")
+        public String city;
+        /** Who gives access to the Internet. */
+        @JsonProperty("provider")
+        public String provider;
+    }
+
+    public static class VisitDay extends Data {
+        /** In the time zone of the node, such as 2027-01-31. */
+        @JsonProperty("date")
+        public String date;
+        @JsonProperty("count")
+        public VisitCount count;
+        @JsonProperty("apart")
+        public VisitApart apart;
+    }
+
+    public static class VisitGroup extends Data {
+        @JsonProperty("place")
+        public VisitPlace place;
+        @JsonProperty("count")
+        public VisitCount count;
+    }
+
+    public static class VisitedPage extends Data {
+        /** Without what follows `?`. What looks like a token is replaced by `…`. */
+        @JsonProperty("path")
+        public String path;
+        @JsonProperty("count")
+        public VisitCount count;
+    }
+
+    public static class Visitor extends Data {
+        /** The fingerprint, which comes from the address and from a key of this entrypoint. */
+        @JsonProperty("id")
+        public String id;
+        @JsonProperty("place")
+        public VisitPlace place;
+        @JsonProperty("count")
+        public VisitCount count;
+        /** It may come before the period. */
+        @JsonProperty("first_at")
+        public String firstAt;
+        @JsonProperty("last_at")
+        public String lastAt;
+    }
+
+    public static class VisitedView extends Data {
+        @JsonProperty("time")
+        public String time;
+        @JsonProperty("visitor")
+        public String visitor;
+        @JsonProperty("place")
+        public VisitPlace place;
+        @JsonProperty("path")
+        public String path;
+    }
+
+    /** The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com. */
+    public static class VisitPlaces extends Data {
+        /** False when the settings say not to. */
+        @JsonProperty("wanted")
+        public Boolean wanted;
+        /** Of the base in use, such as 2027-01. Absent until there is one. */
+        @JsonProperty("month")
+        public String month;
+        @JsonProperty("loading")
+        public Boolean loading;
+        /** Why there is none, or no newer one. */
+        @JsonProperty("failure")
+        public String failure;
+    }
+
+    public static class Visits extends Data {
+        /** False when nobody counts the visitors now. What was counted stays. */
+        @JsonProperty("counting")
+        public Boolean counting;
+        /** The visits of today alone take all the room that the settings give: no more are counted. */
+        @JsonProperty("full")
+        public Boolean full;
+        /** The first day that is kept. */
+        @JsonProperty("since")
+        public String since;
+        @JsonProperty("total")
+        public VisitCount total;
+        @JsonProperty("today")
+        public VisitCount today;
+        @JsonProperty("apart")
+        public VisitApart apart;
+        /** Every day of the period, the last one being today. */
+        @JsonProperty("days")
+        public List<VisitDay> days;
+        /** The 50 first ones. */
+        @JsonProperty("countries")
+        public List<VisitGroup> countries;
+        /** The 50 first ones. */
+        @JsonProperty("cities")
+        public List<VisitGroup> cities;
+        /** The 50 first ones. */
+        @JsonProperty("providers")
+        public List<VisitGroup> providers;
+        /** The 1000 most seen. */
+        @JsonProperty("pages")
+        public List<VisitedPage> pages;
+        /** How many different pages were seen. */
+        @JsonProperty("pages_seen")
+        public Long pagesSeen;
+        /** The last 100 who came. */
+        @JsonProperty("visitors")
+        public List<Visitor> visitors;
+        /** The last 50 pages seen. */
+        @JsonProperty("latest")
+        public List<VisitedView> latest;
+        @JsonProperty("places")
+        public VisitPlaces places;
+    }
+
+    public static class VisitTrail extends Data {
+        @JsonProperty("visitor")
+        public Visitor visitor;
+        /** The pages, the first one first: the last 200 at most. */
+        @JsonProperty("steps")
+        public List<VisitStep> steps;
+        /** There are older ones. */
+        @JsonProperty("more")
+        public Boolean more;
+    }
+
+    public static class VisitStep extends Data {
+        @JsonProperty("time")
+        public String time;
+        @JsonProperty("path")
+        public String path;
+        /** Another visit begins. */
+        @JsonProperty("begins")
+        public Boolean begins;
     }
 
     /**
@@ -3205,6 +3760,264 @@ public final class Types {
         public List<String> networks;
         @JsonProperty("created_at")
         public String createdAt;
+    }
+
+    /** The first rule that matches decides. What is absent matches everything. */
+    public static class FirewallRule extends Data {
+        /** One of: allow, deny, reject, limit. */
+        @JsonProperty("action")
+        public String action;
+        /** One of: in, out, forward. */
+        @JsonProperty("direction")
+        public String direction;
+        /** One of the `protocols` of the driver, such as tcp. */
+        @JsonProperty("protocol")
+        public String protocol;
+        /** Of the destination: 22, 8000:8010, or several with commas. */
+        @JsonProperty("ports")
+        public String ports;
+        @JsonProperty("source_ports")
+        public String sourcePorts;
+        /** An address or a network, such as 192.168.1.0/24. */
+        @JsonProperty("from")
+        public String from;
+        @JsonProperty("to")
+        public String to;
+        /** The interface of the node that it comes through. */
+        @JsonProperty("enter")
+        public String enter;
+        /** The interface of the node that it goes out by. */
+        @JsonProperty("leave")
+        public String leave;
+        /** One of: ipv4, ipv6. */
+        @JsonProperty("family")
+        public String family;
+        @JsonProperty("comment")
+        public String comment;
+        /**
+         * What goes to the journal: the connections that begin, or every packet.
+         * One of: new, all.
+         */
+        @JsonProperty("log")
+        public String log;
+        /** It is kept, and does nothing. */
+        @JsonProperty("disabled")
+        public Boolean disabled;
+        /** The profile of UFW that the ports come from. */
+        @JsonProperty("app")
+        public String app;
+        /** A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed. */
+        @JsonProperty("foreign")
+        public String foreign;
+    }
+
+    public static class FirewallRedirect extends Data {
+        /** One of: tcp, udp. */
+        @JsonProperty("protocol")
+        public String protocol;
+        /** The one of the node. */
+        @JsonProperty("port")
+        public Long port;
+        /** Another port of the node, or an address and a port such as 192.168.1.20:80. */
+        @JsonProperty("to")
+        public String to;
+        /** Only for this address or network. */
+        @JsonProperty("from")
+        public String from;
+        @JsonProperty("enter")
+        public String enter;
+        @JsonProperty("comment")
+        public String comment;
+        @JsonProperty("disabled")
+        public Boolean disabled;
+    }
+
+    /** What happens to what no rule matches. */
+    public static class FirewallDefaults extends Data {
+        /** One of: allow, deny, reject, limit. */
+        @JsonProperty("in")
+        public String in;
+        /** One of: allow, deny, reject, limit. */
+        @JsonProperty("out")
+        public String out;
+        /** One of: allow, deny, reject, limit. */
+        @JsonProperty("forward")
+        public String forward;
+        /**
+         * For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others.
+         * One of: allow, deny, reject, limit.
+         */
+        @JsonProperty("published")
+        public String published;
+    }
+
+    public static class FirewallConfig extends Data {
+        /** `ufw` or `nftables`. Only one applies at a time. */
+        @JsonProperty("driver")
+        public String driver;
+        @JsonProperty("enabled")
+        public Boolean enabled;
+        @JsonProperty("defaults")
+        public FirewallDefaults defaults;
+        /** One of the `logging` of the driver, from `off`. */
+        @JsonProperty("logging")
+        public String logging;
+        @JsonProperty("rules")
+        public List<FirewallRule> rules;
+        @JsonProperty("redirects")
+        public List<FirewallRedirect> redirects;
+    }
+
+    public static class FirewallChange extends Data {
+        @JsonProperty("config")
+        public FirewallConfig config;
+        /** The one of the firewall that was read. */
+        @JsonProperty("revision")
+        public String revision;
+        /** The one of the account. Neither a check nor the socket of the node needs it. */
+        @JsonProperty("password")
+        public String password;
+        /** Of the authenticator app, or a recovery code. Only with the double authentication. */
+        @JsonProperty("code")
+        public String code;
+    }
+
+    public static class FirewallDriver extends Data {
+        @JsonProperty("name")
+        public String name;
+        @JsonProperty("installed")
+        public Boolean installed;
+        @JsonProperty("active")
+        public Boolean active;
+        /** The one to install to have it. */
+        @JsonProperty("package")
+        public String package_;
+        @JsonProperty("protocols")
+        public List<String> protocols;
+        @JsonProperty("logging")
+        public List<String> logging;
+        /** It can redirect ports. */
+        @JsonProperty("redirects")
+        public Boolean redirects;
+        /** A rule can log every packet. */
+        @JsonProperty("log_all")
+        public Boolean logAll;
+    }
+
+    public static class FirewallOthers extends Data {
+        /** The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet. */
+        @JsonProperty("owner")
+        public String owner;
+        @JsonProperty("table")
+        public String table;
+        @JsonProperty("lines")
+        public List<String> lines;
+    }
+
+    /** The last change, unless it was kept. */
+    public static class FirewallTrial extends Data {
+        @JsonProperty("id")
+        public String id;
+        /**
+         * `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+         * `undone`, or `broken` when the node could not go back.
+         * One of: applying, waiting, undoing, undone, broken.
+         */
+        @JsonProperty("phase")
+        public String phase;
+        /** Seconds left to keep it, while it waits. */
+        @JsonProperty("remaining")
+        public Long remaining;
+        /**
+         * Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+         * One of: expired, canceled, failed.
+         */
+        @JsonProperty("cause")
+        public String cause;
+        /** The same in words. */
+        @JsonProperty("reason")
+        public String reason;
+        @JsonProperty("started")
+        public String started;
+    }
+
+    public static class Firewall extends Data {
+        @JsonProperty("config")
+        public FirewallConfig config;
+        /** It changes with the rules, whoever changes them. */
+        @JsonProperty("revision")
+        public String revision;
+        @JsonProperty("drivers")
+        public List<FirewallDriver> drivers;
+        /** VirtualFleet changed it already. */
+        @JsonProperty("managed")
+        public Boolean managed;
+        @JsonProperty("others")
+        public List<FirewallOthers> others;
+        /** A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs. */
+        @JsonProperty("blocker")
+        public String blocker;
+        @JsonProperty("trial")
+        public FirewallTrial trial;
+    }
+
+    public static class FirewallClosure extends Data {
+        @JsonProperty("protocol")
+        public String protocol;
+        @JsonProperty("port")
+        public Long port;
+        /** One of: ipv4, ipv6. */
+        @JsonProperty("families")
+        public List<String> families;
+        /**
+         * What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+         * One of: ssh, interface, entrypoint, instance, program.
+         */
+        @JsonProperty("role")
+        public String role;
+        @JsonProperty("name")
+        public String name;
+        /** Only for some of those who can come. */
+        @JsonProperty("partly")
+        public Boolean partly;
+    }
+
+    public static class FirewallPlan extends Data {
+        /** The ports in use that it closes, those of the node that matter most first. */
+        @JsonProperty("closes")
+        public List<FirewallClosure> closes;
+        /** You could not come back from where you are. */
+        @JsonProperty("session")
+        public Boolean session;
+        /** The node would no longer reach the Internet by itself: no name, no update. */
+        @JsonProperty("outgoing")
+        public Boolean outgoing;
+    }
+
+    public static class FirewallAnswer extends Data {
+        /** The `id` of the change that is tried. */
+        @JsonProperty("trial")
+        public String trial;
+    }
+
+    public static class FirewallEntry extends Data {
+        @JsonProperty("at")
+        public String at;
+        /** It was let in. */
+        @JsonProperty("passed")
+        public Boolean passed;
+        @JsonProperty("enter")
+        public String enter;
+        @JsonProperty("leave")
+        public String leave;
+        @JsonProperty("from")
+        public String from;
+        @JsonProperty("to")
+        public String to;
+        @JsonProperty("protocol")
+        public String protocol;
+        @JsonProperty("port")
+        public Long port;
     }
 
     /** The last change of the network, unless it was kept. */
@@ -3986,7 +4799,7 @@ public final class Types {
         public List<String> about;
         /**
          * Only the alerts of these kinds.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security.
          */
         @JsonProperty("alerts")
         public List<String> alerts;
@@ -4028,7 +4841,7 @@ public final class Types {
         public List<String> events;
         @JsonProperty("about")
         public List<String> about;
-        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image. */
+        /** One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security. */
         @JsonProperty("alerts")
         public List<String> alerts;
         @JsonProperty("timeout")
@@ -4309,7 +5122,7 @@ public final class Types {
         public MailServer mail;
         /**
          * All of them when empty.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security.
          */
         @JsonProperty("kinds")
         public List<String> kinds;
@@ -4342,7 +5155,7 @@ public final class Types {
         public MailServer mail;
         /**
          * All of them when empty.
-         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image.
+         * One of: stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security.
          */
         @JsonProperty("kinds")
         public List<String> kinds;
@@ -5427,12 +6240,119 @@ public final class Types {
         public InstanceSettings settings;
     }
 
+    public static class DatabaseUsers extends Data {
+        @JsonProperty("app")
+        public String app;
+        @JsonProperty("project")
+        public String project;
+        /** One of: postgresql, mariadb. */
+        @JsonProperty("engine")
+        public String engine;
+        /** Its name in the server. */
+        @JsonProperty("database")
+        public String database;
+        @JsonProperty("users")
+        public List<DatabaseUser> users;
+        @JsonProperty("roles")
+        public List<DatabaseUser> roles;
+    }
+
+    public static class DatabaseUser extends Data {
+        /** With its host when MariaDB restricts it, as in `lea&#64;localhost`. */
+        @JsonProperty("name")
+        public String name;
+        /**
+         * `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+         * One of: main, system, user, role.
+         */
+        @JsonProperty("kind")
+        public String kind;
+        @JsonProperty("disabled")
+        public Boolean disabled;
+        /** One of: none, read, write, owner. */
+        @JsonProperty("profile")
+        public String profile;
+        /** Those that it has, and that give it more. */
+        @JsonProperty("roles")
+        public List<String> roles;
+        /** What someone gave it by hand. */
+        @JsonProperty("rights")
+        public List<DatabaseRight> rights;
+        /** How many others it has. */
+        @JsonProperty("more_rights")
+        public Long moreRights;
+        /** The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights. */
+        @JsonProperty("owns")
+        public Long owns;
+        /** It owns something in another database of the same server. */
+        @JsonProperty("owns_elsewhere")
+        public Boolean ownsElsewhere;
+        /** The secret of the project that has its password, when VirtualFleet gave it. */
+        @JsonProperty("secret")
+        public String secret;
+        /** The apps that are linked to the database with this user. */
+        @JsonProperty("apps")
+        public List<String> apps;
+    }
+
+    public static class DatabaseRight extends Data {
+        /** One of: server, database, schema, table, routine, member. */
+        @JsonProperty("kind")
+        public String kind;
+        /** As in SQL. For `member`, a role that VirtualFleet does not manage. */
+        @JsonProperty("on")
+        public String on;
+        @JsonProperty("privileges")
+        public List<String> privileges;
+    }
+
+    public static class DatabaseUserCreate extends Data {
+        /** Lowercase letters, digits and underscores. */
+        @JsonProperty("name")
+        public String name;
+        /** One of: none, read, write, owner. */
+        @JsonProperty("profile")
+        public String profile;
+        /** One at most in MariaDB. */
+        @JsonProperty("roles")
+        public List<String> roles;
+    }
+
+    public static class DatabaseUserChange extends Data {
+        /** One of: none, read, write, owner. */
+        @JsonProperty("profile")
+        public String profile;
+        /** All of them: one that is missing is taken away. */
+        @JsonProperty("roles")
+        public List<String> roles;
+        @JsonProperty("disabled")
+        public Boolean disabled;
+    }
+
+    public static class DatabaseRoleCreate extends Data {
+        /** Lowercase letters, digits and underscores. */
+        @JsonProperty("name")
+        public String name;
+        /** One of: none, read, write, owner. */
+        @JsonProperty("profile")
+        public String profile;
+    }
+
+    public static class DatabaseRoleChange extends Data {
+        /** One of: none, read, write, owner. */
+        @JsonProperty("profile")
+        public String profile;
+    }
+
     public static class AppLinkCreate extends Data {
         @JsonProperty("app")
         public String app;
         /** Of the names of the variables, such as `STATS_`, when two apps give the same ones. */
         @JsonProperty("prefix")
         public String prefix;
+        /** The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent. */
+        @JsonProperty("user")
+        public String user;
     }
 
     public static class AppLink extends Data {
@@ -5440,6 +6360,9 @@ public final class Types {
         public String app;
         @JsonProperty("prefix")
         public String prefix;
+        /** Of the database. The main one when absent. */
+        @JsonProperty("user")
+        public String user;
         /** Their names. */
         @JsonProperty("variables")
         public List<String> variables;
@@ -6021,7 +6944,7 @@ public final class Types {
     public static class Event extends Data {
         @JsonProperty("time")
         public String time;
-        /** One of: instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine. */
+        /** One of: instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine, approval. */
         @JsonProperty("kind")
         public String kind;
         /** What happened: start, die, succeeded... */
@@ -6043,13 +6966,44 @@ public final class Types {
     }
 
     public static class Error extends Data {
-        /** One of: invalid_request, unauthorized, forbidden, code_required, too_many_attempts, weak_password, last_admin, totp_required, local_only, cross_origin, read_only, not_found, name_taken, ambiguous_name, operation_in_progress, engine_unavailable, port_in_use, domain_in_use, local_state, restart_needed, protected, in_use, range_in_use, no_space, quota_exceeded, guest_agent, internal. */
+        /** One of: invalid_request, unauthorized, forbidden, code_required, too_many_attempts, weak_password, last_admin, totp_required, local_only, approval_required, approval_closed, cross_origin, read_only, not_found, name_taken, ambiguous_name, operation_in_progress, engine_unavailable, port_in_use, domain_in_use, local_state, restart_needed, protected, in_use, range_in_use, outdated, old_connection, no_space, quota_exceeded, guest_agent, internal. */
         @JsonProperty("code")
         public String code;
         @JsonProperty("message")
         public String message;
         @JsonProperty("details")
         public Map<String, String> details;
+    }
+
+    public static class TranslateFirewallResult extends Data {
+        @JsonProperty("config")
+        public FirewallConfig config;
+        /** The rules that it cannot have. */
+        @JsonProperty("lost")
+        public List<String> lost;
+    }
+
+    public static class GetFirewallLogResult extends Data {
+        @JsonProperty("items")
+        public List<FirewallEntry> items;
+    }
+
+    public static class AcceptRiskBody extends Data {
+        /** Why it is accepted. */
+        @JsonProperty("reason")
+        public String reason;
+    }
+
+    /** What {@link VirtualFleet#listApprovals} also accepts. */
+    public static class ListApprovalsOptions {
+        /** One of: waiting, running, done, failed, refused, expired, outdated. */
+        public String status;
+    }
+
+    /** What {@link VirtualFleet#getApproval} also accepts. */
+    public static class GetApprovalOptions {
+        /** Seconds to wait for an answer, if there is none yet. */
+        public Long wait;
     }
 
     /** What {@link VirtualFleet#listAudit} also accepts. */
@@ -6060,7 +7014,7 @@ public final class Types {
         public List<String> action;
         /** Only what this actor did, by its name. */
         public String actor;
-        /** One of: account, token, admin_token, local, routine, virtualfleet, anonymous. */
+        /** One of: account, token, agent, admin_token, local, routine, virtualfleet, anonymous. */
         public String actorKind;
         /** One of: done, running, refused, failed. */
         public String result;
@@ -6256,6 +7210,24 @@ public final class Types {
         public String until;
     }
 
+    /** What {@link VirtualFleet#getEntrypointVisits} also accepts. */
+    public static class GetEntrypointVisitsOptions {
+        /**
+         * The last days, today included, in the time zone of the node.
+         * One of: 7d, 30d, 90d, 12mo, all.
+         */
+        public String period;
+    }
+
+    /** What {@link VirtualFleet#getEntrypointVisitor} also accepts. */
+    public static class GetEntrypointVisitorOptions {
+        /**
+         * The last days, today included, in the time zone of the node.
+         * One of: 7d, 30d, 90d, 12mo, all.
+         */
+        public String period;
+    }
+
     /** What {@link VirtualFleet#listOperations} also accepts. */
     public static class ListOperationsOptions {
         public Long limit;
@@ -6274,6 +7246,12 @@ public final class Types {
          * One of: vm, ctr.
          */
         public String type;
+    }
+
+    /** What {@link VirtualFleet#translateFirewall} also accepts. */
+    public static class TranslateFirewallOptions {
+        /** Required. */
+        public String driver;
     }
 
     /** What {@link VirtualFleet#deleteVolume} also accepts. */
@@ -6397,6 +7375,18 @@ public final class Types {
     public static class StartPreviewOptions {
         /** Fill its databases again, as for a new preview. */
         public Boolean fresh;
+    }
+
+    /** What {@link VirtualFleet#deleteDatabaseUser} also accepts. */
+    public static class DeleteDatabaseUserOptions {
+        /** Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some. */
+        public String giveTo;
+    }
+
+    /** What {@link VirtualFleet#deleteDatabaseRole} also accepts. */
+    public static class DeleteDatabaseRoleOptions {
+        /** Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some. */
+        public String giveTo;
     }
 
     /** What {@link VirtualFleet#listImages} also accepts. */

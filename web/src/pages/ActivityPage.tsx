@@ -438,6 +438,7 @@ function sentence(e: AuditEntry, t: Messages) {
   const d = e.details ?? {};
   const role = (name = "") => t.roles[name as "viewer" | "operator" | "admin"] ?? name;
   if (d.blocked) return t.activity.blocked;
+  if (d.needs === "person" && e.actor.kind === "agent") return t.activity.agentOnly;
   if (d.needs === "person") return t.activity.personOnly;
   if (e.code === "code_required") return t.activity.halfLogin;
   if (roleRefused(e)) return t.activity.roleForbids(role(e.role), actionText(e.action, t));
@@ -484,7 +485,7 @@ function Details({ e }: { e: AuditEntry }) {
     }));
   const origin = [
     e.actor.kind !== "routine" && t.activity.via[e.via],
-    e.actor.kind === "token" && actorName(e.actor, t),
+    (e.actor.kind === "token" || e.actor.kind === "agent") && actorName(e.actor, t),
     e.address,
   ].filter(Boolean);
   return (

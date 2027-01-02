@@ -212,10 +212,15 @@ func listed(list string) []string {
 }
 
 func yesOrNo(to **bool, v string) error {
+	*to = new(bool)
+	return yesNo(*to, v)
+}
+
+func yesNo(to *bool, v string) error {
 	if v != "yes" && v != "no" {
 		return errors.New("use yes or no")
 	}
-	*to = new(v == "yes")
+	*to = v == "yes"
 	return nil
 }
 

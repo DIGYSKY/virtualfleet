@@ -69,6 +69,34 @@ sudo vfctl add vm web image=debian-13 network=lan ip=192.168.1.20/24 gw=192.168.
 
 Le pare-feu refuse ce qui arrive, sauf du nœud, de ses points d'entrée et vers les ports de `open`. Il demande le paquet `nftables`, garde ses règles dans une table à lui et ne touche pas aux autres, sauf pour laisser passer ce qui reste à l'intérieur d'un pont créé par VirtualFleet, que Docker peut bloquer. Cette règle passe avant celles de `DOCKER-USER` et de `ufw route`, qui ne filtrent donc pas ce trafic. Il ne peut rien sur un pont posé directement sur une carte réseau : VirtualFleet prévient alors que la VM est exposée ([ADR-0034](../adr/0034-ipv6-et-pare-feu.md)). Un tel réseau créé avec la version 1.0 bloque les adresses IPv6 fixes ou tirées au hasard : recréez-le.
 
+## Le pare-feu du serveur
+
+La page « Pare-feu », dans « Réseau », et `vfctl firewall` règlent le pare-feu du serveur lui-même, tenu par UFW ou par nftables ([ADR-0070](../adr/0070-pare-feu-du-noeud.md)). C'est réservé aux administrateurs :
+
+```sh
+vfctl firewall                                                 # les règles, dans l'ordre
+sudo vfctl firewall allow 22/tcp from=192.168.1.0/24 comment=admin
+sudo vfctl firewall limit 2222/tcp                             # sauf une adresse qui revient trop souvent
+sudo vfctl firewall deny from=203.0.113.66 at=1                # en premier
+sudo vfctl firewall set 2 from=10.0.0.0/8                      # aussi move, disable, enable, delete
+sudo vfctl firewall default in=deny published=deny log=low     # quand aucune règle ne correspond
+sudo vfctl firewall redirect 8080/tcp to=192.168.1.20:80       # avec nftables seulement
+sudo vfctl firewall on                                         # ou off, qui garde les règles
+sudo vfctl firewall use nftables                               # changer de programme
+sudo vfctl firewall keep                                       # garder l'essai, depuis une autre session
+```
+
+- **Chaque changement est d'abord un essai de 2 minutes.** VirtualFleet dit avant ce qui se fermerait : SSH, l'interface, un point d'entrée, ou votre propre accès. Il faut ensuite le garder par une connexion neuve, ce que l'interface fait seule quand vous cliquez sur « Garder ». Dans un terminal, ouvrez une autre session SSH et lancez-y `sudo vfctl firewall keep`. Sans réponse, tout revient comme avant, même si VirtualFleet s'arrête ou si le serveur redémarre.
+- **La première règle qui correspond décide.** Une règle sur ce qui entre vaut aussi pour un port publié par un conteneur, que Docker ouvre d'habitude par-dessus le pare-feu. Un port publié qu'aucune règle ne nomme reste ouvert, sauf avec `published=deny` ; dès qu'une règle laisse entrer quelqu'un sur ce port, les autres suivent le choix de ce qui entre. En IPv6, un port dont le conteneur n'a pas d'adresse IPv6 est servi par un programme de Docker sur le serveur : il suit les règles de ce qui entre, comme les autres programmes.
+- **Un seul programme à la fois.** En changer reprend les règles, et montre d'abord celles que l'autre ne sait pas avoir. Les règles ajoutées à UFW sans VirtualFleet se lisent et se modifient ici ; celles qu'il ne sait pas représenter peuvent être déplacées ou supprimées, pas modifiées.
+- **Les règles des autres restent.** Celles de Docker, de libvirt, de fail2ban, des VM, et celles que vous avez écrites pour nftables s'appliquent toujours. La page les montre, et VirtualFleet n'y touche jamais. Ses règles à lui sont dans une table à part, `inet virtualfleet_node`.
+- **Ce qui est déjà ouvert continue** : bloquer une adresse arrête ses nouvelles connexions, pas celles en cours.
+- Il faut un compte, son mot de passe, et son code s'il a la double authentification. Ni un jeton d'API, ni une routine, ni un agent IA ne peut changer le pare-feu ; `vfctl` le peut seulement depuis le serveur.
+- Avec `firewalld`, la page montre les règles sans pouvoir les changer.
+- Un serveur loué a souvent un second pare-feu chez son hébergeur, que VirtualFleet ne voit pas.
+
+Après la suppression du paquet `virtualfleet`, les règles d'UFW restent. Celles de nftables ne sont plus remises au démarrage : passez à UFW avant, ou réglez un autre pare-feu.
+
 ## Points d'entrée et réplicas
 
 ```sh
@@ -95,7 +123,25 @@ sudo vfctl set web-in password-file=mdp.txt                     # password-file=
 sudo vfctl set web-in allow=203.0.113.7,2001:db8:1:2::/64       # allow=none ouvre à tous
 ```
 
-Un visiteur peut arriver en IPv4 ou en IPv6 : indiquez les deux, et en IPv6 plutôt son réseau en `/64`. Les autres reçoivent une page introuvable. Le mot de passe vaut 7 jours dans un navigateur, et VirtualFleet ne peut pas le redonner. Trois limites : un port publié par le conteneur mène toujours à lui sans protection ; derrière un relais comme le proxy de Cloudflare, tous les visiteurs ont l'adresse du relais ; un service extérieur, comme un webhook, ne sait pas donner le mot de passe ([ADR-0056](../adr/0056-proteger-un-point-d-entree.md)).
+Un visiteur peut arriver en IPv4 ou en IPv6 : indiquez les deux, et en IPv6 plutôt son réseau en `/64`. Les autres reçoivent une page introuvable. Le mot de passe vaut 7 jours dans un navigateur, et VirtualFleet ne peut pas le redonner. Trois limites : un port publié par le conteneur mène toujours à lui sans protection ; derrière un relais comme le proxy de Cloudflare, tous les visiteurs ont l'adresse du relais, sauf si vous [le déclarez](visits.md#derrière-cloudflare-ou-un-autre-relais) ; un service extérieur, comme un webhook, ne sait pas donner le mot de passe ([ADR-0056](../adr/0056-proteger-un-point-d-entree.md)).
+
+`visits=on` compte les pages vues et les visiteurs d'un point d'entrée, sans rien ajouter au site ni garder d'adresse IP : voir [Visites d'un site](visits.md).
+
+Pour prévenir vos visiteurs pendant des travaux, mettez le site en maintenance. Une page l'annonce à sa place, en français ou en anglais selon leur navigateur, avec votre message si vous en donnez un. Les instances continuent de tourner, et aucune alerte ne s'ouvre si vous les arrêtez :
+
+```sh
+sudo vfctl set web-in maintenance=on message="De retour à 18 h"  # maintenance=off rouvre le site
+```
+
+Dans l'interface web, c'est « Mettre en maintenance », dans le menu « … » du point d'entrée. Tout le monde voit cette page, vous aussi ; les programmes reçoivent le code 503 et une ligne de texte. Quand aucune instance ne répond, VirtualFleet montre aussi une page simple, sans rien à régler.
+
+Pour qu'une seule adresse ne puisse pas occuper tout le site, limitez ce qu'elle peut demander en une minute :
+
+```sh
+sudo vfctl set web-in visitor-limit=600                          # visitor-limit=none retire la limite
+```
+
+Au-delà, elle reçoit le code 429 et le temps à attendre. C'est arrêté par défaut. Une page demande souvent des dizaines de fichiers, et les personnes d'un même foyer ou d'un même bureau partagent une adresse : commencez large. **Derrière Cloudflare ou un autre relais, [déclarez-le d'abord](visits.md#derrière-cloudflare-ou-un-autre-relais)** : sinon tous vos visiteurs ont la même adresse, donc une seule limite pour tous. Cette limite n'arrête pas une attaque venue de milliers d'adresses. La maintenance et la limite ne valent qu'en HTTP et en HTTPS ([ADR-0075](../adr/0075-maintenance-et-limite-de-requetes.md)).
 
 Pour un programme sans domaine, en TCP ou en UDP :
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Searchable, search } from "./search";
+import { type Kind, type Searchable, search } from "./search";
 
 const entries: Searchable[] = [
   { kind: "instances", label: "web-essai", words: ["nginx:1.29"] },
@@ -30,4 +30,15 @@ test("finds by image or address too, and nothing without a text", () => {
   expect(found("nginx")).toEqual([["instances", "web-essai", "web"]]);
   expect(found("  ")).toEqual([]);
   expect(found("nulle part")).toEqual([]);
+});
+
+test("shows a few of each kind, unless asked for a whole one", () => {
+  const many = (count: number): Searchable[] =>
+    Array.from({ length: count }, (_, n) => ({ kind: "volumes", label: `donnees-${n}` }));
+  const sizes = (count: number, whole?: Kind) =>
+    search(many(count), "donnees", whole).map((g) => [g.items.length, g.more]);
+  expect(sizes(7)).toEqual([[7, 0]]);
+  expect(sizes(8)).toEqual([[6, 2]]);
+  expect(sizes(8, "volumes")).toEqual([[8, 0]]);
+  expect(sizes(8, "networks")).toEqual([[6, 2]]);
 });

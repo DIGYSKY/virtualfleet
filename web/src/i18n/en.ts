@@ -1,11 +1,13 @@
 import { accessEn } from "./access.en";
 import { adoptionEn } from "./adoption.en";
+import { agentsEn } from "./agents.en";
 import { backupsEn } from "./backups.en";
 import { catalogEn } from "./catalog.en";
 import { composeEn } from "./compose.en";
 import { databasesEn } from "./databases.en";
 import { domainsEn } from "./domains.en";
 import { envEn } from "./env.en";
+import { firewallEn } from "./firewall.en";
 import { groupsEn } from "./groups.en";
 import type { Messages } from "./i18n";
 import { imageEn } from "./image.en";
@@ -19,9 +21,11 @@ import { resourcesEn } from "./resources.en";
 import { routinesEn } from "./routines.en";
 import { scriptEn } from "./script.en";
 import { secretsEn } from "./secrets.en";
+import { securityEn } from "./security.en";
 import { settingsEn } from "./settings.en";
 import { sharingEn } from "./sharing.en";
 import { updatesEn } from "./updates.en";
+import { visitsEn } from "./visits.en";
 
 export const en: Messages = {
   ...accessEn,
@@ -35,18 +39,22 @@ export const en: Messages = {
   ...catalogEn,
   ...composeEn,
   ...envEn,
+  ...agentsEn,
   ...secretsEn,
   ...imageEn,
   ...scriptEn,
   ...libraryEn,
   ...databasesEn,
   ...routinesEn,
+  ...visitsEn,
   ...domainsEn,
   ...reachEn,
   ...backupsEn,
   ...notificationsEn,
   ...updatesEn,
   ...sharingEn,
+  ...securityEn,
+  ...firewallEn,
   close: "Close",
   cancel: "Cancel",
   copy: "Copy",
@@ -172,20 +180,41 @@ export const en: Messages = {
   search: {
     open: "Search",
     title: "Search in VirtualFleet",
-    placeholder: "A name, a page or an action",
+    placeholder: "A name, a setting, an alert, a page…",
     empty: "Nothing matches.",
     console: (name) => `Console of ${name}`,
+    loading: "Loading the rest…",
+    partial: "A part could not be read: some answers may be missing.",
+    more: (n) => `Show all (${n} more)`,
+    configuration: (name) => `Configuration of ${name}`,
+    visits: (name) => `Visits of ${name}`,
+    subdomainOf: (domain) => `Subdomain of ${domain}`,
+    elsewhere: "In the history",
+    activity: (text) => `Search “${text}” in the activity`,
+    audit: (text) => `Search “${text}” in the audit log`,
     kinds: {
       instances: "Instances",
       apps: "Apps",
       projects: "Projects",
+      previews: "Previews",
       groups: "Groups",
       entrypoints: "Entrypoints",
+      domains: "Domains",
       networks: "Networks",
+      ports: "Open ports",
       volumes: "Volumes",
       pools: "Storage pools",
+      images: "Images",
+      backups: "Backups",
+      snapshots: "Snapshots",
       routines: "Routines",
+      alerts: "Alerts",
+      settings: "Settings",
+      secrets: "Secrets",
+      scripts: "Scripts",
+      access: "Accounts and accesses",
       actions: "Actions",
+      catalog: "Catalog",
       pages: "Pages",
     },
   },
@@ -224,9 +253,13 @@ export const en: Messages = {
     protected: "This instance is protected against deletion. Remove its protection first.",
     in_use: "It is still in use.",
     range_in_use: "This address range is already in use.",
+    outdated: "This changed in the meantime. Read it again.",
+    old_connection: "This connection was open before the change. Confirm through a new one.",
     guest_agent: "The guest agent of the VM does not answer.",
     no_space: "There is not enough room left in this pool.",
     quota_exceeded: "The quota of the group would be exceeded.",
+    approval_required: "An administrator has to accept it first.",
+    approval_closed: "This request no longer waits for an answer.",
     restart_needed: "This change needs a restart.",
     internal: "The server met an error. Its logs give the cause.",
     unreachable: "The server does not answer.",

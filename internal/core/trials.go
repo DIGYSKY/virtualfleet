@@ -276,7 +276,7 @@ func (s *Service) memoryFor(name string, kind instance.Kind, spec instance.Spec)
 func alone(m backup.Manifest, name string) (instance.Spec, map[string]string, []string, error) {
 	spec := withDisks(m.Spec, m)
 	req := CreateRequest{Name: name, Kind: m.Kind, Spec: spec}
-	if spec.Privileged || slices.ContainsFunc(spec.Mounts, func(m instance.Mount) bool { return opensDocker(m.Source) }) {
+	if spec.Privileged || slices.ContainsFunc(spec.Mounts, func(m instance.Mount) bool { return instance.OpensDocker(m.Source) }) {
 		return spec, nil, nil, skip("this container needs rights on the node, which a copy must not have")
 	}
 	unshare(&req)
@@ -317,18 +317,6 @@ func alone(m backup.Manifest, name string) (instance.Spec, map[string]string, []
 	}
 	spec.Mounts = mounts
 	return spec, renamed, notes, nil
-}
-
-// opensDocker says whether a path of the node leads to the socket of Docker.
-func opensDocker(source string) bool {
-	if !path.IsAbs(source) {
-		return false
-	}
-	switch source = path.Clean(source); source {
-	case "/", "/var", "/var/run", "/run":
-		return true
-	}
-	return path.Base(source) == "docker.sock"
 }
 
 // judgeTrials reports the instances whose backups do not start in a copy, as long as their

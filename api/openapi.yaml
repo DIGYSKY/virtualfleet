@@ -16,6 +16,11 @@ info:
     the role does not allow answers 403 with the code `forbidden`, and the audit
     log keeps it.
 
+    The token of an AI agent can do less than its role says: what creates, changes
+    or deletes something answers 403 with the code `approval_required`, and waits
+    for a person in `listApprovals`. An agent never reaches the accounts, the
+    tokens, the secrets, the firewalls nor the updates.
+
     Sizes are in bytes. Actions that take time answer 202 with an operation.
 servers:
   - url: /api/v1
@@ -317,6 +322,68 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Plan" }
         "204": { description: The token is revoked }
+        default: { $ref: "#/components/responses/Error" }
+
+  /approvals:
+    get:
+      operationId: listApprovals
+      summary: List what the AI agents ask for
+      description: |
+        An agent only sees what it asked for itself, and needs no role for it. Who
+        is not an agent must be an administrator. What ended is kept for 30 days.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ApprovalStatus" }
+      responses:
+        "200":
+          description: The requests, most recent first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /approvals/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/ApprovalId" }
+    get:
+      operationId: getApproval
+      summary: Show what an AI agent asks for
+      parameters:
+        - name: wait
+          in: query
+          description: Seconds to wait for an answer, if there is none yet.
+          schema: { type: integer, minimum: 0, maximum: 60 }
+      responses:
+        "200": { $ref: "#/components/responses/Approval" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /approvals/{id}/accept:
+    parameters:
+      - { $ref: "#/components/parameters/ApprovalId" }
+    post:
+      operationId: acceptApproval
+      summary: Let an AI agent do what it asks for
+      description: |
+        It is done at once, one time, in the name of the agent. `status` says how it
+        went: `outdated` when the plan is no longer the one that was shown, and then
+        nothing was done. Only for a person: no token can do it.
+      responses:
+        "200": { $ref: "#/components/responses/Approval" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /approvals/{id}/refuse:
+    parameters:
+      - { $ref: "#/components/parameters/ApprovalId" }
+    post:
+      operationId: refuseApproval
+      summary: Refuse what an AI agent asks for
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalRefusal" }
+      responses:
+        "200": { $ref: "#/components/responses/Approval" }
         default: { $ref: "#/components/responses/Error" }
 
   /audit:
@@ -863,6 +930,56 @@ paths:
         "200": { $ref: "#/components/responses/History" }
         default: { $ref: "#/components/responses/Error" }
 
+  /entrypoints/{name}/visits:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    get:
+      operationId: getEntrypointVisits
+      summary: Tell who visited an entrypoint
+      description: |
+        Only what was counted while `visits` was on. The address of a visitor is never
+        kept: a fingerprint stands for it, which means nothing on another entrypoint.
+      parameters:
+        - { $ref: "#/components/parameters/VisitPeriod" }
+      responses:
+        "200":
+          description: The visits
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Visits" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: eraseEntrypointVisits
+      summary: Forget every visitor of an entrypoint
+      description: Nothing gives them back. The fingerprints then change.
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      responses:
+        "200": { $ref: "#/components/responses/Plan" }
+        "204": { description: Everything is erased }
+        default: { $ref: "#/components/responses/Error" }
+
+  /entrypoints/{name}/visits/{visitor}:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - name: visitor
+        in: path
+        required: true
+        description: The fingerprint of a visitor.
+        schema: { type: string }
+    get:
+      operationId: getEntrypointVisitor
+      summary: Tell which pages a visitor saw, in order
+      parameters:
+        - { $ref: "#/components/parameters/VisitPeriod" }
+      responses:
+        "200":
+          description: The visitor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitTrail" }
+        default: { $ref: "#/components/responses/Error" }
+
   /entrypoints/{name}/instances/{instance}/paused:
     parameters:
       - { $ref: "#/components/parameters/Name" }
@@ -1060,6 +1177,127 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Plan" }
         "204": { description: The network is gone }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall:
+    get:
+      operationId: getFirewall
+      summary: Read the firewall of the node
+      description: |
+        It is the one that protects the node itself and the ports that containers publish,
+        held by UFW or by nftables. `others` are the rules of other programs, such as
+        Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+        them. Neither an API token nor the script of a routine can read it.
+      responses:
+        "200": { $ref: "#/components/responses/Firewall" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: changeFirewall
+      summary: Try another firewall
+      description: |
+        For an administrator who is logged in with their account, who gives their password
+        again, and a code if their account has the double authentication, or for the socket
+        of the node. The whole configuration replaces the one of `revision`: `outdated`
+        means that the rules changed in the meantime.
+
+        The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+        through a new connection, the node undoes it, even if VirtualFleet or the node
+        itself stops.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirewallChange" }
+      responses:
+        "202": { $ref: "#/components/responses/Firewall" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall/check:
+    post:
+      operationId: checkFirewall
+      summary: Tell what another firewall would close
+      description: It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirewallChange" }
+      responses:
+        "200":
+          description: What it would close
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FirewallPlan" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall/keep:
+    post:
+      operationId: keepFirewall
+      summary: Keep the change that is tried
+      description: |
+        Only through a connection that opened after the change: what was open before shows
+        nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+        the server closes this one: ask again. Through the socket of the node, it takes a
+        session that opened after the change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirewallAnswer" }
+      responses:
+        "200": { $ref: "#/components/responses/Firewall" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall/undo:
+    post:
+      operationId: undoFirewall
+      summary: Undo the change that is tried
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirewallAnswer" }
+      responses:
+        "200": { $ref: "#/components/responses/Firewall" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall/translation:
+    get:
+      operationId: translateFirewall
+      summary: Tell what another program would take of the firewall
+      description: It changes nothing. Send `config` to `PUT /firewall` to go on.
+      parameters:
+        - name: driver
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: What it would apply, and what it cannot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [config, lost]
+                properties:
+                  config: { $ref: "#/components/schemas/FirewallConfig" }
+                  lost: { type: array, items: { type: string }, description: The rules that it cannot have. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /firewall/log:
+    get:
+      operationId: getFirewallLog
+      summary: Read what the firewall wrote in the journal of the node
+      responses:
+        "200":
+          description: The newest first, 200 at most
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/FirewallEntry" } }
         default: { $ref: "#/components/responses/Error" }
 
   /bridges:
@@ -2960,6 +3198,119 @@ paths:
               schema: { $ref: "#/components/schemas/AppAccess" }
         default: { $ref: "#/components/responses/Error" }
 
+  /apps/{name}/database/users:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    get:
+      operationId: listDatabaseUsers
+      summary: List the users of a database of the catalog, and its roles
+      description: |
+        For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+        is asked each time: whoever was added by hand is there too.
+      responses:
+        "200":
+          description: The users and the roles, by name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseUsers" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createDatabaseUser
+      summary: Add a user to a database
+      description: |
+        VirtualFleet makes its password, and keeps it in a secret of the project, which
+        `secret` names. An app takes it with the `user` of its link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseUserCreate" }
+      responses:
+        "201": { $ref: "#/components/responses/DatabaseUser" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /apps/{name}/database/users/{user}:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - { $ref: "#/components/parameters/DatabaseUserName" }
+    patch:
+      operationId: changeDatabaseUser
+      summary: Change what a user of a database may do, or disable it
+      description: |
+        A user that is disabled keeps its rights and its password, and its connections are
+        cut. The main user and those of the database itself cannot change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseUserChange" }
+      responses:
+        "200": { $ref: "#/components/responses/DatabaseUser" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteDatabaseUser
+      summary: Delete a user of a database, with its secret
+      description: Refused while an app uses it. Its connections are cut.
+      parameters:
+        - { $ref: "#/components/parameters/GiveTo" }
+      responses:
+        "204": { description: The user is gone }
+        default: { $ref: "#/components/responses/Error" }
+
+  /apps/{name}/database/users/{user}/password:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - { $ref: "#/components/parameters/DatabaseUserName" }
+    post:
+      operationId: renewDatabasePassword
+      summary: Give a new password to a user of a database
+      description: |
+        The former one stops working at once for new connections. The secret of the project
+        has the new one, and `relaunchSecret` gives it to the apps that use it.
+      responses:
+        "200": { $ref: "#/components/responses/DatabaseUser" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /apps/{name}/database/roles:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+    post:
+      operationId: createDatabaseRole
+      summary: Add a role to a database, which gives its rights to several users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseRoleCreate" }
+      responses:
+        "201": { $ref: "#/components/responses/DatabaseUser" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /apps/{name}/database/roles/{user}:
+    parameters:
+      - { $ref: "#/components/parameters/Name" }
+      - { $ref: "#/components/parameters/DatabaseUserName" }
+    patch:
+      operationId: changeDatabaseRole
+      summary: Change what the users of a role may do
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatabaseRoleChange" }
+      responses:
+        "200": { $ref: "#/components/responses/DatabaseUser" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteDatabaseRole
+      summary: Delete a role of a database
+      description: Its users stay, without what it gave them.
+      parameters:
+        - { $ref: "#/components/parameters/GiveTo" }
+      responses:
+        "204": { description: The role is gone }
+        default: { $ref: "#/components/responses/Error" }
+
   /apps/{name}/releases:
     parameters:
       - { $ref: "#/components/parameters/Name" }
@@ -3121,6 +3472,52 @@ paths:
         "200": { $ref: "#/components/responses/Settings" }
         default: { $ref: "#/components/responses/Error" }
 
+  /security:
+    get:
+      operationId: getSecurity
+      summary: Tell what the node is exposed to, and what should be corrected
+      description: |
+        It looks at the ports that programs listen on, at the firewalls and at the
+        settings of VirtualFleet, and changes nothing. From where a port can be reached is
+        deduced from the node: a router or the firewall of a provider may refuse
+        before it, or send it ports.
+      responses:
+        "200":
+          description: What the node is exposed to
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Security" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /security/points/{id}/acceptance:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: acceptRisk
+      summary: Live with a point that should be corrected
+      description: It comes back among the others once its situation changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500, description: Why it is accepted. }
+      responses:
+        "200": { $ref: "#/components/responses/SecurityPoint" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: reopenRisk
+      summary: Put a point back among those to correct
+      responses:
+        "200": { $ref: "#/components/responses/SecurityPoint" }
+        default: { $ref: "#/components/responses/Error" }
+
   /updates:
     get:
       operationId: getUpdates
@@ -3276,6 +3673,11 @@ components:
       description: "The ID of a backup, or its last characters: 8 or more."
       required: true
       schema: { type: string }
+    ApprovalId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
     Number:
       name: number
       in: path
@@ -3297,6 +3699,16 @@ components:
       name: secret
       in: path
       required: true
+      schema: { type: string }
+    DatabaseUserName:
+      name: user
+      in: path
+      required: true
+      schema: { type: string }
+    GiveTo:
+      name: give_to
+      in: query
+      description: "Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some."
       schema: { type: string }
     TypeQuery:
       name: type
@@ -3323,6 +3735,11 @@ components:
         How far back to go. The further, the fewer the details: a point every
         15 seconds, 5 minutes, 2 hours or day.
       schema: { $ref: "#/components/schemas/HistoryPeriod" }
+    VisitPeriod:
+      name: period
+      in: query
+      description: The last days, today included, in the time zone of the node.
+      schema: { $ref: "#/components/schemas/VisitSpan" }
     Until:
       name: until
       in: query
@@ -3345,6 +3762,16 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Invitation" }
+    Approval:
+      description: The request
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Approval" }
+    SecurityPoint:
+      description: The point, as it is now
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/SecurityPoint" }
     Alert:
       description: The alert
       content:
@@ -3355,6 +3782,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Settings" }
+    Firewall:
+      description: The firewall of the node
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Firewall" }
     Updates:
       description: The version that runs, and the last one that was published
       content:
@@ -3380,6 +3812,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Group" }
+    DatabaseUser:
+      description: The user or the role, without its password
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/DatabaseUser" }
     SharedSecret:
       description: The secret, without its value
       content:
@@ -3448,9 +3885,9 @@ components:
         administration token of the node. `local`: the socket of the node, with
         the name of the system account. `routine`: a script, with the name of its
         routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-        logged in.
-      enum: [account, token, admin_token, local, routine, virtualfleet, anonymous]
-      x-enum-varnames: [ActorAccount, ActorToken, ActorAdminToken, ActorLocal, ActorRoutine, ActorVirtualFleet, ActorAnonymous]
+        logged in. `agent`: an AI agent, with the name of its token.
+      enum: [account, token, agent, admin_token, local, routine, virtualfleet, anonymous]
+      x-enum-varnames: [ActorAccount, ActorToken, ActorAgent, ActorAdminToken, ActorLocal, ActorRoutine, ActorVirtualFleet, ActorAnonymous]
     Actor:
       type: object
       required: [kind]
@@ -3504,6 +3941,18 @@ components:
           description: Absent when the caller has no session but a token, or uses the local socket.
         totp: { type: boolean, description: The double authentication of the account is on. }
         recovery_codes: { type: integer, description: The recovery codes that are left. }
+        agent:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/AgentLimits" }]
+    AgentLimits:
+      type: object
+      description: |
+        Only for an AI agent. What it also needs the approval of a person for, besides
+        creating, changing and deleting.
+      required: [ask_to_deploy, ask_to_operate]
+      properties:
+        ask_to_deploy: { type: boolean, description: "To deploy, to go back to a version and to start a preview." }
+        ask_to_operate: { type: boolean, description: "To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel." }
     PasswordChange:
       type: object
       required: [current, new]
@@ -3608,6 +4057,9 @@ components:
       properties:
         name: { type: string }
         role: { $ref: "#/components/schemas/Role" }
+        agent: { type: boolean, description: "It is for an AI agent, which needs the approval of a person for most changes." }
+        ask_to_deploy: { type: boolean, description: This agent also needs one to deploy. }
+        ask_to_operate: { type: boolean, description: "This agent also needs one to start, stop and restart." }
         owner: { type: string, description: The account that created it. Absent when it was created on the node itself. }
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: Absent when it never expires. }
@@ -3632,12 +4084,72 @@ components:
           maximum: 3650
           x-go-type-skip-optional-pointer: false
           description: How long it works. 90 by default, 0 for a token that never expires.
+        agent:
+          type: boolean
+          description: |
+            For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+            and deploys by itself. As an administrator, it may also ask for the rest.
+        ask_to_deploy: { type: boolean, description: "With `agent`: it also asks before it deploys." }
+        ask_to_operate:
+          type: boolean
+          description: |
+            With `agent`: it also asks before it starts, stops or restarts, takes an
+            instance out of the traffic or puts it back, and cancels a deployment or a
+            routine.
     TokenCreated:
       type: object
       required: [token, secret]
       properties:
         token: { $ref: "#/components/schemas/Token" }
         secret: { type: string }
+
+    ApprovalStatus:
+      type: string
+      description: |
+        `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+        the server took it, and `operation` goes on by itself. `failed`: the server
+        refused it, as `error` says. `expired`: nobody answered in 24 hours.
+        `outdated`: things changed since, so nothing was done.
+      enum: [waiting, running, done, failed, refused, expired, outdated]
+      x-enum-varnames: [ApprovalWaiting, ApprovalRunning, ApprovalDone, ApprovalFailed, ApprovalRefused, ApprovalExpired, ApprovalOutdated]
+    Approval:
+      type: object
+      description: Something that an AI agent asks for, and that a person accepts or refuses.
+      required: [id, agent, action, method, path, plan, status, created_at, expires_at]
+      properties:
+        id: { type: string }
+        agent: { type: string, description: The name of its token. }
+        action: { type: string, description: The operationId of the request. }
+        target: { type: string, description: "What it is about, as in the audit log." }
+        method: { type: string }
+        path: { type: string, description: "With its parameters, from the root of the API." }
+        body:
+          type: object
+          additionalProperties: true
+          description: What the request holds, all of it. An agent cannot give a password, nor another secret.
+        plan: { $ref: "#/components/schemas/Plan" }
+        status: { $ref: "#/components/schemas/ApprovalStatus" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        decided_by:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/Actor" }]
+        reason: { type: string, description: Why it was refused. }
+        operation: { type: string, description: The operation that it started. }
+        error: { type: string, description: Why it failed. }
+    ApprovalList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Approval" }
+    ApprovalRefusal:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 500, description: The agent reads it. }
 
     AuditResult:
       type: string
@@ -3654,7 +4166,7 @@ components:
         time: { type: string, format: date-time }
         actor: { $ref: "#/components/schemas/Actor" }
         role: { $ref: "#/components/schemas/Role" }
-        action: { type: string, description: "The operationId of the request, or `closeConsole`." }
+        action: { type: string, description: "The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it." }
         target: { type: string, description: "What it was about: an instance, an entrypoint, an account..." }
         result: { $ref: "#/components/schemas/AuditResult" }
         code: { type: string, description: "Why it was refused or failed, as the code of an Error." }
@@ -3919,6 +4431,145 @@ components:
         memory: { type: integer, format: int64 }
         disk: { type: integer, format: int64, description: Space taken by the disks of a VM. }
 
+    Security:
+      type: object
+      required: [checked_at, nameless, public_addresses, firewall, ports, networks, vms, points]
+      properties:
+        checked_at: { type: string, format: date-time, description: When the ports and the firewalls were read. }
+        nameless: { type: boolean, description: "The programs are not known: the service that looks as root is not installed." }
+        problem: { type: string, description: "Why the node could not be looked at. Its ports are then missing." }
+        public_addresses:
+          type: array
+          description: Those of the node that the whole Internet may reach.
+          items: { type: string }
+        firewall: { $ref: "#/components/schemas/NodeFirewall" }
+        vm_firewall_problem: { type: string, description: "Why the firewall of the VMs does not work. Absent when it does." }
+        ports:
+          type: array
+          description: What answers on the node, from the most exposed.
+          items: { $ref: "#/components/schemas/ExposedPort" }
+        networks:
+          type: array
+          items: { $ref: "#/components/schemas/ExposedNetwork" }
+        vms:
+          type: array
+          items: { $ref: "#/components/schemas/GuardedVM" }
+        points:
+          type: array
+          description: What should be corrected, from the worst. Those that are accepted come last.
+          items: { $ref: "#/components/schemas/SecurityPoint" }
+        warnings: { type: array, items: { type: string } }
+    NodeFirewall:
+      type: object
+      properties:
+        manager: { type: string, description: "The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none." }
+        ipv4: { $ref: "#/components/schemas/FirewallVerdict" }
+        ipv6: { $ref: "#/components/schemas/FirewallVerdict" }
+        problem: { type: string, description: Why its rules cannot be read. }
+    FirewallVerdict:
+      type: string
+      description: |
+        What happens to what comes in to a port that no rule names. `partly`: it
+        depends on who comes, or cannot be told. Absent when the node has no such
+        address.
+      enum: [open, closed, partly]
+      x-enum-varnames: [FirewallOpen, FirewallClosed, FirewallPartly]
+    SecurityZone:
+      type: string
+      description: |
+        From where something can be reached. `node`: only from the node and its
+        instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+      enum: [node, local, internet]
+      x-enum-varnames: [ZoneNode, ZoneLocal, ZoneInternet]
+    ExposedPort:
+      type: object
+      required: [protocol, port, addresses, zone]
+      properties:
+        protocol: { type: string, enum: [tcp, udp], x-enum-varnames: [PortTCP, PortUDP] }
+        port: { type: integer }
+        addresses:
+          type: array
+          description: "Where it answers. `0.0.0.0` and `::` are all the addresses of the node."
+          items: { type: string }
+        link: { type: string, description: "The only interface where it answers, when there is one." }
+        program: { type: string, description: Absent when it is not known. }
+        unit: { type: string, description: The service of systemd that runs it. }
+        instance: { type: string, description: The container that answers. }
+        database: { type: string, description: "The one that answers, such as `PostgreSQL`." }
+        entrypoints: { type: array, description: Those on this port., items: { type: string } }
+        interface: { type: boolean, description: The web interface of VirtualFleet answers on it. }
+        zone: { $ref: "#/components/schemas/SecurityZone" }
+        partly: { type: boolean, description: "Not everybody of the zone may reach it, or it is not sure." }
+        filtered: { type: boolean, description: "A firewall closes it to others, who could reach it otherwise." }
+    ExposedNetwork:
+      type: object
+      required: [name, engine, direct]
+      properties:
+        name: { type: string }
+        engine: { $ref: "#/components/schemas/Engine" }
+        kind: { $ref: "#/components/schemas/NetworkKind" }
+        direct: { type: boolean, description: Its instances may be reached without going through the node. }
+    GuardedVM:
+      type: object
+      required: [name, managed, guarded, direct]
+      properties:
+        name: { type: string }
+        managed: { type: boolean }
+        guarded: { type: boolean, description: The firewall of VirtualFleet refuses what comes in. }
+        open: { type: array, description: The ports that it lets in., items: { type: string } }
+        direct: { type: array, description: The networks where others reach it without going through the node., items: { type: string } }
+    SecurityPoint:
+      type: object
+      description: Something to correct. Only what suits its kind is present.
+      required: [id, kind, severity]
+      properties:
+        id: { type: string, description: "It stays the same as long as the point is about the same thing." }
+        kind:
+          type: string
+          description: |
+            `database_exposed`: others than the node reach it. `docker_exposed`: others
+            may give orders to Docker. `vm_unguarded`: every port of a VM can be
+            reached. `container_control`: it has as much power as the root of the
+            node. `entrypoint_plain`: it is public, without HTTPS.
+            `admin_without_totp`: an administrator has no double authentication.
+            `token_endless`: a token of an administrator never ends.
+            `update_available`: of VirtualFleet. `images_behind`: containers do not run
+            the latest version of their images. `node_unfiltered`: the node has a
+            public address and no firewall.
+          enum: [database_exposed, docker_exposed, vm_unguarded, container_control, entrypoint_plain, admin_without_totp, token_endless, update_available, images_behind, node_unfiltered]
+          x-enum-varnames: [PointDatabaseExposed, PointDockerExposed, PointVMUnguarded, PointContainerControl, PointEntrypointPlain, PointAdminWithoutTotp, PointTokenEndless, PointUpdateAvailable, PointImagesBehind, PointNodeUnfiltered]
+        severity:
+          type: string
+          enum: [high, medium, low]
+          x-enum-varnames: [SeverityHigh, SeverityMedium, SeverityLow]
+        instance: { type: string }
+        type: { $ref: "#/components/schemas/InstanceType" }
+        entrypoint: { type: string }
+        account: { type: string }
+        token: { type: string }
+        program: { type: string, description: "That answers, when it is not in an instance." }
+        database: { type: string }
+        ports: { type: array, description: "Such as `5432/tcp`.", items: { type: string } }
+        zone: { $ref: "#/components/schemas/SecurityZone" }
+        partly: { type: boolean, description: "Not everybody of the zone, or it is not sure." }
+        networks: { type: array, items: { type: string } }
+        power:
+          type: string
+          description: "`docker`: it has the socket of Docker."
+          enum: [privileged, docker]
+          x-enum-varnames: [PowerPrivileged, PowerDocker]
+        version: { type: string, description: The one that can be installed. }
+        images: { type: array, items: { type: string } }
+        accepted: { $ref: "#/components/schemas/RiskAcceptance" }
+    RiskAcceptance:
+      type: object
+      required: [reason, by, at, current]
+      x-go-type-skip-optional-pointer: false
+      properties:
+        reason: { type: string }
+        by: { $ref: "#/components/schemas/Actor" }
+        at: { type: string, format: date-time }
+        current: { type: boolean, description: "False once the situation changed: the point is to correct again." }
     AlertKind:
       type: string
       description: |
@@ -3938,9 +4589,11 @@ components:
         Dockerfile of an app asks for settings that it does not have,
         `connections`: a PostgreSQL of the catalog has almost all those that it
         accepts, `image`: containers do not run the latest version of their
-        images. There is one for all of them.
-      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image]
-      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertRoutine, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion, AlertConnections, AlertImage]
+        images. There is one for all of them. `security`: something serious exposes
+        the node. There is one too. `approval`: an AI agent asks for
+        something, and waits for a person.
+      enum: [stopped, health, drift, storage, memory, operation, certificate, entrypoint, deployment, repository, version, script, routine, subdomain, firewall, backup, channel, suggestion, connections, image, approval, security]
+      x-enum-varnames: [AlertStopped, AlertHealth, AlertDrift, AlertStorage, AlertMemory, AlertOperation, AlertCertificate, AlertEntrypoint, AlertDeployment, AlertRepository, AlertVersion, AlertScript, AlertRoutine, AlertSubdomain, AlertFirewall, AlertBackup, AlertChannel, AlertSuggestion, AlertConnections, AlertImage, AlertApproval, AlertSecurity]
     Alert:
       type: object
       description: Something that deserves a look. Only what suits its kind is present.
@@ -3977,6 +4630,12 @@ components:
         destination: { type: string, description: Where the backup was going. }
         release: { type: integer, description: The version that failed. }
         host: { type: string, description: Of a subdomain. }
+        points:
+          type: array
+          description: |
+            The serious ones of the security, each with its kind, a space, then what it is
+            about. Only administrators have them.
+          items: { type: string }
         critical: { type: boolean, description: "The storage is about to be full, there is no valid certificate, or a database is about to refuse connections." }
         used: { type: integer, description: Connections of the database. }
         limit: { type: integer, description: Connections that the database accepts. }
@@ -3991,6 +4650,10 @@ components:
           type: array
           description: The containers that do not run it.
           items: { type: string }
+        agent: { type: string, description: The AI agent that asks for something. }
+        approval: { type: string, description: The ID of what it asks for. }
+        request: { type: string, description: The operationId of what it asks for. }
+        target: { type: string, description: What this is about. }
     AlertList:
       type: object
       required: [items]
@@ -4001,11 +4664,11 @@ components:
 
     Settings:
       type: object
-      required: [alerts, history_days, console_idle_minutes, check_updates, build_cache_limit, interface, heartbeat]
+      required: [alerts, history_days, console_idle_minutes, check_updates, build_cache_limit, visits_months, visits_limit, visits_places, interface, heartbeat]
       properties:
         alerts:
           type: object
-          required: [storage_percent, memory_percent, memory_minutes, connections_percent, stopped, health, drift, operation, certificate, entrypoint, backup, image]
+          required: [storage_percent, memory_percent, memory_minutes, connections_percent, stopped, health, drift, operation, certificate, entrypoint, backup, image, security]
           x-go-type-name: AlertSettings
           properties:
             storage_percent: { type: integer }
@@ -4024,6 +4687,7 @@ components:
               description: |
                 Tell when a container does not run the latest version of its
                 image. While it is on, the registries are asked once a day.
+            security: { type: boolean, description: Tell when something serious exposes the node. }
         history_days: { type: integer, description: How long the load is remembered. }
         console_idle_minutes: { type: integer, description: How long a console stays open when nobody uses it. }
         check_updates: { type: boolean, description: "Look for a new version of VirtualFleet every day." }
@@ -4034,6 +4698,14 @@ components:
             In bytes, the room that what the builds of VirtualFleet left may take on the
             node and in the VM of each project: 0 for no limit. After a build, the oldest
             steps beyond it are deleted.
+        visits_months: { type: integer, description: How long the visits of the entrypoints are kept. }
+        visits_limit: { type: integer, format: int64, description: "In bytes, the room that the visits may take: the oldest days then go first." }
+        visits_places:
+          type: boolean
+          description: |
+            Tell the country, the city and the Internet provider of the visitors. The node
+            downloads the base of DB-IP each month, as soon as an entrypoint counts its
+            visits. No address leaves the node.
         interface: { $ref: "#/components/schemas/InterfaceAccess" }
         heartbeat: { $ref: "#/components/schemas/Heartbeat" }
     Heartbeat:
@@ -4216,10 +4888,14 @@ components:
             entrypoint: { type: boolean, x-go-type-skip-optional-pointer: false }
             backup: { type: boolean, x-go-type-skip-optional-pointer: false }
             image: { type: boolean, x-go-type-skip-optional-pointer: false }
+            security: { type: boolean, x-go-type-skip-optional-pointer: false }
         history_days: { type: integer, minimum: 1, maximum: 3650, x-go-type-skip-optional-pointer: false }
         console_idle_minutes: { type: integer, minimum: 1, maximum: 1440, x-go-type-skip-optional-pointer: false }
         check_updates: { type: boolean, x-go-type-skip-optional-pointer: false }
         build_cache_limit: { type: integer, format: int64, minimum: 0, x-go-type-skip-optional-pointer: false }
+        visits_months: { type: integer, minimum: 1, maximum: 25, x-go-type-skip-optional-pointer: false }
+        visits_limit: { type: integer, format: int64, minimum: 10485760, x-go-type-skip-optional-pointer: false }
+        visits_places: { type: boolean, x-go-type-skip-optional-pointer: false }
         heartbeat:
           type: object
           description: The sign of life. A new address is kept once a first call went through.
@@ -4789,6 +5465,40 @@ components:
             Visitors must give it before anything else, over HTTPS only. Nothing gives it
             back later. To change it closes what it had opened. Empty to ask for none.
           x-go-type-skip-optional-pointer: false
+        visits: { type: boolean, description: "Counts the visitors and the pages that they see. Off by default.", x-go-type-skip-optional-pointer: false }
+        uncounted:
+          type: array
+          description: The IP addresses and the networks whose visits do not count, such as yours.
+          maxItems: 200
+          items: { type: string }
+          x-go-type-skip-optional-pointer: false
+        relays:
+          type: array
+          description: |
+            In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+            entrypoint, or `cloudflare` for all of its own. They are believed when they
+            say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+            `allow` checks, that the visits count and that the program gets. From anyone
+            else, this header is ignored.
+          maxItems: 200
+          items: { type: string }
+          x-go-type-skip-optional-pointer: false
+        maintenance:
+          type: boolean
+          description: |
+            In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+            503. The instances keep running, and get nothing.
+          x-go-type-skip-optional-pointer: false
+        message: { type: string, maxLength: 500, description: "What the page of the maintenance says, as plain text. Empty for the usual words.", x-go-type-skip-optional-pointer: false }
+        visitor_limit:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: |
+            In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+            or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+            that `relays` does not name, all the visitors share one address, and so this limit.
+          x-go-type-skip-optional-pointer: false
         redirect: { type: boolean, description: "Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443.", x-go-type-skip-optional-pointer: false }
         check: { $ref: "#/components/schemas/HealthCheck", x-go-type-skip-optional-pointer: false }
         algorithm: { $ref: "#/components/schemas/BalancingAlgorithm", x-go-type-skip-optional-pointer: false }
@@ -4822,6 +5532,12 @@ components:
         from: { type: array, items: { type: string }, description: "The only groups whose instances may use it. Absent for everybody." }
         allow: { type: array, items: { type: string }, description: "The only addresses and networks that may use it. Absent for everybody." }
         password: { type: boolean, description: Visitors must give a password. }
+        visits: { type: boolean, description: Its visitors are counted. }
+        uncounted: { type: array, items: { type: string }, description: "The addresses and networks whose visits do not count. Absent for none." }
+        relays: { type: array, items: { type: string }, description: "The relays that are believed about the address of the visitors. Absent for none." }
+        maintenance: { type: boolean, description: A page says that the site is in maintenance. }
+        message: { type: string, description: "What this page says, even when it is off. Absent for the usual words." }
+        visitor_limit: { type: integer, description: "The requests that one address may send in a minute. Absent for no limit." }
         preview: { type: boolean, description: "It leads to a preview: its password is the one of all the previews of the project." }
         redirect: { type: boolean, description: "Port 80, in HTTP, leads to it." }
         redirect_problem: { type: string, description: Why the redirect does not work. }
@@ -4837,8 +5553,8 @@ components:
           type: string
           description: |
             `unavailable` when no instance can answer, `closed` when the port
-            cannot be opened.
-          enum: [serving, unavailable, closed]
+            cannot be opened, `maintenance` when a page says so instead of the site.
+          enum: [serving, unavailable, closed, maintenance]
         problem: { type: string, description: Why it is closed. }
         traffic: { $ref: "#/components/schemas/Traffic" }
         instances:
@@ -4846,6 +5562,112 @@ components:
           description: The origin, then its replicas.
           items: { $ref: "#/components/schemas/EntrypointInstance" }
         created_at: { type: string, format: date-time }
+    VisitSpan: { type: string, enum: [7d, 30d, 90d, 12mo, all], default: 30d, x-enum-varnames: [VisitWeek, VisitMonth, VisitQuarter, VisitYear, VisitAll] }
+    VisitCount:
+      type: object
+      required: [visitors, visits, views, in, out]
+      properties:
+        visitors: { type: integer, format: int64, description: "Each fingerprint counts once. A home, or an office, often has a single address." }
+        visits: { type: integer, format: int64, description: "How many times they came. A new visit begins after 30 minutes without a page." }
+        views: { type: integer, format: int64, description: "Pages seen, in HTTP and HTTPS only." }
+        in: { type: integer, format: int64, description: "Bytes received from them, in TCP and UDP only." }
+        out: { type: integer, format: int64, description: "Bytes sent to them, in TCP and UDP only." }
+    VisitApart:
+      type: object
+      description: The requests that are no page seen by somebody.
+      required: [robots, errors, files]
+      properties:
+        robots: { type: integer, format: int64, description: Requests of the robots that say so and of the programs. }
+        errors: { type: integer, format: int64, description: Requests that got an error. }
+        files: { type: integer, format: int64, description: "What the pages load, and what programs ask for." }
+    VisitPlace:
+      type: object
+      description: Where an address probably is. What is not known is absent.
+      properties:
+        country: { type: string, description: "Two letters, such as `FR`, or `local` for a private address." }
+        city: { type: string }
+        provider: { type: string, description: Who gives access to the Internet. }
+    VisitDay:
+      type: object
+      required: [date, count, apart]
+      properties:
+        date: { type: string, description: "In the time zone of the node, such as 2027-01-31." }
+        count: { $ref: "#/components/schemas/VisitCount" }
+        apart: { $ref: "#/components/schemas/VisitApart" }
+    VisitGroup:
+      type: object
+      required: [place, count]
+      properties:
+        place: { $ref: "#/components/schemas/VisitPlace" }
+        count: { $ref: "#/components/schemas/VisitCount" }
+    VisitedPage:
+      type: object
+      required: [path, count]
+      properties:
+        path: { type: string, description: "Without what follows `?`. What looks like a token is replaced by `…`." }
+        count: { $ref: "#/components/schemas/VisitCount" }
+    Visitor:
+      type: object
+      required: [id, place, count, first_at, last_at]
+      properties:
+        id: { type: string, description: "The fingerprint, which comes from the address and from a key of this entrypoint." }
+        place: { $ref: "#/components/schemas/VisitPlace" }
+        count: { $ref: "#/components/schemas/VisitCount" }
+        first_at: { type: string, format: date-time, description: "It may come before the period." }
+        last_at: { type: string, format: date-time }
+    VisitedView:
+      type: object
+      required: [time, visitor, place, path]
+      properties:
+        time: { type: string, format: date-time }
+        visitor: { type: string }
+        place: { $ref: "#/components/schemas/VisitPlace" }
+        path: { type: string }
+    VisitPlaces:
+      type: object
+      description: "The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com."
+      required: [wanted]
+      properties:
+        wanted: { type: boolean, description: False when the settings say not to. }
+        month: { type: string, description: "Of the base in use, such as 2027-01. Absent until there is one." }
+        loading: { type: boolean }
+        failure: { type: string, description: "Why there is none, or no newer one." }
+    Visits:
+      type: object
+      required: [counting, total, today, apart, days, countries, cities, providers, pages, pages_seen, visitors, latest, places]
+      properties:
+        counting: { type: boolean, description: False when nobody counts the visitors now. What was counted stays. }
+        full: { type: boolean, description: "The visits of today alone take all the room that the settings give: no more are counted." }
+        since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: The first day that is kept. }
+        total: { $ref: "#/components/schemas/VisitCount" }
+        today: { $ref: "#/components/schemas/VisitCount" }
+        apart: { $ref: "#/components/schemas/VisitApart" }
+        days: { type: array, items: { $ref: "#/components/schemas/VisitDay" }, description: "Every day of the period, the last one being today." }
+        countries: { type: array, items: { $ref: "#/components/schemas/VisitGroup" }, description: The 50 first ones. }
+        cities: { type: array, items: { $ref: "#/components/schemas/VisitGroup" }, description: The 50 first ones. }
+        providers: { type: array, items: { $ref: "#/components/schemas/VisitGroup" }, description: The 50 first ones. }
+        pages: { type: array, items: { $ref: "#/components/schemas/VisitedPage" }, description: The 1000 most seen. }
+        pages_seen: { type: integer, format: int64, description: How many different pages were seen. }
+        visitors: { type: array, items: { $ref: "#/components/schemas/Visitor" }, description: The last 100 who came. }
+        latest: { type: array, items: { $ref: "#/components/schemas/VisitedView" }, description: The last 50 pages seen. }
+        places: { $ref: "#/components/schemas/VisitPlaces" }
+    VisitTrail:
+      type: object
+      required: [visitor, steps]
+      properties:
+        visitor: { $ref: "#/components/schemas/Visitor" }
+        steps:
+          type: array
+          description: "The pages, the first one first: the last 200 at most."
+          items:
+            type: object
+            required: [time, path]
+            x-go-type-name: VisitStep
+            properties:
+              time: { type: string, format: date-time }
+              path: { type: string }
+              begins: { type: boolean, description: Another visit begins. }
+        more: { type: boolean, description: There are older ones. }
     EntrypointReach:
       type: object
       description: |
@@ -5177,6 +5999,182 @@ components:
         files: { type: array, description: What VirtualFleet wrote for it., items: { type: string } }
         networks: { type: array, description: The networks that use it., items: { type: string } }
         created_at: { type: string, format: date-time }
+    FirewallAction:
+      type: string
+      description: "`deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds."
+      enum: [allow, deny, reject, limit]
+      x-enum-varnames: [FirewallAllow, FirewallDeny, FirewallReject, FirewallLimit]
+    FirewallDirection:
+      type: string
+      description: "`in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine."
+      enum: [in, out, forward]
+      x-enum-varnames: [FirewallIn, FirewallOut, FirewallForward]
+    FirewallFamily:
+      type: string
+      enum: [ipv4, ipv6]
+      x-enum-varnames: [FirewallIPv4, FirewallIPv6]
+    FirewallRule:
+      type: object
+      description: The first rule that matches decides. What is absent matches everything.
+      required: [action, direction]
+      additionalProperties: false
+      properties:
+        action: { $ref: "#/components/schemas/FirewallAction" }
+        direction: { $ref: "#/components/schemas/FirewallDirection" }
+        protocol: { type: string, description: "One of the `protocols` of the driver, such as tcp." }
+        ports: { type: string, description: "Of the destination: 22, 8000:8010, or several with commas." }
+        source_ports: { type: string }
+        from: { type: string, description: "An address or a network, such as 192.168.1.0/24." }
+        to: { type: string }
+        enter: { type: string, description: The interface of the node that it comes through. }
+        leave: { type: string, description: The interface of the node that it goes out by. }
+        family: { $ref: "#/components/schemas/FirewallFamily" }
+        comment: { type: string, maxLength: 120 }
+        log:
+          type: string
+          description: "What goes to the journal: the connections that begin, or every packet."
+          enum: [new, all]
+          x-enum-varnames: [FirewallLogNew, FirewallLogAll]
+        disabled: { type: boolean, description: "It is kept, and does nothing." }
+        app: { type: string, description: The profile of UFW that the ports come from. }
+        foreign: { type: string, description: "A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed." }
+    FirewallRedirect:
+      type: object
+      required: [protocol, port, to]
+      additionalProperties: false
+      properties:
+        protocol: { type: string, enum: [tcp, udp], x-enum-varnames: [FirewallTCP, FirewallUDP] }
+        port: { type: integer, minimum: 1, maximum: 65535, description: The one of the node. }
+        to: { type: string, description: "Another port of the node, or an address and a port such as 192.168.1.20:80." }
+        from: { type: string, description: Only for this address or network. }
+        enter: { type: string }
+        comment: { type: string, maxLength: 120 }
+        disabled: { type: boolean }
+    FirewallDefaults:
+      type: object
+      description: What happens to what no rule matches.
+      required: [in, out, forward, published]
+      additionalProperties: false
+      properties:
+        in: { $ref: "#/components/schemas/FirewallAction" }
+        out: { $ref: "#/components/schemas/FirewallAction" }
+        forward: { $ref: "#/components/schemas/FirewallAction" }
+        published:
+          allOf: [{ $ref: "#/components/schemas/FirewallAction" }]
+          description: "For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others."
+    FirewallConfig:
+      type: object
+      required: [driver, enabled, defaults, logging]
+      additionalProperties: false
+      properties:
+        driver: { type: string, description: "`ufw` or `nftables`. Only one applies at a time." }
+        enabled: { type: boolean }
+        defaults: { $ref: "#/components/schemas/FirewallDefaults" }
+        logging: { type: string, description: "One of the `logging` of the driver, from `off`." }
+        rules: { type: array, items: { $ref: "#/components/schemas/FirewallRule" } }
+        redirects: { type: array, items: { $ref: "#/components/schemas/FirewallRedirect" } }
+    FirewallChange:
+      type: object
+      required: [config, revision]
+      additionalProperties: false
+      properties:
+        config: { $ref: "#/components/schemas/FirewallConfig" }
+        revision: { type: string, description: The one of the firewall that was read. }
+        password: { type: string, description: "The one of the account. Neither a check nor the socket of the node needs it." }
+        code: { type: string, description: "Of the authenticator app, or a recovery code. Only with the double authentication." }
+    FirewallDriver:
+      type: object
+      required: [name, installed, active, package, protocols, logging, redirects, log_all]
+      properties:
+        name: { type: string }
+        installed: { type: boolean }
+        active: { type: boolean }
+        package: { type: string, description: The one to install to have it. }
+        protocols: { type: array, items: { type: string } }
+        logging: { type: array, items: { type: string } }
+        redirects: { type: boolean, description: It can redirect ports. }
+        log_all: { type: boolean, description: A rule can log every packet. }
+    FirewallOthers:
+      type: object
+      required: [table, lines]
+      properties:
+        owner: { type: string, description: "The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet." }
+        table: { type: string }
+        lines: { type: array, items: { type: string } }
+    FirewallTrial:
+      type: object
+      description: The last change, unless it was kept.
+      required: [id, phase, started]
+      properties:
+        id: { type: string }
+        phase:
+          type: string
+          description: |
+            `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+            `undone`, or `broken` when the node could not go back.
+          enum: [applying, waiting, undoing, undone, broken]
+          x-enum-varnames: [FirewallApplying, FirewallWaiting, FirewallUndoing, FirewallUndone, FirewallBroken]
+        remaining: { type: integer, description: "Seconds left to keep it, while it waits." }
+        cause:
+          type: string
+          description: "Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied."
+          enum: [expired, canceled, failed]
+          x-enum-varnames: [FirewallExpired, FirewallCanceled, FirewallFailed]
+        reason: { type: string, description: The same in words. }
+        started: { type: string, format: date-time }
+    Firewall:
+      type: object
+      required: [config, revision, drivers, managed, others]
+      properties:
+        config: { $ref: "#/components/schemas/FirewallConfig" }
+        revision: { type: string, description: "It changes with the rules, whoever changes them." }
+        drivers: { type: array, items: { $ref: "#/components/schemas/FirewallDriver" } }
+        managed: { type: boolean, description: VirtualFleet changed it already. }
+        others: { type: array, items: { $ref: "#/components/schemas/FirewallOthers" } }
+        blocker: { type: string, description: "A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs." }
+        trial:
+          x-go-type-skip-optional-pointer: false
+          allOf: [{ $ref: "#/components/schemas/FirewallTrial" }]
+    FirewallClosure:
+      type: object
+      required: [protocol, port, families, role, partly]
+      properties:
+        protocol: { type: string }
+        port: { type: integer }
+        families: { type: array, items: { $ref: "#/components/schemas/FirewallFamily" } }
+        role:
+          type: string
+          description: "What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program."
+          enum: [ssh, interface, entrypoint, instance, program]
+          x-enum-varnames: [FirewallSSH, FirewallInterface, FirewallEntrypoint, FirewallInstance, FirewallProgram]
+        name: { type: string }
+        partly: { type: boolean, description: Only for some of those who can come. }
+    FirewallPlan:
+      type: object
+      required: [closes, session, outgoing]
+      properties:
+        closes: { type: array, items: { $ref: "#/components/schemas/FirewallClosure" }, description: "The ports in use that it closes, those of the node that matter most first." }
+        session: { type: boolean, description: You could not come back from where you are. }
+        outgoing: { type: boolean, description: "The node would no longer reach the Internet by itself: no name, no update." }
+    FirewallAnswer:
+      type: object
+      required: [trial]
+      additionalProperties: false
+      properties:
+        trial: { type: string, description: The `id` of the change that is tried. }
+    FirewallEntry:
+      type: object
+      required: [at, passed]
+      properties:
+        at: { type: string, format: date-time }
+        passed: { type: boolean, description: It was let in. }
+        enter: { type: string }
+        leave: { type: string }
+        from: { type: string }
+        to: { type: string }
+        protocol: { type: string }
+        port: { type: integer }
+
     BridgeTrial:
       type: object
       description: The last change of the network, unless it was kept.
@@ -6789,18 +7787,92 @@ components:
               description: "Where to publish the app once its first version is online. It takes a port, which a script may tell."
             https: { type: boolean, default: true, description: With an automatic certificate., x-go-type-skip-optional-pointer: false }
             settings: { $ref: "#/components/schemas/InstanceSettings" }
+    DatabaseProfile:
+      type: string
+      enum: [none, read, write, owner]
+      x-enum-varnames: [NoProfile, ReadProfile, WriteProfile, OwnerProfile]
+      description: |
+        What someone may do with the whole database, the tables to come included: read,
+        also write, or also change the tables themselves.
+    DatabaseUsers:
+      type: object
+      required: [app, project, engine, database, users, roles]
+      properties:
+        app: { type: string }
+        project: { type: string }
+        engine: { type: string, enum: [postgresql, mariadb], x-enum-varnames: [PostgreSQLUsers, MariaDBUsers] }
+        database: { type: string, description: Its name in the server. }
+        users: { type: array, items: { $ref: "#/components/schemas/DatabaseUser" } }
+        roles: { type: array, items: { $ref: "#/components/schemas/DatabaseUser" } }
+    DatabaseUser:
+      type: object
+      required: [name, kind, disabled, profile, roles, rights]
+      properties:
+        name: { type: string, description: "With its host when MariaDB restricts it, as in `lea@localhost`." }
+        kind:
+          type: string
+          enum: [main, system, user, role]
+          x-enum-varnames: [MainDatabaseUser, SystemDatabaseUser, PlainDatabaseUser, DatabaseRole]
+          description: "`main` is the user that the database was made with, and `system` one that the database needs. Neither can change."
+        disabled: { type: boolean }
+        profile: { $ref: "#/components/schemas/DatabaseProfile" }
+        roles: { type: array, items: { type: string }, description: "Those that it has, and that give it more." }
+        rights: { type: array, items: { $ref: "#/components/schemas/DatabaseRight" }, description: What someone gave it by hand. }
+        more_rights: { type: integer, description: How many others it has. }
+        owns:
+          type: integer
+          description: "The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights."
+        owns_elsewhere: { type: boolean, description: It owns something in another database of the same server. }
+        secret: { type: string, description: "The secret of the project that has its password, when VirtualFleet gave it." }
+        apps: { type: array, items: { type: string }, description: The apps that are linked to the database with this user. }
+    DatabaseRight:
+      type: object
+      required: [kind, privileges]
+      properties:
+        kind:
+          type: string
+          enum: [server, database, schema, table, routine, member]
+          x-enum-varnames: [ServerRight, DatabaseWideRight, SchemaRight, TableRight, RoutineRight, MemberRight]
+        on: { type: string, description: "As in SQL. For `member`, a role that VirtualFleet does not manage." }
+        privileges: { type: array, items: { type: string } }
+    DatabaseUserCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: "Lowercase letters, digits and underscores." }
+        profile: { $ref: "#/components/schemas/DatabaseProfile" }
+        roles: { type: array, items: { type: string }, description: One at most in MariaDB. }
+    DatabaseUserChange:
+      type: object
+      properties:
+        profile: { allOf: [{ $ref: "#/components/schemas/DatabaseProfile" }], x-go-type-skip-optional-pointer: false }
+        roles: { type: array, items: { type: string }, description: "All of them: one that is missing is taken away.", x-go-type-skip-optional-pointer: false }
+        disabled: { type: boolean, x-go-type-skip-optional-pointer: false }
+    DatabaseRoleCreate:
+      type: object
+      required: [name, profile]
+      properties:
+        name: { type: string, description: "Lowercase letters, digits and underscores." }
+        profile: { $ref: "#/components/schemas/DatabaseProfile" }
+    DatabaseRoleChange:
+      type: object
+      required: [profile]
+      properties:
+        profile: { $ref: "#/components/schemas/DatabaseProfile" }
     AppLinkCreate:
       type: object
       required: [app]
       properties:
         app: { type: string }
         prefix: { type: string, description: "Of the names of the variables, such as `STATS_`, when two apps give the same ones." }
+        user: { type: string, description: "The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent." }
     AppLink:
       type: object
       required: [app, variables]
       properties:
         app: { type: string }
         prefix: { type: string }
+        user: { type: string, description: Of the database. The main one when absent. }
         variables: { type: array, items: { type: string }, description: Their names. }
     AppUpdateStart:
       type: object
@@ -7240,7 +8312,7 @@ components:
       required: [time, kind, action]
       properties:
         time: { type: string, format: date-time }
-        kind: { type: string, enum: [instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine], x-enum-varnames: [EventInstance, EventOperation, EventAlert, EventSettings, EventEntrypoint, EventNetwork, EventStorage, EventAdoption, EventProject, EventGroup, EventDomain, EventBackup, EventRoutine] }
+        kind: { type: string, enum: [instance, operation, alert, settings, entrypoint, network, storage, adoption, project, group, domain, backup, routine, approval], x-enum-varnames: [EventInstance, EventOperation, EventAlert, EventSettings, EventEntrypoint, EventNetwork, EventStorage, EventAdoption, EventProject, EventGroup, EventDomain, EventBackup, EventRoutine, EventApproval] }
         action: { type: string, description: "What happened: start, die, succeeded..." }
         instance: { type: string }
         type: { $ref: "#/components/schemas/InstanceType" }
@@ -7265,6 +8337,8 @@ components:
             - last_admin
             - totp_required
             - local_only
+            - approval_required
+            - approval_closed
             - cross_origin
             - read_only
             - not_found
@@ -7279,6 +8353,8 @@ components:
             - protected
             - in_use
             - range_in_use
+            - outdated
+            - old_connection
             - no_space
             - quota_exceeded
             - guest_agent

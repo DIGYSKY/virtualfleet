@@ -14,8 +14,12 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge/nodebridgetest"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard"
+	"github.com/DIGYSKY/virtualfleet/internal/nodeguard/nodeguardtest"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate/nodeupdatetest"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall/nodewalltest"
 )
 
 const gib = 1 << 30
@@ -35,6 +39,8 @@ type fakeMachine struct {
 
 	nodebridgetest.Fake
 	updates nodeupdatetest.Fake
+	guard   nodeguardtest.Fake
+	wall    nodewalltest.Fake
 }
 
 func (m *fakeMachine) PublicAddress(_ context.Context, v6 bool) (netip.Addr, error) {
@@ -78,6 +84,14 @@ func (m *fakeMachine) moves(ipv4, ipv6 string, lost error) {
 func (m *fakeMachine) Boot() string { return m.boot }
 
 func (m *fakeMachine) Update() (nodeupdate.State, error) { return m.updates.Update() }
+
+func (m *fakeMachine) Wall(_ context.Context, o nodewall.Order) (nodewall.Answer, error) {
+	return m.wall.Wall(o)
+}
+
+func (m *fakeMachine) Exposure(ctx context.Context) (nodeguard.State, error) {
+	return m.guard.Exposure(ctx)
+}
 
 func (m *fakeMachine) InstallUpdate(ctx context.Context, version string) error {
 	return m.updates.InstallUpdate(ctx, version)

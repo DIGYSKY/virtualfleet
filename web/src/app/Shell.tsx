@@ -40,6 +40,7 @@ import { actorName, useRights, useUpdateWaiting } from "./rights";
 import { RouterLink } from "./routerLink";
 import { SectionTree } from "./SectionTree";
 import { type Section, sectionAt, sectionsOf } from "./sections";
+import { useSpotlight } from "./spot";
 import { toTask } from "./tasks";
 
 /** The login replaces every screen, whose address stays: it opens right after. */
@@ -125,6 +126,7 @@ function Welcome({ onInstalling }: { onInstalling: (installing: boolean) => void
 function Shell() {
   const { t } = useI18n();
   const { lost } = useLive();
+  useSpotlight();
   const address = useLocation({ select: (l) => l.href });
   const pathname = useLocation({ select: (l) => l.pathname });
   const sections = sectionsOf(t);
@@ -149,17 +151,19 @@ function Shell() {
           {listed && (
             <div
               className={clsx(
-                "flex-none overflow-y-auto border-line bg-surface p-2 max-xl:max-h-[60dvh] max-xl:border-b xl:block xl:w-60 xl:border-r",
+                "relative flex-none overflow-y-auto border-line bg-surface p-2 max-xl:max-h-[60dvh] max-xl:border-b xl:block xl:w-60 xl:border-r",
                 !tree && "hidden",
               )}
             >
               <SectionTree section={listed} />
             </div>
           )}
+          {/* Each part that scrolls is "relative": a hidden text for screen readers, which is
+              absolute, would otherwise make the whole document longer. */}
           <main
             id="content"
             tabIndex={-1}
-            className="flex min-w-0 flex-1 flex-col gap-4 p-4 *:flex-none outline-none sm:px-6 lg:overflow-y-auto"
+            className="relative flex min-w-0 flex-1 flex-col gap-4 p-4 *:flex-none outline-none sm:px-6 lg:overflow-y-auto"
           >
             <UpdateProgress>
               {lost && (
@@ -194,7 +198,7 @@ function Rail({
   return (
     <nav
       aria-label={t.nav.label}
-      className="flex w-20 flex-none flex-col gap-0.5 border-line border-r bg-surface p-1.5 max-sm:hidden sm:max-lg:sticky sm:max-lg:top-0 sm:max-lg:max-h-dvh lg:overflow-y-auto"
+      className="flex w-20 flex-none flex-col gap-0.5 border-line border-r bg-surface p-1.5 max-sm:hidden sm:max-lg:sticky sm:max-lg:top-0 sm:max-lg:max-h-dvh lg:relative lg:overflow-y-auto"
     >
       {sections.map(({ id, label, icon: Icon, pages }) => {
         const here = id === current;

@@ -138,6 +138,50 @@ class Client(Core):
         """Tell what deleteToken would do, changing nothing."""
         return self._json("DELETE", f"/tokens/{segment(name)}", query={"dry_run": True})
 
+    def list_approvals(
+        self,
+        *,
+        status: t.ApprovalStatus | None = None,
+    ) -> t.ApprovalList:
+        """List what the AI agents ask for.
+
+        An agent only sees what it asked for itself, and needs no role for it. Who
+        is not an agent must be an administrator. What ended is kept for 30 days.
+        """
+        return self._json("GET", "/approvals", query={"status": status})
+
+    def get_approval(
+        self,
+        id: str,
+        *,
+        wait: int | None = None,
+    ) -> t.Approval:
+        """Show what an AI agent asks for.
+
+        `wait`: Seconds to wait for an answer, if there is none yet.
+        """
+        return self._json("GET", f"/approvals/{segment(id)}", query={"wait": wait})
+
+    def accept_approval(
+        self,
+        id: str,
+    ) -> t.Approval:
+        """Let an AI agent do what it asks for.
+
+        It is done at once, one time, in the name of the agent. `status` says how it
+        went: `outdated` when the plan is no longer the one that was shown, and then
+        nothing was done. Only for a person: no token can do it.
+        """
+        return self._json("POST", f"/approvals/{segment(id)}/accept")
+
+    def refuse_approval(
+        self,
+        id: str,
+        body: t.ApprovalRefusal | None = None,
+    ) -> t.Approval:
+        """Refuse what an AI agent asks for."""
+        return self._json("POST", f"/approvals/{segment(id)}/refuse", body=body)
+
     def list_audit(
         self,
         *,
@@ -656,6 +700,51 @@ class Client(Core):
         """
         return self._json("GET", f"/entrypoints/{segment(name)}/history", query={"period": period, "until": until})
 
+    def get_entrypoint_visits(
+        self,
+        name: str,
+        *,
+        period: t.VisitSpan | None = None,
+    ) -> t.Visits:
+        """Tell who visited an entrypoint.
+
+        Only what was counted while `visits` was on. The address of a visitor is never
+        kept: a fingerprint stands for it, which means nothing on another entrypoint.
+
+        `period`: The last days, today included, in the time zone of the node.
+        """
+        return self._json("GET", f"/entrypoints/{segment(name)}/visits", query={"period": period})
+
+    def erase_entrypoint_visits(
+        self,
+        name: str,
+    ) -> None:
+        """Forget every visitor of an entrypoint.
+
+        Nothing gives them back. The fingerprints then change.
+        """
+        self._json("DELETE", f"/entrypoints/{segment(name)}/visits")
+
+    def plan_erase_entrypoint_visits(
+        self,
+        name: str,
+    ) -> t.Plan:
+        """Tell what eraseEntrypointVisits would do, changing nothing."""
+        return self._json("DELETE", f"/entrypoints/{segment(name)}/visits", query={"dry_run": True})
+
+    def get_entrypoint_visitor(
+        self,
+        name: str,
+        visitor: str,
+        *,
+        period: t.VisitSpan | None = None,
+    ) -> t.VisitTrail:
+        """Tell which pages a visitor saw, in order.
+
+        `period`: The last days, today included, in the time zone of the node.
+        """
+        return self._json("GET", f"/entrypoints/{segment(name)}/visits/{segment(visitor)}", query={"period": period})
+
     def pause_instance(
         self,
         name: str,
@@ -791,6 +880,82 @@ class Client(Core):
         `type`: Needed only when Docker and libvirt both have a network with this name.
         """
         return self._json("DELETE", f"/networks/{segment(name)}", query={"dry_run": True, "type": type})
+
+    def get_firewall(
+        self,
+    ) -> t.Firewall:
+        """Read the firewall of the node.
+
+        It is the one that protects the node itself and the ports that containers publish,
+        held by UFW or by nftables. `others` are the rules of other programs, such as
+        Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+        them. Neither an API token nor the script of a routine can read it.
+        """
+        return self._json("GET", "/firewall")
+
+    def change_firewall(
+        self,
+        body: t.FirewallChange,
+    ) -> t.Firewall:
+        """Try another firewall.
+
+        For an administrator who is logged in with their account, who gives their password
+        again, and a code if their account has the double authentication, or for the socket
+        of the node. The whole configuration replaces the one of `revision`: `outdated`
+        means that the rules changed in the meantime.
+
+        The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+        through a new connection, the node undoes it, even if VirtualFleet or the node
+        itself stops.
+        """
+        return self._json("PUT", "/firewall", body=body)
+
+    def check_firewall(
+        self,
+        body: t.FirewallChange,
+    ) -> t.FirewallPlan:
+        """Tell what another firewall would close.
+
+        It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+        """
+        return self._json("POST", "/firewall/check", body=body)
+
+    def keep_firewall(
+        self,
+        body: t.FirewallAnswer,
+    ) -> t.Firewall:
+        """Keep the change that is tried.
+
+        Only through a connection that opened after the change: what was open before shows
+        nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+        the server closes this one: ask again. Through the socket of the node, it takes a
+        session that opened after the change.
+        """
+        return self._json("POST", "/firewall/keep", body=body)
+
+    def undo_firewall(
+        self,
+        body: t.FirewallAnswer,
+    ) -> t.Firewall:
+        """Undo the change that is tried."""
+        return self._json("POST", "/firewall/undo", body=body)
+
+    def translate_firewall(
+        self,
+        *,
+        driver: str,
+    ) -> t.TranslateFirewallResult:
+        """Tell what another program would take of the firewall.
+
+        It changes nothing. Send `config` to `PUT /firewall` to go on.
+        """
+        return self._json("GET", "/firewall/translation", query={"driver": driver})
+
+    def get_firewall_log(
+        self,
+    ) -> t.GetFirewallLogResult:
+        """Read what the firewall wrote in the journal of the node."""
+        return self._json("GET", "/firewall/log")
 
     def list_bridges(
         self,
@@ -2359,6 +2524,101 @@ class Client(Core):
         """
         return self._json("GET", f"/apps/{segment(name)}/access")
 
+    def list_database_users(
+        self,
+        name: str,
+    ) -> t.DatabaseUsers:
+        """List the users of a database of the catalog, and its roles.
+
+        For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+        is asked each time: whoever was added by hand is there too.
+        """
+        return self._json("GET", f"/apps/{segment(name)}/database/users")
+
+    def create_database_user(
+        self,
+        name: str,
+        body: t.DatabaseUserCreate,
+    ) -> t.DatabaseUser:
+        """Add a user to a database.
+
+        VirtualFleet makes its password, and keeps it in a secret of the project, which
+        `secret` names. An app takes it with the `user` of its link.
+        """
+        return self._json("POST", f"/apps/{segment(name)}/database/users", body=body)
+
+    def change_database_user(
+        self,
+        name: str,
+        user: str,
+        body: t.DatabaseUserChange,
+    ) -> t.DatabaseUser:
+        """Change what a user of a database may do, or disable it.
+
+        A user that is disabled keeps its rights and its password, and its connections are
+        cut. The main user and those of the database itself cannot change.
+        """
+        return self._json("PATCH", f"/apps/{segment(name)}/database/users/{segment(user)}", body=body)
+
+    def delete_database_user(
+        self,
+        name: str,
+        user: str,
+        *,
+        give_to: str | None = None,
+    ) -> None:
+        """Delete a user of a database, with its secret.
+
+        Refused while an app uses it. Its connections are cut.
+
+        `give_to`: Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+        """
+        self._json("DELETE", f"/apps/{segment(name)}/database/users/{segment(user)}", query={"give_to": give_to})
+
+    def renew_database_password(
+        self,
+        name: str,
+        user: str,
+    ) -> t.DatabaseUser:
+        """Give a new password to a user of a database.
+
+        The former one stops working at once for new connections. The secret of the project
+        has the new one, and `relaunchSecret` gives it to the apps that use it.
+        """
+        return self._json("POST", f"/apps/{segment(name)}/database/users/{segment(user)}/password")
+
+    def create_database_role(
+        self,
+        name: str,
+        body: t.DatabaseRoleCreate,
+    ) -> t.DatabaseUser:
+        """Add a role to a database, which gives its rights to several users."""
+        return self._json("POST", f"/apps/{segment(name)}/database/roles", body=body)
+
+    def change_database_role(
+        self,
+        name: str,
+        user: str,
+        body: t.DatabaseRoleChange,
+    ) -> t.DatabaseUser:
+        """Change what the users of a role may do."""
+        return self._json("PATCH", f"/apps/{segment(name)}/database/roles/{segment(user)}", body=body)
+
+    def delete_database_role(
+        self,
+        name: str,
+        user: str,
+        *,
+        give_to: str | None = None,
+    ) -> None:
+        """Delete a role of a database.
+
+        Its users stay, without what it gave them.
+
+        `give_to`: Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+        """
+        self._json("DELETE", f"/apps/{segment(name)}/database/roles/{segment(user)}", query={"give_to": give_to})
+
     def list_releases(
         self,
         name: str,
@@ -2478,6 +2738,36 @@ class Client(Core):
         A shorter history erases at once the measures that are older.
         """
         return self._json("PATCH", "/settings", body=body)
+
+    def get_security(
+        self,
+    ) -> t.Security:
+        """Tell what the node is exposed to, and what should be corrected.
+
+        It looks at the ports that programs listen on, at the firewalls and at the
+        settings of VirtualFleet, and changes nothing. From where a port can be reached is
+        deduced from the node: a router or the firewall of a provider may refuse
+        before it, or send it ports.
+        """
+        return self._json("GET", "/security")
+
+    def accept_risk(
+        self,
+        id: str,
+        body: t.AcceptRiskBody,
+    ) -> t.SecurityPoint:
+        """Live with a point that should be corrected.
+
+        It comes back among the others once its situation changes.
+        """
+        return self._json("PUT", f"/security/points/{segment(id)}/acceptance", body=body)
+
+    def reopen_risk(
+        self,
+        id: str,
+    ) -> t.SecurityPoint:
+        """Put a point back among those to correct."""
+        return self._json("DELETE", f"/security/points/{segment(id)}/acceptance")
 
     def get_updates(
         self,

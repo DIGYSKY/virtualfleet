@@ -24,9 +24,12 @@ const (
 	CodeProtected   Code = "protected"      // against deletion
 	CodeInUse       Code = "in_use"         // something needs it
 	CodeRangeInUse  Code = "range_in_use"   // of addresses
-	CodeNoSpace     Code = "no_space"
-	CodeQuota       Code = "quota_exceeded" // of a group
-	CodeNoAgent     Code = "guest_agent"    // it does not answer in the VM
+	CodeOutdated    Code = "outdated"       // someone else changed it since it was read
+	// CodeOldConnection is for a confirmation that must come through a new one.
+	CodeOldConnection Code = "old_connection"
+	CodeNoSpace       Code = "no_space"
+	CodeQuota         Code = "quota_exceeded" // of a group
+	CodeNoAgent       Code = "guest_agent"    // it does not answer in the VM
 	// CodeRightMissing is for a version that reaches out of its containers.
 	CodeRightMissing Code = "right_missing"
 	CodeInternal     Code = "internal"
@@ -39,6 +42,9 @@ const (
 	CodeLastAdmin       Code = "last_admin"
 	CodeTOTPRequired    Code = "totp_required" // the account has no double authentication
 	CodeLocalOnly       Code = "local_only"    // not by the domain that is open to the Internet
+
+	CodeApprovalRequired Code = "approval_required" // an AI agent waits for a person
+	CodeApprovalClosed   Code = "approval_closed"   // what it asked for has its answer
 )
 
 // Error is a failure the user can understand and act upon.

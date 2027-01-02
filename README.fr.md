@@ -32,9 +32,9 @@ VirtualFleet Core s'ajoute à une machine Linux que vous utilisez déjà. Il mon
 - **Tout voir.** Ce que VirtualFleet Core a créé et ce qui était là avant, sur la même page. Adoptez le reste quand vous voulez.
 - **Mettre en ligne.** Points d'entrée en HTTP, HTTPS, TCP et UDP, avec certificats, répartition de charge, réplicas, capacité automatique, domaines et sous-domaines.
 - **Déployer.** Depuis un dépôt Git, un fichier Docker Compose ou un catalogue d'applications, avec un retour arrière, et des aperçus des pull requests, des branches et des tags, chacun avec ses propres bases de données.
-- **Protéger.** Sauvegardes chiffrées vers un disque, un NAS ou un stockage S3, instantanés, pare-feu des machines virtuelles, secrets partagés, comptes avec rôles, double authentification et audit.
-- **Automatiser.** Des scripts qui se lancent à heure fixe, quand quelque chose arrive ou à la demande, et des SDK de l'API en cinq langages.
-- **Comprendre.** Charge sur un an, journaux, consoles, et alertes par e-mail, Discord, Slack, Telegram, ntfy ou webhook.
+- **Protéger.** Sauvegardes chiffrées vers un disque, un NAS ou un stockage S3, instantanés, pare-feu du serveur et des machines virtuelles, une page qui dit quoi corriger, secrets partagés, comptes avec rôles, double authentification et audit.
+- **Automatiser.** Des scripts qui se lancent à heure fixe, quand quelque chose arrive ou à la demande, des SDK de l'API en cinq langages, et des agents IA qui attendent votre accord pour créer, modifier ou supprimer.
+- **Comprendre.** Charge sur un an, visites de vos sites, journaux, consoles, et alertes par e-mail, Discord, Slack, Telegram, ntfy ou webhook.
 
 <table>
   <tr>
@@ -80,7 +80,7 @@ sudo vfctl doctor                   # ce qui manque, et comment l'ajouter
 - **Il est jeune.** Essayez-le sur une machine que vous pouvez vous permettre de casser, et gardez des sauvegardes ailleurs.
 - **Un administrateur contrôle toute la machine**, comme toute personne qui peut utiliser Docker. N'ouvrez pas l'interface à Internet sans [lire ceci](docs/fr/installation.md#ouvrir-linterface-ailleurs).
 - **Les sous-domaines se créent chez treize fournisseurs DNS** : OVH, Cloudflare, GoDaddy, Hostinger, IONOS, Hetzner, Gandi, Infomaniak, Scaleway, AWS Route 53, Google Cloud DNS, Azure DNS et DigitalOcean. Seul OVH a été essayé avec un vrai compte à ce jour. Chez un autre fournisseur, créez vous-même l'enregistrement.
-- **Des nouveautés n'ont pas encore servi en vrai** : les points d'entrée en UDP avec des visiteurs venus d'Internet, le pont Linux sur une vraie carte réseau, les sauvegardes vers le stockage S3 d'un hébergeur, les déclencheurs des aperçus avec GitHub et GitLab, et les alertes vers Telegram et Slack.
+- **Des nouveautés n'ont pas encore servi en vrai** : les points d'entrée en UDP avec des visiteurs venus d'Internet, le pont Linux sur une vraie carte réseau, les sauvegardes vers le stockage S3 d'un hébergeur, les déclencheurs des aperçus avec GitHub et GitLab, les alertes vers Telegram et Slack, et le pare-feu sur un serveur loué.
 - **Des statistiques ne partent que si un administrateur l'accepte**, et l'interface les montre avant : ni nom, ni adresse, ni identifiant.
 - Les dossiers du nœud montés dans un conteneur ne sont pas sauvegardés : la sauvegarde les nomme.
 - Il pilote Docker et KVM, mais ni Podman, ni LXC, ni Kubernetes.

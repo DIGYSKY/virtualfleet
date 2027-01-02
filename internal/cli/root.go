@@ -58,13 +58,13 @@ func newRootCommand() *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: "deployments", Title: "Apps, from Git or from the catalog:"})
 	for _, cmd := range []*cobra.Command{
 		newDeployCommand(), newRollbackCommand(), newCancelCommand(), newDeployLogCommand(), newSuggestionsCommand(), newPreviewsCommand(), newRepositoriesCommand(),
-		newCatalogCommand(), newUpdateCommand(), newAccessCommand(), newClearCacheCommand(),
+		newCatalogCommand(), newUpdateCommand(), newAccessCommand(), newDatabaseCommand(), newClearCacheCommand(),
 	} {
 		cmd.GroupID = "deployments"
 		root.AddCommand(cmd)
 	}
 	root.AddGroup(&cobra.Group{ID: "traffic", Title: "Traffic:"})
-	for _, cmd := range []*cobra.Command{newSetCommand(), newScaleCommand(), newRenewCommand(), newKeepBridgeCommand(), newUndoBridgeCommand()} {
+	for _, cmd := range []*cobra.Command{newSetCommand(), newScaleCommand(), newRenewCommand(), newVisitsCommand(), newKeepBridgeCommand(), newUndoBridgeCommand()} {
 		cmd.GroupID = "traffic"
 		root.AddCommand(cmd)
 	}
@@ -87,11 +87,16 @@ func newRootCommand() *cobra.Command {
 		root.AddCommand(cmd)
 	}
 	root.AddGroup(&cobra.Group{ID: "access", Title: "Accounts and audit:"})
-	for _, cmd := range []*cobra.Command{newInviteCommand(), newPasswordCommand(), newTotpCommand(), newAuditCommand(), newWhoamiCommand()} {
+	for _, cmd := range []*cobra.Command{newInviteCommand(), newPasswordCommand(), newTotpCommand(), newAuditCommand(), newWhoamiCommand(), newRequestsCommand(), newAcceptCommand(), newRefuseCommand(), newMCPCommand()} {
 		cmd.GroupID = "access"
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newUpdateHelperCommand(), newVersionCommand(), newStatsCommand(), newReportCommand())
+	root.AddGroup(&cobra.Group{ID: "security", Title: "Security of the node:"})
+	for _, cmd := range []*cobra.Command{newSecurityCommand(), newAcceptRiskCommand(), newReopenRiskCommand(), newFirewallCommand()} {
+		cmd.GroupID = "security"
+		root.AddCommand(cmd)
+	}
+	root.AddCommand(newInstallCommand(), newDoctorCommand(), newSettingsCommand(), newServeCommand(), newNetworkHelperCommand(), newUpdateHelperCommand(), newSecurityHelperCommand(), newFirewallHelperCommand(), newVersionCommand(), newStatsCommand(), newReportCommand())
 	return root
 }
 

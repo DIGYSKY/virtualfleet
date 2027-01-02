@@ -178,7 +178,7 @@ test("words every kind of alert", async () => {
       error: "refused by the authority",
       critical: true,
     },
-    { id: "9", kind: "certificate", since, entrypoint: "blog", expires_at: "2027-01-02T12:00:00Z" },
+    { id: "9", kind: "certificate", since, entrypoint: "blog", expires_at: "2099-01-02T12:00:00Z" },
     { id: "10", kind: "entrypoint", since, entrypoint: "photos" },
     { id: "11", kind: "entrypoint", since, entrypoint: "films", error: "the port 80 is taken" },
   ];
@@ -194,7 +194,7 @@ test("words every kind of alert", async () => {
     "Cette image ou cette version n'existe pas.",
     "Démarrage de web : échec",
     "Le point d'entrée boutique n'a pas de certificat",
-    "Le certificat de blog expire le 2 janvier 2027",
+    "Le certificat de blog expire le 2 janvier 2099",
     "Aucune instance ne répond derrière photos",
     "Le point d'entrée films n'écoute pas",
   ])
@@ -244,7 +244,7 @@ test("changes the settings", async () => {
   await accessible();
   await storage.fill("80");
   await page.getByRole("checkbox", { name: "Dérive détectée" }).click();
-  await page.getByRole("combobox").click();
+  await page.getByRole("combobox", { name: "Conserver l'historique pendant" }).click();
   await page.getByRole("option", { name: "1 mois" }).click();
   await expect.element(page.getByText(/plus anciennes seront effacées/)).toBeVisible();
   await expect.element(page.getByText("3 réglages modifiés")).toBeVisible();
@@ -295,7 +295,7 @@ test("opens the interface to the Internet", async () => {
     host: "virtualfleet.exemple.fr",
     source: "auto",
     open: false,
-    certificate: { auto: true, state: "valid", expires_at: "2027-03-20T12:00:00Z" },
+    certificate: { auto: true, state: "valid", expires_at: "2099-03-20T12:00:00Z" },
   };
   visit("/settings");
   await expect.element(page.getByText("Réservée au réseau local")).toBeVisible();

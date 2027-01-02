@@ -15,6 +15,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 	"github.com/DIGYSKY/virtualfleet/internal/traffic"
+	"github.com/DIGYSKY/virtualfleet/internal/visits"
 )
 
 func (f *fakeService) Entrypoints(ctx context.Context) (core.EntrypointList, error) {
@@ -84,6 +85,29 @@ func (f *fakeService) EntrypointHistory(_ context.Context, _ string, req core.Hi
 	return metrics.History{Series: []metrics.Series{{Metric: metrics.Latency, Mean: []float64{0.0123456789}}}}, f.err
 }
 
+func (f *fakeService) Visits(_ context.Context, name string, period core.VisitPeriod) (core.VisitReport, error) {
+	f.asked = "visits " + name + " " + string(period)
+	out := core.VisitReport{Counting: true, Located: true, Places: traffic.PlacesState{Month: "2027-01"}}
+	out.Total, out.Apart = visits.Count{Visitors: 2, Visits: 3, Views: 4}, traffic.Apart{Robots: 5}
+	out.Days = []visits.Day{{Date: "2027-01-01", Count: out.Total}}
+	out.Countries = []visits.Group{{Place: traffic.Place{Country: "FR"}, Count: out.Total}}
+	return out, f.err
+}
+
+func (f *fakeService) VisitTrail(_ context.Context, name, visitor string, period core.VisitPeriod) (core.VisitTrail, error) {
+	f.asked = "visitor " + name + " " + visitor + " " + string(period)
+	return core.VisitTrail{Visitor: visits.Visitor{Mark: visitor}, Steps: []visits.Step{{Path: "/", Begins: true}}}, f.err
+}
+
+func (f *fakeService) PlanEraseVisits(context.Context, string) (core.Plan, error) {
+	return core.Plan{Actions: []string{"erase"}}, f.err
+}
+
+func (f *fakeService) EraseVisits(_ context.Context, name string) error {
+	f.asked = "erase " + name
+	return f.err
+}
+
 func (f *fakeService) PauseInstance(ctx context.Context, entrypoint, name string, paused bool) (core.Entrypoint, error) {
 	f.asked = "resume " + name
 	if paused {
@@ -114,6 +138,11 @@ func TestEntrypointReads(t *testing.T) {
 			`"allow":["203.0.113.7"]`, `"password":true`, `"check":{"every":10,"kind":"http","path":"/ok"}`, `"latency":0.0015`, `"requests":1.235`, `"state":"receiving"`,
 		},
 		"/entrypoints/front/history": {`"mean":[0.012346]`},
+		"/entrypoints/front/visits": {
+			`"total":{"in":0,"out":0,"views":4,"visitors":2,"visits":3}`, `"apart":{"errors":0,"files":0,"robots":5}`, `"counting":true`,
+			`"countries":[{"count":{"in":0,"out":0,"views":4,"visitors":2,"visits":3},"place":{"country":"FR"}}]`, `"cities":[]`, `"places":{"month":"2027-01","wanted":true}`,
+		},
+		"/entrypoints/front/visits/a1": {`"id":"a1"`, `"steps":[{"begins":true,"path":"/"`},
 		"/instances/web/scaling": {
 			`"measures":[{"measure":"conn","value":1},{"measure":"cpu","value":12.346}]`, `"local_state":[]`, `"cause":"quiet"`,
 			`"when":[{"measure":"conn","value":50},{"measure":"cpu","value":70}]`, `"for":60`,
@@ -141,6 +170,14 @@ func TestEntrypointWrites(t *testing.T) {
 	if e := f.entry; rec.Code != http.StatusOK || string(e.Keys.Key) != "b" || e.AutoCertificate != nil || *e.Host != "" || e.Target != nil {
 		t.Errorf("changed %d %+v", rec.Code, e)
 	}
+	rec = do(t, newAPI(t, f), "PATCH", "/entrypoints/front", `{"visits":true,"uncounted":[],"relays":["cloudflare"]}`)
+	if e := f.entry; rec.Code != http.StatusOK || !*e.Visits || len(*e.Uncounted) != 0 || (*e.Relays)[0] != core.Cloudflare || e.Allow != nil {
+		t.Errorf("counted %d %+v", rec.Code, e)
+	}
+	rec = do(t, newAPI(t, f), "PATCH", "/entrypoints/front", `{"maintenance":true,"message":"Back soon","visitor_limit":300}`)
+	if e := f.entry; rec.Code != http.StatusOK || !*e.Maintenance || *e.Message != "Back soon" || *e.VisitorLimit != 300 || e.Visits != nil {
+		t.Errorf("closed for a while %d %+v", rec.Code, e)
+	}
 	rec = do(t, newAPI(t, f), "POST", "/entrypoints/check?entrypoint=front", `{"port":80}`)
 	if rec.Code != http.StatusOK || f.entry.Name != "front" || !strings.Contains(rec.Body.String(), `"reason":"port_taken"`) {
 		t.Errorf("checked %d %s", rec.Code, rec.Body)
@@ -155,6 +192,10 @@ func TestEntrypointWrites(t *testing.T) {
 		status                int
 	}{
 		{"DELETE", "/entrypoints/front", "delete front", http.StatusNoContent},
+		{"GET", "/entrypoints/front/visits", "visits front 30d", http.StatusOK},
+		{"GET", "/entrypoints/front/visits?period=12mo", "visits front 12mo", http.StatusOK},
+		{"GET", "/entrypoints/front/visits/a1?period=all", "visitor front a1 all", http.StatusOK},
+		{"DELETE", "/entrypoints/front/visits", "erase front", http.StatusNoContent},
 		{"POST", "/entrypoints/front/certificate", "renew front", http.StatusAccepted},
 		{"PUT", "/entrypoints/front/instances/web/paused", "pause web", http.StatusOK},
 		{"DELETE", "/entrypoints/front/instances/web/paused", "resume web", http.StatusOK},

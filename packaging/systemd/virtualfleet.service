@@ -43,6 +43,7 @@ ProtectSystem=full
 # The services of the network and of the updates, which run as root, trust what they wrote there,
 # and what dpkg, apt and systemd keep.
 ReadOnlyPaths=/run/virtualfleet-network /var/lib/virtualfleet-network /var/lib/virtualfleet-update
+ReadOnlyPaths=/run/virtualfleet-nodewall /var/lib/virtualfleet-nodewall
 ReadOnlyPaths=/var/lib/dpkg /var/lib/apt /run/systemd
 # Nobody renames a mount point: without these, the server could put another /var/lib in place
 # of the one that holds these directories.

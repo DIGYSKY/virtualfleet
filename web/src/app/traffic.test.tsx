@@ -324,7 +324,7 @@ test("shows an entrypoint, and takes an instance out", async () => {
   await page.getByRole("link", { name: "Configuration" }).click();
   await expect.element(text("Dépassé : 82 %")).toBeVisible();
   await expect.element(text("Actuellement 31")).toBeVisible();
-  await expect.element(text("exemple.fr, valable jusqu'au 14 mars 2027, renouvelé seul")).toBeVisible();
+  await expect.element(text("exemple.fr, valable jusqu'au 14 mars 2099, renouvelé seul")).toBeVisible();
   await expect.element(text("À jour")).toBeVisible();
   await accessible();
 });

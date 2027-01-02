@@ -131,11 +131,19 @@ func (r *router) routes(ctx context.Context, v view) ([]traffic.Route, error) {
 	if err != nil {
 		return nil, err
 	}
+	counting, err := r.service.counter.counting(ctx, entrypoints)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]traffic.Route, 0, len(entrypoints))
 	for _, e := range entrypoints {
 		route := traffic.Route{
 			ID: e.ID, Name: e.Name, Protocol: e.Spec.Protocol, Address: e.Spec.Address, Port: e.Spec.Port, Host: e.Spec.Host,
 			Rules: e.Spec.Rules, Challenge: r.service.certifier.challenge(e.ID), Password: e.Spec.Password,
+			Relays: relays(e.Spec), Counting: counting[e.ID], VisitorLimit: e.Spec.VisitorLimit,
+		}
+		if e.Spec.Maintenance {
+			route.Maintenance = new(e.Spec.Message)
 		}
 		route.Restricted, route.From = visitors(e.Spec, clients)
 		if pair, ok := pairs[e.ID]; ok {

@@ -1,8 +1,10 @@
 import {
   Activity,
   Bell,
+  Bot,
   Box,
   Boxes,
+  BrickWall,
   CalendarClock,
   DatabaseBackup,
   FileCode,
@@ -18,18 +20,20 @@ import {
   Server,
   Settings,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Store,
   Users,
   Vault,
   Waypoints,
 } from "lucide-react";
+import type { Role } from "@/api/client";
 import type { Messages } from "@/i18n/i18n";
 
 export type SectionId = "home" | "instances" | "apps" | "network" | "data" | "watch" | "settings";
 
 /** A page of a section, and what its address begins with once something is open in it. */
-export type SectionPage = { href: string; label: string; icon: LucideIcon; under?: string };
+export type SectionPage = { href: string; label: string; icon: LucideIcon; under?: string; need?: Role };
 export type Section = { id: SectionId; label: string; icon: LucideIcon; pages: readonly SectionPage[] };
 
 /** Where every page of the node is, for the sections, the tree, the phone and the search. */
@@ -62,6 +66,7 @@ export function sectionsOf(t: Messages): Section[] {
         { href: "/traffic", label: t.traffic.title, icon: Waypoints },
         { href: "/domains", label: t.domains.title, icon: Globe },
         { href: "/networks", label: t.nav.networks, icon: Network },
+        { href: "/firewall", label: t.firewall.title, icon: BrickWall, need: "admin" },
       ],
     },
     {
@@ -79,6 +84,8 @@ export function sectionsOf(t: Messages): Section[] {
       icon: Activity,
       pages: [
         { href: "/alerts", label: t.alerts.title, icon: Bell },
+        { href: "/approvals", label: t.agents.title, icon: Bot, need: "admin" },
+        { href: "/security", label: t.security.title, icon: ShieldCheck, need: "admin" },
         { href: "/activity", label: t.activity.title, icon: Activity },
         { href: "/routines", label: t.routines.title, icon: CalendarClock },
       ],

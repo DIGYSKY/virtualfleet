@@ -71,3 +71,10 @@ Format et règles : voir [ADR-0001](0001-consigner-les-decisions.md). Un ADR acc
 | [0065](0065-export-des-bases-avant-une-sauvegarde.md) | Exporter les bases de données avant une sauvegarde | Accepté, complète 0035 |
 | [0066](0066-recuperer-un-seul-fichier.md) | Récupérer un seul fichier d'une sauvegarde | Accepté, complète 0035 |
 | [0067](0067-essayer-une-restauration.md) | Essayer une restauration de temps en temps | Accepté, complète 0035 |
+| [0068](0068-poste-de-controle-de-la-securite.md) | Poste de contrôle de la sécurité | Accepté |
+| [0069](0069-agents-ia.md) | Donner un accès aux agents IA | Accepté, détail à confirmer par Lilyan, complète 0018 et 0019 |
+| [0070](0070-pare-feu-du-noeud.md) | Pare-feu du nœud, par pilotes | Accepté, à confirmer par Lilyan, complète 0034 et 0068 |
+| [0071](0071-accord-d-une-personne.md) | L'accord d'une personne avant une action d'un agent | Accepté, complète 0069 |
+| [0072](0072-utilisateurs-des-bases.md) | Utilisateurs et rôles des bases de données | Accepté, détails à confirmer par Lilyan, complète 0040, 0042 et 0065 |
+| [0073](0073-visites-des-points-d-entree.md) | Compter les visites au point d'entrée | Accepté, durées et limites à confirmer par Lilyan, complète 0016, remplace en partie 0056 |
+| [0075](0075-maintenance-et-limite-de-requetes.md) | Page de maintenance et limite de requêtes par visiteur | Accepté, limites et ordre à confirmer par Lilyan, complète 0016 et 0073 |

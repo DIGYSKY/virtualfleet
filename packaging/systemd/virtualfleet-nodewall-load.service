@@ -1,0 +1,32 @@
+[Unit]
+Description=Firewall of this node, held by VirtualFleet
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# The rules that the firewall service keeps, before the node has a network. nftables.service
+# erases them when it starts: this one comes after it, and again each time. So it always
+# runs, even without any rule yet.
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/virtualfleet-nodewall
+After=local-fs.target nftables.service ufw.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/vfctl firewall-helper --load
+ExecReload=/usr/bin/vfctl firewall-helper --load
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+StateDirectory=virtualfleet-nodewall
+StateDirectoryMode=0755
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target nftables.service

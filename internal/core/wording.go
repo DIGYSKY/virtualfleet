@@ -3,6 +3,7 @@ package core
 import (
 	"cmp"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
@@ -105,6 +106,13 @@ func (a AlertData) english() (string, string) {
 		return "The notifications no longer go through " + a.Channel, a.Error
 	case ImageAlert:
 		return "A newer version exists for " + a.Images, "Nothing changes unless you update " + a.Containers + "."
+	case ApprovalAlert:
+		return "The agent " + a.Agent + " waits for your approval", "It asks for " + a.Request + before(" on ", a.Target) + ". Nothing is done until an administrator accepts."
+	case SecurityAlert:
+		return "The node has something serious to correct", a.points(map[PointKind]string{
+			DatabaseExposed: "The whole Internet may reach the database %s.", DockerExposed: "Other machines may give orders to Docker.",
+			ContainerControl: "%s controls the node, and the Internet may reach it.", VMUnguarded: "%s has a public address and no firewall.",
+		})
 	case ConnectionsAlert:
 		text := "Beyond that, it refuses the next ones."
 		if !a.Pooled {
@@ -204,6 +212,13 @@ func (a AlertData) french() (string, string) {
 		return "Les notifications ne passent plus par " + a.Channel, a.Error
 	case ImageAlert:
 		return "Une version plus récente existe pour " + a.Images, "Rien ne change sans votre accord. Concernés : " + a.Containers + "."
+	case ApprovalAlert:
+		return "L'agent " + a.Agent + " attend votre accord", "Demande : " + a.Request + before(" sur ", a.Target) + ". Rien ne se fait avant l'accord d'un administrateur."
+	case SecurityAlert:
+		return "Le serveur a un point de sécurité grave à corriger", a.points(map[PointKind]string{
+			DatabaseExposed: "Tout Internet peut joindre la base de données %s.", DockerExposed: "D'autres machines peuvent donner des ordres à Docker.",
+			ContainerControl: "%s contrôle le serveur, et Internet peut le joindre.", VMUnguarded: "%s a une adresse publique et pas de pare-feu.",
+		})
 	case ConnectionsAlert:
 		text := "Au-delà, elle refuse les suivantes."
 		if !a.Pooled {
@@ -220,4 +235,18 @@ func before(word, what string) string {
 		return ""
 	}
 	return word + what
+}
+
+// points tells the serious points of the security, in the words of their kinds.
+func (a AlertData) points(words map[PointKind]string) string {
+	var out []string
+	for point := range strings.SplitSeq(a.Points, ", ") {
+		kind, subject, _ := strings.Cut(point, " ")
+		text := words[PointKind(kind)]
+		if strings.Contains(text, "%s") {
+			text = fmt.Sprintf(text, subject)
+		}
+		out = append(out, cmp.Or(text, point+"."))
+	}
+	return strings.Join(out, " ")
 }

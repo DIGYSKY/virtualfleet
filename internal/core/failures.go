@@ -36,6 +36,9 @@ type facts struct {
 	databases   map[string]Database // by ID of their apps
 	images      map[string][]string // the containers behind, by name of image
 	imagesKnown bool                // false until the images were compared
+	approvals   []store.Approval    // that wait
+	points      []string            // the serious ones of the security of the node
+	pointsKnown bool
 }
 
 func (s *Service) facts(ctx context.Context, v view) (facts, error) {
@@ -43,6 +46,7 @@ func (s *Service) facts(ctx context.Context, v view) (facts, error) {
 	var err error
 	out.unguarded, out.databases = s.router.firewallProblem(), s.census.all()
 	out.images, out.imagesKnown = s.freshness.found()
+	out.points, out.pointsKnown = s.lookout.found()
 	if out.failed, err = s.store.FailedOperations(ctx, time.Now().Add(-failureKept)); err != nil {
 		return out, err
 	}
@@ -56,6 +60,9 @@ func (s *Service) facts(ctx context.Context, v view) (facts, error) {
 		return out, err
 	}
 	if out.channels, err = s.store.Channels(ctx); err != nil {
+		return out, err
+	}
+	if out.approvals, err = s.store.Approvals(ctx, store.ApprovalWaiting); err != nil {
 		return out, err
 	}
 	all, err := s.store.Entrypoints(ctx)
@@ -110,6 +117,19 @@ func judgeImages(f *findings, behind map[string][]string, known bool) {
 	slices.Sort(containers)
 	f.found[alertSubject(ImageAlert, everyImage)] = AlertData{
 		Kind: ImageAlert, Images: strings.Join(images, ", "), Containers: strings.Join(slices.Compact(containers), ", "),
+	}
+}
+
+// everyPoint stands for all those of the security of the node.
+const everyPoint = "node security"
+
+func judgeSecurity(f *findings, points []string, known bool) {
+	if !known {
+		f.unsure[everyPoint] = true
+		return
+	}
+	if len(points) > 0 {
+		f.found[alertSubject(SecurityAlert, everyPoint)] = AlertData{Kind: SecurityAlert, Points: strings.Join(points, ", ")}
 	}
 }
 
@@ -187,7 +207,7 @@ func (w *sentinel) judgeEntrypoints(f *findings, list []Entrypoint, v view, sett
 		switch {
 		case e.State == Closed:
 			f.found[key] = data
-		case e.State == Serving:
+		case e.State == Serving, e.State == InMaintenance:
 		case v.deliberate(e):
 		case v.settling(e):
 			if a, open := w.open[key]; open {

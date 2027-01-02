@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"log/slog"
 	"slices"
 	"testing"
@@ -35,7 +36,7 @@ func TestContainersGetTheirNetworkBack(t *testing.T) {
 		n.ctrs.Alter(name, func(o *instance.Observed) { o.State, o.NoNetwork = instance.Stopped, true })
 	}
 	n.ctrs.Alter("vpn", func(o *instance.Observed) { o.StartedAt = time.Now() })
-	other := New(n.state, n.past, n.local, n.authority, "test", slog.New(slog.DiscardHandler)) // that does not run
+	other := New(n.state, n.past, n.seen, n.local, n.authority, "test", slog.New(slog.DiscardHandler)) // that does not run
 	if err := other.relinker.relink(t.Context()); err != nil || restarts("media")+restarts("failed") != 0 {
 		t.Errorf("a container restarts during an update: %v", err)
 	}
@@ -50,6 +51,44 @@ func TestContainersGetTheirNetworkBack(t *testing.T) {
 	})
 	if n.ctrs.Get("asleep").State != instance.Stopped || n.ctrs.Get("unwanted").State != instance.Stopped {
 		t.Error("a container that was stopped on purpose started")
+	}
+}
+
+// Docker tells the state of each container in turn: on a slow node, one is seen before it
+// was stopped, and the one that holds its network after it started again.
+func TestAContainerStoppedMeanwhileStaysStopped(t *testing.T) {
+	n := newNode(t)
+	n.create("vpn")
+	n.wait(n.Create(t.Context(), CreateRequest{Name: "media", Kind: instance.Container, Spec: instance.Spec{Image: "nginx", ShareNetwork: "vpn"}}))
+	look := n.relinker.look
+	looks, late := 0, 1
+	r := &relinker{service: n.Service, log: slog.New(slog.DiscardHandler), done: map[string]int64{}, look: func(ctx context.Context) (view, error) {
+		v, err := look(ctx)
+		looks++
+		at := func(name string) *Instance {
+			return &v.instances[slices.IndexFunc(v.instances, func(i Instance) bool { return i.Name == name })]
+		}
+		at("media").changing, at("vpn").changing = false, false // they have just been created
+		at("media").NetworkOf = at("vpn").EngineID
+		at("vpn").StartedAt = at("media").StartedAt.Add(time.Hour)
+		if looks > late {
+			at("media").actual = instance.Stopped
+		}
+		return v, err
+	}}
+	restarts := func() int {
+		ops, err := n.state.Operations(t.Context(), n.get("media").ID, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(slices.DeleteFunc(ops, func(op store.Operation) bool { return op.Action != instance.Restart }))
+	}
+	if err := r.relink(t.Context()); err != nil || restarts() != 0 {
+		t.Errorf("it started again: %v", err)
+	}
+	looks, late = 0, 10 // it runs each time
+	if err := r.relink(t.Context()); err != nil || restarts() != 1 {
+		t.Errorf("it has no network: %v", err)
 	}
 }
 

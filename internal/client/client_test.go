@@ -70,7 +70,7 @@ func TestHTTPSRefusesBadSettings(t *testing.T) {
 }
 
 func TestUnreachable(t *testing.T) {
-	c, err := Unix("/nonexistent/a.sock")
+	c, err := Unix("/nonexistent/a.sock", "")
 	if err != nil {
 		t.Fatal(err)
 	}

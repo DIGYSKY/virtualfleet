@@ -33,7 +33,13 @@ func (h *handler) ListScripts(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, apiv1.ScriptList{Items: mapSlice(items, toScript)})
+	out := apiv1.ScriptList{Items: mapSlice(items, toScript)}
+	if isAgent(r.Context()) {
+		for i := range out.Items {
+			out.Items[i].Text = hidden
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *handler) SetScript(w http.ResponseWriter, r *http.Request, name string) {

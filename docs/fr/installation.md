@@ -58,7 +58,7 @@ Copiez ces deux fichiers ailleurs que sur le nœud, par exemple dans un gestionn
 
 ## Ouvrir l'interface ailleurs
 
-**Depuis le réseau local.** `sudo vfctl setup --listen=network` l'ouvre à tout le réseau, `--listen=local` au nœud seulement, `--listen=192.168.1.10:7443` sur une seule adresse. Si le pare-feu `ufw` est actif, autorisez le port : `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`.
+**Depuis le réseau local.** `sudo vfctl setup --listen=network` l'ouvre à tout le réseau, `--listen=local` au nœud seulement, `--listen=192.168.1.10:7443` sur une seule adresse. Si le pare-feu `ufw` est actif, autorisez le port : `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`. Ensuite, [la page « Pare-feu »](network.md#le-pare-feu-du-serveur) suffit.
 
 **Depuis un autre ordinateur, sans rien ouvrir.** Un tunnel SSH suffit :
 
@@ -157,13 +157,13 @@ sudo apt install --allow-downgrades virtualfleet=1.0.0
 sudo apt-mark hold virtualfleet            # « unhold » pour reprendre les mises à jour
 ```
 
-Si le journal dit alors que la base est trop récente, remettez la copie faite avant la mise à jour. Une mise à jour en laisse une par changement de format : prenez celle qui porte le plus petit numéro parmi celles de cette mise à jour, `before-0026-…` pour revenir de la 1.3 à la 1.2. Après une mise à jour avec le bouton, il y en a aussi une dans `/var/lib/virtualfleet/updates`, au nom de la date : les trois dernières sont gardées. Ce qui a été changé dans VirtualFleet depuis est perdu, pas vos instances :
+Si le journal dit alors que la base est trop récente, remettez la copie faite avant la mise à jour. Une mise à jour en laisse une par changement de format : prenez celle qui porte le plus petit numéro parmi celles de cette mise à jour, `before-0028-…` pour revenir de la 1.4 à la 1.3. Après une mise à jour avec le bouton, il y en a aussi une dans `/var/lib/virtualfleet/updates`, au nom de la date : les trois dernières sont gardées. Ce qui a été changé dans VirtualFleet depuis est perdu, pas vos instances :
 
 ```sh
 sudo systemctl stop virtualfleet
 cd /var/lib/virtualfleet
 sudo mkdir recente && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recente/    # les deux derniers peuvent manquer
-sudo cp -a virtualfleet.db.before-0026-… virtualfleet.db    # celle de votre mise à jour
+sudo cp -a virtualfleet.db.before-0028-… virtualfleet.db    # celle de votre mise à jour
 sudo systemctl start virtualfleet
 ```
 
@@ -224,6 +224,10 @@ Les VM et les conteneurs restent et tournent toujours. Deux choses s'arrêtent :
 | `virtualfleet-firewall.service` | Remet le pare-feu des VM au démarrage, avant elles |
 | `virtualfleet-network.service` | Crée ou supprime [un pont du nœud](network.md#un-pont-entre-le-nœud-et-ses-vm), à la demande seulement. Il tourne avec `root`, le temps du changement |
 | `virtualfleet-network-recover.service` | Au démarrage, remet le réseau du nœud comme avant si le courant a manqué pendant qu'un pont était gardé |
+| `virtualfleet-security.service` | Lit les ports et les règles du pare-feu pour [la page « Sécurité »](monitoring.md#la-sécurité), à la demande seulement. Il tourne avec `root`, et ne peut écrire nulle part |
+| `virtualfleet-nodewall.service` | Lit et change [le pare-feu du serveur](network.md#le-pare-feu-du-serveur), à la demande seulement. Il tourne avec `root`, le temps d'un changement et de son essai |
+| `virtualfleet-nodewall-load.service` | Au démarrage, remet les règles de pare-feu gardées par VirtualFleet, avant le réseau |
+| `virtualfleet-nodewall-recover.service` | Au démarrage, annule un changement du pare-feu que personne n'avait gardé |
 | `virtualfleet-update.service` | Installe [une mise à jour](#avec-le-bouton) demandée dans l'interface, et remet l'ancienne version si la nouvelle ne répond pas. Il tourne avec `root`, le temps de la mise à jour |
 | `virtualfleet-update-recover.service` | Finit une mise à jour interrompue, ou revient en arrière |
 | `/etc/virtualfleet/environment` | L'adresse de l'interface, écrite par `vfctl setup`, et les réseaux qui peuvent l'ouvrir |

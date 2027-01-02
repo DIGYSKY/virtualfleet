@@ -291,13 +291,18 @@ export function Choice({
   apps,
   onPick,
   disabled,
+  asked,
 }: {
   apps: readonly CatalogApp[];
   onPick: (a: CatalogApp) => void;
   disabled?: boolean;
+  /** The name of one that must be in sight. */
+  asked?: string;
 }) {
   const { t, locale } = useI18n();
-  const [part, setPart] = useState<"tried" | "community">("tried");
+  const [part, setPart] = useState<"tried" | "community">(() =>
+    apps.some((a) => a.name === asked && a.community) ? "community" : "tried",
+  );
   const [text, setText] = useState("");
   const [only, setOnly] = useState<Category | "all">("all");
   const community = part === "community";
@@ -361,7 +366,7 @@ export function Choice({
               <h3 className="heading m-0 mb-2.5 text-lg">{t.catalog.category[category]}</h3>
               <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-3.5 p-0">
                 {list.map((a) => (
-                  <li key={a.name} className="flex">
+                  <li key={a.name} data-spot={a.name} className="flex">
                     <button
                       type="button"
                       disabled={disabled}

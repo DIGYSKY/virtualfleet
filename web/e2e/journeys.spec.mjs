@@ -11,6 +11,7 @@ const saved = `${VF_PREFIX}-data`;
 const destination = `${VF_PREFIX}-disk`;
 const restored = `${VF_PREFIX}-back`;
 const database = `${VF_PREFIX}-db`;
+const shared = `${VF_PREFIX}-sql`;
 const account = { name: "essai", password: "un long mot de passe d'essai" };
 
 /** @type {import("playwright/test").Page} */
@@ -108,6 +109,37 @@ test("installs an app of the catalog", async () => {
   await expect(page.getByRole("row", { name: /version 1 En ligne\b/ })).toBeVisible({ timeout: 120_000 });
 });
 
+test("gives a database a user of its own", async () => {
+  await page.goto(`/projects/${project}`);
+  await button("Installer une application").first().click();
+  await dialog()
+    .getByRole("button", { name: /^PostgreSQL / })
+    .click();
+  await field("Nom").fill(shared);
+  await button("Installer", dialog()).click();
+  await expect(page.getByRole("row", { name: /version 1 En ligne\b/ })).toBeVisible({ timeout: 180_000 });
+
+  await page.goto(`/apps/${shared}?view=users`);
+  await button("Ajouter un rôle").click();
+  await field("Nom").fill("lecteurs");
+  await button("Ajouter un rôle", dialog()).click();
+  await expect(page.getByRole("row", { name: /^lecteurs Lecture Personne/ })).toBeVisible();
+  await button("Ajouter un utilisateur").click();
+  await field("Nom").fill("lea");
+  await dialog().getByRole("checkbox", { name: "lecteurs" }).click();
+  await button("Ajouter un utilisateur", dialog()).click();
+  await expect(page.getByRole("row", { name: /^lea Par ses rôles : lecteurs/ })).toBeVisible();
+
+  await button("Actions de lea").click();
+  await page.getByRole("menuitem", { name: "Voir le mot de passe", exact: true }).click();
+  await expect(dialog().getByText(/^[A-Z2-7]{26}$/)).toBeVisible();
+  await page.goto(`/apps/${shared}?view=users`);
+  await button("Actions de lea").click();
+  await page.getByRole("menuitem", { name: "Supprimer", exact: true }).click();
+  await button("Supprimer", dialog()).click();
+  await expect(page.getByText("lea est supprimé", { exact: true })).toBeVisible();
+});
+
 test("backs a container up and restores it beside", async () => {
   await page.goto("/backups?view=destinations");
   await button("Ajouter une destination").first().click();
@@ -146,10 +178,14 @@ test("exports a database, then loads only that, and puts one file back", async (
   );
   expect(made).toBe(202);
   await page.goto(`/instances/${database}?view=backups`);
-  await button("Exporter avant chaque sauvegarde").click({ timeout: 120_000 });
-  await expect(
-    page.getByText(`${database} : la prochaine sauvegarde aura un export`, { exact: true }),
-  ).toBeVisible();
+  // On the machine of the server, the browser drops its requests when Docker adds a network
+  // card (ERR_NETWORK_CHANGED): a container that has just started does that.
+  await expect(async () => {
+    await button("Exporter avant chaque sauvegarde").click({ timeout: 60_000 });
+    await expect(
+      page.getByText(`${database} : la prochaine sauvegarde aura un export`, { exact: true }),
+    ).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 120_000 });
 
   await button("Sauvegarder").first().click();
   await button("Sauvegarder", dialog()).click();

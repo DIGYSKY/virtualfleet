@@ -38,6 +38,8 @@ export function Wrap({
     <BaseField.Root
       invalid={!!error}
       disabled={disabled}
+      data-spot={label}
+      data-control=""
       className={clsx("flex min-w-0 flex-col gap-1.25", className)}
     >
       <BaseField.Label className={quietLabel ? "sr-only" : "font-medium"}>
@@ -381,6 +383,8 @@ export function CheckboxField({ label, hint, error, disabled, className, ...rest
     <BaseField.Root
       invalid={!!error}
       disabled={disabled}
+      data-spot={label}
+      data-control=""
       className={clsx("flex items-start gap-2", className)}
     >
       <span className="flex h-6 items-center">

@@ -26,5 +26,6 @@ sudo curl --unix-socket /run/virtualfleet/virtualfleet.sock http://virtualfleet/
 - Un changement rend une **opération**, qui continue après la réponse : lisez-la jusqu'à son état final.
 - Une erreur a un `code` stable, fait pour les programmes, et un `message` en anglais.
 - Un jeton ne gère ni les comptes ni les jetons ([ADR-0019](../adr/0019-un-jeton-n-admet-personne.md)).
+- Le jeton d'un agent IA reçoit `approval_required` pour ce qui attend l'accord d'une personne : voir [Agents IA](agents.md).
 - Pour un script, `vfctl … --output json` donne les mêmes données que l'API.
 - Pour JavaScript, Python, Rust, Java et PHP, un [SDK](sdk.md) évite d'écrire les requêtes.

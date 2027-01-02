@@ -19,6 +19,9 @@ type database struct {
 	broken   error // of an export
 	refused  error // of a load, after everything was read
 	loaded   []string
+	users    string // what it answers about them
+	silent   error
+	asked    []string
 	commands []string
 }
 
@@ -26,6 +29,11 @@ func (d *database) run(name string, command []string, in io.Reader, out io.Write
 	script := command[len(command)-1]
 	d.commands = append(d.commands, script)
 	switch {
+	case strings.Contains(script, "VERBOSITY=terse") || strings.Contains(script, "@vf_main"): // about the users
+		asked, err := io.ReadAll(in)
+		d.asked = append(d.asked, string(asked))
+		_, _ = io.WriteString(out, d.users)
+		return errors.Join(err, d.silent)
 	case len(command) > 3: // an export, with its limit
 		if d.broken != nil {
 			_, _ = io.WriteString(out, "half of")
@@ -57,11 +65,11 @@ func (s *scene) saveWith(t *testing.T, export string, running bool) (Archive, ba
 
 func TestExportIsKeptWithTheBackup(t *testing.T) {
 	everywhere(t, func(t *testing.T, s *scene) {
-		d := &database{exported: "all the pets"}
+		d := &database{exported: "all the pets", users: `{"database":"app"}`}
 		s.engine.OnStream(d.run)
 		for export, want := range map[string]string{"postgresql": "postgresql", "mariadb": "mariadb", "cat /pets": ""} {
 			a, m := s.saveWith(t, export, true)
-			if m.Export == nil || *m.Export != (backup.Exported{Database: want, Size: 12}) || len(m.Warnings) > 0 || !m.Has(backup.Volume) {
+			if m.Export == nil || *m.Export != (backup.Exported{Database: want, Size: 12}) || len(m.Warnings) > 0 || !m.Has(backup.Volume) || m.Has(backup.Users) != (want != "") {
 				t.Errorf("%s: %+v %v", export, m.Export, m.Warnings)
 			}
 			var out bytes.Buffer
@@ -115,6 +123,36 @@ func TestExportThatFailsIsSaid(t *testing.T) {
 	s := newScene(t)
 	if _, m := s.saveWith(t, instance.NoExport, true); m.Export != nil || len(m.Warnings) > 0 {
 		t.Errorf("someone refused the export: %+v %q", m.Export, m.Warnings)
+	}
+}
+
+// The data counts more than who uses it.
+func TestExportWithoutItsUsers(t *testing.T) {
+	for failure, warned := range map[string]bool{"ERROR:  out of memory": true, "ERROR 1142 (42000) at line 3: SELECT command denied to user": false} {
+		s := newScene(t)
+		s.engine.OnStream((&database{exported: "pets", silent: errors.New(failure)}).run)
+		_, m := s.saveWith(t, "mariadb", true)
+		if !m.Has(backup.Export) || m.Has(backup.Users) || m.Export.Error != "" || (m.Export.NoUsers != "") != warned || (len(m.Warnings) > 0) != warned {
+			t.Errorf("%s: %+v %q", failure, m.Export, m.Warnings)
+		}
+	}
+}
+
+func TestUsersComeBackWithTheExport(t *testing.T) {
+	s := newScene(t)
+	d := &database{exported: "pets", users: `{"database":"app"}
+{"name":"main","main":true}
+{"name":"team","role":true,"roles":["virtualfleet_read"]}
+{"name":"lea","verifier":"SCRAM-SHA-256$of-lea","roles":["team"],"rights":[{"kind":"table","on":"public.pets","privileges":["SELECT"]}]}`}
+	s.engine.OnStream(d.run)
+	a, _ := s.saveWith(t, "postgresql", true)
+	d.users, d.asked = `{"database":"app"}`+"\n"+`{"name":"main","main":true}`, nil
+	s.apply(t, s.load(a))
+	said := strings.Join(d.asked, "\n")
+	team, lea := strings.Index(said, `CREATE ROLE "team" NOLOGIN`), strings.Index(said, `CREATE ROLE "lea" LOGIN`)
+	if team < 0 || lea < team || !strings.Contains(said, "PASSWORD 'SCRAM-SHA-256$of-lea'") || !strings.Contains(said, `GRANT "team" TO "lea"`) ||
+		!strings.Contains(said, `GRANT SELECT ON TABLE public.pets TO "lea"`) || !strings.Contains(said, `GRANT virtualfleet_read TO "team"`) || strings.Contains(said, `ROLE "main"`) {
+		t.Errorf("said = %s", said)
 	}
 }
 

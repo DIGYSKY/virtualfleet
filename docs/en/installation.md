@@ -58,7 +58,7 @@ Copy these two files away from the node, for example to a password manager:
 
 ## Open the interface elsewhere
 
-**From the local network.** `sudo vfctl setup --listen=network` opens it to the whole network, `--listen=local` to the node only, `--listen=192.168.1.10:7443` on a single address. If the firewall `ufw` is active, let the port in: `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`.
+**From the local network.** `sudo vfctl setup --listen=network` opens it to the whole network, `--listen=local` to the node only, `--listen=192.168.1.10:7443` on a single address. If the firewall `ufw` is active, let the port in: `sudo ufw allow from 192.168.1.0/24 to any port 7443 proto tcp`. Afterwards, [the page "Firewall"](network.md#the-firewall-of-the-server) is enough.
 
 **From another computer, without opening anything.** An SSH tunnel is enough:
 
@@ -157,13 +157,13 @@ sudo apt install --allow-downgrades virtualfleet=1.0.0
 sudo apt-mark hold virtualfleet            # "unhold" to get the updates again
 ```
 
-If the log then says that the database is too recent, put back the copy made before the update. An update leaves one for each change of format: take the one with the lowest number among those of this update, `before-0026-…` to go back from 1.3 to 1.2. After an update with the button, there is one in `/var/lib/virtualfleet/updates` too, named after the date: the last three are kept. What changed in VirtualFleet since then is lost, your instances are not:
+If the log then says that the database is too recent, put back the copy made before the update. An update leaves one for each change of format: take the one with the lowest number among those of this update, `before-0028-…` to go back from 1.4 to 1.3. After an update with the button, there is one in `/var/lib/virtualfleet/updates` too, named after the date: the last three are kept. What changed in VirtualFleet since then is lost, your instances are not:
 
 ```sh
 sudo systemctl stop virtualfleet
 cd /var/lib/virtualfleet
 sudo mkdir recent && sudo mv virtualfleet.db virtualfleet.db-wal virtualfleet.db-shm recent/    # the last two may be missing
-sudo cp -a virtualfleet.db.before-0026-… virtualfleet.db    # that of your update
+sudo cp -a virtualfleet.db.before-0028-… virtualfleet.db    # that of your update
 sudo systemctl start virtualfleet
 ```
 
@@ -224,6 +224,10 @@ The virtual machines and the containers stay and keep running. Two things stop:
 | `virtualfleet-firewall.service` | Puts back the firewall of the virtual machines at startup, before them |
 | `virtualfleet-network.service` | Creates or deletes [a bridge of the node](network.md#a-bridge-between-the-node-and-its-vms), only on demand. It runs as `root`, for the time of the change |
 | `virtualfleet-network-recover.service` | At startup, puts the network of the node back as it was if the power went out while a bridge was being kept |
+| `virtualfleet-security.service` | Reads the ports and the rules of the firewall for [the page "Security"](monitoring.md#security), only on demand. It runs as `root`, and can write nowhere |
+| `virtualfleet-nodewall.service` | Reads and changes [the firewall of the server](network.md#the-firewall-of-the-server), only when asked. It runs as `root`, for the time of a change and of its trial |
+| `virtualfleet-nodewall-load.service` | When the server starts, puts back the firewall rules that VirtualFleet keeps, before the network |
+| `virtualfleet-nodewall-recover.service` | When the server starts, undoes a change of the firewall that nobody had kept |
 | `virtualfleet-update.service` | Installs [an update](#with-the-button) asked in the interface, and puts the old version back if the new one does not answer. It runs as `root`, for the time of the update |
 | `virtualfleet-update-recover.service` | Ends an update that was interrupted, or goes back |
 | `/etc/virtualfleet/environment` | The address of the interface, written by `vfctl setup`, and the networks that may open it |

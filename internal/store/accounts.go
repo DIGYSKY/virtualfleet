@@ -42,6 +42,11 @@ type Token struct {
 	CreatedAt  time.Time
 	ExpiresAt  time.Time // zero when it never expires
 	LastUsedAt time.Time
+
+	Agent        bool // an AI agent has it
+	AsksToDeploy bool // for an agent
+	// AsksToOperate is for an agent too: before it starts, stops or restarts.
+	AsksToOperate bool
 }
 
 const selectAccount = `SELECT id, name, role, password, totp_key, totp_on, totp_step, invited_until, epoch, created_at, last_login_at,
@@ -259,7 +264,7 @@ func (s *SQLite) LoggedIn(ctx context.Context, id string, at time.Time) error {
 
 //nolint:gosec // no secret, just columns
 const selectToken = `SELECT t.id, t.name, t.role, COALESCE(t.owner_id, ''), COALESCE(a.name, ''), COALESCE(a.role, ''),
-	t.created_at, t.expires_at, t.last_used_at FROM tokens t LEFT JOIN accounts a ON a.id = t.owner_id `
+	t.created_at, t.expires_at, t.last_used_at, t.agent, t.asks_to_deploy, t.asks_to_operate FROM tokens t LEFT JOIN accounts a ON a.id = t.owner_id `
 
 // Tokens returns the API tokens, by name.
 func (s *SQLite) Tokens(ctx context.Context) ([]Token, error) {
@@ -276,7 +281,7 @@ func (s *SQLite) tokens(ctx context.Context, query string, args ...any) ([]Token
 		var t Token
 		var created int64
 		var expires, used sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.Name, &t.Role, &t.OwnerID, &t.Owner, &t.OwnerRole, &created, &expires, &used); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.Role, &t.OwnerID, &t.Owner, &t.OwnerRole, &created, &expires, &used, &t.Agent, &t.AsksToDeploy, &t.AsksToOperate); err != nil {
 			return t, err
 		}
 		t.CreatedAt, t.ExpiresAt, t.LastUsedAt = time.UnixMilli(created).UTC(), optional(expires), optional(used)
@@ -287,8 +292,9 @@ func (s *SQLite) tokens(ctx context.Context, query string, args ...any) ([]Token
 // CreateToken adds a token, known by the hash of its secret.
 func (s *SQLite) CreateToken(ctx context.Context, t Token, hash string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO tokens (id, name, role, hash, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			t.ID, t.Name, t.Role, hash, sql.NullString{String: t.OwnerID, Valid: t.OwnerID != ""}, t.CreatedAt.UnixMilli(), nullable(t.ExpiresAt))
+		_, err := tx.ExecContext(ctx, `INSERT INTO tokens (id, name, role, hash, owner_id, created_at, expires_at, agent, asks_to_deploy, asks_to_operate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			t.ID, t.Name, t.Role, hash, sql.NullString{String: t.OwnerID, Valid: t.OwnerID != ""}, t.CreatedAt.UnixMilli(), nullable(t.ExpiresAt),
+			t.Agent, t.AsksToDeploy, t.AsksToOperate)
 		if isUnique(err) {
 			return ErrNameTaken
 		}

@@ -15,11 +15,13 @@ import { AccountsPage } from "@/pages/AccountsPage";
 import { ActivityPage, readActivitySearch } from "@/pages/ActivityPage";
 import { AlertsPage } from "@/pages/AlertsPage";
 import { AppPage, readAppSearch } from "@/pages/AppPage";
+import { ApprovalsPage } from "@/pages/ApprovalsPage";
 import { BackupsPage, readBackupsSearch } from "@/pages/BackupsPage";
 import { CatalogPage } from "@/pages/CatalogPage";
 import { CrashPage } from "@/pages/CrashPage";
 import { DomainsPage } from "@/pages/DomainsPage";
 import { EntrypointPage } from "@/pages/EntrypointPage";
+import { FirewallPage } from "@/pages/FirewallPage";
 import { readProjectsSearch } from "@/pages/ForgesCard";
 import { GroupsPage, readGroupsSearch } from "@/pages/GroupsPage";
 import { InstancePage } from "@/pages/InstancePage";
@@ -35,6 +37,7 @@ import { RoutinePage } from "@/pages/RoutinePage";
 import { RoutinesPage } from "@/pages/RoutinesPage";
 import { ScriptsPage } from "@/pages/ScriptsPage";
 import { SecretsPage } from "@/pages/SecretsPage";
+import { SecurityPage } from "@/pages/SecurityPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SharingPage } from "@/pages/SharingPage";
 import { readStorageSearch, StoragePage } from "@/pages/StoragePage";
@@ -88,8 +91,8 @@ const routes = [
     getParentRoute: () => root,
     path: "/traffic/$name",
     component: EntrypointPage,
-    validateSearch: (search): { view?: "configuration" } =>
-      search.view === "configuration" ? { view: "configuration" } : {},
+    validateSearch: (search): { view?: "configuration" | "visits" } =>
+      search.view === "configuration" || search.view === "visits" ? { view: search.view } : {},
   }),
   createRoute({
     getParentRoute: () => root,
@@ -108,6 +111,9 @@ const routes = [
   createRoute({ getParentRoute: () => root, path: "/routines", component: RoutinesPage }),
   createRoute({ getParentRoute: () => root, path: "/routines/$name", component: RoutinePage }),
   createRoute({ getParentRoute: () => root, path: "/alerts", component: AlertsPage }),
+  createRoute({ getParentRoute: () => root, path: "/approvals", component: ApprovalsPage }),
+  createRoute({ getParentRoute: () => root, path: "/security", component: SecurityPage }),
+  createRoute({ getParentRoute: () => root, path: "/firewall", component: FirewallPage }),
   createRoute({ getParentRoute: () => root, path: "/settings", component: SettingsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/accounts", component: AccountsPage }),
   createRoute({ getParentRoute: () => root, path: "/settings/tokens", component: TokensPage }),

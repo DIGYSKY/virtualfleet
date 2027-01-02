@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"time"
 )
 
@@ -33,6 +34,11 @@ func (p *Proxy) accept(open *port) {
 func (r *route) relay(client net.Conn) {
 	began := time.Now()
 	host, _, _ := net.SplitHostPort(client.RemoteAddr().String())
+	var tally *tally
+	if from, err := netip.ParseAddrPort(client.RemoteAddr().String()); err == nil {
+		tally = r.guests.enter(r.watch.Load(), from.Addr())
+		defer tally.end()
+	}
 	var tried []*backend
 	for {
 		chosen, err := r.pool.acquire(context.Background(), addressKey+host, tried)
@@ -48,7 +54,7 @@ func (r *route) relay(client net.Conn) {
 			continue
 		}
 		latency := time.Since(began)
-		counted := &countedConn{Conn: client, meters: []*meter{&r.pool.meter, &chosen.meter}}
+		counted := &countedConn{Conn: client, meters: []*meter{&r.pool.meter, &chosen.meter}, tally: tally}
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
@@ -77,6 +83,7 @@ func pipe(to, from net.Conn) {
 type countedConn struct {
 	net.Conn
 	meters []*meter
+	tally  *tally
 }
 
 func (c *countedConn) Read(p []byte) (int, error) {
@@ -84,6 +91,7 @@ func (c *countedConn) Read(p []byte) (int, error) {
 	for _, m := range c.meters {
 		m.in.Add(uint64(n)) //nolint:gosec // never negative
 	}
+	c.tally.add(n, 0)
 	return n, err
 }
 
@@ -92,6 +100,7 @@ func (c *countedConn) Write(p []byte) (int, error) {
 	for _, m := range c.meters {
 		m.out.Add(uint64(n)) //nolint:gosec // never negative
 	}
+	c.tally.add(0, n)
 	return n, err
 }
 

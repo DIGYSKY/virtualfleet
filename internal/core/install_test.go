@@ -12,6 +12,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/nodebridge"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
 	"github.com/DIGYSKY/virtualfleet/internal/source/sourcetest"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
 )
@@ -44,7 +45,7 @@ func updatable(t *testing.T) (*Service, *working, *fakeMachine) {
 	t.Helper()
 	n := newNode(t)
 	w := &working{Store: n.state}
-	s := New(w, n.past, n.local, n.authority, "v1.0.0", slog.New(slog.DiscardHandler))
+	s := New(w, n.past, n.seen, n.local, n.authority, "v1.0.0", slog.New(slog.DiscardHandler))
 	if err := n.state.SetSetting(t.Context(), updatesKey, seenRelease{Latest: "1.0.1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +117,10 @@ func TestUpdatesThatCannotBegin(t *testing.T) {
 		"bridge": {"1.0.1", func(_ *Service, _ *working, host *fakeMachine) {
 			host.Set(nodebridge.State{Trial: &nodebridge.Trial{Phase: nodebridge.Waiting}})
 		}, instance.CodeBusy, "bridge"},
+		"firewall": {"1.0.1", func(_ *Service, _ *working, host *fakeMachine) {
+			host.wall.Set(nodewall.Config{Driver: "ufw"})
+			host.wall.Change(func(s *nodewall.State) { s.Trial = &nodewall.Trial{Phase: nodewall.Waiting} })
+		}, instance.CodeBusy, "firewall"},
 		"what ended": {"1.0.1", func(_ *Service, w *working, host *fakeMachine) {
 			w.releases = []store.Release{{Status: store.ReleaseLive}}
 			w.backups = []store.Backup{{Status: store.BackupSucceeded}}

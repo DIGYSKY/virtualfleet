@@ -26,5 +26,6 @@ sudo curl --unix-socket /run/virtualfleet/virtualfleet.sock http://virtualfleet/
 - A change gives an **operation**, which goes on after the answer: read it until its final state.
 - An error has a stable `code`, made for programs, and a `message` in English.
 - A token manages neither accounts nor tokens ([ADR-0019](../adr/0019-un-jeton-n-admet-personne.md)).
+- The token of an AI agent gets `approval_required` for what waits for a person to accept: see [AI agents](agents.md).
 - For a script, `vfctl … --output json` gives the same data as the API.
 - For JavaScript, Python, Rust, Java and PHP, an [SDK](sdk.md) saves you from writing the requests.

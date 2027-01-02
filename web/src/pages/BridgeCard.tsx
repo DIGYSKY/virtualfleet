@@ -41,6 +41,7 @@ export function BridgeCard({ first = false }: { first?: boolean }) {
               {items.map((b) => (
                 <li
                   key={b.name}
+                  data-spot={b.name}
                   className="flex min-h-8.5 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-line border-t py-1 first:border-t-0"
                 >
                   <span>

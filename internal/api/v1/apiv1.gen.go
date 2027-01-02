@@ -45,6 +45,7 @@ func (e AccountState) Valid() bool {
 const (
 	ActorAccount      ActorKind = "account"
 	ActorAdminToken   ActorKind = "admin_token"
+	ActorAgent        ActorKind = "agent"
 	ActorAnonymous    ActorKind = "anonymous"
 	ActorLocal        ActorKind = "local"
 	ActorRoutine      ActorKind = "routine"
@@ -58,6 +59,8 @@ func (e ActorKind) Valid() bool {
 	case ActorAccount:
 		return true
 	case ActorAdminToken:
+		return true
+	case ActorAgent:
 		return true
 	case ActorAnonymous:
 		return true
@@ -199,6 +202,7 @@ func (e AlertReason) Valid() bool {
 
 // Defines values for AlertKind.
 const (
+	AlertApproval    AlertKind = "approval"
 	AlertBackup      AlertKind = "backup"
 	AlertCertificate AlertKind = "certificate"
 	AlertChannel     AlertKind = "channel"
@@ -214,6 +218,7 @@ const (
 	AlertRepository  AlertKind = "repository"
 	AlertRoutine     AlertKind = "routine"
 	AlertScript      AlertKind = "script"
+	AlertSecurity    AlertKind = "security"
 	AlertStopped     AlertKind = "stopped"
 	AlertStorage     AlertKind = "storage"
 	AlertSubdomain   AlertKind = "subdomain"
@@ -224,6 +229,8 @@ const (
 // Valid indicates whether the value is a known member of the AlertKind enum.
 func (e AlertKind) Valid() bool {
 	switch e {
+	case AlertApproval:
+		return true
 	case AlertBackup:
 		return true
 	case AlertCertificate:
@@ -253,6 +260,8 @@ func (e AlertKind) Valid() bool {
 	case AlertRoutine:
 		return true
 	case AlertScript:
+		return true
+	case AlertSecurity:
 		return true
 	case AlertStopped:
 		return true
@@ -284,6 +293,39 @@ func (e AppHealth) Valid() bool {
 	case AppStarting:
 		return true
 	case AppUnhealthy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApprovalStatus.
+const (
+	ApprovalDone     ApprovalStatus = "done"
+	ApprovalExpired  ApprovalStatus = "expired"
+	ApprovalFailed   ApprovalStatus = "failed"
+	ApprovalOutdated ApprovalStatus = "outdated"
+	ApprovalRefused  ApprovalStatus = "refused"
+	ApprovalRunning  ApprovalStatus = "running"
+	ApprovalWaiting  ApprovalStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalStatus enum.
+func (e ApprovalStatus) Valid() bool {
+	switch e {
+	case ApprovalDone:
+		return true
+	case ApprovalExpired:
+		return true
+	case ApprovalFailed:
+		return true
+	case ApprovalOutdated:
+		return true
+	case ApprovalRefused:
+		return true
+	case ApprovalRunning:
+		return true
+	case ApprovalWaiting:
 		return true
 	default:
 		return false
@@ -848,6 +890,102 @@ func (e DatabaseEngine) Valid() bool {
 	}
 }
 
+// Defines values for DatabaseProfile.
+const (
+	NoProfile    DatabaseProfile = "none"
+	OwnerProfile DatabaseProfile = "owner"
+	ReadProfile  DatabaseProfile = "read"
+	WriteProfile DatabaseProfile = "write"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseProfile enum.
+func (e DatabaseProfile) Valid() bool {
+	switch e {
+	case NoProfile:
+		return true
+	case OwnerProfile:
+		return true
+	case ReadProfile:
+		return true
+	case WriteProfile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseRightKind.
+const (
+	DatabaseWideRight DatabaseRightKind = "database"
+	MemberRight       DatabaseRightKind = "member"
+	RoutineRight      DatabaseRightKind = "routine"
+	SchemaRight       DatabaseRightKind = "schema"
+	ServerRight       DatabaseRightKind = "server"
+	TableRight        DatabaseRightKind = "table"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseRightKind enum.
+func (e DatabaseRightKind) Valid() bool {
+	switch e {
+	case DatabaseWideRight:
+		return true
+	case MemberRight:
+		return true
+	case RoutineRight:
+		return true
+	case SchemaRight:
+		return true
+	case ServerRight:
+		return true
+	case TableRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseUserKind.
+const (
+	DatabaseRole       DatabaseUserKind = "role"
+	MainDatabaseUser   DatabaseUserKind = "main"
+	PlainDatabaseUser  DatabaseUserKind = "user"
+	SystemDatabaseUser DatabaseUserKind = "system"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseUserKind enum.
+func (e DatabaseUserKind) Valid() bool {
+	switch e {
+	case DatabaseRole:
+		return true
+	case MainDatabaseUser:
+		return true
+	case PlainDatabaseUser:
+		return true
+	case SystemDatabaseUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseUsersEngine.
+const (
+	MariaDBUsers    DatabaseUsersEngine = "mariadb"
+	PostgreSQLUsers DatabaseUsersEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseUsersEngine enum.
+func (e DatabaseUsersEngine) Valid() bool {
+	switch e {
+	case MariaDBUsers:
+		return true
+	case PostgreSQLUsers:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DnsProvider.
 const (
 	DnsAzure        DnsProvider = "azure"
@@ -956,6 +1094,7 @@ func (e Engine) Valid() bool {
 // Defines values for EntrypointState.
 const (
 	Closed      EntrypointState = "closed"
+	Maintenance EntrypointState = "maintenance"
 	Serving     EntrypointState = "serving"
 	Unavailable EntrypointState = "unavailable"
 )
@@ -964,6 +1103,8 @@ const (
 func (e EntrypointState) Valid() bool {
 	switch e {
 	case Closed:
+		return true
+	case Maintenance:
 		return true
 	case Serving:
 		return true
@@ -1133,6 +1274,8 @@ func (e EntrypointReachState) Valid() bool {
 // Defines values for ErrorCode.
 const (
 	AmbiguousName       ErrorCode = "ambiguous_name"
+	ApprovalClosed      ErrorCode = "approval_closed"
+	ApprovalRequired    ErrorCode = "approval_required"
 	CodeRequired        ErrorCode = "code_required"
 	CrossOrigin         ErrorCode = "cross_origin"
 	DomainInUse         ErrorCode = "domain_in_use"
@@ -1148,7 +1291,9 @@ const (
 	NameTaken           ErrorCode = "name_taken"
 	NoSpace             ErrorCode = "no_space"
 	NotFound            ErrorCode = "not_found"
+	OldConnection       ErrorCode = "old_connection"
 	OperationInProgress ErrorCode = "operation_in_progress"
+	Outdated            ErrorCode = "outdated"
 	PortInUse           ErrorCode = "port_in_use"
 	Protected           ErrorCode = "protected"
 	QuotaExceeded       ErrorCode = "quota_exceeded"
@@ -1165,6 +1310,10 @@ const (
 func (e ErrorCode) Valid() bool {
 	switch e {
 	case AmbiguousName:
+		return true
+	case ApprovalClosed:
+		return true
+	case ApprovalRequired:
 		return true
 	case CodeRequired:
 		return true
@@ -1196,7 +1345,11 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case NotFound:
 		return true
+	case OldConnection:
+		return true
 	case OperationInProgress:
+		return true
+	case Outdated:
 		return true
 	case PortInUse:
 		return true
@@ -1227,6 +1380,7 @@ func (e ErrorCode) Valid() bool {
 const (
 	EventAdoption   EventKind = "adoption"
 	EventAlert      EventKind = "alert"
+	EventApproval   EventKind = "approval"
 	EventBackup     EventKind = "backup"
 	EventDomain     EventKind = "domain"
 	EventEntrypoint EventKind = "entrypoint"
@@ -1246,6 +1400,8 @@ func (e EventKind) Valid() bool {
 	case EventAdoption:
 		return true
 	case EventAlert:
+		return true
+	case EventApproval:
 		return true
 	case EventBackup:
 		return true
@@ -1322,6 +1478,219 @@ func (e ExecutionStatus) Valid() bool {
 	case ExecutionSucceeded:
 		return true
 	case ExecutionWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExposedPortProtocol.
+const (
+	PortTCP ExposedPortProtocol = "tcp"
+	PortUDP ExposedPortProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the ExposedPortProtocol enum.
+func (e ExposedPortProtocol) Valid() bool {
+	switch e {
+	case PortTCP:
+		return true
+	case PortUDP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallAction.
+const (
+	FirewallAllow  FirewallAction = "allow"
+	FirewallDeny   FirewallAction = "deny"
+	FirewallLimit  FirewallAction = "limit"
+	FirewallReject FirewallAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the FirewallAction enum.
+func (e FirewallAction) Valid() bool {
+	switch e {
+	case FirewallAllow:
+		return true
+	case FirewallDeny:
+		return true
+	case FirewallLimit:
+		return true
+	case FirewallReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallClosureRole.
+const (
+	FirewallEntrypoint FirewallClosureRole = "entrypoint"
+	FirewallInstance   FirewallClosureRole = "instance"
+	FirewallInterface  FirewallClosureRole = "interface"
+	FirewallProgram    FirewallClosureRole = "program"
+	FirewallSSH        FirewallClosureRole = "ssh"
+)
+
+// Valid indicates whether the value is a known member of the FirewallClosureRole enum.
+func (e FirewallClosureRole) Valid() bool {
+	switch e {
+	case FirewallEntrypoint:
+		return true
+	case FirewallInstance:
+		return true
+	case FirewallInterface:
+		return true
+	case FirewallProgram:
+		return true
+	case FirewallSSH:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallDirection.
+const (
+	FirewallForward FirewallDirection = "forward"
+	FirewallIn      FirewallDirection = "in"
+	FirewallOut     FirewallDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the FirewallDirection enum.
+func (e FirewallDirection) Valid() bool {
+	switch e {
+	case FirewallForward:
+		return true
+	case FirewallIn:
+		return true
+	case FirewallOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallFamily.
+const (
+	FirewallIPv4 FirewallFamily = "ipv4"
+	FirewallIPv6 FirewallFamily = "ipv6"
+)
+
+// Valid indicates whether the value is a known member of the FirewallFamily enum.
+func (e FirewallFamily) Valid() bool {
+	switch e {
+	case FirewallIPv4:
+		return true
+	case FirewallIPv6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallRedirectProtocol.
+const (
+	FirewallTCP FirewallRedirectProtocol = "tcp"
+	FirewallUDP FirewallRedirectProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the FirewallRedirectProtocol enum.
+func (e FirewallRedirectProtocol) Valid() bool {
+	switch e {
+	case FirewallTCP:
+		return true
+	case FirewallUDP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallRuleLog.
+const (
+	FirewallLogAll FirewallRuleLog = "all"
+	FirewallLogNew FirewallRuleLog = "new"
+)
+
+// Valid indicates whether the value is a known member of the FirewallRuleLog enum.
+func (e FirewallRuleLog) Valid() bool {
+	switch e {
+	case FirewallLogAll:
+		return true
+	case FirewallLogNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallTrialCause.
+const (
+	FirewallCanceled FirewallTrialCause = "canceled"
+	FirewallExpired  FirewallTrialCause = "expired"
+	FirewallFailed   FirewallTrialCause = "failed"
+)
+
+// Valid indicates whether the value is a known member of the FirewallTrialCause enum.
+func (e FirewallTrialCause) Valid() bool {
+	switch e {
+	case FirewallCanceled:
+		return true
+	case FirewallExpired:
+		return true
+	case FirewallFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallTrialPhase.
+const (
+	FirewallApplying FirewallTrialPhase = "applying"
+	FirewallBroken   FirewallTrialPhase = "broken"
+	FirewallUndoing  FirewallTrialPhase = "undoing"
+	FirewallUndone   FirewallTrialPhase = "undone"
+	FirewallWaiting  FirewallTrialPhase = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the FirewallTrialPhase enum.
+func (e FirewallTrialPhase) Valid() bool {
+	switch e {
+	case FirewallApplying:
+		return true
+	case FirewallBroken:
+		return true
+	case FirewallUndoing:
+		return true
+	case FirewallUndone:
+		return true
+	case FirewallWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallVerdict.
+const (
+	FirewallClosed FirewallVerdict = "closed"
+	FirewallOpen   FirewallVerdict = "open"
+	FirewallPartly FirewallVerdict = "partly"
+)
+
+// Valid indicates whether the value is a known member of the FirewallVerdict enum.
+func (e FirewallVerdict) Valid() bool {
+	switch e {
+	case FirewallClosed:
+		return true
+	case FirewallOpen:
+		return true
+	case FirewallPartly:
 		return true
 	default:
 		return false
@@ -3179,6 +3548,108 @@ func (e ScriptRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for SecurityPointKind.
+const (
+	PointAdminWithoutTotp SecurityPointKind = "admin_without_totp"
+	PointContainerControl SecurityPointKind = "container_control"
+	PointDatabaseExposed  SecurityPointKind = "database_exposed"
+	PointDockerExposed    SecurityPointKind = "docker_exposed"
+	PointEntrypointPlain  SecurityPointKind = "entrypoint_plain"
+	PointImagesBehind     SecurityPointKind = "images_behind"
+	PointNodeUnfiltered   SecurityPointKind = "node_unfiltered"
+	PointTokenEndless     SecurityPointKind = "token_endless"
+	PointUpdateAvailable  SecurityPointKind = "update_available"
+	PointVMUnguarded      SecurityPointKind = "vm_unguarded"
+)
+
+// Valid indicates whether the value is a known member of the SecurityPointKind enum.
+func (e SecurityPointKind) Valid() bool {
+	switch e {
+	case PointAdminWithoutTotp:
+		return true
+	case PointContainerControl:
+		return true
+	case PointDatabaseExposed:
+		return true
+	case PointDockerExposed:
+		return true
+	case PointEntrypointPlain:
+		return true
+	case PointImagesBehind:
+		return true
+	case PointNodeUnfiltered:
+		return true
+	case PointTokenEndless:
+		return true
+	case PointUpdateAvailable:
+		return true
+	case PointVMUnguarded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityPointPower.
+const (
+	PowerDocker     SecurityPointPower = "docker"
+	PowerPrivileged SecurityPointPower = "privileged"
+)
+
+// Valid indicates whether the value is a known member of the SecurityPointPower enum.
+func (e SecurityPointPower) Valid() bool {
+	switch e {
+	case PowerDocker:
+		return true
+	case PowerPrivileged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityPointSeverity.
+const (
+	SeverityHigh   SecurityPointSeverity = "high"
+	SeverityLow    SecurityPointSeverity = "low"
+	SeverityMedium SecurityPointSeverity = "medium"
+)
+
+// Valid indicates whether the value is a known member of the SecurityPointSeverity enum.
+func (e SecurityPointSeverity) Valid() bool {
+	switch e {
+	case SeverityHigh:
+		return true
+	case SeverityLow:
+		return true
+	case SeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityZone.
+const (
+	ZoneInternet SecurityZone = "internet"
+	ZoneLocal    SecurityZone = "local"
+	ZoneNode     SecurityZone = "node"
+)
+
+// Valid indicates whether the value is a known member of the SecurityZone enum.
+func (e SecurityZone) Valid() bool {
+	switch e {
+	case ZoneInternet:
+		return true
+	case ZoneLocal:
+		return true
+	case ZoneNode:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SeriesMetric.
 const (
 	MetricActive     SeriesMetric = "active"
@@ -3470,6 +3941,33 @@ func (e UpdateAttemptPhase) Valid() bool {
 	}
 }
 
+// Defines values for VisitSpan.
+const (
+	VisitAll     VisitSpan = "all"
+	VisitMonth   VisitSpan = "30d"
+	VisitQuarter VisitSpan = "90d"
+	VisitWeek    VisitSpan = "7d"
+	VisitYear    VisitSpan = "12mo"
+)
+
+// Valid indicates whether the value is a known member of the VisitSpan enum.
+func (e VisitSpan) Valid() bool {
+	switch e {
+	case VisitAll:
+		return true
+	case VisitMonth:
+		return true
+	case VisitQuarter:
+		return true
+	case VisitWeek:
+		return true
+	case VisitYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VolumeKind.
 const (
 	VolumeData  VolumeKind = "volume"
@@ -3592,7 +4090,7 @@ type Actor struct {
 	// administration token of the node. `local`: the socket of the node, with
 	// the name of the system account. `routine`: a script, with the name of its
 	// routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-	// logged in.
+	// logged in. `agent`: an AI agent, with the name of its token.
 	Kind ActorKind `json:"kind"`
 
 	// Name Of the account, the token or the system account.
@@ -3603,7 +4101,7 @@ type Actor struct {
 // administration token of the node. `local`: the socket of the node, with
 // the name of the system account. `routine`: a script, with the name of its
 // routine. `virtualfleet`: VirtualFleet itself. `anonymous`: someone who has not
-// logged in.
+// logged in. `agent`: an AI agent, with the name of its token.
 type ActorKind string
 
 // Adoption defines model for Adoption.
@@ -3750,10 +4248,26 @@ type AdoptionStep struct {
 // it was is gone. `released`: it is back as it was.
 type AdoptionStepStatus string
 
+// AgentLimits Only for an AI agent. What it also needs the approval of a person for, besides
+// creating, changing and deleting.
+type AgentLimits struct {
+	// AskToDeploy To deploy, to go back to a version and to start a preview.
+	AskToDeploy bool `json:"ask_to_deploy"`
+
+	// AskToOperate To start, stop and restart, to take an instance out of the traffic or put it back, and to cancel.
+	AskToOperate bool `json:"ask_to_operate"`
+}
+
 // Alert Something that deserves a look. Only what suits its kind is present.
 type Alert struct {
 	Action OperationAction `json:"action,omitempty"`
-	App    string          `json:"app,omitempty"`
+
+	// Agent The AI agent that asks for something.
+	Agent string `json:"agent,omitempty"`
+	App   string `json:"app,omitempty"`
+
+	// Approval The ID of what it asks for.
+	Approval string `json:"approval,omitempty"`
 
 	// Channel Of notifications.
 	Channel string `json:"channel,omitempty"`
@@ -3808,7 +4322,9 @@ type Alert struct {
 	// Dockerfile of an app asks for settings that it does not have,
 	// `connections`: a PostgreSQL of the catalog has almost all those that it
 	// accepts, `image`: containers do not run the latest version of their
-	// images. There is one for all of them.
+	// images. There is one for all of them. `security`: something serious exposes
+	// the node. There is one too. `approval`: an AI agent asks for
+	// something, and waits for a person.
 	Kind AlertKind `json:"kind"`
 
 	// LastAt Time of the last stop.
@@ -3817,6 +4333,10 @@ type Alert struct {
 	// Limit Connections that the database accepts.
 	Limit   int `json:"limit,omitempty"`
 	Percent int `json:"percent,omitempty"`
+
+	// Points The serious ones of the security, each with its kind, a space, then what it is
+	// about. Only administrators have them.
+	Points []string `json:"points,omitempty"`
 
 	// Pooled PgBouncer already shares the connections of the database.
 	Pooled bool `json:"pooled,omitempty"`
@@ -3827,17 +4347,23 @@ type Alert struct {
 	// Release The version that failed.
 	Release int `json:"release,omitempty"`
 
+	// Request The operationId of what it asks for.
+	Request string `json:"request,omitempty"`
+
 	// Restarted The instance came back by itself.
 	Restarted bool   `json:"restarted,omitempty"`
 	Routine   string `json:"routine,omitempty"`
 
 	// Schedule Of the backups. Alone, it is the schedule that cannot run.
-	Schedule  string     `json:"schedule,omitempty"`
-	Script    string     `json:"script,omitempty"`
-	SeenAt    *time.Time `json:"seen_at,omitempty"`
-	Since     time.Time  `json:"since"`
-	Storage   string     `json:"storage,omitempty"`
-	Threshold int        `json:"threshold,omitempty"`
+	Schedule string     `json:"schedule,omitempty"`
+	Script   string     `json:"script,omitempty"`
+	SeenAt   *time.Time `json:"seen_at,omitempty"`
+	Since    time.Time  `json:"since"`
+	Storage  string     `json:"storage,omitempty"`
+
+	// Target What this is about.
+	Target    string `json:"target,omitempty"`
+	Threshold int    `json:"threshold,omitempty"`
 
 	// Trial Of a backup that ended well: a copy restored from it does not start.
 	Trial bool         `json:"trial,omitempty"`
@@ -3866,7 +4392,9 @@ type AlertReason string
 // Dockerfile of an app asks for settings that it does not have,
 // `connections`: a PostgreSQL of the catalog has almost all those that it
 // accepts, `image`: containers do not run the latest version of their
-// images. There is one for all of them.
+// images. There is one for all of them. `security`: something serious exposes
+// the node. There is one too. `approval`: an AI agent asks for
+// something, and waits for a person.
 type AlertKind string
 
 // AlertList defines model for AlertList.
@@ -4126,6 +4654,9 @@ type AppLink struct {
 	App    string `json:"app"`
 	Prefix string `json:"prefix,omitempty"`
 
+	// User Of the database. The main one when absent.
+	User string `json:"user,omitempty"`
+
 	// Variables Their names.
 	Variables []string `json:"variables"`
 }
@@ -4136,6 +4667,9 @@ type AppLinkCreate struct {
 
 	// Prefix Of the names of the variables, such as `STATS_`, when two apps give the same ones.
 	Prefix string `json:"prefix,omitempty"`
+
+	// User The user of this database that the app connects with, whose password VirtualFleet gave. The main one when absent.
+	User string `json:"user,omitempty"`
 }
 
 // AppMachine What the VM of each version has, whatever its script asks for. What is absent
@@ -4187,6 +4721,63 @@ type AppUpdateStart struct {
 	WithoutBackup bool `json:"without_backup,omitempty"`
 }
 
+// Approval Something that an AI agent asks for, and that a person accepts or refuses.
+type Approval struct {
+	// Action The operationId of the request.
+	Action string `json:"action"`
+
+	// Agent The name of its token.
+	Agent string `json:"agent"`
+
+	// Body What the request holds, all of it. An agent cannot give a password, nor another secret.
+	Body      map[string]any `json:"body,omitempty"`
+	CreatedAt time.Time      `json:"created_at"`
+	DecidedAt *time.Time     `json:"decided_at,omitempty"`
+	DecidedBy *Actor         `json:"decided_by,omitempty"`
+
+	// Error Why it failed.
+	Error     string    `json:"error,omitempty"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Id        string    `json:"id"`
+	Method    string    `json:"method"`
+
+	// Operation The operation that it started.
+	Operation string `json:"operation,omitempty"`
+
+	// Path With its parameters, from the root of the API.
+	Path string `json:"path"`
+	Plan Plan   `json:"plan"`
+
+	// Reason Why it was refused.
+	Reason string `json:"reason,omitempty"`
+
+	// Status `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+	// the server took it, and `operation` goes on by itself. `failed`: the server
+	// refused it, as `error` says. `expired`: nobody answered in 24 hours.
+	// `outdated`: things changed since, so nothing was done.
+	Status ApprovalStatus `json:"status"`
+
+	// Target What it is about, as in the audit log.
+	Target string `json:"target,omitempty"`
+}
+
+// ApprovalList defines model for ApprovalList.
+type ApprovalList struct {
+	Items []Approval `json:"items"`
+}
+
+// ApprovalRefusal defines model for ApprovalRefusal.
+type ApprovalRefusal struct {
+	// Reason The agent reads it.
+	Reason string `json:"reason,omitempty"`
+}
+
+// ApprovalStatus `waiting`: nobody has answered. `running`: accepted, and being done. `done`:
+// the server took it, and `operation` goes on by itself. `failed`: the server
+// refused it, as `error` says. `expired`: nobody answered in 24 hours.
+// `outdated`: things changed since, so nothing was done.
+type ApprovalStatus string
+
 // Attachment defines model for Attachment.
 type Attachment struct {
 	Address string `json:"address,omitempty"`
@@ -4202,7 +4793,7 @@ type Attachment struct {
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	// Action The operationId of the request, or `closeConsole`.
+	// Action The operationId of the request, or `closeConsole`. `askApproval` when an AI agent had to ask for it.
 	Action string `json:"action"`
 	Actor  Actor  `json:"actor"`
 
@@ -4889,6 +5480,114 @@ type CpuLoad = float64
 // DatabaseEngine `mariadb` stands for MySQL too.
 type DatabaseEngine string
 
+// DatabaseProfile What someone may do with the whole database, the tables to come included: read,
+// also write, or also change the tables themselves.
+type DatabaseProfile string
+
+// DatabaseRight defines model for DatabaseRight.
+type DatabaseRight struct {
+	Kind DatabaseRightKind `json:"kind"`
+
+	// On As in SQL. For `member`, a role that VirtualFleet does not manage.
+	On         string   `json:"on,omitempty"`
+	Privileges []string `json:"privileges"`
+}
+
+// DatabaseRightKind defines model for DatabaseRight.Kind.
+type DatabaseRightKind string
+
+// DatabaseRoleChange defines model for DatabaseRoleChange.
+type DatabaseRoleChange struct {
+	// Profile What someone may do with the whole database, the tables to come included: read,
+	// also write, or also change the tables themselves.
+	Profile DatabaseProfile `json:"profile"`
+}
+
+// DatabaseRoleCreate defines model for DatabaseRoleCreate.
+type DatabaseRoleCreate struct {
+	// Name Lowercase letters, digits and underscores.
+	Name string `json:"name"`
+
+	// Profile What someone may do with the whole database, the tables to come included: read,
+	// also write, or also change the tables themselves.
+	Profile DatabaseProfile `json:"profile"`
+}
+
+// DatabaseUser defines model for DatabaseUser.
+type DatabaseUser struct {
+	// Apps The apps that are linked to the database with this user.
+	Apps     []string `json:"apps,omitempty"`
+	Disabled bool     `json:"disabled"`
+
+	// Kind `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+	Kind DatabaseUserKind `json:"kind"`
+
+	// MoreRights How many others it has.
+	MoreRights int `json:"more_rights,omitempty"`
+
+	// Name With its host when MariaDB restricts it, as in `lea@localhost`.
+	Name string `json:"name"`
+
+	// Owns The tables and the other objects that are its own in PostgreSQL. In MariaDB, the views and the routines that run with its rights.
+	Owns int `json:"owns,omitempty"`
+
+	// OwnsElsewhere It owns something in another database of the same server.
+	OwnsElsewhere bool `json:"owns_elsewhere,omitempty"`
+
+	// Profile What someone may do with the whole database, the tables to come included: read,
+	// also write, or also change the tables themselves.
+	Profile DatabaseProfile `json:"profile"`
+
+	// Rights What someone gave it by hand.
+	Rights []DatabaseRight `json:"rights"`
+
+	// Roles Those that it has, and that give it more.
+	Roles []string `json:"roles"`
+
+	// Secret The secret of the project that has its password, when VirtualFleet gave it.
+	Secret string `json:"secret,omitempty"`
+}
+
+// DatabaseUserKind `main` is the user that the database was made with, and `system` one that the database needs. Neither can change.
+type DatabaseUserKind string
+
+// DatabaseUserChange defines model for DatabaseUserChange.
+type DatabaseUserChange struct {
+	Disabled *bool            `json:"disabled,omitempty"`
+	Profile  *DatabaseProfile `json:"profile,omitempty"`
+
+	// Roles All of them: one that is missing is taken away.
+	Roles *[]string `json:"roles,omitempty"`
+}
+
+// DatabaseUserCreate defines model for DatabaseUserCreate.
+type DatabaseUserCreate struct {
+	// Name Lowercase letters, digits and underscores.
+	Name string `json:"name"`
+
+	// Profile What someone may do with the whole database, the tables to come included: read,
+	// also write, or also change the tables themselves.
+	Profile DatabaseProfile `json:"profile,omitempty"`
+
+	// Roles One at most in MariaDB.
+	Roles []string `json:"roles,omitempty"`
+}
+
+// DatabaseUsers defines model for DatabaseUsers.
+type DatabaseUsers struct {
+	App string `json:"app"`
+
+	// Database Its name in the server.
+	Database string              `json:"database"`
+	Engine   DatabaseUsersEngine `json:"engine"`
+	Project  string              `json:"project"`
+	Roles    []DatabaseUser      `json:"roles"`
+	Users    []DatabaseUser      `json:"users"`
+}
+
+// DatabaseUsersEngine defines model for DatabaseUsers.Engine.
+type DatabaseUsersEngine string
+
 // Deployment defines model for Deployment.
 type Deployment struct {
 	// Accept Accept all that the script asks for its VM, now and later.
@@ -5038,10 +5737,16 @@ type Entrypoint struct {
 	Host string   `json:"host,omitempty"`
 
 	// Instances The origin, then its replicas.
-	Instances    []EntrypointInstance `json:"instances"`
-	MaxActive    int                  `json:"max_active"`
-	Name         string               `json:"name"`
-	OriginWeight int                  `json:"origin_weight"`
+	Instances []EntrypointInstance `json:"instances"`
+
+	// Maintenance A page says that the site is in maintenance.
+	Maintenance bool `json:"maintenance,omitempty"`
+	MaxActive   int  `json:"max_active"`
+
+	// Message What this page says, even when it is off. Absent for the usual words.
+	Message      string `json:"message,omitempty"`
+	Name         string `json:"name"`
+	OriginWeight int    `json:"origin_weight"`
 
 	// Over What happens to the requests when every instance is full.
 	Over Overflow `json:"over"`
@@ -5067,10 +5772,13 @@ type Entrypoint struct {
 
 	// RedirectProblem Why the redirect does not work.
 	RedirectProblem string `json:"redirect_problem,omitempty"`
-	ReplicaWeight   int    `json:"replica_weight"`
+
+	// Relays The relays that are believed about the address of the visitors. Absent for none.
+	Relays        []string `json:"relays,omitempty"`
+	ReplicaWeight int      `json:"replica_weight"`
 
 	// State `unavailable` when no instance can answer, `closed` when the port
-	// cannot be opened.
+	// cannot be opened, `maintenance` when a page says so instead of the site.
 	State      EntrypointState `json:"state"`
 	Subdomain  *Subdomain      `json:"subdomain,omitempty"`
 	Target     string          `json:"target"`
@@ -5080,10 +5788,19 @@ type Entrypoint struct {
 	// it is a session: what an address and a port of a client exchange with an
 	// instance, until a silence.
 	Traffic Traffic `json:"traffic"`
+
+	// Uncounted The addresses and networks whose visits do not count. Absent for none.
+	Uncounted []string `json:"uncounted,omitempty"`
+
+	// VisitorLimit The requests that one address may send in a minute. Absent for no limit.
+	VisitorLimit int `json:"visitor_limit,omitempty"`
+
+	// Visits Its visitors are counted.
+	Visits bool `json:"visits,omitempty"`
 }
 
 // EntrypointState `unavailable` when no instance can answer, `closed` when the port
-// cannot be opened.
+// cannot be opened, `maintenance` when a page says so instead of the site.
 type EntrypointState string
 
 // EntrypointCertificate defines model for EntrypointCertificate.
@@ -5141,9 +5858,16 @@ type EntrypointChange struct {
 	// Host Domain to answer to, every one when empty.
 	Host *string `json:"host,omitempty"`
 
+	// Maintenance In HTTP and HTTPS, shows a page that says so instead of the site, with the status
+	// 503. The instances keep running, and get nothing.
+	Maintenance *bool `json:"maintenance,omitempty"`
+
 	// MaxActive Requests at once for each instance, 0 for no limit.
-	MaxActive    *int `json:"max_active,omitempty"`
-	OriginWeight *int `json:"origin_weight,omitempty"`
+	MaxActive *int `json:"max_active,omitempty"`
+
+	// Message What the page of the maintenance says, as plain text. Empty for the usual words.
+	Message      *string `json:"message,omitempty"`
+	OriginWeight *int    `json:"origin_weight,omitempty"`
 
 	// Over What happens to the requests when every instance is full.
 	Over *Overflow `json:"over,omitempty"`
@@ -5160,14 +5884,32 @@ type EntrypointChange struct {
 	Queue *int `json:"queue,omitempty"`
 
 	// Redirect Sends port 80, in HTTP, to this HTTPS entrypoint. By default, only for a new one on port 443.
-	Redirect      *bool `json:"redirect,omitempty"`
-	ReplicaWeight *int  `json:"replica_weight,omitempty"`
+	Redirect *bool `json:"redirect,omitempty"`
+
+	// Relays In HTTP and HTTPS, the addresses and networks of the relays that stand before this
+	// entrypoint, or `cloudflare` for all of its own. They are believed when they
+	// say, in `X-Forwarded-For`, for whom they speak: this address is then the one that
+	// `allow` checks, that the visits count and that the program gets. From anyone
+	// else, this header is ignored.
+	Relays        *[]string `json:"relays,omitempty"`
+	ReplicaWeight *int      `json:"replica_weight,omitempty"`
 
 	// Target A managed container or VM. The replicas of a container receive traffic too.
 	Target *string `json:"target,omitempty"`
 
 	// TargetPort Known already if the instance only publishes one.
 	TargetPort *int `json:"target_port,omitempty"`
+
+	// Uncounted The IP addresses and the networks whose visits do not count, such as yours.
+	Uncounted *[]string `json:"uncounted,omitempty"`
+
+	// VisitorLimit In HTTP and HTTPS, the requests that one address may send in a minute, 10 at least,
+	// or 0 for no limit, as by default. Beyond, it gets the status 429. Behind a relay
+	// that `relays` does not name, all the visitors share one address, and so this limit.
+	VisitorLimit *int `json:"visitor_limit,omitempty"`
+
+	// Visits Counts the visitors and the pages that they see. Off by default.
+	Visits *bool `json:"visits,omitempty"`
 }
 
 // EntrypointCreate defines model for EntrypointCreate.
@@ -5323,6 +6065,61 @@ type Exit struct {
 	OutOfMemory bool `json:"out_of_memory,omitempty"`
 }
 
+// ExposedNetwork defines model for ExposedNetwork.
+type ExposedNetwork struct {
+	// Direct Its instances may be reached without going through the node.
+	Direct bool   `json:"direct"`
+	Engine Engine `json:"engine"`
+
+	// Kind `nat` reaches the Internet through the node. `isolated` does not: its
+	// instances only reach each other. On a `bridge`, each instance has an
+	// address of the local network.
+	Kind NetworkKind `json:"kind,omitempty"`
+	Name string      `json:"name"`
+}
+
+// ExposedPort defines model for ExposedPort.
+type ExposedPort struct {
+	// Addresses Where it answers. `0.0.0.0` and `::` are all the addresses of the node.
+	Addresses []string `json:"addresses"`
+
+	// Database The one that answers, such as `PostgreSQL`.
+	Database string `json:"database,omitempty"`
+
+	// Entrypoints Those on this port.
+	Entrypoints []string `json:"entrypoints,omitempty"`
+
+	// Filtered A firewall closes it to others, who could reach it otherwise.
+	Filtered bool `json:"filtered,omitempty"`
+
+	// Instance The container that answers.
+	Instance string `json:"instance,omitempty"`
+
+	// Interface The web interface of VirtualFleet answers on it.
+	Interface bool `json:"interface,omitempty"`
+
+	// Link The only interface where it answers, when there is one.
+	Link string `json:"link,omitempty"`
+
+	// Partly Not everybody of the zone may reach it, or it is not sure.
+	Partly bool `json:"partly,omitempty"`
+	Port   int  `json:"port"`
+
+	// Program Absent when it is not known.
+	Program  string              `json:"program,omitempty"`
+	Protocol ExposedPortProtocol `json:"protocol"`
+
+	// Unit The service of systemd that runs it.
+	Unit string `json:"unit,omitempty"`
+
+	// Zone From where something can be reached. `node`: only from the node and its
+	// instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+	Zone SecurityZone `json:"zone"`
+}
+
+// ExposedPortProtocol defines model for ExposedPort.Protocol.
+type ExposedPortProtocol string
+
 // ExtraDisk defines model for ExtraDisk.
 type ExtraDisk struct {
 	// Name Chosen by VirtualFleet when empty.
@@ -5333,6 +6130,243 @@ type ExtraDisk struct {
 	Pool  string `json:"pool,omitempty"`
 	Size  int64  `json:"size"`
 }
+
+// Firewall defines model for Firewall.
+type Firewall struct {
+	// Blocker A firewall that VirtualFleet does not know how to change, such as firewalld. Nothing can be changed while it runs.
+	Blocker string           `json:"blocker,omitempty"`
+	Config  FirewallConfig   `json:"config"`
+	Drivers []FirewallDriver `json:"drivers"`
+
+	// Managed VirtualFleet changed it already.
+	Managed bool             `json:"managed"`
+	Others  []FirewallOthers `json:"others"`
+
+	// Revision It changes with the rules, whoever changes them.
+	Revision string         `json:"revision"`
+	Trial    *FirewallTrial `json:"trial,omitempty"`
+}
+
+// FirewallAction `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+type FirewallAction string
+
+// FirewallAnswer defines model for FirewallAnswer.
+type FirewallAnswer struct {
+	// Trial The `id` of the change that is tried.
+	Trial string `json:"trial"`
+}
+
+// FirewallChange defines model for FirewallChange.
+type FirewallChange struct {
+	// Code Of the authenticator app, or a recovery code. Only with the double authentication.
+	Code   string         `json:"code,omitempty"`
+	Config FirewallConfig `json:"config"`
+
+	// Password The one of the account. Neither a check nor the socket of the node needs it.
+	Password string `json:"password,omitempty"`
+
+	// Revision The one of the firewall that was read.
+	Revision string `json:"revision"`
+}
+
+// FirewallClosure defines model for FirewallClosure.
+type FirewallClosure struct {
+	Families []FirewallFamily `json:"families"`
+	Name     string           `json:"name,omitempty"`
+
+	// Partly Only for some of those who can come.
+	Partly   bool   `json:"partly"`
+	Port     int    `json:"port"`
+	Protocol string `json:"protocol"`
+
+	// Role What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+	Role FirewallClosureRole `json:"role"`
+}
+
+// FirewallClosureRole What answers there: the SSH of the node, the interface of VirtualFleet, an entrypoint, an instance or another program.
+type FirewallClosureRole string
+
+// FirewallConfig defines model for FirewallConfig.
+type FirewallConfig struct {
+	// Defaults What happens to what no rule matches.
+	Defaults FirewallDefaults `json:"defaults"`
+
+	// Driver `ufw` or `nftables`. Only one applies at a time.
+	Driver  string `json:"driver"`
+	Enabled bool   `json:"enabled"`
+
+	// Logging One of the `logging` of the driver, from `off`.
+	Logging   string             `json:"logging"`
+	Redirects []FirewallRedirect `json:"redirects,omitempty"`
+	Rules     []FirewallRule     `json:"rules,omitempty"`
+}
+
+// FirewallDefaults What happens to what no rule matches.
+type FirewallDefaults struct {
+	// Forward `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+	Forward FirewallAction `json:"forward"`
+
+	// In `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+	In FirewallAction `json:"in"`
+
+	// Out `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+	Out FirewallAction `json:"out"`
+
+	// Published For the ports that containers publish and that no rule names: `allow` or `deny`. Once a rule lets someone in to such a port, `in` applies to the others.
+	Published FirewallAction `json:"published"`
+}
+
+// FirewallDirection `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine.
+type FirewallDirection string
+
+// FirewallDriver defines model for FirewallDriver.
+type FirewallDriver struct {
+	Active    bool `json:"active"`
+	Installed bool `json:"installed"`
+
+	// LogAll A rule can log every packet.
+	LogAll  bool     `json:"log_all"`
+	Logging []string `json:"logging"`
+	Name    string   `json:"name"`
+
+	// Package The one to install to have it.
+	Package   string   `json:"package"`
+	Protocols []string `json:"protocols"`
+
+	// Redirects It can redirect ports.
+	Redirects bool `json:"redirects"`
+}
+
+// FirewallEntry defines model for FirewallEntry.
+type FirewallEntry struct {
+	At    time.Time `json:"at"`
+	Enter string    `json:"enter,omitempty"`
+	From  string    `json:"from,omitempty"`
+	Leave string    `json:"leave,omitempty"`
+
+	// Passed It was let in.
+	Passed   bool   `json:"passed"`
+	Port     int    `json:"port,omitempty"`
+	Protocol string `json:"protocol,omitempty"`
+	To       string `json:"to,omitempty"`
+}
+
+// FirewallFamily defines model for FirewallFamily.
+type FirewallFamily string
+
+// FirewallOthers defines model for FirewallOthers.
+type FirewallOthers struct {
+	Lines []string `json:"lines"`
+
+	// Owner The program that made them, when their names tell: docker, libvirt, fail2ban or virtualfleet.
+	Owner string `json:"owner,omitempty"`
+	Table string `json:"table"`
+}
+
+// FirewallPlan defines model for FirewallPlan.
+type FirewallPlan struct {
+	// Closes The ports in use that it closes, those of the node that matter most first.
+	Closes []FirewallClosure `json:"closes"`
+
+	// Outgoing The node would no longer reach the Internet by itself: no name, no update.
+	Outgoing bool `json:"outgoing"`
+
+	// Session You could not come back from where you are.
+	Session bool `json:"session"`
+}
+
+// FirewallRedirect defines model for FirewallRedirect.
+type FirewallRedirect struct {
+	Comment  string `json:"comment,omitempty"`
+	Disabled bool   `json:"disabled,omitempty"`
+	Enter    string `json:"enter,omitempty"`
+
+	// From Only for this address or network.
+	From string `json:"from,omitempty"`
+
+	// Port The one of the node.
+	Port     int                      `json:"port"`
+	Protocol FirewallRedirectProtocol `json:"protocol"`
+
+	// To Another port of the node, or an address and a port such as 192.168.1.20:80.
+	To string `json:"to"`
+}
+
+// FirewallRedirectProtocol defines model for FirewallRedirect.Protocol.
+type FirewallRedirectProtocol string
+
+// FirewallRule The first rule that matches decides. What is absent matches everything.
+type FirewallRule struct {
+	// Action `deny` stops without an answer, `reject` with one. `limit` allows, unless an address comes back more than 6 times in 30 seconds.
+	Action FirewallAction `json:"action"`
+
+	// App The profile of UFW that the ports come from.
+	App     string `json:"app,omitempty"`
+	Comment string `json:"comment,omitempty"`
+
+	// Direction `in`: to the node, or to the port that a container publishes. `out`: from the node. `forward`: through the node, to another machine.
+	Direction FirewallDirection `json:"direction"`
+
+	// Disabled It is kept, and does nothing.
+	Disabled bool `json:"disabled,omitempty"`
+
+	// Enter The interface of the node that it comes through.
+	Enter  string         `json:"enter,omitempty"`
+	Family FirewallFamily `json:"family,omitempty"`
+
+	// Foreign A rule of the driver that the other fields cannot tell. It can be moved or deleted, not changed.
+	Foreign string `json:"foreign,omitempty"`
+
+	// From An address or a network, such as 192.168.1.0/24.
+	From string `json:"from,omitempty"`
+
+	// Leave The interface of the node that it goes out by.
+	Leave string `json:"leave,omitempty"`
+
+	// Log What goes to the journal: the connections that begin, or every packet.
+	Log FirewallRuleLog `json:"log,omitempty"`
+
+	// Ports Of the destination: 22, 8000:8010, or several with commas.
+	Ports string `json:"ports,omitempty"`
+
+	// Protocol One of the `protocols` of the driver, such as tcp.
+	Protocol    string `json:"protocol,omitempty"`
+	SourcePorts string `json:"source_ports,omitempty"`
+	To          string `json:"to,omitempty"`
+}
+
+// FirewallRuleLog What goes to the journal: the connections that begin, or every packet.
+type FirewallRuleLog string
+
+// FirewallTrial The last change, unless it was kept.
+type FirewallTrial struct {
+	// Cause Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+	Cause FirewallTrialCause `json:"cause,omitempty"`
+	Id    string             `json:"id"`
+
+	// Phase `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+	// `undone`, or `broken` when the node could not go back.
+	Phase FirewallTrialPhase `json:"phase"`
+
+	// Reason The same in words.
+	Reason string `json:"reason,omitempty"`
+
+	// Remaining Seconds left to keep it, while it waits.
+	Remaining int       `json:"remaining,omitempty"`
+	Started   time.Time `json:"started"`
+}
+
+// FirewallTrialCause Why it was undone: nobody kept it in time, someone canceled it, or it could not be applied.
+type FirewallTrialCause string
+
+// FirewallTrialPhase `applying`, then `waiting` for someone to keep it. Else `undoing`, then
+// `undone`, or `broken` when the node could not go back.
+type FirewallTrialPhase string
+
+// FirewallVerdict What happens to what comes in to a port that no rule names. `partly`: it
+// depends on who comes, or cannot be told. Absent when the node has no such
+// address.
+type FirewallVerdict string
 
 // Forge An access to the repositories of a forge.
 type Forge struct {
@@ -5550,6 +6584,20 @@ type GroupUsage struct {
 	Instances int     `json:"instances"`
 	Memory    int64   `json:"memory"`
 	Vcpu      float64 `json:"vcpu"`
+}
+
+// GuardedVM defines model for GuardedVM.
+type GuardedVM struct {
+	// Direct The networks where others reach it without going through the node.
+	Direct []string `json:"direct"`
+
+	// Guarded The firewall of VirtualFleet refuses what comes in.
+	Guarded bool   `json:"guarded"`
+	Managed bool   `json:"managed"`
+	Name    string `json:"name"`
+
+	// Open The ports that it lets in.
+	Open []string `json:"open,omitempty"`
 }
 
 // HealthCheck defines model for HealthCheck.
@@ -7272,6 +8320,25 @@ type Node struct {
 	Version string         `json:"version"`
 }
 
+// NodeFirewall defines model for NodeFirewall.
+type NodeFirewall struct {
+	// Ipv4 What happens to what comes in to a port that no rule names. `partly`: it
+	// depends on who comes, or cannot be told. Absent when the node has no such
+	// address.
+	Ipv4 FirewallVerdict `json:"ipv4,omitempty"`
+
+	// Ipv6 What happens to what comes in to a port that no rule names. `partly`: it
+	// depends on who comes, or cannot be told. Absent when the node has no such
+	// address.
+	Ipv6 FirewallVerdict `json:"ipv6,omitempty"`
+
+	// Manager The program that holds the rules, such as `ufw`, `firewalld`, `nftables` or `iptables`. Absent when there is none.
+	Manager string `json:"manager,omitempty"`
+
+	// Problem Why its rules cannot be read.
+	Problem string `json:"problem,omitempty"`
+}
+
 // NodeLoad defines model for NodeLoad.
 type NodeLoad struct {
 	Cores int `json:"cores"`
@@ -8038,6 +9105,16 @@ type Right string
 // more fails, with what it lacks in `missing`.
 type Rights = []Right
 
+// RiskAcceptance defines model for RiskAcceptance.
+type RiskAcceptance struct {
+	At time.Time `json:"at"`
+	By Actor     `json:"by"`
+
+	// Current False once the situation changed: the point is to correct again.
+	Current bool   `json:"current"`
+	Reason  string `json:"reason"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -8344,6 +9421,102 @@ type SecretRelease struct {
 	Release Release `json:"release"`
 }
 
+// Security defines model for Security.
+type Security struct {
+	// CheckedAt When the ports and the firewalls were read.
+	CheckedAt time.Time    `json:"checked_at"`
+	Firewall  NodeFirewall `json:"firewall"`
+
+	// Nameless The programs are not known: the service that looks as root is not installed.
+	Nameless bool             `json:"nameless"`
+	Networks []ExposedNetwork `json:"networks"`
+
+	// Points What should be corrected, from the worst. Those that are accepted come last.
+	Points []SecurityPoint `json:"points"`
+
+	// Ports What answers on the node, from the most exposed.
+	Ports []ExposedPort `json:"ports"`
+
+	// Problem Why the node could not be looked at. Its ports are then missing.
+	Problem string `json:"problem,omitempty"`
+
+	// PublicAddresses Those of the node that the whole Internet may reach.
+	PublicAddresses []string `json:"public_addresses"`
+
+	// VmFirewallProblem Why the firewall of the VMs does not work. Absent when it does.
+	VmFirewallProblem string      `json:"vm_firewall_problem,omitempty"`
+	Vms               []GuardedVM `json:"vms"`
+	Warnings          []string    `json:"warnings,omitempty"`
+}
+
+// SecurityPoint Something to correct. Only what suits its kind is present.
+type SecurityPoint struct {
+	Accepted   *RiskAcceptance `json:"accepted,omitempty"`
+	Account    string          `json:"account,omitempty"`
+	Database   string          `json:"database,omitempty"`
+	Entrypoint string          `json:"entrypoint,omitempty"`
+
+	// Id It stays the same as long as the point is about the same thing.
+	Id       string   `json:"id"`
+	Images   []string `json:"images,omitempty"`
+	Instance string   `json:"instance,omitempty"`
+
+	// Kind `database_exposed`: others than the node reach it. `docker_exposed`: others
+	// may give orders to Docker. `vm_unguarded`: every port of a VM can be
+	// reached. `container_control`: it has as much power as the root of the
+	// node. `entrypoint_plain`: it is public, without HTTPS.
+	// `admin_without_totp`: an administrator has no double authentication.
+	// `token_endless`: a token of an administrator never ends.
+	// `update_available`: of VirtualFleet. `images_behind`: containers do not run
+	// the latest version of their images. `node_unfiltered`: the node has a
+	// public address and no firewall.
+	Kind     SecurityPointKind `json:"kind"`
+	Networks []string          `json:"networks,omitempty"`
+
+	// Partly Not everybody of the zone, or it is not sure.
+	Partly bool `json:"partly,omitempty"`
+
+	// Ports Such as `5432/tcp`.
+	Ports []string `json:"ports,omitempty"`
+
+	// Power `docker`: it has the socket of Docker.
+	Power SecurityPointPower `json:"power,omitempty"`
+
+	// Program That answers, when it is not in an instance.
+	Program  string                `json:"program,omitempty"`
+	Severity SecurityPointSeverity `json:"severity"`
+	Token    string                `json:"token,omitempty"`
+	Type     InstanceType          `json:"type,omitempty"`
+
+	// Version The one that can be installed.
+	Version string `json:"version,omitempty"`
+
+	// Zone From where something can be reached. `node`: only from the node and its
+	// instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+	Zone SecurityZone `json:"zone,omitempty"`
+}
+
+// SecurityPointKind `database_exposed`: others than the node reach it. `docker_exposed`: others
+// may give orders to Docker. `vm_unguarded`: every port of a VM can be
+// reached. `container_control`: it has as much power as the root of the
+// node. `entrypoint_plain`: it is public, without HTTPS.
+// `admin_without_totp`: an administrator has no double authentication.
+// `token_endless`: a token of an administrator never ends.
+// `update_available`: of VirtualFleet. `images_behind`: containers do not run
+// the latest version of their images. `node_unfiltered`: the node has a
+// public address and no firewall.
+type SecurityPointKind string
+
+// SecurityPointPower `docker`: it has the socket of Docker.
+type SecurityPointPower string
+
+// SecurityPointSeverity defines model for SecurityPoint.Severity.
+type SecurityPointSeverity string
+
+// SecurityZone From where something can be reached. `node`: only from the node and its
+// instances. `local`: from the local network or a VPN. `internet`: from everywhere.
+type SecurityZone string
+
 // Series defines model for Series.
 type Series struct {
 	// Mean One value per point. Null where nothing was measured.
@@ -8367,7 +9540,8 @@ type SeriesMetric string
 
 // Session defines model for Session.
 type Session struct {
-	Actor Actor `json:"actor"`
+	Actor Actor        `json:"actor"`
+	Agent *AgentLimits `json:"agent,omitempty"`
 
 	// ExpiresAt Absent when the caller has no session but a token, or uses the local socket.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
@@ -8434,6 +9608,17 @@ type Settings struct {
 	// entrypoints. The address given to `vfctl serve` always works as well, with
 	// the certificate that VirtualFleet signed.
 	Interface InterfaceAccess `json:"interface"`
+
+	// VisitsLimit In bytes, the room that the visits may take: the oldest days then go first.
+	VisitsLimit int64 `json:"visits_limit"`
+
+	// VisitsMonths How long the visits of the entrypoints are kept.
+	VisitsMonths int `json:"visits_months"`
+
+	// VisitsPlaces Tell the country, the city and the Internet provider of the visitors. The node
+	// downloads the base of DB-IP each month, as soon as an entrypoint counts its
+	// visits. No address leaves the node.
+	VisitsPlaces bool `json:"visits_places"`
 }
 
 // AlertSettings defines model for Settings.alerts.
@@ -8469,6 +9654,9 @@ type AlertSettings struct {
 	// Operation Tell when an operation fails.
 	Operation bool `json:"operation"`
 
+	// Security Tell when something serious exposes the node.
+	Security bool `json:"security"`
+
 	// Stopped Tell when an instance stops unexpectedly.
 	Stopped        bool `json:"stopped"`
 	StoragePercent int  `json:"storage_percent"`
@@ -8486,7 +9674,10 @@ type SettingsChange struct {
 	HistoryDays *int             `json:"history_days,omitempty"`
 
 	// Interface An automatic certificate means accepting the terms of the authority.
-	Interface *InterfaceChange `json:"interface,omitempty"`
+	Interface    *InterfaceChange `json:"interface,omitempty"`
+	VisitsLimit  *int64           `json:"visits_limit,omitempty"`
+	VisitsMonths *int             `json:"visits_months,omitempty"`
+	VisitsPlaces *bool            `json:"visits_places,omitempty"`
 }
 
 // AlertSettingsChange defines model for SettingsChange.alerts.
@@ -8501,6 +9692,7 @@ type AlertSettingsChange struct {
 	MemoryMinutes      *int  `json:"memory_minutes,omitempty"`
 	MemoryPercent      *int  `json:"memory_percent,omitempty"`
 	Operation          *bool `json:"operation,omitempty"`
+	Security           *bool `json:"security,omitempty"`
 	Stopped            *bool `json:"stopped,omitempty"`
 	StoragePercent     *int  `json:"storage_percent,omitempty"`
 }
@@ -8883,7 +10075,15 @@ type Threshold struct {
 
 // Token defines model for Token.
 type Token struct {
-	CreatedAt time.Time `json:"created_at"`
+	// Agent It is for an AI agent, which needs the approval of a person for most changes.
+	Agent bool `json:"agent,omitempty"`
+
+	// AskToDeploy This agent also needs one to deploy.
+	AskToDeploy bool `json:"ask_to_deploy,omitempty"`
+
+	// AskToOperate This agent also needs one to start, stop and restart.
+	AskToOperate bool      `json:"ask_to_operate,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
 
 	// ExpiresAt Absent when it never expires.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
@@ -8899,6 +10099,18 @@ type Token struct {
 
 // TokenCreate defines model for TokenCreate.
 type TokenCreate struct {
+	// Agent For an AI agent. Whatever its role, it only reads, starts, stops, restarts
+	// and deploys by itself. As an administrator, it may also ask for the rest.
+	Agent bool `json:"agent,omitempty"`
+
+	// AskToDeploy With `agent`: it also asks before it deploys.
+	AskToDeploy bool `json:"ask_to_deploy,omitempty"`
+
+	// AskToOperate With `agent`: it also asks before it starts, stops or restarts, takes an
+	// instance out of the traffic or puts it back, and cancels a deployment or a
+	// routine.
+	AskToOperate bool `json:"ask_to_operate,omitempty"`
+
 	// Days How long it works. 90 by default, 0 for a token that never expires.
 	Days *int `json:"days,omitempty"`
 
@@ -9044,6 +10256,176 @@ type Usage struct {
 	Memory int64 `json:"memory,omitempty"`
 }
 
+// VisitApart The requests that are no page seen by somebody.
+type VisitApart struct {
+	// Errors Requests that got an error.
+	Errors int64 `json:"errors"`
+
+	// Files What the pages load, and what programs ask for.
+	Files int64 `json:"files"`
+
+	// Robots Requests of the robots that say so and of the programs.
+	Robots int64 `json:"robots"`
+}
+
+// VisitCount defines model for VisitCount.
+type VisitCount struct {
+	// In Bytes received from them, in TCP and UDP only.
+	In int64 `json:"in"`
+
+	// Out Bytes sent to them, in TCP and UDP only.
+	Out int64 `json:"out"`
+
+	// Views Pages seen, in HTTP and HTTPS only.
+	Views int64 `json:"views"`
+
+	// Visitors Each fingerprint counts once. A home, or an office, often has a single address.
+	Visitors int64 `json:"visitors"`
+
+	// Visits How many times they came. A new visit begins after 30 minutes without a page.
+	Visits int64 `json:"visits"`
+}
+
+// VisitDay defines model for VisitDay.
+type VisitDay struct {
+	// Apart The requests that are no page seen by somebody.
+	Apart VisitApart `json:"apart"`
+	Count VisitCount `json:"count"`
+
+	// Date In the time zone of the node, such as 2027-01-31.
+	Date string `json:"date"`
+}
+
+// VisitGroup defines model for VisitGroup.
+type VisitGroup struct {
+	Count VisitCount `json:"count"`
+
+	// Place Where an address probably is. What is not known is absent.
+	Place VisitPlace `json:"place"`
+}
+
+// VisitPlace Where an address probably is. What is not known is absent.
+type VisitPlace struct {
+	City string `json:"city,omitempty"`
+
+	// Country Two letters, such as `FR`, or `local` for a private address.
+	Country string `json:"country,omitempty"`
+
+	// Provider Who gives access to the Internet.
+	Provider string `json:"provider,omitempty"`
+}
+
+// VisitPlaces The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com.
+type VisitPlaces struct {
+	// Failure Why there is none, or no newer one.
+	Failure string `json:"failure,omitempty"`
+	Loading bool   `json:"loading,omitempty"`
+
+	// Month Of the base in use, such as 2027-01. Absent until there is one.
+	Month string `json:"month,omitempty"`
+
+	// Wanted False when the settings say not to.
+	Wanted bool `json:"wanted"`
+}
+
+// VisitSpan defines model for VisitSpan.
+type VisitSpan string
+
+// VisitTrail defines model for VisitTrail.
+type VisitTrail struct {
+	// More There are older ones.
+	More bool `json:"more,omitempty"`
+
+	// Steps The pages, the first one first: the last 200 at most.
+	Steps   []VisitStep `json:"steps"`
+	Visitor Visitor     `json:"visitor"`
+}
+
+// VisitStep defines model for VisitTrail.steps.
+type VisitStep struct {
+	// Begins Another visit begins.
+	Begins bool      `json:"begins,omitempty"`
+	Path   string    `json:"path"`
+	Time   time.Time `json:"time"`
+}
+
+// VisitedPage defines model for VisitedPage.
+type VisitedPage struct {
+	Count VisitCount `json:"count"`
+
+	// Path Without what follows `?`. What looks like a token is replaced by `…`.
+	Path string `json:"path"`
+}
+
+// VisitedView defines model for VisitedView.
+type VisitedView struct {
+	Path string `json:"path"`
+
+	// Place Where an address probably is. What is not known is absent.
+	Place   VisitPlace `json:"place"`
+	Time    time.Time  `json:"time"`
+	Visitor string     `json:"visitor"`
+}
+
+// Visitor defines model for Visitor.
+type Visitor struct {
+	Count VisitCount `json:"count"`
+
+	// FirstAt It may come before the period.
+	FirstAt time.Time `json:"first_at"`
+
+	// Id The fingerprint, which comes from the address and from a key of this entrypoint.
+	Id     string    `json:"id"`
+	LastAt time.Time `json:"last_at"`
+
+	// Place Where an address probably is. What is not known is absent.
+	Place VisitPlace `json:"place"`
+}
+
+// Visits defines model for Visits.
+type Visits struct {
+	// Apart The requests that are no page seen by somebody.
+	Apart VisitApart `json:"apart"`
+
+	// Cities The 50 first ones.
+	Cities []VisitGroup `json:"cities"`
+
+	// Counting False when nobody counts the visitors now. What was counted stays.
+	Counting bool `json:"counting"`
+
+	// Countries The 50 first ones.
+	Countries []VisitGroup `json:"countries"`
+
+	// Days Every day of the period, the last one being today.
+	Days []VisitDay `json:"days"`
+
+	// Full The visits of today alone take all the room that the settings give: no more are counted.
+	Full bool `json:"full,omitempty"`
+
+	// Latest The last 50 pages seen.
+	Latest []VisitedView `json:"latest"`
+
+	// Pages The 1000 most seen.
+	Pages []VisitedPage `json:"pages"`
+
+	// PagesSeen How many different pages were seen.
+	PagesSeen int64 `json:"pages_seen"`
+
+	// Places The base that tells the places: DB-IP Lite, under the CC BY 4.0 licence. Who shows them must link to https://db-ip.com.
+	Places VisitPlaces `json:"places"`
+
+	// Providers The 50 first ones.
+	Providers []VisitGroup `json:"providers"`
+
+	// Since The first day that is kept.
+	Since *time.Time `json:"since,omitempty"`
+	Today VisitCount `json:"today"`
+	Total VisitCount `json:"total"`
+
+	// Visitors The last 100 who came.
+	Visitors []Visitor `json:"visitors"`
+}
+
 // Volume defines model for Volume.
 type Volume struct {
 	// Base Other disks only hold their differences with it.
@@ -9104,8 +10486,14 @@ type Weekday string
 // AdoptionId defines model for AdoptionId.
 type AdoptionId = string
 
+// ApprovalId defines model for ApprovalId.
+type ApprovalId = string
+
 // BackupId defines model for BackupId.
 type BackupId = string
+
+// DatabaseUserName defines model for DatabaseUserName.
+type DatabaseUserName = string
 
 // DomainName defines model for DomainName.
 type DomainName = string
@@ -9115,6 +10503,9 @@ type DryRun = bool
 
 // FilePath defines model for FilePath.
 type FilePath = string
+
+// GiveTo defines model for GiveTo.
+type GiveTo = string
 
 // HostName defines model for HostName.
 type HostName = string
@@ -9145,6 +10536,9 @@ type TypeQuery = InstanceType
 
 // Until defines model for Until.
 type Until = time.Time
+
+// VisitPeriod defines model for VisitPeriod.
+type VisitPeriod = VisitSpan
 
 // Accepted defines model for Accepted.
 type Accepted = Operation
@@ -9187,6 +10581,17 @@ type InviteAgainParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
 }
 
+// ListApprovalsParams defines parameters for ListApprovals.
+type ListApprovalsParams struct {
+	Status ApprovalStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetApprovalParams defines parameters for GetApproval.
+type GetApprovalParams struct {
+	// Wait Seconds to wait for an answer, if there is none yet.
+	Wait int `form:"wait,omitempty" json:"wait,omitempty"`
+}
+
 // DeleteAppParams defines parameters for DeleteApp.
 type DeleteAppParams struct {
 	// KeepVolumes Keep the volumes created for its container.
@@ -9194,6 +10599,18 @@ type DeleteAppParams struct {
 
 	// DryRun Check everything and answer 200 with the plan, changing nothing.
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// DeleteDatabaseRoleParams defines parameters for DeleteDatabaseRole.
+type DeleteDatabaseRoleParams struct {
+	// GiveTo Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+	GiveTo GiveTo `form:"give_to,omitempty" json:"give_to,omitempty"`
+}
+
+// DeleteDatabaseUserParams defines parameters for DeleteDatabaseUser.
+type DeleteDatabaseUserParams struct {
+	// GiveTo Who gets the tables and the other objects that it owns, in PostgreSQL. Needed when there are some.
+	GiveTo GiveTo `form:"give_to,omitempty" json:"give_to,omitempty"`
 }
 
 // StartPreviewParams defines parameters for StartPreview.
@@ -9351,6 +10768,29 @@ type GetEntrypointHistoryParams struct {
 
 	// Until End of the period, now by default.
 	Until *Until `form:"until,omitempty" json:"until,omitempty"`
+}
+
+// EraseEntrypointVisitsParams defines parameters for EraseEntrypointVisits.
+type EraseEntrypointVisitsParams struct {
+	// DryRun Check everything and answer 200 with the plan, changing nothing.
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
+// GetEntrypointVisitsParams defines parameters for GetEntrypointVisits.
+type GetEntrypointVisitsParams struct {
+	// Period The last days, today included, in the time zone of the node.
+	Period VisitPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetEntrypointVisitorParams defines parameters for GetEntrypointVisitor.
+type GetEntrypointVisitorParams struct {
+	// Period The last days, today included, in the time zone of the node.
+	Period VisitPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// TranslateFirewallParams defines parameters for TranslateFirewall.
+type TranslateFirewallParams struct {
+	Driver string `form:"driver" json:"driver"`
 }
 
 // DeleteForgeParams defines parameters for DeleteForge.
@@ -9687,6 +11127,12 @@ type ListSecretsParams struct {
 	Group string `form:"group,omitempty" json:"group,omitempty"`
 }
 
+// AcceptRiskJSONBody defines body for AcceptRisk for application/json ContentType.
+type AcceptRiskJSONBody struct {
+	// Reason Why it is accepted.
+	Reason string `json:"reason"`
+}
+
 // ListSnapshotsParams defines parameters for ListSnapshots.
 type ListSnapshotsParams struct {
 	Instance string `form:"instance,omitempty" json:"instance,omitempty"`
@@ -9790,8 +11236,23 @@ type AdoptInstancesJSONRequestBody = AdoptionCreate
 // CheckAdoptionJSONRequestBody defines body for CheckAdoption for application/json ContentType.
 type CheckAdoptionJSONRequestBody = AdoptionCreate
 
+// RefuseApprovalJSONRequestBody defines body for RefuseApproval for application/json ContentType.
+type RefuseApprovalJSONRequestBody = ApprovalRefusal
+
 // ChangeAppJSONRequestBody defines body for ChangeApp for application/json ContentType.
 type ChangeAppJSONRequestBody = AppChange
+
+// CreateDatabaseRoleJSONRequestBody defines body for CreateDatabaseRole for application/json ContentType.
+type CreateDatabaseRoleJSONRequestBody = DatabaseRoleCreate
+
+// ChangeDatabaseRoleJSONRequestBody defines body for ChangeDatabaseRole for application/json ContentType.
+type ChangeDatabaseRoleJSONRequestBody = DatabaseRoleChange
+
+// CreateDatabaseUserJSONRequestBody defines body for CreateDatabaseUser for application/json ContentType.
+type CreateDatabaseUserJSONRequestBody = DatabaseUserCreate
+
+// ChangeDatabaseUserJSONRequestBody defines body for ChangeDatabaseUser for application/json ContentType.
+type ChangeDatabaseUserJSONRequestBody = DatabaseUserChange
 
 // DeployAppJSONRequestBody defines body for DeployApp for application/json ContentType.
 type DeployAppJSONRequestBody = Deployment
@@ -9840,6 +11301,18 @@ type CheckEntrypointJSONRequestBody = EntrypointChange
 
 // ChangeEntrypointJSONRequestBody defines body for ChangeEntrypoint for application/json ContentType.
 type ChangeEntrypointJSONRequestBody = EntrypointChange
+
+// ChangeFirewallJSONRequestBody defines body for ChangeFirewall for application/json ContentType.
+type ChangeFirewallJSONRequestBody = FirewallChange
+
+// CheckFirewallJSONRequestBody defines body for CheckFirewall for application/json ContentType.
+type CheckFirewallJSONRequestBody = FirewallChange
+
+// KeepFirewallJSONRequestBody defines body for KeepFirewall for application/json ContentType.
+type KeepFirewallJSONRequestBody = FirewallAnswer
+
+// UndoFirewallJSONRequestBody defines body for UndoFirewall for application/json ContentType.
+type UndoFirewallJSONRequestBody = FirewallAnswer
 
 // SetForgeJSONRequestBody defines body for SetForge for application/json ContentType.
 type SetForgeJSONRequestBody = ForgeChange
@@ -9933,6 +11406,9 @@ type SetRoutineJSONRequestBody = RoutineChange
 
 // SetScriptJSONRequestBody defines body for SetScript for application/json ContentType.
 type SetScriptJSONRequestBody = ScriptChange
+
+// AcceptRiskJSONRequestBody defines body for AcceptRisk for application/json ContentType.
+type AcceptRiskJSONRequestBody AcceptRiskJSONBody
 
 // OpenSessionJSONRequestBody defines body for OpenSession for application/json ContentType.
 type OpenSessionJSONRequestBody = SessionOpen
@@ -10376,6 +11852,42 @@ type ClientInterface interface {
 	// Corresponds with PUT /alerts/{id}/seen (the `HideAlert` operationId).
 	HideAlert(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListApprovals List what the AI agents ask for
+	//
+	// An agent only sees what it asked for itself, and needs no role for it. Who
+	// is not an agent must be an administrator. What ended is kept for 30 days.
+	//
+	// Corresponds with GET /approvals (the `ListApprovals` operationId).
+	ListApprovals(ctx context.Context, params *ListApprovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetApproval Show what an AI agent asks for
+	//
+	// Corresponds with GET /approvals/{id} (the `GetApproval` operationId).
+	GetApproval(ctx context.Context, id ApprovalId, params *GetApprovalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptApproval Let an AI agent do what it asks for
+	//
+	// It is done at once, one time, in the name of the agent. `status` says how it
+	// went: `outdated` when the plan is no longer the one that was shown, and then
+	// nothing was done. Only for a person: no token can do it.
+	//
+	// Corresponds with POST /approvals/{id}/accept (the `AcceptApproval` operationId).
+	AcceptApproval(ctx context.Context, id ApprovalId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefuseApprovalWithBody Refuse what an AI agent asks for
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+	RefuseApprovalWithBody(ctx context.Context, id ApprovalId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefuseApproval Refuse what an AI agent asks for
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+	RefuseApproval(ctx context.Context, id ApprovalId, body RefuseApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteApp Delete an app with its container, its versions and their logs
 	//
 	// Corresponds with DELETE /apps/{name} (the `DeleteApp` operationId).
@@ -10412,6 +11924,104 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /apps/{name}/access (the `GetAppAccess` operationId).
 	GetAppAccess(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatabaseRoleWithBody Add a role to a database, which gives its rights to several users
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+	CreateDatabaseRoleWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatabaseRole Add a role to a database, which gives its rights to several users
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+	CreateDatabaseRole(ctx context.Context, name Name, body CreateDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDatabaseRole Delete a role of a database
+	//
+	// Its users stay, without what it gave them.
+	//
+	// Corresponds with DELETE /apps/{name}/database/roles/{user} (the `DeleteDatabaseRole` operationId).
+	DeleteDatabaseRole(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseRoleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDatabaseRoleWithBody Change what the users of a role may do
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+	ChangeDatabaseRoleWithBody(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDatabaseRole Change what the users of a role may do
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+	ChangeDatabaseRole(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatabaseUsers List the users of a database of the catalog, and its roles
+	//
+	// For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+	// is asked each time: whoever was added by hand is there too.
+	//
+	// Corresponds with GET /apps/{name}/database/users (the `ListDatabaseUsers` operationId).
+	ListDatabaseUsers(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatabaseUserWithBody Add a user to a database
+	//
+	// VirtualFleet makes its password, and keeps it in a secret of the project, which
+	// `secret` names. An app takes it with the `user` of its link.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+	CreateDatabaseUserWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatabaseUser Add a user to a database
+	//
+	// VirtualFleet makes its password, and keeps it in a secret of the project, which
+	// `secret` names. An app takes it with the `user` of its link.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+	CreateDatabaseUser(ctx context.Context, name Name, body CreateDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDatabaseUser Delete a user of a database, with its secret
+	//
+	// Refused while an app uses it. Its connections are cut.
+	//
+	// Corresponds with DELETE /apps/{name}/database/users/{user} (the `DeleteDatabaseUser` operationId).
+	DeleteDatabaseUser(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseUserParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDatabaseUserWithBody Change what a user of a database may do, or disable it
+	//
+	// A user that is disabled keeps its rights and its password, and its connections are
+	// cut. The main user and those of the database itself cannot change.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+	ChangeDatabaseUserWithBody(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeDatabaseUser Change what a user of a database may do, or disable it
+	//
+	// A user that is disabled keeps its rights and its password, and its connections are
+	// cut. The main user and those of the database itself cannot change.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+	ChangeDatabaseUser(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenewDatabasePassword Give a new password to a user of a database
+	//
+	// The former one stops working at once for new connections. The secret of the project
+	// has the new one, and `relaunchSecret` gives it to the apps that use it.
+	//
+	// Corresponds with POST /apps/{name}/database/users/{user}/password (the `RenewDatabasePassword` operationId).
+	RenewDatabasePassword(ctx context.Context, name Name, user DatabaseUserName, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeployAppWithBody Build a new version of an app and put it online
 	//
@@ -11083,6 +12693,26 @@ type ClientInterface interface {
 	// Corresponds with PUT /entrypoints/{name}/instances/{instance}/paused (the `PauseInstance` operationId).
 	PauseInstance(ctx context.Context, name Name, instance string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// EraseEntrypointVisits Forget every visitor of an entrypoint
+	//
+	// Nothing gives them back. The fingerprints then change.
+	//
+	// Corresponds with DELETE /entrypoints/{name}/visits (the `EraseEntrypointVisits` operationId).
+	EraseEntrypointVisits(ctx context.Context, name Name, params *EraseEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEntrypointVisits Tell who visited an entrypoint
+	//
+	// Only what was counted while `visits` was on. The address of a visitor is never
+	// kept: a fingerprint stands for it, which means nothing on another entrypoint.
+	//
+	// Corresponds with GET /entrypoints/{name}/visits (the `GetEntrypointVisits` operationId).
+	GetEntrypointVisits(ctx context.Context, name Name, params *GetEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEntrypointVisitor Tell which pages a visitor saw, in order
+	//
+	// Corresponds with GET /entrypoints/{name}/visits/{visitor} (the `GetEntrypointVisitor` operationId).
+	GetEntrypointVisitor(ctx context.Context, name Name, visitor string, params *GetEntrypointVisitorParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StreamEvents Follow changes as they happen
 	//
 	// A server-sent event stream. Each `data` line holds an Event. Nothing is
@@ -11090,6 +12720,116 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /events (the `StreamEvents` operationId).
 	StreamEvents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFirewall Read the firewall of the node
+	//
+	// It is the one that protects the node itself and the ports that containers publish,
+	// held by UFW or by nftables. `others` are the rules of other programs, such as
+	// Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+	// them. Neither an API token nor the script of a routine can read it.
+	//
+	// Corresponds with GET /firewall (the `GetFirewall` operationId).
+	GetFirewall(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeFirewallWithBody Try another firewall
+	//
+	// For an administrator who is logged in with their account, who gives their password
+	// again, and a code if their account has the double authentication, or for the socket
+	// of the node. The whole configuration replaces the one of `revision`: `outdated`
+	// means that the rules changed in the meantime.
+	//
+	// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+	// through a new connection, the node undoes it, even if VirtualFleet or the node
+	// itself stops.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+	ChangeFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeFirewall Try another firewall
+	//
+	// For an administrator who is logged in with their account, who gives their password
+	// again, and a code if their account has the double authentication, or for the socket
+	// of the node. The whole configuration replaces the one of `revision`: `outdated`
+	// means that the rules changed in the meantime.
+	//
+	// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+	// through a new connection, the node undoes it, even if VirtualFleet or the node
+	// itself stops.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+	ChangeFirewall(ctx context.Context, body ChangeFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckFirewallWithBody Tell what another firewall would close
+	//
+	// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+	CheckFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckFirewall Tell what another firewall would close
+	//
+	// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+	CheckFirewall(ctx context.Context, body CheckFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepFirewallWithBody Keep the change that is tried
+	//
+	// Only through a connection that opened after the change: what was open before shows
+	// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+	// the server closes this one: ask again. Through the socket of the node, it takes a
+	// session that opened after the change.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+	KeepFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepFirewall Keep the change that is tried
+	//
+	// Only through a connection that opened after the change: what was open before shows
+	// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+	// the server closes this one: ask again. Through the socket of the node, it takes a
+	// session that opened after the change.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+	KeepFirewall(ctx context.Context, body KeepFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFirewallLog Read what the firewall wrote in the journal of the node
+	//
+	// Corresponds with GET /firewall/log (the `GetFirewallLog` operationId).
+	GetFirewallLog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TranslateFirewall Tell what another program would take of the firewall
+	//
+	// It changes nothing. Send `config` to `PUT /firewall` to go on.
+	//
+	// Corresponds with GET /firewall/translation (the `TranslateFirewall` operationId).
+	TranslateFirewall(ctx context.Context, params *TranslateFirewallParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UndoFirewallWithBody Undo the change that is tried
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+	UndoFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UndoFirewall Undo the change that is tried
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+	UndoFirewall(ctx context.Context, body UndoFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListForges List the accesses to the forges
 	//
@@ -12065,6 +13805,39 @@ type ClientInterface interface {
 	// Corresponds with GET /secrets (the `ListSecrets` operationId).
 	ListSecrets(ctx context.Context, params *ListSecretsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSecurity Tell what the node is exposed to, and what should be corrected
+	//
+	// It looks at the ports that programs listen on, at the firewalls and at the
+	// settings of VirtualFleet, and changes nothing. From where a port can be reached is
+	// deduced from the node: a router or the firewall of a provider may refuse
+	// before it, or send it ports.
+	//
+	// Corresponds with GET /security (the `GetSecurity` operationId).
+	GetSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReopenRisk Put a point back among those to correct
+	//
+	// Corresponds with DELETE /security/points/{id}/acceptance (the `ReopenRisk` operationId).
+	ReopenRisk(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRiskWithBody Live with a point that should be corrected
+	//
+	// It comes back among the others once its situation changes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+	AcceptRiskWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRisk Live with a point that should be corrected
+	//
+	// It comes back among the others once its situation changes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+	AcceptRisk(ctx context.Context, id string, body AcceptRiskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CloseSession Close the session and its event streams
 	//
 	// Corresponds with DELETE /session (the `CloseSession` operationId).
@@ -12809,6 +14582,92 @@ func (c *Client) HideAlert(ctx context.Context, id string, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
+// ListApprovals List what the AI agents ask for
+//
+// An agent only sees what it asked for itself, and needs no role for it. Who
+// is not an agent must be an administrator. What ended is kept for 30 days.
+//
+// Corresponds with GET /approvals (the `ListApprovals` operationId).
+func (c *Client) ListApprovals(ctx context.Context, params *ListApprovalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListApprovalsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetApproval Show what an AI agent asks for
+//
+// Corresponds with GET /approvals/{id} (the `GetApproval` operationId).
+func (c *Client) GetApproval(ctx context.Context, id ApprovalId, params *GetApprovalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetApprovalRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptApproval Let an AI agent do what it asks for
+//
+// It is done at once, one time, in the name of the agent. `status` says how it
+// went: `outdated` when the plan is no longer the one that was shown, and then
+// nothing was done. Only for a person: no token can do it.
+//
+// Corresponds with POST /approvals/{id}/accept (the `AcceptApproval` operationId).
+func (c *Client) AcceptApproval(ctx context.Context, id ApprovalId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptApprovalRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefuseApprovalWithBody Refuse what an AI agent asks for
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+func (c *Client) RefuseApprovalWithBody(ctx context.Context, id ApprovalId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseApprovalRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefuseApproval Refuse what an AI agent asks for
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+func (c *Client) RefuseApproval(ctx context.Context, id ApprovalId, body RefuseApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseApprovalRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteApp Delete an app with its container, its versions and their logs
 //
 // Corresponds with DELETE /apps/{name} (the `DeleteApp` operationId).
@@ -12886,6 +14745,224 @@ func (c *Client) ChangeApp(ctx context.Context, name Name, body ChangeAppJSONReq
 // Corresponds with GET /apps/{name}/access (the `GetAppAccess` operationId).
 func (c *Client) GetAppAccess(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAppAccessRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatabaseRoleWithBody Add a role to a database, which gives its rights to several users
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+func (c *Client) CreateDatabaseRoleWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatabaseRoleRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatabaseRole Add a role to a database, which gives its rights to several users
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+func (c *Client) CreateDatabaseRole(ctx context.Context, name Name, body CreateDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatabaseRoleRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDatabaseRole Delete a role of a database
+//
+// Its users stay, without what it gave them.
+//
+// Corresponds with DELETE /apps/{name}/database/roles/{user} (the `DeleteDatabaseRole` operationId).
+func (c *Client) DeleteDatabaseRole(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseRoleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDatabaseRoleRequest(c.Server, name, user, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDatabaseRoleWithBody Change what the users of a role may do
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+func (c *Client) ChangeDatabaseRoleWithBody(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDatabaseRoleRequestWithBody(c.Server, name, user, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDatabaseRole Change what the users of a role may do
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+func (c *Client) ChangeDatabaseRole(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDatabaseRoleRequest(c.Server, name, user, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatabaseUsers List the users of a database of the catalog, and its roles
+//
+// For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+// is asked each time: whoever was added by hand is there too.
+//
+// Corresponds with GET /apps/{name}/database/users (the `ListDatabaseUsers` operationId).
+func (c *Client) ListDatabaseUsers(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatabaseUsersRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatabaseUserWithBody Add a user to a database
+//
+// VirtualFleet makes its password, and keeps it in a secret of the project, which
+// `secret` names. An app takes it with the `user` of its link.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+func (c *Client) CreateDatabaseUserWithBody(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatabaseUserRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatabaseUser Add a user to a database
+//
+// VirtualFleet makes its password, and keeps it in a secret of the project, which
+// `secret` names. An app takes it with the `user` of its link.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+func (c *Client) CreateDatabaseUser(ctx context.Context, name Name, body CreateDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatabaseUserRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDatabaseUser Delete a user of a database, with its secret
+//
+// Refused while an app uses it. Its connections are cut.
+//
+// Corresponds with DELETE /apps/{name}/database/users/{user} (the `DeleteDatabaseUser` operationId).
+func (c *Client) DeleteDatabaseUser(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseUserParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDatabaseUserRequest(c.Server, name, user, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDatabaseUserWithBody Change what a user of a database may do, or disable it
+//
+// A user that is disabled keeps its rights and its password, and its connections are
+// cut. The main user and those of the database itself cannot change.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+func (c *Client) ChangeDatabaseUserWithBody(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDatabaseUserRequestWithBody(c.Server, name, user, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeDatabaseUser Change what a user of a database may do, or disable it
+//
+// A user that is disabled keeps its rights and its password, and its connections are
+// cut. The main user and those of the database itself cannot change.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+func (c *Client) ChangeDatabaseUser(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeDatabaseUserRequest(c.Server, name, user, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RenewDatabasePassword Give a new password to a user of a database
+//
+// The former one stops working at once for new connections. The secret of the project
+// has the new one, and `relaunchSecret` gives it to the apps that use it.
+//
+// Corresponds with POST /apps/{name}/database/users/{user}/password (the `RenewDatabasePassword` operationId).
+func (c *Client) RenewDatabasePassword(ctx context.Context, name Name, user DatabaseUserName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenewDatabasePasswordRequest(c.Server, name, user)
 	if err != nil {
 		return nil, err
 	}
@@ -14356,6 +16433,56 @@ func (c *Client) PauseInstance(ctx context.Context, name Name, instance string, 
 	return c.Client.Do(req)
 }
 
+// EraseEntrypointVisits Forget every visitor of an entrypoint
+//
+// Nothing gives them back. The fingerprints then change.
+//
+// Corresponds with DELETE /entrypoints/{name}/visits (the `EraseEntrypointVisits` operationId).
+func (c *Client) EraseEntrypointVisits(ctx context.Context, name Name, params *EraseEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEraseEntrypointVisitsRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEntrypointVisits Tell who visited an entrypoint
+//
+// Only what was counted while `visits` was on. The address of a visitor is never
+// kept: a fingerprint stands for it, which means nothing on another entrypoint.
+//
+// Corresponds with GET /entrypoints/{name}/visits (the `GetEntrypointVisits` operationId).
+func (c *Client) GetEntrypointVisits(ctx context.Context, name Name, params *GetEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEntrypointVisitsRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEntrypointVisitor Tell which pages a visitor saw, in order
+//
+// Corresponds with GET /entrypoints/{name}/visits/{visitor} (the `GetEntrypointVisitor` operationId).
+func (c *Client) GetEntrypointVisitor(ctx context.Context, name Name, visitor string, params *GetEntrypointVisitorParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEntrypointVisitorRequest(c.Server, name, visitor, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StreamEvents Follow changes as they happen
 //
 // A server-sent event stream. Each `data` line holds an Event. Nothing is
@@ -14364,6 +16491,226 @@ func (c *Client) PauseInstance(ctx context.Context, name Name, instance string, 
 // Corresponds with GET /events (the `StreamEvents` operationId).
 func (c *Client) StreamEvents(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStreamEventsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFirewall Read the firewall of the node
+//
+// It is the one that protects the node itself and the ports that containers publish,
+// held by UFW or by nftables. `others` are the rules of other programs, such as
+// Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+// them. Neither an API token nor the script of a routine can read it.
+//
+// Corresponds with GET /firewall (the `GetFirewall` operationId).
+func (c *Client) GetFirewall(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFirewallRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeFirewallWithBody Try another firewall
+//
+// For an administrator who is logged in with their account, who gives their password
+// again, and a code if their account has the double authentication, or for the socket
+// of the node. The whole configuration replaces the one of `revision`: `outdated`
+// means that the rules changed in the meantime.
+//
+// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+// through a new connection, the node undoes it, even if VirtualFleet or the node
+// itself stops.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+func (c *Client) ChangeFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeFirewallRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeFirewall Try another firewall
+//
+// For an administrator who is logged in with their account, who gives their password
+// again, and a code if their account has the double authentication, or for the socket
+// of the node. The whole configuration replaces the one of `revision`: `outdated`
+// means that the rules changed in the meantime.
+//
+// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+// through a new connection, the node undoes it, even if VirtualFleet or the node
+// itself stops.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+func (c *Client) ChangeFirewall(ctx context.Context, body ChangeFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeFirewallRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckFirewallWithBody Tell what another firewall would close
+//
+// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+func (c *Client) CheckFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckFirewallRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckFirewall Tell what another firewall would close
+//
+// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+func (c *Client) CheckFirewall(ctx context.Context, body CheckFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckFirewallRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepFirewallWithBody Keep the change that is tried
+//
+// Only through a connection that opened after the change: what was open before shows
+// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+// the server closes this one: ask again. Through the socket of the node, it takes a
+// session that opened after the change.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+func (c *Client) KeepFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepFirewallRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepFirewall Keep the change that is tried
+//
+// Only through a connection that opened after the change: what was open before shows
+// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+// the server closes this one: ask again. Through the socket of the node, it takes a
+// session that opened after the change.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+func (c *Client) KeepFirewall(ctx context.Context, body KeepFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepFirewallRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFirewallLog Read what the firewall wrote in the journal of the node
+//
+// Corresponds with GET /firewall/log (the `GetFirewallLog` operationId).
+func (c *Client) GetFirewallLog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFirewallLogRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TranslateFirewall Tell what another program would take of the firewall
+//
+// It changes nothing. Send `config` to `PUT /firewall` to go on.
+//
+// Corresponds with GET /firewall/translation (the `TranslateFirewall` operationId).
+func (c *Client) TranslateFirewall(ctx context.Context, params *TranslateFirewallParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTranslateFirewallRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UndoFirewallWithBody Undo the change that is tried
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+func (c *Client) UndoFirewallWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUndoFirewallRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UndoFirewall Undo the change that is tried
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+func (c *Client) UndoFirewall(ctx context.Context, body UndoFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUndoFirewallRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16498,6 +18845,79 @@ func (c *Client) ListSecrets(ctx context.Context, params *ListSecretsParams, req
 	return c.Client.Do(req)
 }
 
+// GetSecurity Tell what the node is exposed to, and what should be corrected
+//
+// It looks at the ports that programs listen on, at the firewalls and at the
+// settings of VirtualFleet, and changes nothing. From where a port can be reached is
+// deduced from the node: a router or the firewall of a provider may refuse
+// before it, or send it ports.
+//
+// Corresponds with GET /security (the `GetSecurity` operationId).
+func (c *Client) GetSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSecurityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReopenRisk Put a point back among those to correct
+//
+// Corresponds with DELETE /security/points/{id}/acceptance (the `ReopenRisk` operationId).
+func (c *Client) ReopenRisk(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReopenRiskRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptRiskWithBody Live with a point that should be corrected
+//
+// It comes back among the others once its situation changes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+func (c *Client) AcceptRiskWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRiskRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptRisk Live with a point that should be corrected
+//
+// It comes back among the others once its situation changes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+func (c *Client) AcceptRisk(ctx context.Context, id string, body AcceptRiskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRiskRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CloseSession Close the session and its event streams
 //
 // Corresponds with DELETE /session (the `CloseSession` operationId).
@@ -18029,6 +20449,194 @@ func NewHideAlertRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListApprovalsRequest constructs an http.Request for the ListApprovals method
+func NewListApprovalsRequest(server string, params *ListApprovalsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/approvals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetApprovalRequest constructs an http.Request for the GetApproval method
+func NewGetApprovalRequest(server string, id ApprovalId, params *GetApprovalParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/approvals/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wait", params.Wait, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptApprovalRequest constructs an http.Request for the AcceptApproval method
+func NewAcceptApprovalRequest(server string, id ApprovalId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/approvals/" + pathParam0 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefuseApprovalRequest calls the generic RefuseApproval builder with application/json body
+func NewRefuseApprovalRequest(server string, id ApprovalId, body RefuseApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRefuseApprovalRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewRefuseApprovalRequestWithBody constructs an http.Request for the RefuseApproval method, with any body, and a specified content type
+func NewRefuseApprovalRequestWithBody(server string, id ApprovalId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/approvals/" + pathParam0 + "/refuse"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteAppRequest constructs an http.Request for the DeleteApp method
 func NewDeleteAppRequest(server string, name Name, params *DeleteAppParams) (*http.Request, error) {
 	var err error
@@ -18202,6 +20810,411 @@ func NewGetAppAccessRequest(server string, name Name) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDatabaseRoleRequest calls the generic CreateDatabaseRole builder with application/json body
+func NewCreateDatabaseRoleRequest(server string, name Name, body CreateDatabaseRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatabaseRoleRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewCreateDatabaseRoleRequestWithBody constructs an http.Request for the CreateDatabaseRole method, with any body, and a specified content type
+func NewCreateDatabaseRoleRequestWithBody(server string, name Name, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/roles"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDatabaseRoleRequest constructs an http.Request for the DeleteDatabaseRole method
+func NewDeleteDatabaseRoleRequest(server string, name Name, user DatabaseUserName, params *DeleteDatabaseRoleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/roles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "give_to", params.GiveTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeDatabaseRoleRequest calls the generic ChangeDatabaseRole builder with application/json body
+func NewChangeDatabaseRoleRequest(server string, name Name, user DatabaseUserName, body ChangeDatabaseRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeDatabaseRoleRequestWithBody(server, name, user, "application/json", bodyReader)
+}
+
+// NewChangeDatabaseRoleRequestWithBody constructs an http.Request for the ChangeDatabaseRole method, with any body, and a specified content type
+func NewChangeDatabaseRoleRequestWithBody(server string, name Name, user DatabaseUserName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/roles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDatabaseUsersRequest constructs an http.Request for the ListDatabaseUsers method
+func NewListDatabaseUsersRequest(server string, name Name) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/users"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDatabaseUserRequest calls the generic CreateDatabaseUser builder with application/json body
+func NewCreateDatabaseUserRequest(server string, name Name, body CreateDatabaseUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatabaseUserRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewCreateDatabaseUserRequestWithBody constructs an http.Request for the CreateDatabaseUser method, with any body, and a specified content type
+func NewCreateDatabaseUserRequestWithBody(server string, name Name, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/users"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDatabaseUserRequest constructs an http.Request for the DeleteDatabaseUser method
+func NewDeleteDatabaseUserRequest(server string, name Name, user DatabaseUserName, params *DeleteDatabaseUserParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/users/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "give_to", params.GiveTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeDatabaseUserRequest calls the generic ChangeDatabaseUser builder with application/json body
+func NewChangeDatabaseUserRequest(server string, name Name, user DatabaseUserName, body ChangeDatabaseUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeDatabaseUserRequestWithBody(server, name, user, "application/json", bodyReader)
+}
+
+// NewChangeDatabaseUserRequestWithBody constructs an http.Request for the ChangeDatabaseUser method, with any body, and a specified content type
+func NewChangeDatabaseUserRequestWithBody(server string, name Name, user DatabaseUserName, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/users/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRenewDatabasePasswordRequest constructs an http.Request for the RenewDatabasePassword method
+func NewRenewDatabasePasswordRequest(server string, name Name, user DatabaseUserName) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/database/users/" + pathParam1 + "/password"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -21083,6 +24096,184 @@ func NewPauseInstanceRequest(server string, name Name, instance string) (*http.R
 	return req, nil
 }
 
+// NewEraseEntrypointVisitsRequest constructs an http.Request for the EraseEntrypointVisits method
+func NewEraseEntrypointVisitsRequest(server string, name Name, params *EraseEntrypointVisitsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/entrypoints/" + pathParam0 + "/visits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dry_run", params.DryRun, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetEntrypointVisitsRequest constructs an http.Request for the GetEntrypointVisits method
+func NewGetEntrypointVisitsRequest(server string, name Name, params *GetEntrypointVisitsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/entrypoints/" + pathParam0 + "/visits"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "period", params.Period, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetEntrypointVisitorRequest constructs an http.Request for the GetEntrypointVisitor method
+func NewGetEntrypointVisitorRequest(server string, name Name, visitor string, params *GetEntrypointVisitorParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "visitor", visitor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/entrypoints/" + pathParam0 + "/visits/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "period", params.Period, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewStreamEventsRequest constructs an http.Request for the StreamEvents method
 func NewStreamEventsRequest(server string) (*http.Request, error) {
 	var err error
@@ -21106,6 +24297,270 @@ func NewStreamEventsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetFirewallRequest constructs an http.Request for the GetFirewall method
+func NewGetFirewallRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeFirewallRequest calls the generic ChangeFirewall builder with application/json body
+func NewChangeFirewallRequest(server string, body ChangeFirewallJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeFirewallRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangeFirewallRequestWithBody constructs an http.Request for the ChangeFirewall method, with any body, and a specified content type
+func NewChangeFirewallRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCheckFirewallRequest calls the generic CheckFirewall builder with application/json body
+func NewCheckFirewallRequest(server string, body CheckFirewallJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckFirewallRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCheckFirewallRequestWithBody constructs an http.Request for the CheckFirewall method, with any body, and a specified content type
+func NewCheckFirewallRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewKeepFirewallRequest calls the generic KeepFirewall builder with application/json body
+func NewKeepFirewallRequest(server string, body KeepFirewallJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewKeepFirewallRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewKeepFirewallRequestWithBody constructs an http.Request for the KeepFirewall method, with any body, and a specified content type
+func NewKeepFirewallRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall/keep"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFirewallLogRequest constructs an http.Request for the GetFirewallLog method
+func NewGetFirewallLogRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall/log"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTranslateFirewallRequest constructs an http.Request for the TranslateFirewall method
+func NewTranslateFirewallRequest(server string, params *TranslateFirewallParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall/translation"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "driver", params.Driver, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUndoFirewallRequest calls the generic UndoFirewall builder with application/json body
+func NewUndoFirewallRequest(server string, body UndoFirewallJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUndoFirewallRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUndoFirewallRequestWithBody constructs an http.Request for the UndoFirewall method, with any body, and a specified content type
+func NewUndoFirewallRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/firewall/undo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -25425,6 +28880,114 @@ func NewListSecretsRequest(server string, params *ListSecretsParams) (*http.Requ
 	return req, nil
 }
 
+// NewGetSecurityRequest constructs an http.Request for the GetSecurity method
+func NewGetSecurityRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/security"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReopenRiskRequest constructs an http.Request for the ReopenRisk method
+func NewReopenRiskRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/security/points/" + pathParam0 + "/acceptance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptRiskRequest calls the generic AcceptRisk builder with application/json body
+func NewAcceptRiskRequest(server string, id string, body AcceptRiskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptRiskRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAcceptRiskRequestWithBody constructs an http.Request for the AcceptRisk method, with any body, and a specified content type
+func NewAcceptRiskRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/security/points/" + pathParam0 + "/acceptance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCloseSessionRequest constructs an http.Request for the CloseSession method
 func NewCloseSessionRequest(server string) (*http.Request, error) {
 	var err error
@@ -27150,6 +30713,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /alerts/{id}/seen (the `HideAlert` operationId).
 	HideAlertWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*HideAlertResponse, error)
 
+	// ListApprovalsWithResponse List what the AI agents ask for
+	//
+	// An agent only sees what it asked for itself, and needs no role for it. Who
+	// is not an agent must be an administrator. What ended is kept for 30 days.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /approvals (the `ListApprovals` operationId).
+	ListApprovalsWithResponse(ctx context.Context, params *ListApprovalsParams, reqEditors ...RequestEditorFn) (*ListApprovalsResponse, error)
+
+	// GetApprovalWithResponse Show what an AI agent asks for
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /approvals/{id} (the `GetApproval` operationId).
+	GetApprovalWithResponse(ctx context.Context, id ApprovalId, params *GetApprovalParams, reqEditors ...RequestEditorFn) (*GetApprovalResponse, error)
+
+	// AcceptApprovalWithResponse Let an AI agent do what it asks for
+	//
+	// It is done at once, one time, in the name of the agent. `status` says how it
+	// went: `outdated` when the plan is no longer the one that was shown, and then
+	// nothing was done. Only for a person: no token can do it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /approvals/{id}/accept (the `AcceptApproval` operationId).
+	AcceptApprovalWithResponse(ctx context.Context, id ApprovalId, reqEditors ...RequestEditorFn) (*AcceptApprovalResponse, error)
+
+	// RefuseApprovalWithBodyWithResponse Refuse what an AI agent asks for
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+	RefuseApprovalWithBodyWithResponse(ctx context.Context, id ApprovalId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefuseApprovalResponse, error)
+
+	// RefuseApprovalWithResponse Refuse what an AI agent asks for
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+	RefuseApprovalWithResponse(ctx context.Context, id ApprovalId, body RefuseApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*RefuseApprovalResponse, error)
+
 	// DeleteAppWithResponse Delete an app with its container, its versions and their logs
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -27192,6 +30797,112 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /apps/{name}/access (the `GetAppAccess` operationId).
 	GetAppAccessWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*GetAppAccessResponse, error)
+
+	// CreateDatabaseRoleWithBodyWithResponse Add a role to a database, which gives its rights to several users
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+	CreateDatabaseRoleWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatabaseRoleResponse, error)
+
+	// CreateDatabaseRoleWithResponse Add a role to a database, which gives its rights to several users
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+	CreateDatabaseRoleWithResponse(ctx context.Context, name Name, body CreateDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatabaseRoleResponse, error)
+
+	// DeleteDatabaseRoleWithResponse Delete a role of a database
+	//
+	// Its users stay, without what it gave them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /apps/{name}/database/roles/{user} (the `DeleteDatabaseRole` operationId).
+	DeleteDatabaseRoleWithResponse(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseRoleParams, reqEditors ...RequestEditorFn) (*DeleteDatabaseRoleResponse, error)
+
+	// ChangeDatabaseRoleWithBodyWithResponse Change what the users of a role may do
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+	ChangeDatabaseRoleWithBodyWithResponse(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDatabaseRoleResponse, error)
+
+	// ChangeDatabaseRoleWithResponse Change what the users of a role may do
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+	ChangeDatabaseRoleWithResponse(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDatabaseRoleResponse, error)
+
+	// ListDatabaseUsersWithResponse List the users of a database of the catalog, and its roles
+	//
+	// For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+	// is asked each time: whoever was added by hand is there too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /apps/{name}/database/users (the `ListDatabaseUsers` operationId).
+	ListDatabaseUsersWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*ListDatabaseUsersResponse, error)
+
+	// CreateDatabaseUserWithBodyWithResponse Add a user to a database
+	//
+	// VirtualFleet makes its password, and keeps it in a secret of the project, which
+	// `secret` names. An app takes it with the `user` of its link.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+	CreateDatabaseUserWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatabaseUserResponse, error)
+
+	// CreateDatabaseUserWithResponse Add a user to a database
+	//
+	// VirtualFleet makes its password, and keeps it in a secret of the project, which
+	// `secret` names. An app takes it with the `user` of its link.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+	CreateDatabaseUserWithResponse(ctx context.Context, name Name, body CreateDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatabaseUserResponse, error)
+
+	// DeleteDatabaseUserWithResponse Delete a user of a database, with its secret
+	//
+	// Refused while an app uses it. Its connections are cut.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /apps/{name}/database/users/{user} (the `DeleteDatabaseUser` operationId).
+	DeleteDatabaseUserWithResponse(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseUserParams, reqEditors ...RequestEditorFn) (*DeleteDatabaseUserResponse, error)
+
+	// ChangeDatabaseUserWithBodyWithResponse Change what a user of a database may do, or disable it
+	//
+	// A user that is disabled keeps its rights and its password, and its connections are
+	// cut. The main user and those of the database itself cannot change.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+	ChangeDatabaseUserWithBodyWithResponse(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDatabaseUserResponse, error)
+
+	// ChangeDatabaseUserWithResponse Change what a user of a database may do, or disable it
+	//
+	// A user that is disabled keeps its rights and its password, and its connections are
+	// cut. The main user and those of the database itself cannot change.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+	ChangeDatabaseUserWithResponse(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDatabaseUserResponse, error)
+
+	// RenewDatabasePasswordWithResponse Give a new password to a user of a database
+	//
+	// The former one stops working at once for new connections. The secret of the project
+	// has the new one, and `relaunchSecret` gives it to the apps that use it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{name}/database/users/{user}/password (the `RenewDatabasePassword` operationId).
+	RenewDatabasePasswordWithResponse(ctx context.Context, name Name, user DatabaseUserName, reqEditors ...RequestEditorFn) (*RenewDatabasePasswordResponse, error)
 
 	// DeployAppWithBodyWithResponse Build a new version of an app and put it online
 	//
@@ -27957,6 +31668,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /entrypoints/{name}/instances/{instance}/paused (the `PauseInstance` operationId).
 	PauseInstanceWithResponse(ctx context.Context, name Name, instance string, reqEditors ...RequestEditorFn) (*PauseInstanceResponse, error)
 
+	// EraseEntrypointVisitsWithResponse Forget every visitor of an entrypoint
+	//
+	// Nothing gives them back. The fingerprints then change.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /entrypoints/{name}/visits (the `EraseEntrypointVisits` operationId).
+	EraseEntrypointVisitsWithResponse(ctx context.Context, name Name, params *EraseEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*EraseEntrypointVisitsResponse, error)
+
+	// GetEntrypointVisitsWithResponse Tell who visited an entrypoint
+	//
+	// Only what was counted while `visits` was on. The address of a visitor is never
+	// kept: a fingerprint stands for it, which means nothing on another entrypoint.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /entrypoints/{name}/visits (the `GetEntrypointVisits` operationId).
+	GetEntrypointVisitsWithResponse(ctx context.Context, name Name, params *GetEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*GetEntrypointVisitsResponse, error)
+
+	// GetEntrypointVisitorWithResponse Tell which pages a visitor saw, in order
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /entrypoints/{name}/visits/{visitor} (the `GetEntrypointVisitor` operationId).
+	GetEntrypointVisitorWithResponse(ctx context.Context, name Name, visitor string, params *GetEntrypointVisitorParams, reqEditors ...RequestEditorFn) (*GetEntrypointVisitorResponse, error)
+
 	// StreamEventsWithResponse Follow changes as they happen
 	//
 	// A server-sent event stream. Each `data` line holds an Event. Nothing is
@@ -27966,6 +31703,122 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /events (the `StreamEvents` operationId).
 	StreamEventsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StreamEventsResponse, error)
+
+	// GetFirewallWithResponse Read the firewall of the node
+	//
+	// It is the one that protects the node itself and the ports that containers publish,
+	// held by UFW or by nftables. `others` are the rules of other programs, such as
+	// Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+	// them. Neither an API token nor the script of a routine can read it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /firewall (the `GetFirewall` operationId).
+	GetFirewallWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFirewallResponse, error)
+
+	// ChangeFirewallWithBodyWithResponse Try another firewall
+	//
+	// For an administrator who is logged in with their account, who gives their password
+	// again, and a code if their account has the double authentication, or for the socket
+	// of the node. The whole configuration replaces the one of `revision`: `outdated`
+	// means that the rules changed in the meantime.
+	//
+	// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+	// through a new connection, the node undoes it, even if VirtualFleet or the node
+	// itself stops.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+	ChangeFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeFirewallResponse, error)
+
+	// ChangeFirewallWithResponse Try another firewall
+	//
+	// For an administrator who is logged in with their account, who gives their password
+	// again, and a code if their account has the double authentication, or for the socket
+	// of the node. The whole configuration replaces the one of `revision`: `outdated`
+	// means that the rules changed in the meantime.
+	//
+	// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+	// through a new connection, the node undoes it, even if VirtualFleet or the node
+	// itself stops.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+	ChangeFirewallWithResponse(ctx context.Context, body ChangeFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeFirewallResponse, error)
+
+	// CheckFirewallWithBodyWithResponse Tell what another firewall would close
+	//
+	// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+	CheckFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckFirewallResponse, error)
+
+	// CheckFirewallWithResponse Tell what another firewall would close
+	//
+	// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+	CheckFirewallWithResponse(ctx context.Context, body CheckFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckFirewallResponse, error)
+
+	// KeepFirewallWithBodyWithResponse Keep the change that is tried
+	//
+	// Only through a connection that opened after the change: what was open before shows
+	// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+	// the server closes this one: ask again. Through the socket of the node, it takes a
+	// session that opened after the change.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+	KeepFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepFirewallResponse, error)
+
+	// KeepFirewallWithResponse Keep the change that is tried
+	//
+	// Only through a connection that opened after the change: what was open before shows
+	// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+	// the server closes this one: ask again. Through the socket of the node, it takes a
+	// session that opened after the change.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+	KeepFirewallWithResponse(ctx context.Context, body KeepFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepFirewallResponse, error)
+
+	// GetFirewallLogWithResponse Read what the firewall wrote in the journal of the node
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /firewall/log (the `GetFirewallLog` operationId).
+	GetFirewallLogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFirewallLogResponse, error)
+
+	// TranslateFirewallWithResponse Tell what another program would take of the firewall
+	//
+	// It changes nothing. Send `config` to `PUT /firewall` to go on.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /firewall/translation (the `TranslateFirewall` operationId).
+	TranslateFirewallWithResponse(ctx context.Context, params *TranslateFirewallParams, reqEditors ...RequestEditorFn) (*TranslateFirewallResponse, error)
+
+	// UndoFirewallWithBodyWithResponse Undo the change that is tried
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+	UndoFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UndoFirewallResponse, error)
+
+	// UndoFirewallWithResponse Undo the change that is tried
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+	UndoFirewallWithResponse(ctx context.Context, body UndoFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*UndoFirewallResponse, error)
 
 	// ListForgesWithResponse List the accesses to the forges
 	//
@@ -29046,6 +32899,43 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /secrets (the `ListSecrets` operationId).
 	ListSecretsWithResponse(ctx context.Context, params *ListSecretsParams, reqEditors ...RequestEditorFn) (*ListSecretsResponse, error)
+
+	// GetSecurityWithResponse Tell what the node is exposed to, and what should be corrected
+	//
+	// It looks at the ports that programs listen on, at the firewalls and at the
+	// settings of VirtualFleet, and changes nothing. From where a port can be reached is
+	// deduced from the node: a router or the firewall of a provider may refuse
+	// before it, or send it ports.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /security (the `GetSecurity` operationId).
+	GetSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSecurityResponse, error)
+
+	// ReopenRiskWithResponse Put a point back among those to correct
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /security/points/{id}/acceptance (the `ReopenRisk` operationId).
+	ReopenRiskWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ReopenRiskResponse, error)
+
+	// AcceptRiskWithBodyWithResponse Live with a point that should be corrected
+	//
+	// It comes back among the others once its situation changes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+	AcceptRiskWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptRiskResponse, error)
+
+	// AcceptRiskWithResponse Live with a point that should be corrected
+	//
+	// It comes back among the others once its situation changes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+	AcceptRiskWithResponse(ctx context.Context, id string, body AcceptRiskJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptRiskResponse, error)
 
 	// CloseSessionWithResponse Close the session and its event streams
 	//
@@ -30240,6 +34130,198 @@ func (r HideAlertResponse) ContentType() string {
 	return ""
 }
 
+type ListApprovalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApprovalList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListApprovalsResponse) GetJSON200() *ApprovalList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListApprovalsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListApprovalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListApprovalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListApprovalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListApprovalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Approval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetApprovalResponse) GetJSON200() *Approval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetApprovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Approval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptApprovalResponse) GetJSON200() *Approval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptApprovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefuseApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Approval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefuseApprovalResponse) GetJSON200() *Approval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefuseApprovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefuseApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefuseApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefuseApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefuseApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteAppResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30433,6 +34515,376 @@ func (r GetAppAccessResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAppAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDatabaseRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DatabaseUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatabaseRoleResponse) GetJSON201() *DatabaseUser {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDatabaseRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatabaseRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatabaseRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatabaseRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatabaseRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDatabaseRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDatabaseRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDatabaseRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDatabaseRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDatabaseRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDatabaseRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeDatabaseRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatabaseUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeDatabaseRoleResponse) GetJSON200() *DatabaseUser {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeDatabaseRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeDatabaseRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeDatabaseRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeDatabaseRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeDatabaseRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatabaseUsersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatabaseUsers
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatabaseUsersResponse) GetJSON200() *DatabaseUsers {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDatabaseUsersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatabaseUsersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatabaseUsersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatabaseUsersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatabaseUsersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDatabaseUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DatabaseUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatabaseUserResponse) GetJSON201() *DatabaseUser {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDatabaseUserResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatabaseUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatabaseUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatabaseUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatabaseUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDatabaseUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDatabaseUserResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDatabaseUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDatabaseUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDatabaseUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDatabaseUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeDatabaseUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatabaseUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeDatabaseUserResponse) GetJSON200() *DatabaseUser {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeDatabaseUserResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeDatabaseUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeDatabaseUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeDatabaseUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeDatabaseUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RenewDatabasePasswordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatabaseUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RenewDatabasePasswordResponse) GetJSON200() *DatabaseUser {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RenewDatabasePasswordResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RenewDatabasePasswordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RenewDatabasePasswordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenewDatabasePasswordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RenewDatabasePasswordResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33456,6 +37908,150 @@ func (r PauseInstanceResponse) ContentType() string {
 	return ""
 }
 
+type EraseEntrypointVisitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Plan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EraseEntrypointVisitsResponse) GetJSON200() *Plan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EraseEntrypointVisitsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EraseEntrypointVisitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EraseEntrypointVisitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EraseEntrypointVisitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EraseEntrypointVisitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEntrypointVisitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Visits
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEntrypointVisitsResponse) GetJSON200() *Visits {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEntrypointVisitsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEntrypointVisitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEntrypointVisitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEntrypointVisitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEntrypointVisitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEntrypointVisitorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VisitTrail
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEntrypointVisitorResponse) GetJSON200() *VisitTrail {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEntrypointVisitorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEntrypointVisitorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEntrypointVisitorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEntrypointVisitorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEntrypointVisitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StreamEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33491,6 +38087,356 @@ func (r StreamEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StreamEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Firewall
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFirewallResponse) GetJSON200() *Firewall {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Firewall
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ChangeFirewallResponse) GetJSON202() *Firewall {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FirewallPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckFirewallResponse) GetJSON200() *FirewallPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type KeepFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Firewall
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r KeepFirewallResponse) GetJSON200() *Firewall {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r KeepFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r KeepFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r KeepFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r KeepFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r KeepFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFirewallLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Items []FirewallEntry `json:"items"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFirewallLogResponse) GetJSON200() *struct {
+	Items []FirewallEntry `json:"items"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetFirewallLogResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFirewallLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFirewallLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFirewallLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFirewallLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TranslateFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Config FirewallConfig `json:"config"`
+
+		// Lost The rules that it cannot have.
+		Lost []string `json:"lost"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TranslateFirewallResponse) GetJSON200() *struct {
+	Config FirewallConfig `json:"config"`
+
+	// Lost The rules that it cannot have.
+	Lost []string `json:"lost"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TranslateFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TranslateFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TranslateFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TranslateFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TranslateFirewallResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UndoFirewallResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Firewall
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UndoFirewallResponse) GetJSON200() *Firewall {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UndoFirewallResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UndoFirewallResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UndoFirewallResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UndoFirewallResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UndoFirewallResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37606,6 +42552,150 @@ func (r ListSecretsResponse) ContentType() string {
 	return ""
 }
 
+type GetSecurityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Security
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSecurityResponse) GetJSON200() *Security {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSecurityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSecurityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSecurityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSecurityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSecurityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReopenRiskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SecurityPoint
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReopenRiskResponse) GetJSON200() *SecurityPoint {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReopenRiskResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReopenRiskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReopenRiskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReopenRiskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReopenRiskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptRiskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SecurityPoint
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptRiskResponse) GetJSON200() *SecurityPoint {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptRiskResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptRiskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptRiskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptRiskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptRiskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CloseSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39600,6 +44690,78 @@ func (c *ClientWithResponses) HideAlertWithResponse(ctx context.Context, id stri
 	return ParseHideAlertResponse(rsp)
 }
 
+// ListApprovalsWithResponse List what the AI agents ask for
+//
+// An agent only sees what it asked for itself, and needs no role for it. Who
+// is not an agent must be an administrator. What ended is kept for 30 days.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /approvals (the `ListApprovals` operationId).
+func (c *ClientWithResponses) ListApprovalsWithResponse(ctx context.Context, params *ListApprovalsParams, reqEditors ...RequestEditorFn) (*ListApprovalsResponse, error) {
+	rsp, err := c.ListApprovals(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListApprovalsResponse(rsp)
+}
+
+// GetApprovalWithResponse Show what an AI agent asks for
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /approvals/{id} (the `GetApproval` operationId).
+func (c *ClientWithResponses) GetApprovalWithResponse(ctx context.Context, id ApprovalId, params *GetApprovalParams, reqEditors ...RequestEditorFn) (*GetApprovalResponse, error) {
+	rsp, err := c.GetApproval(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetApprovalResponse(rsp)
+}
+
+// AcceptApprovalWithResponse Let an AI agent do what it asks for
+//
+// It is done at once, one time, in the name of the agent. `status` says how it
+// went: `outdated` when the plan is no longer the one that was shown, and then
+// nothing was done. Only for a person: no token can do it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /approvals/{id}/accept (the `AcceptApproval` operationId).
+func (c *ClientWithResponses) AcceptApprovalWithResponse(ctx context.Context, id ApprovalId, reqEditors ...RequestEditorFn) (*AcceptApprovalResponse, error) {
+	rsp, err := c.AcceptApproval(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptApprovalResponse(rsp)
+}
+
+// RefuseApprovalWithBodyWithResponse Refuse what an AI agent asks for
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+func (c *ClientWithResponses) RefuseApprovalWithBodyWithResponse(ctx context.Context, id ApprovalId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefuseApprovalResponse, error) {
+	rsp, err := c.RefuseApprovalWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseApprovalResponse(rsp)
+}
+
+// RefuseApprovalWithResponse Refuse what an AI agent asks for
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /approvals/{id}/refuse (the `RefuseApproval` operationId).
+func (c *ClientWithResponses) RefuseApprovalWithResponse(ctx context.Context, id ApprovalId, body RefuseApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*RefuseApprovalResponse, error) {
+	rsp, err := c.RefuseApproval(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseApprovalResponse(rsp)
+}
+
 // DeleteAppWithResponse Delete an app with its container, its versions and their logs
 //
 // Returns a wrapper object for the known response body format(s).
@@ -39671,6 +44833,184 @@ func (c *ClientWithResponses) GetAppAccessWithResponse(ctx context.Context, name
 		return nil, err
 	}
 	return ParseGetAppAccessResponse(rsp)
+}
+
+// CreateDatabaseRoleWithBodyWithResponse Add a role to a database, which gives its rights to several users
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+func (c *ClientWithResponses) CreateDatabaseRoleWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatabaseRoleResponse, error) {
+	rsp, err := c.CreateDatabaseRoleWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatabaseRoleResponse(rsp)
+}
+
+// CreateDatabaseRoleWithResponse Add a role to a database, which gives its rights to several users
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/database/roles (the `CreateDatabaseRole` operationId).
+func (c *ClientWithResponses) CreateDatabaseRoleWithResponse(ctx context.Context, name Name, body CreateDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatabaseRoleResponse, error) {
+	rsp, err := c.CreateDatabaseRole(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatabaseRoleResponse(rsp)
+}
+
+// DeleteDatabaseRoleWithResponse Delete a role of a database
+//
+// Its users stay, without what it gave them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /apps/{name}/database/roles/{user} (the `DeleteDatabaseRole` operationId).
+func (c *ClientWithResponses) DeleteDatabaseRoleWithResponse(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseRoleParams, reqEditors ...RequestEditorFn) (*DeleteDatabaseRoleResponse, error) {
+	rsp, err := c.DeleteDatabaseRole(ctx, name, user, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDatabaseRoleResponse(rsp)
+}
+
+// ChangeDatabaseRoleWithBodyWithResponse Change what the users of a role may do
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+func (c *ClientWithResponses) ChangeDatabaseRoleWithBodyWithResponse(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDatabaseRoleResponse, error) {
+	rsp, err := c.ChangeDatabaseRoleWithBody(ctx, name, user, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDatabaseRoleResponse(rsp)
+}
+
+// ChangeDatabaseRoleWithResponse Change what the users of a role may do
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /apps/{name}/database/roles/{user} (the `ChangeDatabaseRole` operationId).
+func (c *ClientWithResponses) ChangeDatabaseRoleWithResponse(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDatabaseRoleResponse, error) {
+	rsp, err := c.ChangeDatabaseRole(ctx, name, user, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDatabaseRoleResponse(rsp)
+}
+
+// ListDatabaseUsersWithResponse List the users of a database of the catalog, and its roles
+//
+// For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+// is asked each time: whoever was added by hand is there too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /apps/{name}/database/users (the `ListDatabaseUsers` operationId).
+func (c *ClientWithResponses) ListDatabaseUsersWithResponse(ctx context.Context, name Name, reqEditors ...RequestEditorFn) (*ListDatabaseUsersResponse, error) {
+	rsp, err := c.ListDatabaseUsers(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatabaseUsersResponse(rsp)
+}
+
+// CreateDatabaseUserWithBodyWithResponse Add a user to a database
+//
+// VirtualFleet makes its password, and keeps it in a secret of the project, which
+// `secret` names. An app takes it with the `user` of its link.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+func (c *ClientWithResponses) CreateDatabaseUserWithBodyWithResponse(ctx context.Context, name Name, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatabaseUserResponse, error) {
+	rsp, err := c.CreateDatabaseUserWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatabaseUserResponse(rsp)
+}
+
+// CreateDatabaseUserWithResponse Add a user to a database
+//
+// VirtualFleet makes its password, and keeps it in a secret of the project, which
+// `secret` names. An app takes it with the `user` of its link.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/database/users (the `CreateDatabaseUser` operationId).
+func (c *ClientWithResponses) CreateDatabaseUserWithResponse(ctx context.Context, name Name, body CreateDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatabaseUserResponse, error) {
+	rsp, err := c.CreateDatabaseUser(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatabaseUserResponse(rsp)
+}
+
+// DeleteDatabaseUserWithResponse Delete a user of a database, with its secret
+//
+// Refused while an app uses it. Its connections are cut.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /apps/{name}/database/users/{user} (the `DeleteDatabaseUser` operationId).
+func (c *ClientWithResponses) DeleteDatabaseUserWithResponse(ctx context.Context, name Name, user DatabaseUserName, params *DeleteDatabaseUserParams, reqEditors ...RequestEditorFn) (*DeleteDatabaseUserResponse, error) {
+	rsp, err := c.DeleteDatabaseUser(ctx, name, user, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDatabaseUserResponse(rsp)
+}
+
+// ChangeDatabaseUserWithBodyWithResponse Change what a user of a database may do, or disable it
+//
+// A user that is disabled keeps its rights and its password, and its connections are
+// cut. The main user and those of the database itself cannot change.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+func (c *ClientWithResponses) ChangeDatabaseUserWithBodyWithResponse(ctx context.Context, name Name, user DatabaseUserName, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeDatabaseUserResponse, error) {
+	rsp, err := c.ChangeDatabaseUserWithBody(ctx, name, user, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDatabaseUserResponse(rsp)
+}
+
+// ChangeDatabaseUserWithResponse Change what a user of a database may do, or disable it
+//
+// A user that is disabled keeps its rights and its password, and its connections are
+// cut. The main user and those of the database itself cannot change.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /apps/{name}/database/users/{user} (the `ChangeDatabaseUser` operationId).
+func (c *ClientWithResponses) ChangeDatabaseUserWithResponse(ctx context.Context, name Name, user DatabaseUserName, body ChangeDatabaseUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeDatabaseUserResponse, error) {
+	rsp, err := c.ChangeDatabaseUser(ctx, name, user, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeDatabaseUserResponse(rsp)
+}
+
+// RenewDatabasePasswordWithResponse Give a new password to a user of a database
+//
+// The former one stops working at once for new connections. The secret of the project
+// has the new one, and `relaunchSecret` gives it to the apps that use it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{name}/database/users/{user}/password (the `RenewDatabasePassword` operationId).
+func (c *ClientWithResponses) RenewDatabasePasswordWithResponse(ctx context.Context, name Name, user DatabaseUserName, reqEditors ...RequestEditorFn) (*RenewDatabasePasswordResponse, error) {
+	rsp, err := c.RenewDatabasePassword(ctx, name, user, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenewDatabasePasswordResponse(rsp)
 }
 
 // DeployAppWithBodyWithResponse Build a new version of an app and put it online
@@ -40911,6 +46251,50 @@ func (c *ClientWithResponses) PauseInstanceWithResponse(ctx context.Context, nam
 	return ParsePauseInstanceResponse(rsp)
 }
 
+// EraseEntrypointVisitsWithResponse Forget every visitor of an entrypoint
+//
+// Nothing gives them back. The fingerprints then change.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /entrypoints/{name}/visits (the `EraseEntrypointVisits` operationId).
+func (c *ClientWithResponses) EraseEntrypointVisitsWithResponse(ctx context.Context, name Name, params *EraseEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*EraseEntrypointVisitsResponse, error) {
+	rsp, err := c.EraseEntrypointVisits(ctx, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEraseEntrypointVisitsResponse(rsp)
+}
+
+// GetEntrypointVisitsWithResponse Tell who visited an entrypoint
+//
+// Only what was counted while `visits` was on. The address of a visitor is never
+// kept: a fingerprint stands for it, which means nothing on another entrypoint.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /entrypoints/{name}/visits (the `GetEntrypointVisits` operationId).
+func (c *ClientWithResponses) GetEntrypointVisitsWithResponse(ctx context.Context, name Name, params *GetEntrypointVisitsParams, reqEditors ...RequestEditorFn) (*GetEntrypointVisitsResponse, error) {
+	rsp, err := c.GetEntrypointVisits(ctx, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEntrypointVisitsResponse(rsp)
+}
+
+// GetEntrypointVisitorWithResponse Tell which pages a visitor saw, in order
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /entrypoints/{name}/visits/{visitor} (the `GetEntrypointVisitor` operationId).
+func (c *ClientWithResponses) GetEntrypointVisitorWithResponse(ctx context.Context, name Name, visitor string, params *GetEntrypointVisitorParams, reqEditors ...RequestEditorFn) (*GetEntrypointVisitorResponse, error) {
+	rsp, err := c.GetEntrypointVisitor(ctx, name, visitor, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEntrypointVisitorResponse(rsp)
+}
+
 // StreamEventsWithResponse Follow changes as they happen
 //
 // A server-sent event stream. Each `data` line holds an Event. Nothing is
@@ -40925,6 +46309,188 @@ func (c *ClientWithResponses) StreamEventsWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseStreamEventsResponse(rsp)
+}
+
+// GetFirewallWithResponse Read the firewall of the node
+//
+// It is the one that protects the node itself and the ports that containers publish,
+// held by UFW or by nftables. `others` are the rules of other programs, such as
+// Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+// them. Neither an API token nor the script of a routine can read it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /firewall (the `GetFirewall` operationId).
+func (c *ClientWithResponses) GetFirewallWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFirewallResponse, error) {
+	rsp, err := c.GetFirewall(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFirewallResponse(rsp)
+}
+
+// ChangeFirewallWithBodyWithResponse Try another firewall
+//
+// For an administrator who is logged in with their account, who gives their password
+// again, and a code if their account has the double authentication, or for the socket
+// of the node. The whole configuration replaces the one of `revision`: `outdated`
+// means that the rules changed in the meantime.
+//
+// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+// through a new connection, the node undoes it, even if VirtualFleet or the node
+// itself stops.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+func (c *ClientWithResponses) ChangeFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeFirewallResponse, error) {
+	rsp, err := c.ChangeFirewallWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeFirewallResponse(rsp)
+}
+
+// ChangeFirewallWithResponse Try another firewall
+//
+// For an administrator who is logged in with their account, who gives their password
+// again, and a code if their account has the double authentication, or for the socket
+// of the node. The whole configuration replaces the one of `revision`: `outdated`
+// means that the rules changed in the meantime.
+//
+// The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+// through a new connection, the node undoes it, even if VirtualFleet or the node
+// itself stops.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /firewall (the `ChangeFirewall` operationId).
+func (c *ClientWithResponses) ChangeFirewallWithResponse(ctx context.Context, body ChangeFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeFirewallResponse, error) {
+	rsp, err := c.ChangeFirewall(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeFirewallResponse(rsp)
+}
+
+// CheckFirewallWithBodyWithResponse Tell what another firewall would close
+//
+// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+func (c *ClientWithResponses) CheckFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckFirewallResponse, error) {
+	rsp, err := c.CheckFirewallWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckFirewallResponse(rsp)
+}
+
+// CheckFirewallWithResponse Tell what another firewall would close
+//
+// It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/check (the `CheckFirewall` operationId).
+func (c *ClientWithResponses) CheckFirewallWithResponse(ctx context.Context, body CheckFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckFirewallResponse, error) {
+	rsp, err := c.CheckFirewall(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckFirewallResponse(rsp)
+}
+
+// KeepFirewallWithBodyWithResponse Keep the change that is tried
+//
+// Only through a connection that opened after the change: what was open before shows
+// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+// the server closes this one: ask again. Through the socket of the node, it takes a
+// session that opened after the change.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+func (c *ClientWithResponses) KeepFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepFirewallResponse, error) {
+	rsp, err := c.KeepFirewallWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepFirewallResponse(rsp)
+}
+
+// KeepFirewallWithResponse Keep the change that is tried
+//
+// Only through a connection that opened after the change: what was open before shows
+// nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+// the server closes this one: ask again. Through the socket of the node, it takes a
+// session that opened after the change.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/keep (the `KeepFirewall` operationId).
+func (c *ClientWithResponses) KeepFirewallWithResponse(ctx context.Context, body KeepFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepFirewallResponse, error) {
+	rsp, err := c.KeepFirewall(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepFirewallResponse(rsp)
+}
+
+// GetFirewallLogWithResponse Read what the firewall wrote in the journal of the node
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /firewall/log (the `GetFirewallLog` operationId).
+func (c *ClientWithResponses) GetFirewallLogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFirewallLogResponse, error) {
+	rsp, err := c.GetFirewallLog(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFirewallLogResponse(rsp)
+}
+
+// TranslateFirewallWithResponse Tell what another program would take of the firewall
+//
+// It changes nothing. Send `config` to `PUT /firewall` to go on.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /firewall/translation (the `TranslateFirewall` operationId).
+func (c *ClientWithResponses) TranslateFirewallWithResponse(ctx context.Context, params *TranslateFirewallParams, reqEditors ...RequestEditorFn) (*TranslateFirewallResponse, error) {
+	rsp, err := c.TranslateFirewall(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTranslateFirewallResponse(rsp)
+}
+
+// UndoFirewallWithBodyWithResponse Undo the change that is tried
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+func (c *ClientWithResponses) UndoFirewallWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UndoFirewallResponse, error) {
+	rsp, err := c.UndoFirewallWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUndoFirewallResponse(rsp)
+}
+
+// UndoFirewallWithResponse Undo the change that is tried
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /firewall/undo (the `UndoFirewall` operationId).
+func (c *ClientWithResponses) UndoFirewallWithResponse(ctx context.Context, body UndoFirewallJSONRequestBody, reqEditors ...RequestEditorFn) (*UndoFirewallResponse, error) {
+	rsp, err := c.UndoFirewall(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUndoFirewallResponse(rsp)
 }
 
 // ListForgesWithResponse List the accesses to the forges
@@ -42697,6 +48263,67 @@ func (c *ClientWithResponses) ListSecretsWithResponse(ctx context.Context, param
 	return ParseListSecretsResponse(rsp)
 }
 
+// GetSecurityWithResponse Tell what the node is exposed to, and what should be corrected
+//
+// It looks at the ports that programs listen on, at the firewalls and at the
+// settings of VirtualFleet, and changes nothing. From where a port can be reached is
+// deduced from the node: a router or the firewall of a provider may refuse
+// before it, or send it ports.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /security (the `GetSecurity` operationId).
+func (c *ClientWithResponses) GetSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSecurityResponse, error) {
+	rsp, err := c.GetSecurity(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSecurityResponse(rsp)
+}
+
+// ReopenRiskWithResponse Put a point back among those to correct
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /security/points/{id}/acceptance (the `ReopenRisk` operationId).
+func (c *ClientWithResponses) ReopenRiskWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ReopenRiskResponse, error) {
+	rsp, err := c.ReopenRisk(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReopenRiskResponse(rsp)
+}
+
+// AcceptRiskWithBodyWithResponse Live with a point that should be corrected
+//
+// It comes back among the others once its situation changes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+func (c *ClientWithResponses) AcceptRiskWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptRiskResponse, error) {
+	rsp, err := c.AcceptRiskWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRiskResponse(rsp)
+}
+
+// AcceptRiskWithResponse Live with a point that should be corrected
+//
+// It comes back among the others once its situation changes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /security/points/{id}/acceptance (the `AcceptRisk` operationId).
+func (c *ClientWithResponses) AcceptRiskWithResponse(ctx context.Context, id string, body AcceptRiskJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptRiskResponse, error) {
+	rsp, err := c.AcceptRisk(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRiskResponse(rsp)
+}
+
 // CloseSessionWithResponse Close the session and its event streams
 //
 // Returns a wrapper object for the known response body format(s).
@@ -43973,6 +49600,138 @@ func ParseHideAlertResponse(rsp *http.Response) (*HideAlertResponse, error) {
 	return response, nil
 }
 
+// ParseListApprovalsResponse parses an HTTP response from a ListApprovalsWithResponse call
+func ParseListApprovalsResponse(rsp *http.Response) (*ListApprovalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListApprovalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApprovalList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetApprovalResponse parses an HTTP response from a GetApprovalWithResponse call
+func ParseGetApprovalResponse(rsp *http.Response) (*GetApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Approval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptApprovalResponse parses an HTTP response from a AcceptApprovalWithResponse call
+func ParseAcceptApprovalResponse(rsp *http.Response) (*AcceptApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Approval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefuseApprovalResponse parses an HTTP response from a RefuseApprovalWithResponse call
+func ParseRefuseApprovalResponse(rsp *http.Response) (*RefuseApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefuseApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Approval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteAppResponse parses an HTTP response from a DeleteAppWithResponse call
 func ParseDeleteAppResponse(rsp *http.Response) (*DeleteAppResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44098,6 +49857,262 @@ func ParseGetAppAccessResponse(rsp *http.Response) (*GetAppAccessResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AppAccess
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDatabaseRoleResponse parses an HTTP response from a CreateDatabaseRoleWithResponse call
+func ParseCreateDatabaseRoleResponse(rsp *http.Response) (*CreateDatabaseRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatabaseRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DatabaseUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDatabaseRoleResponse parses an HTTP response from a DeleteDatabaseRoleWithResponse call
+func ParseDeleteDatabaseRoleResponse(rsp *http.Response) (*DeleteDatabaseRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDatabaseRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeDatabaseRoleResponse parses an HTTP response from a ChangeDatabaseRoleWithResponse call
+func ParseChangeDatabaseRoleResponse(rsp *http.Response) (*ChangeDatabaseRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeDatabaseRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatabaseUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatabaseUsersResponse parses an HTTP response from a ListDatabaseUsersWithResponse call
+func ParseListDatabaseUsersResponse(rsp *http.Response) (*ListDatabaseUsersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatabaseUsersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatabaseUsers
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDatabaseUserResponse parses an HTTP response from a CreateDatabaseUserWithResponse call
+func ParseCreateDatabaseUserResponse(rsp *http.Response) (*CreateDatabaseUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatabaseUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DatabaseUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDatabaseUserResponse parses an HTTP response from a DeleteDatabaseUserWithResponse call
+func ParseDeleteDatabaseUserResponse(rsp *http.Response) (*DeleteDatabaseUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDatabaseUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeDatabaseUserResponse parses an HTTP response from a ChangeDatabaseUserWithResponse call
+func ParseChangeDatabaseUserResponse(rsp *http.Response) (*ChangeDatabaseUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeDatabaseUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatabaseUser
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRenewDatabasePasswordResponse parses an HTTP response from a RenewDatabasePasswordWithResponse call
+func ParseRenewDatabasePasswordResponse(rsp *http.Response) (*RenewDatabasePasswordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenewDatabasePasswordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatabaseUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46226,6 +52241,108 @@ func ParsePauseInstanceResponse(rsp *http.Response) (*PauseInstanceResponse, err
 	return response, nil
 }
 
+// ParseEraseEntrypointVisitsResponse parses an HTTP response from a EraseEntrypointVisitsWithResponse call
+func ParseEraseEntrypointVisitsResponse(rsp *http.Response) (*EraseEntrypointVisitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EraseEntrypointVisitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Plan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEntrypointVisitsResponse parses an HTTP response from a GetEntrypointVisitsWithResponse call
+func ParseGetEntrypointVisitsResponse(rsp *http.Response) (*GetEntrypointVisitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEntrypointVisitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Visits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEntrypointVisitorResponse parses an HTTP response from a GetEntrypointVisitorWithResponse call
+func ParseGetEntrypointVisitorResponse(rsp *http.Response) (*GetEntrypointVisitorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEntrypointVisitorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VisitTrail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStreamEventsResponse parses an HTTP response from a StreamEventsWithResponse call
 func ParseStreamEventsResponse(rsp *http.Response) (*StreamEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -46240,6 +52357,244 @@ func ParseStreamEventsResponse(rsp *http.Response) (*StreamEventsResponse, error
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFirewallResponse parses an HTTP response from a GetFirewallWithResponse call
+func ParseGetFirewallResponse(rsp *http.Response) (*GetFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Firewall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeFirewallResponse parses an HTTP response from a ChangeFirewallWithResponse call
+func ParseChangeFirewallResponse(rsp *http.Response) (*ChangeFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Firewall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckFirewallResponse parses an HTTP response from a CheckFirewallWithResponse call
+func ParseCheckFirewallResponse(rsp *http.Response) (*CheckFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FirewallPlan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseKeepFirewallResponse parses an HTTP response from a KeepFirewallWithResponse call
+func ParseKeepFirewallResponse(rsp *http.Response) (*KeepFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &KeepFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Firewall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFirewallLogResponse parses an HTTP response from a GetFirewallLogWithResponse call
+func ParseGetFirewallLogResponse(rsp *http.Response) (*GetFirewallLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFirewallLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Items []FirewallEntry `json:"items"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTranslateFirewallResponse parses an HTTP response from a TranslateFirewallWithResponse call
+func ParseTranslateFirewallResponse(rsp *http.Response) (*TranslateFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TranslateFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Config FirewallConfig `json:"config"`
+
+			// Lost The rules that it cannot have.
+			Lost []string `json:"lost"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUndoFirewallResponse parses an HTTP response from a UndoFirewallWithResponse call
+func ParseUndoFirewallResponse(rsp *http.Response) (*UndoFirewallResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UndoFirewallResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Firewall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -49152,6 +55507,105 @@ func ParseListSecretsResponse(rsp *http.Response) (*ListSecretsResponse, error) 
 	return response, nil
 }
 
+// ParseGetSecurityResponse parses an HTTP response from a GetSecurityWithResponse call
+func ParseGetSecurityResponse(rsp *http.Response) (*GetSecurityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSecurityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Security
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReopenRiskResponse parses an HTTP response from a ReopenRiskWithResponse call
+func ParseReopenRiskResponse(rsp *http.Response) (*ReopenRiskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReopenRiskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SecurityPoint
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptRiskResponse parses an HTTP response from a AcceptRiskWithResponse call
+func ParseAcceptRiskResponse(rsp *http.Response) (*AcceptRiskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptRiskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SecurityPoint
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCloseSessionResponse parses an HTTP response from a CloseSessionWithResponse call
 func ParseCloseSessionResponse(rsp *http.Response) (*CloseSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50407,6 +56861,18 @@ type ServerInterface interface {
 	// HideAlert Tell that an alert is known
 	// (PUT /alerts/{id}/seen)
 	HideAlert(w http.ResponseWriter, r *http.Request, id string)
+	// ListApprovals List what the AI agents ask for
+	// (GET /approvals)
+	ListApprovals(w http.ResponseWriter, r *http.Request, params ListApprovalsParams)
+	// GetApproval Show what an AI agent asks for
+	// (GET /approvals/{id})
+	GetApproval(w http.ResponseWriter, r *http.Request, id ApprovalId, params GetApprovalParams)
+	// AcceptApproval Let an AI agent do what it asks for
+	// (POST /approvals/{id}/accept)
+	AcceptApproval(w http.ResponseWriter, r *http.Request, id ApprovalId)
+	// RefuseApproval Refuse what an AI agent asks for
+	// (POST /approvals/{id}/refuse)
+	RefuseApproval(w http.ResponseWriter, r *http.Request, id ApprovalId)
 	// DeleteApp Delete an app with its container, its versions and their logs
 	// (DELETE /apps/{name})
 	DeleteApp(w http.ResponseWriter, r *http.Request, name Name, params DeleteAppParams)
@@ -50419,6 +56885,30 @@ type ServerInterface interface {
 	// GetAppAccess Give the passwords of an app of the catalog
 	// (GET /apps/{name}/access)
 	GetAppAccess(w http.ResponseWriter, r *http.Request, name Name)
+	// CreateDatabaseRole Add a role to a database, which gives its rights to several users
+	// (POST /apps/{name}/database/roles)
+	CreateDatabaseRole(w http.ResponseWriter, r *http.Request, name Name)
+	// DeleteDatabaseRole Delete a role of a database
+	// (DELETE /apps/{name}/database/roles/{user})
+	DeleteDatabaseRole(w http.ResponseWriter, r *http.Request, name Name, user DatabaseUserName, params DeleteDatabaseRoleParams)
+	// ChangeDatabaseRole Change what the users of a role may do
+	// (PATCH /apps/{name}/database/roles/{user})
+	ChangeDatabaseRole(w http.ResponseWriter, r *http.Request, name Name, user DatabaseUserName)
+	// ListDatabaseUsers List the users of a database of the catalog, and its roles
+	// (GET /apps/{name}/database/users)
+	ListDatabaseUsers(w http.ResponseWriter, r *http.Request, name Name)
+	// CreateDatabaseUser Add a user to a database
+	// (POST /apps/{name}/database/users)
+	CreateDatabaseUser(w http.ResponseWriter, r *http.Request, name Name)
+	// DeleteDatabaseUser Delete a user of a database, with its secret
+	// (DELETE /apps/{name}/database/users/{user})
+	DeleteDatabaseUser(w http.ResponseWriter, r *http.Request, name Name, user DatabaseUserName, params DeleteDatabaseUserParams)
+	// ChangeDatabaseUser Change what a user of a database may do, or disable it
+	// (PATCH /apps/{name}/database/users/{user})
+	ChangeDatabaseUser(w http.ResponseWriter, r *http.Request, name Name, user DatabaseUserName)
+	// RenewDatabasePassword Give a new password to a user of a database
+	// (POST /apps/{name}/database/users/{user}/password)
+	RenewDatabasePassword(w http.ResponseWriter, r *http.Request, name Name, user DatabaseUserName)
 	// DeployApp Build a new version of an app and put it online
 	// (POST /apps/{name}/deploy)
 	DeployApp(w http.ResponseWriter, r *http.Request, name Name)
@@ -50608,9 +57098,39 @@ type ServerInterface interface {
 	// PauseInstance Send nothing more to an instance
 	// (PUT /entrypoints/{name}/instances/{instance}/paused)
 	PauseInstance(w http.ResponseWriter, r *http.Request, name Name, instance string)
+	// EraseEntrypointVisits Forget every visitor of an entrypoint
+	// (DELETE /entrypoints/{name}/visits)
+	EraseEntrypointVisits(w http.ResponseWriter, r *http.Request, name Name, params EraseEntrypointVisitsParams)
+	// GetEntrypointVisits Tell who visited an entrypoint
+	// (GET /entrypoints/{name}/visits)
+	GetEntrypointVisits(w http.ResponseWriter, r *http.Request, name Name, params GetEntrypointVisitsParams)
+	// GetEntrypointVisitor Tell which pages a visitor saw, in order
+	// (GET /entrypoints/{name}/visits/{visitor})
+	GetEntrypointVisitor(w http.ResponseWriter, r *http.Request, name Name, visitor string, params GetEntrypointVisitorParams)
 	// StreamEvents Follow changes as they happen
 	// (GET /events)
 	StreamEvents(w http.ResponseWriter, r *http.Request)
+	// GetFirewall Read the firewall of the node
+	// (GET /firewall)
+	GetFirewall(w http.ResponseWriter, r *http.Request)
+	// ChangeFirewall Try another firewall
+	// (PUT /firewall)
+	ChangeFirewall(w http.ResponseWriter, r *http.Request)
+	// CheckFirewall Tell what another firewall would close
+	// (POST /firewall/check)
+	CheckFirewall(w http.ResponseWriter, r *http.Request)
+	// KeepFirewall Keep the change that is tried
+	// (POST /firewall/keep)
+	KeepFirewall(w http.ResponseWriter, r *http.Request)
+	// GetFirewallLog Read what the firewall wrote in the journal of the node
+	// (GET /firewall/log)
+	GetFirewallLog(w http.ResponseWriter, r *http.Request)
+	// TranslateFirewall Tell what another program would take of the firewall
+	// (GET /firewall/translation)
+	TranslateFirewall(w http.ResponseWriter, r *http.Request, params TranslateFirewallParams)
+	// UndoFirewall Undo the change that is tried
+	// (POST /firewall/undo)
+	UndoFirewall(w http.ResponseWriter, r *http.Request)
 	// ListForges List the accesses to the forges
 	// (GET /forges)
 	ListForges(w http.ResponseWriter, r *http.Request)
@@ -50863,6 +57383,15 @@ type ServerInterface interface {
 	// ListSecrets List the secrets that the groups share, with what uses them
 	// (GET /secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, params ListSecretsParams)
+	// GetSecurity Tell what the node is exposed to, and what should be corrected
+	// (GET /security)
+	GetSecurity(w http.ResponseWriter, r *http.Request)
+	// ReopenRisk Put a point back among those to correct
+	// (DELETE /security/points/{id}/acceptance)
+	ReopenRisk(w http.ResponseWriter, r *http.Request, id string)
+	// AcceptRisk Live with a point that should be corrected
+	// (PUT /security/points/{id}/acceptance)
+	AcceptRisk(w http.ResponseWriter, r *http.Request, id string)
 	// CloseSession Close the session and its event streams
 	// (DELETE /session)
 	CloseSession(w http.ResponseWriter, r *http.Request)
@@ -51355,6 +57884,133 @@ func (siw *ServerInterfaceWrapper) HideAlert(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListApprovals operation middleware
+func (siw *ServerInterfaceWrapper) ListApprovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListApprovalsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApprovals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApproval operation middleware
+func (siw *ServerInterfaceWrapper) GetApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ApprovalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetApprovalParams
+
+	// ------------- Optional query parameter "wait" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "wait", r.URL.Query(), &params.Wait, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "wait"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wait", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApproval(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptApproval operation middleware
+func (siw *ServerInterfaceWrapper) AcceptApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ApprovalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptApproval(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefuseApproval operation middleware
+func (siw *ServerInterfaceWrapper) RefuseApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ApprovalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefuseApproval(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteApp operation middleware
 func (siw *ServerInterfaceWrapper) DeleteApp(w http.ResponseWriter, r *http.Request) {
 
@@ -51479,6 +58135,291 @@ func (siw *ServerInterfaceWrapper) GetAppAccess(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppAccess(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatabaseRole operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatabaseRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatabaseRole(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatabaseRole operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatabaseRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user" -------------
+	var user DatabaseUserName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDatabaseRoleParams
+
+	// ------------- Optional query parameter "give_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "give_to", r.URL.Query(), &params.GiveTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "give_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "give_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatabaseRole(w, r, name, user, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeDatabaseRole operation middleware
+func (siw *ServerInterfaceWrapper) ChangeDatabaseRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user" -------------
+	var user DatabaseUserName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeDatabaseRole(w, r, name, user)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatabaseUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListDatabaseUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatabaseUsers(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatabaseUser operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatabaseUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatabaseUser(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatabaseUser operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatabaseUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user" -------------
+	var user DatabaseUserName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDatabaseUserParams
+
+	// ------------- Optional query parameter "give_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "give_to", r.URL.Query(), &params.GiveTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "give_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "give_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatabaseUser(w, r, name, user, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeDatabaseUser operation middleware
+func (siw *ServerInterfaceWrapper) ChangeDatabaseUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user" -------------
+	var user DatabaseUserName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeDatabaseUser(w, r, name, user)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenewDatabasePassword operation middleware
+func (siw *ServerInterfaceWrapper) RenewDatabasePassword(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user" -------------
+	var user DatabaseUserName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenewDatabasePassword(w, r, name, user)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53507,11 +60448,263 @@ func (siw *ServerInterfaceWrapper) PauseInstance(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// EraseEntrypointVisits operation middleware
+func (siw *ServerInterfaceWrapper) EraseEntrypointVisits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EraseEntrypointVisitsParams
+
+	// ------------- Optional query parameter "dry_run" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dry_run", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dry_run"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dry_run", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EraseEntrypointVisits(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEntrypointVisits operation middleware
+func (siw *ServerInterfaceWrapper) GetEntrypointVisits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEntrypointVisitsParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEntrypointVisits(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEntrypointVisitor operation middleware
+func (siw *ServerInterfaceWrapper) GetEntrypointVisitor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name Name
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "visitor" -------------
+	var visitor string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "visitor", r.PathValue("visitor"), &visitor, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "visitor", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEntrypointVisitorParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEntrypointVisitor(w, r, name, visitor, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StreamEvents operation middleware
 func (siw *ServerInterfaceWrapper) StreamEvents(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StreamEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewall operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeFirewall operation middleware
+func (siw *ServerInterfaceWrapper) ChangeFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckFirewall operation middleware
+func (siw *ServerInterfaceWrapper) CheckFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepFirewall operation middleware
+func (siw *ServerInterfaceWrapper) KeepFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallLog operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallLog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallLog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TranslateFirewall operation middleware
+func (siw *ServerInterfaceWrapper) TranslateFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TranslateFirewallParams
+
+	// ------------- Required query parameter "driver" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "driver", r.URL.Query(), &params.Driver, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "driver"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "driver", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TranslateFirewall(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoFirewall operation middleware
+func (siw *ServerInterfaceWrapper) UndoFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoFirewall(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56533,6 +63726,72 @@ func (siw *ServerInterfaceWrapper) ListSecrets(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetSecurity operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenRisk operation middleware
+func (siw *ServerInterfaceWrapper) ReopenRisk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenRisk(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptRisk operation middleware
+func (siw *ServerInterfaceWrapper) AcceptRisk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptRisk(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CloseSession operation middleware
 func (siw *ServerInterfaceWrapper) CloseSession(w http.ResponseWriter, r *http.Request) {
 
@@ -57518,6 +64777,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tokens", wrapper.ListTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tokens", wrapper.CreateToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tokens/{name}", wrapper.DeleteToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/approvals", wrapper.ListApprovals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/approvals/{id}", wrapper.GetApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/approvals/{id}/accept", wrapper.AcceptApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/approvals/{id}/refuse", wrapper.RefuseApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/node", wrapper.GetNode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/load", wrapper.GetLoad)
@@ -57547,6 +64810,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/entrypoints/{name}", wrapper.ChangeEntrypoint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entrypoints/{name}/certificate", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entrypoints/{name}/history", wrapper.GetEntrypointHistory)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/entrypoints/{name}/visits", wrapper.EraseEntrypointVisits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entrypoints/{name}/visits", wrapper.GetEntrypointVisits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/entrypoints/{name}/visits/{visitor}", wrapper.GetEntrypointVisitor)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/entrypoints/{name}/instances/{instance}/paused", wrapper.ResumeInstance)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/entrypoints/{name}/instances/{instance}/paused", wrapper.PauseInstance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operations", wrapper.ListOperations)
@@ -57560,6 +64826,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/networks", wrapper.ListNetworks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/networks", wrapper.CreateNetwork)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/networks/{name}", wrapper.DeleteNetwork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall", wrapper.GetFirewall)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/firewall", wrapper.ChangeFirewall)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/firewall/check", wrapper.CheckFirewall)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/firewall/keep", wrapper.KeepFirewall)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/firewall/undo", wrapper.UndoFirewall)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall/translation", wrapper.TranslateFirewall)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall/log", wrapper.GetFirewallLog)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bridges", wrapper.ListBridges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bridges", wrapper.CreateBridge)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bridges/{name}", wrapper.DeleteBridge)
@@ -57682,6 +64955,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{name}/previews-password", wrapper.SetPreviewsPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/update", wrapper.UpdateApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{name}/access", wrapper.GetAppAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{name}/database/users", wrapper.ListDatabaseUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/database/users", wrapper.CreateDatabaseUser)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{name}/database/users/{user}", wrapper.DeleteDatabaseUser)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/apps/{name}/database/users/{user}", wrapper.ChangeDatabaseUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/database/users/{user}/password", wrapper.RenewDatabasePassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/database/roles", wrapper.CreateDatabaseRole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{name}/database/roles/{user}", wrapper.DeleteDatabaseRole)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/apps/{name}/database/roles/{user}", wrapper.ChangeDatabaseRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{name}/releases", wrapper.ListReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/releases/{number}/restore", wrapper.RestoreRelease)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{name}/releases/{number}/cancel", wrapper.CancelRelease)
@@ -57693,6 +64974,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/alerts/{id}/seen", wrapper.HideAlert)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.ChangeSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security", wrapper.GetSecurity)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/security/points/{id}/acceptance", wrapper.ReopenRisk)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/points/{id}/acceptance", wrapper.AcceptRisk)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates", wrapper.GetUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/check", wrapper.CheckUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)

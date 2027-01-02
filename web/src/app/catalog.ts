@@ -1,6 +1,7 @@
 import type { App, CatalogApp, Instance, Schemas } from "@/api/client";
 import type { Messages } from "@/i18n/i18n";
 import { quote } from "@/lib/commandLine";
+import { hasUsers } from "./databaseUsers";
 import { check, newDraft } from "./draft";
 import { isDomain, type LinkDraft, linkWord, namesOf } from "./projects";
 
@@ -120,18 +121,24 @@ export function installCommand(r: Schemas["Installation"], project: string, a: C
 }
 
 export const linksOf = (a: App): LinkDraft[] =>
-  (a.links ?? []).map(({ app, prefix = "", variables }) => ({
+  (a.links ?? []).map(({ app, prefix = "", user, variables }) => ({
     app,
     prefix,
+    ...(user && { user }),
     gives: variables.map((name) => name.slice(prefix.length)),
   }));
 
 /** An app that others can be linked to, and its variables without a prefix. */
-export type Offered = { name: string; gives: readonly string[] };
+export type Offered = { name: string; gives: readonly string[]; users?: boolean };
 
 export const offeredTo = (apps: readonly App[], catalog: readonly CatalogApp[]): Offered[] =>
   apps
-    .map((a) => ({ name: a.name, gives: catalog.find((c) => c.name === a.template)?.gives ?? [] }))
+    .map((a) => ({
+      name: a.name,
+      gives: catalog.find((c) => c.name === a.template)?.gives ?? [],
+      // A database that is stopped cannot say who its users are.
+      users: hasUsers(a) && a.state === "running",
+    }))
     .filter((o) => o.gives.length > 0);
 
 /** What is wrong with each link, by app. */

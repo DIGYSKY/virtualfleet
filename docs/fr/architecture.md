@@ -28,6 +28,7 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `api/openapi.yaml` | Contrat de l'API publique, écrit à la main |
 | `sdk` | SDK de l'API en cinq langages, écrits par `internal/sdkgen` |
 | `internal/api` | API HTTP, `v1` est généré depuis le contrat |
+| `internal/mcp` | Outils des agents IA (protocole MCP), qui appellent l'API |
 | `internal/client` | Client de l'API, par la socket ou en HTTPS |
 | `internal/core` | Règles métier |
 | `internal/catalog` | Applications du catalogue : un fichier Compose et une fiche chacune. `community` est écrit par `go run ./internal/catalog/convert`, jamais à la main |
@@ -35,6 +36,8 @@ Chaque choix important a sa [décision](../adr/README.md), avec ses raisons et c
 | `internal/credentials` | Jeton d'administration et certificat, créés au premier démarrage |
 | `internal/store` | État dans SQLite (`/var/lib/virtualfleet/virtualfleet.db`), migrations |
 | `internal/metrics` | Historique de la charge (`/var/lib/virtualfleet/metrics.db`) |
+| `internal/visits` | Historique des visites (`/var/lib/virtualfleet/visits.db`) |
+| `internal/places` | Pays, ville et fournisseur d'une adresse, d'après une base gardée sur le nœud (`/var/lib/virtualfleet/places`) |
 | `internal/reconcile` | Exécute les opérations enregistrées, signale les dérives sans les corriger |
 | `internal/agent` | Ce que le cœur demande à un nœud, et sa version locale |
 | `internal/inside` | Script qui prépare une VM à contenir des instances gérées |

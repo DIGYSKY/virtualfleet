@@ -26,6 +26,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/forge"
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/source"
@@ -234,6 +235,11 @@ type Service interface {
 	InstallApp(ctx context.Context, req core.InstallRequest) (core.App, error)
 	UpdateApp(ctx context.Context, req core.UpdateRequest) (core.Release, error)
 	AppAccess(ctx context.Context, name string) (core.AppAccess, error)
+	DatabaseUsers(ctx context.Context, app string) (core.DatabaseUsers, error)
+	AddDatabaseUser(ctx context.Context, req core.DatabaseUserRequest) (core.DatabaseUser, error)
+	ChangeDatabaseUser(ctx context.Context, req core.DatabaseUserRequest) (core.DatabaseUser, error)
+	RenewDatabasePassword(ctx context.Context, app, name string) (core.DatabaseUser, error)
+	DeleteDatabaseUser(ctx context.Context, app, name string, role bool, giveTo string) error
 	Releases(ctx context.Context, name string) ([]core.Release, error)
 	Restore(ctx context.Context, name string, number int) (core.Release, error)
 	CancelRelease(ctx context.Context, name string, number int) (core.Release, error)
@@ -249,6 +255,15 @@ type Service interface {
 	Settings(ctx context.Context) (core.Settings, error)
 	ChangeSettings(ctx context.Context, change core.SettingsChange) (core.Settings, error)
 	Updates(ctx context.Context) (core.Updates, error)
+	Security(ctx context.Context) (core.Security, error)
+	NodeWall(ctx context.Context) (nodewall.State, error)
+	PlanNodeWall(ctx context.Context, c nodewall.Config, revision string, v core.WallVisitor) (core.WallPlan, error)
+	ChangeNodeWall(ctx context.Context, c nodewall.Config, revision string) (nodewall.State, error)
+	SettleNodeWall(ctx context.Context, trial string, keep bool, opened time.Time) (nodewall.State, error)
+	TranslateNodeWall(ctx context.Context, driver string) (nodewall.Config, []string, error)
+	NodeWallLog(ctx context.Context) ([]nodewall.Refusal, error)
+	AcceptRisk(ctx context.Context, id, reason string) (core.SecurityPoint, error)
+	ReopenRisk(ctx context.Context, id string) (core.SecurityPoint, error)
 	CheckUpdates(ctx context.Context) (core.Updates, error)
 	Updating(ctx context.Context) bool
 	PlanUpdate(ctx context.Context, version string) (core.Plan, error)
@@ -271,11 +286,19 @@ type Service interface {
 	CheckEntrypoint(ctx context.Context, req core.EntrypointRequest) ([]core.CheckResult, error)
 	RenewCertificate(ctx context.Context, name string) (core.Entrypoint, error)
 	EntrypointHistory(ctx context.Context, name string, req core.HistoryRequest) (metrics.History, error)
+	Visits(ctx context.Context, name string, period core.VisitPeriod) (core.VisitReport, error)
+	VisitTrail(ctx context.Context, name, visitor string, period core.VisitPeriod) (core.VisitTrail, error)
+	PlanEraseVisits(ctx context.Context, name string) (core.Plan, error)
+	EraseVisits(ctx context.Context, name string) error
 	// PauseInstance takes an instance out of an entrypoint, or puts it back.
 	PauseInstance(ctx context.Context, entrypoint, name string, paused bool) (core.Entrypoint, error)
 	Scaling(ctx context.Context, name string) (core.Scaling, error)
 	PlanScale(ctx context.Context, req core.ScaleRequest) (core.Plan, error)
 	Scale(ctx context.Context, req core.ScaleRequest) (core.Scaling, []core.Operation, error)
+	// SecretValues gives the values that an AI agent must never read.
+	SecretValues(ctx context.Context) ([]string, error)
+	// ApprovalsChanged says that an AI agent asks for something, or got its answer.
+	ApprovalsChanged()
 	// Subscribe sends events until ctx ends, then closes the channel.
 	Subscribe(ctx context.Context) <-chan core.Event
 }
@@ -285,6 +308,7 @@ type handler struct {
 	keeper   *accounts.Keeper
 	sessions *session.Sessions
 	log      *slog.Logger
+	mux      http.Handler // the API itself, for what an agent asks for
 }
 
 // New returns the API. It refuses the requests whose context has no actor: see
@@ -293,6 +317,7 @@ func New(service Service, keeper *accounts.Keeper, sessions *session.Sessions, l
 	h := &handler{service: service, keeper: keeper, sessions: sessions, log: log}
 	keeper.Cut = sessions.Cut
 	mux := http.NewServeMux()
+	h.mux = mux
 	apiv1.HandlerWithOptions(h, apiv1.StdHTTPServerOptions{
 		BaseURL:    BasePath,
 		BaseRouter: guarded{mux, h},
@@ -344,6 +369,9 @@ func (h *handler) GetInstance(w http.ResponseWriter, r *http.Request, name strin
 		if out.Settings, err = toInstanceSettings(*details.Spec); err != nil {
 			h.fail(w, err)
 			return
+		}
+		if actor.Kind == access.Agent {
+			maskSettings(out.Settings)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -520,7 +548,19 @@ func (h *handler) ListAlerts(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, apiv1.AlertList{Items: mapSlice(items, toAlert)})
+	writeJSON(w, http.StatusOK, apiv1.AlertList{Items: mapSlice(items, alertFor(r))})
+}
+
+// alertFor tells an alert to who asks: what the security page shows is for administrators,
+// and not for their agents.
+func alertFor(r *http.Request) func(core.Alert) apiv1.Alert {
+	actor, _ := access.Of(r.Context())
+	return func(a core.Alert) apiv1.Alert {
+		if !actor.Role.Allows(access.Admin) || actor.Kind == access.Agent {
+			a.Points = ""
+		}
+		return toAlert(a)
+	}
 }
 
 func (h *handler) HideAlert(w http.ResponseWriter, r *http.Request, id string) {
@@ -537,7 +577,7 @@ func (h *handler) markAlert(w http.ResponseWriter, r *http.Request, id string, s
 		h.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toAlert(alert))
+	writeJSON(w, http.StatusOK, alertFor(r)(alert))
 }
 
 func (h *handler) GetSettings(w http.ResponseWriter, r *http.Request) {
@@ -760,23 +800,25 @@ func (h *handler) answerOperation(w http.ResponseWriter, op core.Operation, err 
 
 // statusOf is the single place where error codes become HTTP statuses.
 var statusOf = map[instance.Code]int{
-	instance.CodeInvalid:     http.StatusBadRequest,
-	instance.CodeReadOnly:    http.StatusForbidden,
-	instance.CodeNotFound:    http.StatusNotFound,
-	instance.CodeNameTaken:   http.StatusConflict,
-	instance.CodeAmbiguous:   http.StatusConflict,
-	instance.CodeBusy:        http.StatusConflict,
-	instance.CodeUnavailable: http.StatusServiceUnavailable,
-	instance.CodePortInUse:   http.StatusConflict,
-	instance.CodeDomainInUse: http.StatusConflict,
-	instance.CodeLocalState:  http.StatusConflict,
-	instance.CodeRestart:     http.StatusConflict,
-	instance.CodeProtected:   http.StatusConflict,
-	instance.CodeInUse:       http.StatusConflict,
-	instance.CodeRangeInUse:  http.StatusConflict,
-	instance.CodeNoSpace:     http.StatusConflict,
-	instance.CodeQuota:       http.StatusConflict,
-	instance.CodeNoAgent:     http.StatusConflict,
+	instance.CodeInvalid:       http.StatusBadRequest,
+	instance.CodeReadOnly:      http.StatusForbidden,
+	instance.CodeNotFound:      http.StatusNotFound,
+	instance.CodeNameTaken:     http.StatusConflict,
+	instance.CodeAmbiguous:     http.StatusConflict,
+	instance.CodeBusy:          http.StatusConflict,
+	instance.CodeUnavailable:   http.StatusServiceUnavailable,
+	instance.CodePortInUse:     http.StatusConflict,
+	instance.CodeDomainInUse:   http.StatusConflict,
+	instance.CodeLocalState:    http.StatusConflict,
+	instance.CodeRestart:       http.StatusConflict,
+	instance.CodeProtected:     http.StatusConflict,
+	instance.CodeInUse:         http.StatusConflict,
+	instance.CodeRangeInUse:    http.StatusConflict,
+	instance.CodeOutdated:      http.StatusConflict,
+	instance.CodeOldConnection: http.StatusConflict,
+	instance.CodeNoSpace:       http.StatusConflict,
+	instance.CodeQuota:         http.StatusConflict,
+	instance.CodeNoAgent:       http.StatusConflict,
 
 	instance.CodeUnauthorized:    http.StatusUnauthorized,
 	instance.CodeForbidden:       http.StatusForbidden,
@@ -786,6 +828,9 @@ var statusOf = map[instance.Code]int{
 	instance.CodeLastAdmin:       http.StatusConflict,
 	instance.CodeTOTPRequired:    http.StatusForbidden,
 	instance.CodeLocalOnly:       http.StatusForbidden,
+
+	instance.CodeApprovalRequired: http.StatusForbidden,
+	instance.CodeApprovalClosed:   http.StatusConflict,
 }
 
 func (h *handler) fail(w http.ResponseWriter, err error) {

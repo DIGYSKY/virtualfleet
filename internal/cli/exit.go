@@ -15,6 +15,7 @@ const (
 	ExitNameTaken = 3
 	ExitNotFound  = 4
 	ExitForbidden = 5
+	ExitWaits     = 6 // an AI agent asked for it, and a person has to accept
 )
 
 // usageError marks an error caused by how the command was typed.
@@ -47,6 +48,8 @@ func exitCodeOf(code apiv1.ErrorCode) int {
 		return ExitNameTaken
 	case apiv1.NotFound:
 		return ExitNotFound
+	case apiv1.ApprovalRequired:
+		return ExitWaits
 	case apiv1.ReadOnly, apiv1.Unauthorized, apiv1.Forbidden, apiv1.LastAdmin, apiv1.TooManyAttempts:
 		return ExitForbidden
 	default:

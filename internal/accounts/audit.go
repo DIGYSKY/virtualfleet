@@ -46,11 +46,17 @@ func (k *Keeper) Audit(ctx context.Context, f store.AuditFilter) (store.AuditPag
 	return k.store.Audit(ctx, f)
 }
 
-// Run forgets the old entries of the audit log, until ctx ends.
+// Run forgets the old entries of the audit log, and those of the approvals, until ctx ends.
 func (k *Keeper) Run(ctx context.Context) {
+	if err := k.interrupted(ctx); err != nil && ctx.Err() == nil {
+		k.log.Error("cannot end what the agents were doing", "error", err)
+	}
 	for {
 		if err := k.store.PruneAudit(ctx, now().Add(-auditKept), auditEntries); err != nil && ctx.Err() == nil {
 			k.log.Error("cannot prune the audit log", "error", err)
+		}
+		if err := k.endApprovals(ctx); err != nil && ctx.Err() == nil {
+			k.log.Error("cannot forget the old approvals", "error", err)
 		}
 		select {
 		case <-ctx.Done():

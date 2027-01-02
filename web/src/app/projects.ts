@@ -188,6 +188,8 @@ export const nothingGiven: Given = { env: {}, volumes: {} };
 export type LinkDraft = {
   app: string;
   prefix: string;
+  /** Of the database. Without one, its main user. */
+  user?: string;
   /** Its variables, without the prefix. */
   gives: readonly string[];
 };
@@ -196,10 +198,10 @@ export const namesOf = (l: LinkDraft) => l.gives.map((name) => l.prefix + name);
 
 /** What the API takes. */
 export const toLinks = (links: readonly LinkDraft[]) =>
-  links.map((l) => ({ app: l.app, ...(l.prefix && { prefix: l.prefix }) }));
+  links.map((l) => ({ app: l.app, ...(l.prefix && { prefix: l.prefix }), ...(l.user && { user: l.user }) }));
 
-export const linkWord = (links: readonly { app: string; prefix?: string }[]) =>
-  `link=${links.map((l) => l.app + (l.prefix ? `:${l.prefix}` : "")).join(",")}`;
+export const linkWord = (links: readonly { app: string; prefix?: string; user?: string }[]) =>
+  `link=${links.map((l) => (l.user ? `${l.user}@` : "") + l.app + (l.prefix ? `:${l.prefix}` : "")).join(",")}`;
 
 /** The app of a project that has a VM of its own is inside it. */
 export const newApp = (parent = ""): AppDraft => ({

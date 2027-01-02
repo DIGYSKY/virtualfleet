@@ -176,17 +176,21 @@ var buildSettings = []keyed[app]{
 	{"listen", "8080, the port that the program listens on: it must answer before a version goes online", func(a *app, v string) error {
 		return setNumber(&a.Port, v)
 	}},
-	{"link", "the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names", readLinks},
+	{"link", "the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names, and lea@data uses the user lea of this database", readLinks},
 	{"keep", "5, how many earlier versions can come back at once. 1 with a script: each one is a VM", func(a *app, v string) error { return setNumber(&a.Keep, v) }},
 }
 
-// readLinks reads "data" or "data:STATS_", separated by commas.
+// readLinks reads "data", "data:STATS_" or "lea@data", separated by commas.
 func readLinks(a *app, v string) error {
 	list := []apiv1.AppLinkCreate{}
 	for item := range strings.SplitSeq(v, ",") {
 		if item = strings.TrimSpace(item); item != "" {
 			name, prefix, _ := strings.Cut(item, ":")
-			list = append(list, apiv1.AppLinkCreate{App: name, Prefix: prefix})
+			user := ""
+			if at := strings.LastIndex(name, "@"); at >= 0 {
+				user, name = name[:at], name[at+1:]
+			}
+			list = append(list, apiv1.AppLinkCreate{App: name, Prefix: prefix, User: user})
 		}
 	}
 	a.Links = &list
@@ -756,7 +760,11 @@ func showApp(cmd *cobra.Command, api *client.Client, out *output, name string) e
 		add("repository", a.Repository)
 		add("template", a.Template)
 		for _, l := range a.Links {
-			add("uses", l.App+": "+strings.Join(l.Variables, ", "))
+			name := l.App
+			if l.User != "" {
+				name = l.User + "@" + name
+			}
+			add("uses", name+": "+strings.Join(l.Variables, ", "))
 		}
 		add("used by", strings.Join(a.UsedBy, ", "))
 		add("access", a.Forge)

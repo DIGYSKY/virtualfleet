@@ -542,11 +542,11 @@ func newDeleteCommand() *cobra.Command {
 	}
 	cmd := c.lifecycle("delete", "Delete an instance and the volumes created for it", nil, nil)
 	cmd.Example = "  vfctl delete web\n  vfctl delete web --keep-volumes --yes\n  vfctl delete entrypoint site-in\n  vfctl delete network ctr/lab\n  vfctl delete bridge vfbr0\n" +
-		"  vfctl delete volume old-data\n  vfctl delete image debian-13-95353a3ba848.qcow2\n  vfctl delete image --old\n  vfctl delete registry ghcr.io\n  vfctl delete script docker\n  vfctl delete app front --keep-volumes\n  vfctl delete subdomain blog.example.org\n  vfctl delete token ci\n  vfctl delete backup 1f0c93ab\n  vfctl delete snapshot web/before-update"
+		"  vfctl delete volume old-data\n  vfctl delete image debian-13-95353a3ba848.qcow2\n  vfctl delete image --old\n  vfctl delete registry ghcr.io\n  vfctl delete script docker\n  vfctl delete app front --keep-volumes\n  vfctl delete subdomain blog.example.org\n  vfctl delete token ci\n  vfctl delete backup 1f0c93ab\n  vfctl delete snapshot web/before-update\n  vfctl delete visits site-in"
 	cmd.Args = usageArgs(cobra.RangeArgs(1, 2))
-	cmd.Use = "delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel] NAME"
+	cmd.Use = "delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel|visits] NAME"
 	cmd.Short = "Delete an instance and the volumes created for it, or something else"
-	cmd.ValidArgsFunction = completeAny(&c.conn, apiv1.OwnershipManaged, entrypointWord, networkWord, bridgeWord, volumeWord, poolWord, imageWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, routineWord, channelWord)
+	cmd.ValidArgsFunction = completeAny(&c.conn, apiv1.OwnershipManaged, entrypointWord, networkWord, bridgeWord, volumeWord, poolWord, imageWord, registryWord, groupWord, secretWord, scriptWord, projectWord, forgeWord, appWord, dnsWord, domainWord, subdomainWord, accountWord, tokenWord, snapshotWord, backupWord, destinationWord, scheduleWord, routineWord, channelWord, visitsWord)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if old {
 			if len(args) != 1 || args[0] != imageWord {
@@ -614,7 +614,7 @@ var adders = map[string]func(*cobra.Command, *change, []string) error{
 
 // deleters delete what is not an instance, or give the plan of a dry run.
 var deleters = map[string]func(ctx context.Context, api *client.Client, name string, dryRun bool) (*apiv1.Plan, error){
-	entrypointWord: deleteEntrypoint, accountWord: deleteAccount, tokenWord: deleteToken,
+	entrypointWord: deleteEntrypoint, visitsWord: deleteVisits, accountWord: deleteAccount, tokenWord: deleteToken,
 	networkWord: deleteNetwork, volumeWord: deleteVolume, poolWord: deletePool, imageWord: deleteImage, registryWord: deleteRegistry, scriptWord: deleteScript,
 	backupWord: deleteBackup, destinationWord: deleteDestination, scheduleWord: deleteSchedule, routineWord: deleteRoutine, channelWord: deleteChannel,
 	projectWord: deleteProject, groupWord: deleteGroup, secretWord: deleteSecret, forgeWord: deleteForge, dnsWord: deleteDNS, subdomainWord: deleteSubdomain,

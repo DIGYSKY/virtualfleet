@@ -17,9 +17,9 @@ import (
 // of a database is only good for the same version of the same program.
 
 // Exportable tells which database VirtualFleet could export in an instance whose owner did
-// not choose anything yet.
+// not choose anything yet. Nothing can be chosen before its container exists.
 func (i Instance) Exportable() agent.DatabaseEngine {
-	if i.record == nil || i.Kind != instance.Container || i.record.ParentID != "" || i.record.OriginID != "" || i.record.Spec.BackupExport != "" {
+	if i.record == nil || i.actual == instance.Absent || i.actual == instance.Unknown || i.State == instance.Creating || i.Kind != instance.Container || i.record.ParentID != "" || i.record.OriginID != "" || i.record.Spec.BackupExport != "" {
 		return ""
 	}
 	return agent.ExportOf(i.record.Spec)

@@ -3,6 +3,7 @@ import type {
   Actor,
   Alert,
   App,
+  Approval,
   AuditEntry,
   Backup,
   BackupDestination,
@@ -11,6 +12,8 @@ import type {
   CatalogApp,
   Channel,
   CheckResult,
+  DatabaseUser,
+  DatabaseUsers,
   DnsAccess,
   Domain,
   Entrypoint,
@@ -46,12 +49,22 @@ import type {
   Subdomain,
   Token,
   Updates,
+  Visits,
   Volume,
 } from "@/api/client";
 import { inputsIn } from "@/app/routines";
 
 const at = "2026-12-22T12:00:00Z";
 const GiB = 1024 ** 3;
+
+const port = (
+  over: Partial<Schemas["ExposedPort"]> & Pick<Schemas["ExposedPort"], "port">,
+): Schemas["ExposedPort"] => ({
+  protocol: "tcp",
+  addresses: ["0.0.0.0", "::"],
+  zone: "node",
+  ...over,
+});
 
 export const instance = (over: Partial<InstanceDetail> & Pick<Instance, "name">): InstanceDetail => ({
   type: "ctr",
@@ -84,7 +97,7 @@ export const entrypoint = (over: Partial<Entrypoint> & Pick<Entrypoint, "name">)
     protocol: "https",
     port: 443,
     host: "exemple.fr",
-    certificate: { auto: true, state: "valid", expires_at: "2027-03-14T12:00:00Z" },
+    certificate: { auto: true, state: "valid", expires_at: "2099-03-14T12:00:00Z" },
     check: { kind: "tcp", every: 10 },
     algorithm: "least-conn",
     origin_weight: 2,
@@ -111,6 +124,77 @@ export const entrypoint = (over: Partial<Entrypoint> & Pick<Entrypoint, "name">)
       },
     ],
     created_at: at,
+    ...over,
+  };
+};
+
+const nobody = { visitors: 0, visits: 0, views: 0, in: 0, out: 0 };
+const noVisits: Visits = {
+  counting: false,
+  total: nobody,
+  today: nobody,
+  apart: { robots: 0, errors: 0, files: 0 },
+  days: [],
+  countries: [],
+  cities: [],
+  providers: [],
+  pages: [],
+  pages_seen: 0,
+  visitors: [],
+  latest: [],
+  places: { wanted: true, month: "2027-01" },
+};
+
+/** The visits of a small site over a week: 12 pages, seen by two people. */
+export const visits = (over: Partial<Visits> = {}): Visits => {
+  const count = (visitors: number, seen: number, views: number) => ({
+    ...nobody,
+    visitors,
+    visits: seen,
+    views,
+  });
+  const paris = { country: "FR", city: "Paris", provider: "Exemple Télécom" };
+  const pages = Array.from({ length: 12 }, (_, n) => `/page-${n + 1}`);
+  return {
+    ...noVisits,
+    counting: true,
+    since: "2099-01-01T00:00:00+01:00",
+    total: count(2, 3, 12),
+    today: count(1, 1, 2),
+    apart: { robots: 5, errors: 1, files: 1234 },
+    days: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      date: `2099-01-0${n}`,
+      count: n > 5 ? count(1, 1, n) : nobody,
+      apart: { robots: 0, errors: 0, files: 0 },
+    })),
+    countries: [
+      { place: { country: "FR" }, count: count(1, 2, 9) },
+      { place: {}, count: count(1, 1, 3) },
+    ],
+    cities: [{ place: { country: "FR", city: "Paris" }, count: count(1, 2, 9) }],
+    providers: [{ place: { provider: "Exemple Télécom" }, count: count(1, 2, 9) }],
+    pages: pages.map((path) => ({ path, count: count(1, 1, 1) })),
+    pages_seen: 12,
+    visitors: [
+      {
+        id: "5f1d6c2a9b3e4870",
+        place: paris,
+        count: count(1, 2, 9),
+        first_at: "2099-01-06T09:00:00Z",
+        last_at: "2099-01-07T10:05:00Z",
+      },
+      {
+        id: "0c77a1b2d3e4f560",
+        place: {},
+        count: count(1, 1, 3),
+        first_at: "2099-01-06T09:00:00Z",
+        last_at: "2099-01-06T09:10:00Z",
+      },
+    ],
+    latest: [
+      { time: "2099-01-07T10:00:00Z", visitor: "5f1d6c2a9b3e4870", place: paris, path: "/page-1" },
+      { time: "2099-01-07T10:05:00Z", visitor: "5f1d6c2a9b3e4870", place: paris, path: "/page-2" },
+    ],
     ...over,
   };
 };
@@ -190,6 +274,19 @@ export const destination = (
   ...over,
 });
 
+export const approval = (over: Partial<Approval> & Pick<Approval, "id">): Approval => ({
+  agent: "claude",
+  action: "deleteInstance",
+  target: "web",
+  method: "DELETE",
+  path: "/instances/web",
+  plan: { actions: ["delete the container web"], interrupts: ["web"] },
+  status: "waiting",
+  created_at: at,
+  expires_at: "2099-01-01T12:00:00Z",
+  ...over,
+});
+
 export const forge = (over: Partial<Forge> & Pick<Forge, "name">): Forge => ({
   type: "gitea",
   url: "https://git.exemple.fr",
@@ -220,6 +317,16 @@ export const outline = (over: Partial<Schemas["Outline"]>): Schemas["Outline"] =
   variables: [],
   needs: [],
   notes: [],
+  ...over,
+});
+
+export const databaseUser = (over: Partial<DatabaseUser> = {}): DatabaseUser => ({
+  name: "lea",
+  kind: "user",
+  profile: "none",
+  roles: [],
+  rights: [],
+  disabled: false,
   ...over,
 });
 
@@ -512,6 +619,7 @@ export function startServer() {
     invitation: "",
     accounts: [] as Account[],
     tokens: [] as Token[],
+    approvals: [] as Approval[],
     audit: [] as AuditEntry[],
     auditSearches: [] as string[],
     down: false,
@@ -592,6 +700,7 @@ export function startServer() {
         memory_minutes: 5,
         connections_percent: 80,
         image: true,
+        security: true,
         stopped: true,
         health: true,
         drift: true,
@@ -604,9 +713,130 @@ export function startServer() {
       console_idle_minutes: 30,
       check_updates: true,
       build_cache_limit: 10 * GiB,
+      visits_months: 13,
+      visits_limit: 500 * 1024 ** 2,
+      visits_places: true,
       interface: { host: "", source: "virtualfleet", authority: "Let's Encrypt", open: false },
       heartbeat: { host: "", every_minutes: 5 },
     } as Settings,
+    security: {
+      checked_at: at,
+      nameless: false,
+      public_addresses: ["203.0.113.7"],
+      firewall: { manager: "ufw", ipv4: "closed", ipv6: "open" },
+      ports: [
+        port({ port: 22, program: "sshd", unit: "ssh.service", zone: "internet" }),
+        port({ port: 443, program: "virtualfleet", entrypoints: ["boutique"], zone: "internet" }),
+        port({
+          port: 5432,
+          program: "docker-proxy",
+          instance: "base",
+          database: "PostgreSQL",
+          zone: "internet",
+        }),
+        port({ port: 3000, program: "node", unit: "session-4.scope", zone: "local", partly: true }),
+        port({ port: 9000, program: "php-fpm", addresses: ["0.0.0.0"], filtered: true }),
+        port({ port: 53, protocol: "udp", program: "systemd-resolve", addresses: ["127.0.0.53"] }),
+      ],
+      networks: [
+        { name: "default", engine: "libvirt", kind: "nat", direct: false },
+        { name: "maison", engine: "libvirt", kind: "bridge", direct: true },
+      ],
+      vms: [
+        { name: "bureau", managed: false, guarded: false, direct: ["maison"] },
+        { name: "prod", managed: true, guarded: true, open: ["22/tcp"], direct: ["maison"] },
+      ],
+      points: [
+        {
+          id: "0a1b2c3d4e5f",
+          kind: "database_exposed",
+          severity: "high",
+          instance: "base",
+          type: "ctr",
+          database: "PostgreSQL",
+          ports: ["5432/tcp"],
+          zone: "internet",
+        },
+        {
+          id: "1a1b2c3d4e5f",
+          kind: "vm_unguarded",
+          severity: "medium",
+          instance: "bureau",
+          type: "vm",
+          networks: ["maison"],
+        },
+        { id: "2a1b2c3d4e5f", kind: "admin_without_totp", severity: "medium", account: "camille" },
+        {
+          id: "3a1b2c3d4e5f",
+          kind: "container_control",
+          severity: "medium",
+          instance: "media",
+          type: "ctr",
+          power: "docker",
+          accepted: {
+            reason: "Il met à jour mes conteneurs",
+            by: { kind: "account", name: "camille" },
+            at,
+            current: true,
+          },
+        },
+      ],
+    } as Schemas["Security"],
+    firewall: {
+      revision: "r1",
+      managed: true,
+      config: {
+        driver: "ufw",
+        enabled: true,
+        logging: "low",
+        defaults: { in: "deny", out: "allow", forward: "deny", published: "allow" },
+        rules: [
+          {
+            action: "allow",
+            direction: "in",
+            protocol: "tcp",
+            ports: "22",
+            from: "192.168.1.0/24",
+            comment: "Bureau de Camille",
+          },
+          { action: "allow", direction: "in", protocol: "tcp", ports: "80,443" },
+          { action: "deny", direction: "in", from: "203.0.113.66", disabled: true },
+          { action: "allow", direction: "in", foreign: "allow vrrp any 0.0.0.0/0 any 0.0.0.0/0 in" },
+        ],
+      },
+      drivers: [
+        {
+          name: "ufw",
+          installed: true,
+          active: true,
+          package: "ufw",
+          protocols: ["tcp", "udp", "esp"],
+          logging: ["off", "low", "medium", "high", "full"],
+          redirects: false,
+          log_all: true,
+        },
+        {
+          name: "nftables",
+          installed: true,
+          active: false,
+          package: "nftables",
+          protocols: ["tcp", "udp", "icmp"],
+          logging: ["off", "low", "medium"],
+          redirects: true,
+          log_all: false,
+        },
+      ],
+      others: [
+        {
+          owner: "docker",
+          table: "ip filter",
+          lines: ['DOCKER: iifname != "docker0" oifname "docker0" drop'],
+        },
+      ],
+    } as Schemas["Firewall"],
+    firewallPlan: { closes: [], session: false, outgoing: false } as Schemas["FirewallPlan"],
+    /** How many of the connections of the browser opened before the last change. */
+    oldConnections: 0,
     updates: {
       version: "v1.0.1",
       commit: "91280a2",
@@ -657,6 +887,8 @@ export function startServer() {
     entrypoints: [] as Entrypoint[],
     busyPorts: [] as { port: number; holder?: string }[],
     scalings: {} as Record<string, Scaling>,
+    /** By entrypoint: what its visitors did. */
+    visits: {} as Record<string, Visits>,
     /** What the checks of a new entrypoint find. */
     checks: [
       { subject: "port", status: "ok", reason: "port_free", details: { port: "443" } },
@@ -792,6 +1024,8 @@ export function startServer() {
     /** By routine: the times that it ran, newest first. */
     executions: {} as Record<string, Execution[]>,
     secrets: [] as (SharedSecret & { value: string })[],
+    /** The users of the databases of the catalog, by app. */
+    databases: {} as Record<string, DatabaseUsers>,
     forges: [] as Forge[],
     dnsAccesses: [] as DnsAccess[],
     /** The domains that any access opens. */
@@ -929,6 +1163,46 @@ export function startServer() {
     return act(i, "change");
   };
 
+  /** The users and the roles of a database, each kind in its list. */
+  const inDatabase = async (a: App, request: Request, url: URL) => {
+    if (server.role !== "admin") return fail(403, "forbidden");
+    const d = server.databases[a.name];
+    if (!d) return fail(400, "invalid_request");
+    if (request.method === "GET") return json(d);
+    if (server.refusal) return fail(400, "invalid_request", server.refusal);
+    const [of, name, renews] = decodeURIComponent(url.pathname).split("/database/")[1]?.split("/") ?? [];
+    const list = of === "roles" ? d.roles : d.users;
+    const u = list.find((one) => one.name === name);
+    const body = request.method === "DELETE" || renews ? undefined : await request.json();
+    server.asked.push({ path: url.pathname.replace("/api/v1", "") + url.search, body });
+    const keep = (one: DatabaseUser) => {
+      one.secret = `${a.name}.${one.name}`;
+      const known = server.secrets.find((s) => s.name === one.secret);
+      if (known) for (const use of known.uses) use.stale = true;
+      else
+        server.secrets.push({
+          name: one.secret,
+          group: d.project,
+          uses: (one.apps ?? []).map((app) => ({ app, variables: ["DATABASE_URL"], stale: true })),
+          value: `secret-de-${one.name}`,
+          created_at: at,
+          changed_at: at,
+        });
+      return one;
+    };
+    if (!name) {
+      const kind = of === "roles" ? ("role" as const) : ("user" as const);
+      const made = databaseUser({ kind, ...body });
+      list.push(made);
+      return json(kind === "user" ? keep(made) : made, 201);
+    }
+    if (!u) return fail(404, "not_found");
+    if (renews) return json(keep(u));
+    if (request.method === "PATCH") return json(Object.assign(u, body));
+    list.splice(list.indexOf(u), 1);
+    return new Response(null, { status: 204 });
+  };
+
   const answer = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const path = decodeURIComponent(url.pathname.replace("/api/v1", ""));
@@ -1008,7 +1282,15 @@ export function startServer() {
       server.totp = true;
       return json({ codes: Array.from({ length: 10 }, (_, i) => `abcd-efg${i}`) });
     }
-    const administration = ["accounts", "tokens", "audit", "images"].includes(path.split("/")[1] ?? "");
+    const administration = [
+      "accounts",
+      "tokens",
+      "approvals",
+      "audit",
+      "images",
+      "security",
+      "firewall",
+    ].includes(path.split("/")[1] ?? "");
     if (administration && server.role !== "admin") return fail(403, "forbidden");
     if (path === "/audit") {
       server.auditSearches.push(url.search);
@@ -1063,6 +1345,21 @@ export function startServer() {
       if (server.actor.name === name) server.role = account.role;
       return json(account);
     }
+    if (path.startsWith("/approvals")) {
+      const [, , id, answer] = path.split("/");
+      if (!id) return json({ items: server.approvals });
+      const found = server.approvals.find((a) => a.id === id);
+      if (!found) return fail(404, "not_found");
+      if (!answer) return json(found);
+      if (found.status !== "waiting") return fail(409, "approval_closed");
+      Object.assign(found, { decided_at: at, decided_by: server.actor });
+      if (answer === "refuse") {
+        found.status = "refused";
+        found.reason = (await request.json()).reason;
+      } else if (found.target === "changed") found.status = "outdated";
+      else Object.assign(found, { status: "done", operation: "op-1" });
+      return json(found);
+    }
     if (path.startsWith("/tokens")) {
       const name = path.split("/")[2];
       if (name) {
@@ -1089,6 +1386,67 @@ export function startServer() {
     }
     if (path === "/load") return json(server.load);
     if (path === "/alerts") return json({ items: server.alerts });
+    if (path === "/security") return json(server.security);
+    if (path.startsWith("/security/points/")) {
+      if (server.refusal) return fail(409, "conflict", server.refusal);
+      const point = server.security.points.find((p) => p.id === path.split("/")[3]);
+      if (!point) return fail(404, "not_found");
+      point.accepted =
+        request.method === "DELETE"
+          ? undefined
+          : { reason: (await request.json()).reason, by: server.actor, at, current: true };
+      return json(point);
+    }
+    if (path === "/firewall/translation") {
+      const { rules = [], ...rest } = server.firewall.config;
+      return json({
+        config: {
+          ...rest,
+          driver: url.searchParams.get("driver"),
+          rules: rules.filter((r) => !r.foreign),
+        },
+        lost: rules.flatMap((r) => r.foreign ?? []),
+      });
+    }
+    if (path === "/firewall/log")
+      return json({
+        items: [
+          {
+            at,
+            passed: false,
+            enter: "eth0",
+            from: "198.51.100.9",
+            to: "203.0.113.7",
+            protocol: "tcp",
+            port: 3306,
+          },
+        ],
+      });
+    if (path === "/firewall/keep" || path === "/firewall/undo") {
+      if (path.endsWith("keep") && server.oldConnections-- > 0) return fail(409, "old_connection");
+      const trial = server.firewall.trial;
+      server.firewall = {
+        ...server.firewall,
+        trial: path.endsWith("keep") || !trial ? undefined : { ...trial, phase: "undone", cause: "canceled" },
+      };
+      return json(server.firewall);
+    }
+    if (path === "/firewall" || path === "/firewall/check") {
+      if (request.method === "GET") return json(server.firewall);
+      const body: Schemas["FirewallChange"] = await request.json();
+      if (server.refusal) return fail(400, "invalid_request", server.refusal);
+      if (path.endsWith("check")) return json(server.firewallPlan);
+      if (body.password !== server.password) return fail(403, "forbidden");
+      if (server.totp && !body.code) return fail(401, "code_required");
+      server.changes.push(body.config);
+      server.firewall = {
+        ...server.firewall,
+        config: body.config,
+        revision: `${body.revision}+`,
+        trial: { id: "t1", phase: "waiting", remaining: 110, started: at },
+      };
+      return json(server.firewall, 202);
+    }
     if (path === "/updates/install") {
       const body: Schemas["UpdateInstall"] = await request.json();
       if (server.working)
@@ -1145,6 +1503,9 @@ export function startServer() {
           console_idle_minutes: body.console_idle_minutes ?? server.settings.console_idle_minutes,
           check_updates: body.check_updates ?? server.settings.check_updates,
           build_cache_limit: body.build_cache_limit ?? server.settings.build_cache_limit,
+          visits_months: body.visits_months ?? server.settings.visits_months,
+          visits_limit: body.visits_limit ?? server.settings.visits_limit,
+          visits_places: body.visits_places ?? server.settings.visits_places,
           heartbeat: beat(server.settings.heartbeat, body.heartbeat),
           alerts: { ...server.settings.alerts, ...body.alerts },
         };
@@ -1825,7 +2186,26 @@ export function startServer() {
       }
       const e = server.entrypoints.find((one) => one.name === name);
       if (!e) return fail(404, "not_found");
-      if (request.method === "PATCH") return json(merge(e, body));
+      if (request.method === "PATCH") {
+        if ("maintenance" in body) e.state = body.maintenance ? "maintenance" : "serving";
+        return json(merge(e, body));
+      }
+      if (action === "visits") {
+        const v = server.visits[e.name] ?? noVisits;
+        if (request.method === "DELETE") {
+          delete server.visits[e.name];
+          return nothing();
+        }
+        if (other) {
+          const visitor = v.visitors.find((w) => w.id === other);
+          if (!visitor) return fail(404, "not_found");
+          const steps = v.latest
+            .filter((s) => s.visitor === other)
+            .map((s, n) => ({ time: s.time, path: s.path, ...(!n && { begins: true }) }));
+          return json({ visitor, steps });
+        }
+        return json({ ...v, counting: !!e.visits });
+      }
       if (action === "certificate") {
         e.certificate = { auto: true, state: "pending" };
         return json(e, 202);
@@ -1932,6 +2312,7 @@ export function startServer() {
       const project = server.projects.find((p) => p.apps.some((a) => a.name === name));
       const found = project?.apps.find((a) => a.name === name);
       if (!project || !found) return fail(404, "not_found");
+      if (action === "database") return inDatabase(found, request, url);
       const list = server.releases[found.name] ?? [];
       const add = (over: Partial<Release>) => {
         const made = release({

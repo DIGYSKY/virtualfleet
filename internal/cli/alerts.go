@@ -116,12 +116,16 @@ func describeAlert(a apiv1.Alert) string {
 			text += fmt.Sprintf(": \"vfctl update-image %s\" replaces them", a.Images[0])
 		}
 		return text
+	case apiv1.AlertSecurity:
+		return "something serious exposes the node: see \"vfctl security\""
 	case apiv1.AlertConnections:
 		text := fmt.Sprintf("the database %s has %d of its %d connections", a.App, a.Used, a.Limit)
 		if !a.Pooled {
 			text += fmt.Sprintf(": \"vfctl set app %s var.POOL=true\", then \"vfctl deploy %s\", share them with PgBouncer", a.App, a.App)
 		}
 		return text
+	case apiv1.AlertApproval:
+		return fmt.Sprintf("the agent %s waits for a person to accept what it asks for: see \"vfctl requests %s\"", a.Agent, a.Approval)
 	default: // from a newer server
 		return strings.TrimSpace(string(a.Kind) + " " + a.Instance + a.Storage)
 	}
@@ -249,6 +253,11 @@ var settings = []setting{
 		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.Alerts.Image, v) },
 	},
 	{
+		"security-alert", "on or off, when something serious exposes the node",
+		func(s apiv1.Settings) string { return onOff(s.Alerts.Security) },
+		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.Alerts.Security, v) },
+	},
+	{
 		"history", "30d, 1y; what is older is erased at once",
 		func(s apiv1.Settings) string { return strconv.Itoa(s.HistoryDays) + "d" },
 		func(c *apiv1.SettingsChange, v string) error {
@@ -274,6 +283,31 @@ var settings = []setting{
 		"build-cache-limit", "10G, the room that the cache of the builds of VirtualFleet may take on each engine; off for no limit",
 		func(s apiv1.Settings) string { return cacheLimit(s.BuildCacheLimit) },
 		func(c *apiv1.SettingsChange, v string) error { return setCacheLimit(&c.BuildCacheLimit, v) },
+	},
+	{
+		"visits-history", "13mo, how long the visits of the entrypoints are kept: 25mo at most",
+		func(s apiv1.Settings) string { return strconv.Itoa(s.VisitsMonths) + "mo" },
+		func(c *apiv1.SettingsChange, v string) error {
+			text, found := strings.CutSuffix(v, "mo")
+			if err := setNumber(&c.VisitsMonths, text); err != nil || !found {
+				return errors.New("use a number of months, such as 13mo")
+			}
+			return nil
+		},
+	},
+	{
+		"visits-limit", "500M, the room that the visits may take: the oldest days then go first",
+		func(s apiv1.Settings) string { return units.FormatSize(s.VisitsLimit) },
+		func(c *apiv1.SettingsChange, v string) error {
+			bytes, err := units.ParseSize(v)
+			c.VisitsLimit = &bytes
+			return err
+		},
+	},
+	{
+		"visits-places", "on to tell the country, the city and the provider of the visitors, with the base of DB-IP that the node downloads, or off",
+		func(s apiv1.Settings) string { return onOff(s.VisitsPlaces) },
+		func(c *apiv1.SettingsChange, v string) error { return setSwitch(&c.VisitsPlaces, v) },
 	},
 	{
 		"heartbeat-file", "a file that holds the address that a monitor outside the node gave, or /dev/stdin", nil,

@@ -105,6 +105,7 @@ const (
 	State  PartKind = "state"  // of VirtualFleet, a tar archive
 	Files  PartKind = "files"  // the list of what the volumes have
 	Export PartKind = "export" // what the instance gave of its data itself, just before
+	Users  PartKind = "users"  // those of the database of this export, in JSON
 )
 
 // Part is one file of a backup.
@@ -145,6 +146,7 @@ type Exported struct {
 	Database string `json:"database,omitempty"` // postgresql or mariadb, or empty for a command of the user
 	Size     int64  `json:"size,omitempty"`     // before the compression
 	Error    string `json:"error,omitempty"`    // why the backup has none
+	NoUsers  string `json:"no_users,omitempty"` // why it has the data of a database, but not its users
 }
 
 // Stored is the room that the backup takes.

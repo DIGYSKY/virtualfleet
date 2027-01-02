@@ -16,7 +16,7 @@ import (
 func newIdle(t *testing.T, version string) *Service {
 	t.Helper()
 	n := newNode(t)
-	return New(n.state, n.past, n.local, n.authority, version, slog.New(slog.DiscardHandler))
+	return New(n.state, n.past, n.seen, n.local, n.authority, version, slog.New(slog.DiscardHandler))
 }
 
 func TestUpdates(t *testing.T) {

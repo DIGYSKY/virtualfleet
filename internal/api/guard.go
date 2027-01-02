@@ -80,6 +80,12 @@ var rules = map[string]rule{
 	"DELETE /tokens/{name}":            admit("deleteToken"),
 	"GET /audit":                       {operation: "listAudit", needs: access.Admin},
 
+	// An agent reads what it asked for, whatever its role. For a person, they check more.
+	"GET /approvals":              read("listApprovals"),
+	"GET /approvals/{id}":         read("getApproval"),
+	"POST /approvals/{id}/accept": admit("acceptApproval"),
+	"POST /approvals/{id}/refuse": admit("refuseApproval"),
+
 	"GET /node":            read("getNode"),
 	"GET /load":            read("getLoad"),
 	"GET /node/history":    read("getNodeHistory"),
@@ -151,6 +157,10 @@ var rules = map[string]rule{
 	"DELETE /entrypoints/{name}":           manage("deleteEntrypoint"),
 	"POST /entrypoints/{name}/certificate": manage("renewCertificate"),
 	"GET /entrypoints/{name}/history":      read("getEntrypointHistory"),
+	"GET /entrypoints/{name}/visits":       read("getEntrypointVisits"),
+	"DELETE /entrypoints/{name}/visits":    manage("eraseEntrypointVisits"),
+
+	"GET /entrypoints/{name}/visits/{visitor}": read("getEntrypointVisitor"),
 	// Less than stopping the instance, which an operator may do.
 	"PUT /entrypoints/{name}/instances/{instance}/paused":    operate("pauseInstance"),
 	"DELETE /entrypoints/{name}/instances/{instance}/paused": operate("resumeInstance"),
@@ -218,10 +228,19 @@ var rules = map[string]rule{
 	"PUT /apps/{name}/previews-password":            manage("setPreviewsPassword"),
 	"POST /apps/{name}/update":                      manage("updateApp"),
 	"GET /apps/{name}/access":                       manage("getAppAccess"), // it shows passwords
-	"GET /apps/{name}/releases":                     read("listReleases"),
-	"POST /apps/{name}/releases/{number}/restore":   operate("restoreRelease"),
-	"POST /apps/{name}/releases/{number}/cancel":    operate("cancelRelease"),
-	"GET /apps/{name}/releases/{number}/log":        read("getReleaseLog"),
+	// The users of its database, if it is one.
+	"GET /apps/{name}/database/users":                  {operation: "listDatabaseUsers", needs: access.Admin},
+	"POST /apps/{name}/database/users":                 manage("createDatabaseUser"),
+	"PATCH /apps/{name}/database/users/{user}":         manage("changeDatabaseUser"),
+	"DELETE /apps/{name}/database/users/{user}":        manage("deleteDatabaseUser"),
+	"POST /apps/{name}/database/users/{user}/password": manage("renewDatabasePassword"),
+	"POST /apps/{name}/database/roles":                 manage("createDatabaseRole"),
+	"PATCH /apps/{name}/database/roles/{user}":         manage("changeDatabaseRole"),
+	"DELETE /apps/{name}/database/roles/{user}":        manage("deleteDatabaseRole"),
+	"GET /apps/{name}/releases":                        read("listReleases"),
+	"POST /apps/{name}/releases/{number}/restore":      operate("restoreRelease"),
+	"POST /apps/{name}/releases/{number}/cancel":       operate("cancelRelease"),
+	"GET /apps/{name}/releases/{number}/log":           read("getReleaseLog"),
 
 	"GET /operations":            read("listOperations"),
 	"GET /operations/{id}":       read("getOperation"),
@@ -236,6 +255,13 @@ var rules = map[string]rule{
 	"DELETE /bridges/{name}":     manage("deleteBridge"),
 	"POST /bridges/{name}/keep":  manage("keepBridge"),
 	"POST /bridges/{name}/undo":  manage("undoBridge"),
+	"GET /firewall":              {operation: "getFirewall", needs: access.Admin, noTokens: true},
+	"PUT /firewall":              admit("changeFirewall"),
+	"POST /firewall/check":       {operation: "checkFirewall", needs: access.Admin, noTokens: true},
+	"POST /firewall/keep":        admit("keepFirewall"),
+	"POST /firewall/undo":        admit("undoFirewall"),
+	"GET /firewall/translation":  {operation: "translateFirewall", needs: access.Admin, noTokens: true},
+	"GET /firewall/log":          {operation: "getFirewallLog", needs: access.Admin, noTokens: true},
 	"GET /networks":              read("listNetworks"),
 	"POST /networks":             manage("createNetwork"),
 	"DELETE /networks/{name}":    manage("deleteNetwork"),
@@ -263,13 +289,18 @@ var rules = map[string]rule{
 	"GET /settings":              read("getSettings"),
 	"PATCH /settings":            manage("changeSettings"),
 	"GET /updates":               read("getUpdates"),
-	"POST /updates/check":        {operation: "checkUpdates", needs: access.Operator}, // asks the site of VirtualFleet, changes nothing
-	"POST /updates/install":      admit("installUpdate"),
-	"GET /sharing":               {operation: "getSharing", needs: access.Admin},
-	"PATCH /sharing":             manage("changeSharing"),
-	"GET /report":                {operation: "draftReport", needs: access.Admin}, // it has lines of the log
-	"POST /report":               manage("sendReport"),
-	"GET /events":                read("streamEvents"),
+	"GET /security":              {operation: "getSecurity", needs: access.Admin},
+
+	"PUT /security/points/{id}/acceptance":    admit("acceptRisk"),
+	"DELETE /security/points/{id}/acceptance": admit("reopenRisk"),
+
+	"POST /updates/check":   {operation: "checkUpdates", needs: access.Operator}, // asks the site of VirtualFleet, changes nothing
+	"POST /updates/install": admit("installUpdate"),
+	"GET /sharing":          {operation: "getSharing", needs: access.Admin},
+	"PATCH /sharing":        manage("changeSharing"),
+	"GET /report":           {operation: "draftReport", needs: access.Admin}, // it has lines of the log
+	"POST /report":          manage("sendReport"),
+	"GET /events":           read("streamEvents"),
 }
 
 // forRoutines holds what a script may do beyond reading, when its routine has the role
@@ -329,6 +360,14 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 			h.record(r.Context(), seen)
 			return
 		}
+		if actor.Kind == access.Agent {
+			veil, err := h.veil(r.Context(), w, rule.operation)
+			if err != nil {
+				h.fail(seen, err)
+				return
+			}
+			seen.ResponseWriter = veil
+		}
 		if !rule.public {
 			if !known {
 				err := denied(r.Context())
@@ -350,7 +389,7 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 			h.fail(w, errLocalOnly) // not logged: anyone can ask
 			return
 		}
-		if rule.noTokens && actor.Kind == access.Token {
+		if rule.noTokens && (actor.Kind == access.Token || actor.Kind == access.Agent) {
 			seen.details("needs", "person")
 			h.fail(seen, instance.Errorf(instance.CodeForbidden, "an API token cannot do this: log in with an account"))
 			h.record(r.Context(), seen)
@@ -361,8 +400,19 @@ func (h *handler) guard(rule rule, next http.HandlerFunc) http.Handler {
 			h.fail(w, core.ErrUpdating)
 			return
 		}
+		if actor.Kind == access.Agent && !h.letAgent(seen, r, rule, actor) {
+			return
+		}
+		run := approvedIn(r.Context())
+		if run != nil {
+			seen.details("approval", run.ID)
+			seen.details("approved_by", cmp.Or(run.By.Name, string(run.By.Kind)))
+		}
 		defer h.crashed()
 		next(seen, r)
+		if run != nil {
+			run.operation = seen.entry.Operation
+		}
 		failedDryRun := seen.status >= http.StatusBadRequest && isDryRun(r)
 		// Anyone can send a public request, as often as they like: of those that
 		// fail, the log keeps the wrong guesses, which are limited.

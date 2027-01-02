@@ -7,11 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"go.yaml.in/yaml/v3"
+
+	openapi "github.com/DIGYSKY/virtualfleet/api"
+	apiv1 "github.com/DIGYSKY/virtualfleet/internal/api/v1"
 )
 
 var update = flag.Bool("update", false, "write docs/cli.md again")
@@ -23,7 +28,7 @@ func TestReference(t *testing.T) {
 	var out bytes.Buffer
 	out.WriteString("# Commands\n\n<!-- Written by \"make generate\". Do not edit. -->\n\n" +
 		"What `vfctl COMMAND --help` prints. Exit codes: 0 success, 1 error, 2 invalid command or parameter, 3 name already taken, " +
-		"4 not found, 5 refused (read-only instance, role or token).\n")
+		"4 not found, 5 refused (read-only instance, role or token), 6 a person has to accept it first (AI agent).\n")
 	root := newRootCommand()
 	for _, cmd := range root.Commands() {
 		if cmd.IsAvailableCommand() && cmd.Name() != "completion" && cmd.Name() != "help" {
@@ -50,7 +55,8 @@ func reference(out *bytes.Buffer, cmd *cobra.Command) {
 	if text == "" {
 		text = cmd.Short
 	}
-	fmt.Fprintf(out, "\n## vfctl %s\n\n%s.\n\n```text\n%s\n", cmd.Name(), strings.TrimSuffix(cmd.Short, "."), "vfctl "+cmd.Use)
+	path := cmd.CommandPath()
+	fmt.Fprintf(out, "\n## %s\n\n%s.\n\n```text\n%s\n", path, strings.TrimSuffix(cmd.Short, "."), strings.TrimSuffix(path, cmd.Name())+cmd.Use)
 	if text != cmd.Short {
 		fmt.Fprintf(out, "\n%s\n", strings.TrimSpace(text))
 	}
@@ -67,6 +73,9 @@ func reference(out *bytes.Buffer, cmd *cobra.Command) {
 		fmt.Fprintf(out, "\nFlags:\n%s", usage)
 	}
 	out.WriteString("```\n")
+	for _, sub := range cmd.Commands() {
+		reference(out, sub)
+	}
 }
 
 // TestGuides checks that both languages say the same things, that the links lead
@@ -91,6 +100,53 @@ func TestGuides(t *testing.T) {
 	}
 	for _, name := range []string{"README.md", "README.fr.md", "CONTRIBUTING.md", "SECURITY.md"} {
 		page(t, filepath.Join(docs, "..", name))
+	}
+}
+
+// TestAgentGuide keeps the guide for AI agents complete: they take it at its word.
+func TestAgentGuide(t *testing.T) {
+	file := filepath.Join(docs, "agent-guide.md")
+	page(t, file)
+	data, err := os.ReadFile(file) //nolint:gosec // our own document
+	if err != nil {
+		t.Fatal(err)
+	}
+	guide := string(data)
+	for code := ExitOK; code <= ExitWaits; code++ {
+		if !strings.Contains(guide, fmt.Sprintf("\n| %d | ", code)) {
+			t.Errorf("no exit code %d", code)
+		}
+	}
+	var contract struct {
+		Components struct {
+			Schemas struct {
+				Error struct {
+					Properties struct {
+						Code struct{ Enum []string }
+					}
+				} `yaml:"Error"`
+			}
+		}
+	}
+	if err := yaml.Unmarshal(openapi.OpenAPI, &contract); err != nil {
+		t.Fatal(err)
+	}
+	codes := contract.Components.Schemas.Error.Properties.Code.Enum
+	if len(codes) < 20 {
+		t.Fatalf("%d codes in the contract", len(codes))
+	}
+	for _, code := range codes {
+		if !strings.Contains(guide, "`"+code+"`") {
+			t.Errorf("no error code %s", code)
+		}
+	}
+	for _, found := range regexp.MustCompile("\n\\| (`.+`) \\| [A-Z]").FindAllStringSubmatch(guide, -1) {
+		for _, name := range strings.Split(found[1], ", ") {
+			name = strings.Trim(name, "`")
+			if !slices.Contains(codes, name) && !apiv1.Role(name).Valid() {
+				t.Errorf("%s is not a code of the contract", name)
+			}
+		}
 	}
 }
 
@@ -147,6 +203,11 @@ func checkCommand(t *testing.T, at, line string) {
 		if err != nil || cmd.Name() != found[1] {
 			t.Errorf("%s: no command %q", at, found[1])
 			continue
+		}
+		if words := strings.Fields(found[2]); len(words) > 0 { // its flags are those of "add-user" in "database add-user"
+			if i := slices.IndexFunc(cmd.Commands(), func(sub *cobra.Command) bool { return sub.Name() == words[0] }); i >= 0 {
+				cmd = cmd.Commands()[i]
+			}
 		}
 		for _, f := range flagged.FindAllStringSubmatch(found[2], -1) {
 			if cmd.Flag(f[1]) == nil {

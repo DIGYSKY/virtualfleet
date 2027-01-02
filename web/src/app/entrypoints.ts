@@ -78,6 +78,7 @@ export function healthOf(e: Entrypoint, t: Messages, locale: Locale): Health {
       ...(c.auto && { fix: "renew" as const }),
     };
   }
+  if (e.state === "maintenance") return { look: "paused", text: t.maintenance.state, why: "" };
   if (e.state === "unavailable") {
     const origin = e.instances.find((i) => !i.replica);
     const starting = e.instances.some((i) => i.state === "starting");
@@ -406,7 +407,7 @@ export const asksPassword = (l: Listen) => l.locked && l.protocol === "https";
 export const isProtected = (l: Listen) => asksPassword(l) || l.limited;
 
 /** An address or a network, in short: the server reads them for good. */
-const looksLikeAddress = (text: string) =>
+export const looksLikeAddress = (text: string) =>
   /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]*)(\/\d{1,3})?$/i.test(text) && !/\/0+$/.test(text);
 
 /** `kept`: a password is in place already. */

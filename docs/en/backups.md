@@ -55,7 +55,7 @@ vfctl fetch-export 1f0c93ab db.dump                  # the file, to use it elsew
 - **An export that fails** does not make the backup fail. The backup tells why, and an alert opens. `exporttime=600` gives the export up after 10 minutes, instead of one hour.
 - **Loading an export** replaces the database of an instance that runs. What it holds is saved first, for 7 days. What uses it loses its connection for a moment, and what is written meanwhile is lost: stop the app first if that matters. If the load fails, the former database comes back.
 - `pg_restore` reads a file of PostgreSQL, and the `mariadb` or `mysql` client a file of MariaDB. It is no longer encrypted.
-- The rights given to other accounts in the database do not come back: give them again.
+- The [users of the database](apps.md#the-users-of-a-database) are kept with the export, with their profile and their roles: those that are missing are made again. The rights given by hand do not come back: give them again.
 
 VMs have no export.
 

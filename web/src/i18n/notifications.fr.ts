@@ -145,6 +145,8 @@ export const notificationsFr = {
       channel: "Autre canal en panne",
       connections: "Base de données presque pleine de connexions",
       image: "Image plus récente",
+      approval: "Demande d'un agent IA",
+      security: "Sécurité",
     } satisfies Record<Schemas["AlertKind"], string> as Record<Schemas["AlertKind"], string>,
     ended: "Prévenir aussi quand une alerte se termine",
     pause: "En pause",

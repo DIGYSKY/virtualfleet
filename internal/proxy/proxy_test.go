@@ -663,24 +663,40 @@ func TestBusyPort(t *testing.T) {
 	}
 }
 
-// BenchmarkAddedLatency compares with a direct request (ENF-21).
+// BenchmarkAddedLatency compares with a direct request (ENF-21), then with one whose
+// visitor is counted.
 func BenchmarkAddedLatency(b *testing.B) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "ok")
+	}))
 	defer srv.Close()
 	p := New(slog.New(slog.DiscardHandler))
 	defer p.Close(b.Context())
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	r := webRoute(uint16(l.Addr().(*net.TCPAddr).Port), traffic.Backend{ID: "a", Address: srv.Listener.Addr().String(), Weight: 1}) //nolint:gosec // a port fits
-	_ = l.Close()
-	r.Rules.Check.Path = "/"
-	p.Set([]traffic.Route{r})
-	for reading(p, "r1").Backends[0].Health != traffic.Ready {
+	routes := make([]traffic.Route, 2)
+	for i, id := range []string{"r1", "r2"} {
+		l, _ := net.Listen("tcp", "127.0.0.1:0")
+		r := webRoute(uint16(l.Addr().(*net.TCPAddr).Port), traffic.Backend{ID: id, Address: srv.Listener.Addr().String(), Weight: 1}) //nolint:gosec // a port fits
+		_ = l.Close()
+		r.ID, r.Rules.Check.Path = id, "/"
+		routes[i] = r
+	}
+	routes[1].Counting = &traffic.Counting{Key: []byte("key")}
+	p.Set(routes)
+	for reading(p, "r1").Backends[0].Health != traffic.Ready || reading(p, "r2").Backends[0].Health != traffic.Ready {
 		time.Sleep(time.Millisecond)
 	}
-	for name, url := range map[string]string{"direct": srv.URL, "entrypoint": "http://" + address(r)} {
-		b.Run(name, func(b *testing.B) {
+	for _, c := range []struct{ name, url string }{
+		{"direct", srv.URL}, {"entrypoint", "http://" + address(routes[0])}, {"counted", "http://" + address(routes[1])},
+	} {
+		b.Run(c.name, func(b *testing.B) {
 			for b.Loop() {
-				resp, err := http.Get(url)
+				req, err := http.NewRequestWithContext(b.Context(), http.MethodGet, c.url, nil)
+				if err != nil {
+					b.Fatal(err)
+				}
+				req.Header.Set("User-Agent", browser)
+				resp, err := http.DefaultClient.Do(req)
 				if err != nil {
 					b.Fatal(err)
 				}

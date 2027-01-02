@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -104,10 +105,58 @@ func (l *Local) export(ctx context.Context, o BackupOrder, put func(backup.Part,
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err != nil {
+	switch {
+	case err != nil:
 		out.Size, out.Error = 0, err.Error()
+	case engine != "":
+		if err := l.exportUsers(ctx, o, engine, put); err != nil {
+			out.NoUsers = err.Error()
+		}
 	}
-	return out, nil
+	return out, ctx.Err()
+}
+
+// exportUsers adds the users of a database, which are not in its export: they are those of
+// the whole server.
+func (l *Local) exportUsers(ctx context.Context, o BackupOrder, engine DatabaseEngine, put func(backup.Part, func(io.Writer) error) error) error {
+	limited, cancel := context.WithTimeout(ctx, usersLimit)
+	defer cancel()
+	ask, err := l.asker(o.Target, engine)
+	if err != nil {
+		return err
+	}
+	users, err := ask.users(limited, engine)
+	if err != nil && strings.Contains(err.Error(), "denied") || err != nil && strings.Contains(err.Error(), "global_priv") {
+		return nil // nobody knows the password of root, or it is MySQL: the volumes have them anyway
+	}
+	if err != nil {
+		return err
+	}
+	return put(backup.Part{Kind: backup.Users, Name: string(engine)}, func(to io.Writer) error { return json.NewEncoder(to).Encode(users) })
+}
+
+// loadUsers gives them back to a database that was just replaced.
+func (l *Local) loadUsers(ctx context.Context, a *backup.Archive, target instance.Managed, engine DatabaseEngine) error {
+	ask, err := l.asker(target, engine)
+	if err != nil {
+		return err
+	}
+	if err := ask.settle(ctx, engine); err != nil {
+		return err
+	}
+	part, there := a.First(backup.Users)
+	if !there || part.Name != string(engine) {
+		return nil // an earlier version made the backup
+	}
+	in, err := a.Part(ctx, part)
+	if err != nil {
+		return err
+	}
+	var users DatabaseUsers
+	if err := errors.Join(json.NewDecoder(in).Decode(&users), in.Close()); err != nil {
+		return err
+	}
+	return ask.bringBack(ctx, users)
 }
 
 func (l *Local) streamer(target instance.Managed) (driver.Streamer, error) {
@@ -167,8 +216,13 @@ func (l *Local) loadExport(ctx context.Context, s driver.Saver, d driver.Driver,
 		return streamer.Stream(ctx, o.Target, shell(scripts.restore), in, io.Discard)
 	})
 	switch {
-	case err == nil || ctx.Err() != nil: // the next attempt starts again
+	case ctx.Err() != nil: // the next attempt starts again
 		return err
+	case err == nil:
+		if err := l.loadUsers(ctx, a, o.Target, engine); err != nil {
+			return fmt.Errorf("the data is back, but not all the users of the database: %w", err)
+		}
+		return nil
 	case scripts.keeps:
 		return fmt.Errorf("nothing was replaced: %w", err)
 	case o.Safety == nil:

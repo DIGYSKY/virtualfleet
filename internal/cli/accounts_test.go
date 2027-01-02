@@ -80,7 +80,7 @@ func TestTokensFromTheCommandLine(t *testing.T) {
 	if _, _, stderr := h.run("", "add token for-ever expires=never"); !strings.Contains(stderr, "never expires") {
 		t.Errorf("says %q", stderr)
 	}
-	if out := h.ok("list token"); !regexp.MustCompile(`for-ever +viewer +- +- +never`).MatchString(out) {
+	if out := h.ok("list token"); !regexp.MustCompile(`for-ever +viewer +programs +- +- +never`).MatchString(out) {
 		t.Errorf("tokens = %s", out)
 	}
 	for _, tt := range []struct {

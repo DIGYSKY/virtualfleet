@@ -21,6 +21,7 @@ import (
 	"github.com/DIGYSKY/virtualfleet/internal/instance"
 	"github.com/DIGYSKY/virtualfleet/internal/metrics"
 	"github.com/DIGYSKY/virtualfleet/internal/nodeupdate"
+	"github.com/DIGYSKY/virtualfleet/internal/nodewall"
 	"github.com/DIGYSKY/virtualfleet/internal/session"
 	"github.com/DIGYSKY/virtualfleet/internal/sharing"
 	"github.com/DIGYSKY/virtualfleet/internal/store"
@@ -30,6 +31,11 @@ import (
 // fakeService records what it is asked and answers err when it is set.
 type fakeService struct {
 	request string // on a network, a volume, a pool or an image
+
+	wall    nodewall.State
+	walled  *nodewall.Config
+	visitor core.WallVisitor
+	settled string
 
 	err     error
 	created *core.CreateRequest
@@ -58,8 +64,13 @@ type fakeService struct {
 	report   *sharing.Report
 	problems []string
 
+	secrets   []string // that no agent reads
+	approvals int      // how many times they changed
+
 	updating  bool
 	installed string
+	security  core.Security
+	alerts    []core.Alert
 	updates   core.Updates
 }
 
@@ -195,6 +206,9 @@ func (f *fakeService) InstanceHistory(_ context.Context, _ string, _ instance.Ki
 }
 
 func (f *fakeService) Alerts(context.Context) ([]core.Alert, error) {
+	if f.alerts != nil {
+		return f.alerts, f.err
+	}
 	return []core.Alert{{ID: "a1", Since: someTime, AlertData: core.AlertData{Kind: core.StorageAlert, Storage: "/", Percent: 90}}}, f.err
 }
 
@@ -208,6 +222,44 @@ func (f *fakeService) MarkAlert(_ context.Context, id string, seen bool) (core.A
 
 func (f *fakeService) Settings(context.Context) (core.Settings, error) {
 	return core.Settings{HistoryDays: 365, Alerts: core.AlertSettings{StoragePercent: 85, Drift: true}}, f.err
+}
+
+func (f *fakeService) NodeWall(context.Context) (nodewall.State, error) { return f.wall, f.err }
+
+func (f *fakeService) PlanNodeWall(_ context.Context, _ nodewall.Config, _ string, v core.WallVisitor) (core.WallPlan, error) {
+	f.planned, f.visitor = true, v
+	return core.WallPlan{Session: true, Closes: []core.WallClosure{{Protocol: "tcp", Port: 22, Families: []nodewall.Family{nodewall.IPv4}, Role: core.WallSSH}}}, f.err
+}
+
+func (f *fakeService) ChangeNodeWall(_ context.Context, c nodewall.Config, revision string) (nodewall.State, error) {
+	f.walled = &c
+	return nodewall.State{Config: c, Revision: revision}, f.err
+}
+
+func (f *fakeService) SettleNodeWall(_ context.Context, trial string, keep bool, opened time.Time) (nodewall.State, error) {
+	if keep && opened.IsZero() {
+		return f.wall, core.ErrOldConnection
+	}
+	f.settled = fmt.Sprintf("%s %t", trial, keep)
+	return f.wall, f.err
+}
+
+func (f *fakeService) TranslateNodeWall(_ context.Context, driver string) (nodewall.Config, []string, error) {
+	return nodewall.Config{Driver: driver}, []string{"allow vrrp"}, f.err
+}
+
+func (f *fakeService) NodeWallLog(context.Context) ([]nodewall.Refusal, error) {
+	return []nodewall.Refusal{{At: someTime, From: "203.0.113.9", Protocol: "tcp", Port: 23}}, f.err
+}
+
+func (f *fakeService) Security(context.Context) (core.Security, error) { return f.security, f.err }
+
+func (f *fakeService) AcceptRisk(_ context.Context, id, reason string) (core.SecurityPoint, error) {
+	return core.SecurityPoint{ID: id, Kind: core.NodeUnfiltered, Accepted: &core.Acceptance{Reason: reason, Current: true}}, f.err
+}
+
+func (f *fakeService) ReopenRisk(_ context.Context, id string) (core.SecurityPoint, error) {
+	return core.SecurityPoint{ID: id, Kind: core.NodeUnfiltered}, f.err
 }
 
 func (f *fakeService) Updates(context.Context) (core.Updates, error) {

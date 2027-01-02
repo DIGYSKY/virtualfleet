@@ -10,10 +10,12 @@ import {
   type SectionId,
   type SettingKey,
   sections,
+  settingKeys,
   settingValue,
   usual,
 } from "@/app/settings";
 import { settingLabel, settingText } from "@/app/settingText";
+import { useAskedSpot } from "@/app/spot";
 import { IconButton } from "@/components/Button";
 import { Card, Facts } from "@/components/Card";
 import { CheckboxField } from "@/components/Field";
@@ -48,6 +50,17 @@ const more: Partial<Record<SectionId, Name[]>> = {
   rights: ["drop_capabilities"],
 };
 
+/** The names of what this page may show for an instance. The values stay on the page. */
+export const settingNames = (type: InstanceType): string[] => [
+  ...new Set(
+    sections[type].flatMap((section) => [
+      ...(main[type][section] ?? []),
+      ...settingKeys.filter((key) => describe(key)[type] === section),
+      ...(type === "ctr" ? (more[section] ?? []) : []),
+    ]),
+  ),
+];
+
 const isEmpty = (value: unknown) =>
   value === undefined ||
   value === null ||
@@ -57,7 +70,10 @@ const isEmpty = (value: unknown) =>
 /** Every setting of an instance, without a form around them. */
 export function InstanceConfiguration({ i, settings }: { i: InstanceDetail; settings: InstanceSettings }) {
   const { t, locale } = useI18n();
-  const [all, setAll] = useState(false);
+  // What the search leads to may be a setting that nobody touched.
+  const asked = useAskedSpot();
+  const [chosen, setChosen] = useState<{ all: boolean; asked?: string }>();
+  const all = chosen && chosen.asked === asked ? chosen.all : !!asked;
   const draft = draftOf(i);
 
   const plain = (name: Name): Row => {
@@ -145,7 +161,11 @@ export function InstanceConfiguration({ i, settings }: { i: InstanceDetail; sett
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
         <p className="m-0 text-muted">{t.configuration.note}</p>
-        <CheckboxField label={t.configuration.all} checked={all} onCheckedChange={setAll} />
+        <CheckboxField
+          label={t.configuration.all}
+          checked={all}
+          onCheckedChange={(on) => setChosen({ all: on, asked })}
+        />
       </div>
       {/* The sections have very different heights: each column fills by itself. */}
       <div className="columns-[24rem] gap-5">

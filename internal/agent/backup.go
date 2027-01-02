@@ -266,6 +266,8 @@ func (l *Local) saveTo(
 	switch {
 	case exported != nil && exported.Error != "":
 		saved.Warnings = append(saved.Warnings, "the export failed: "+exported.Error)
+	case exported != nil && exported.NoUsers != "":
+		saved.Warnings = append(saved.Warnings, "the export does not have the users of the database: "+exported.NoUsers)
 	case exports && exported == nil:
 		saved.Warnings = append(saved.Warnings, "there is no export: "+o.Target.Name()+" was stopped")
 	}

@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { formatMoment } from "@/lib/format";
 import { niceTop } from "@/lib/scale";
@@ -31,6 +31,8 @@ export type ChartProps = {
   mark?: { at: string; label: string };
   /** Without axes, to go under a key figure. */
   compact?: boolean;
+  /** One bar for each point, for what is counted. The second line stands before the first one. */
+  bars?: boolean;
   /** Another period is loading. */
   stale?: boolean;
 };
@@ -69,6 +71,7 @@ export function Chart({
   limit,
   mark,
   compact,
+  bars,
   stale,
 }: ChartProps) {
   const { t, locale } = useI18n();
@@ -89,6 +92,9 @@ export function Chart({
   const start = Date.parse(from);
   const y = (v: number) => 100 - (Math.min(v, top) / top) * 100;
   const place = (points: [number, number][]) => points.map(([x, v]): [number, number] => [x, y(v)]);
+
+  /** Where a point stands, in percent. */
+  const across = (i: number) => (bars ? ((i + 0.5) / count) * 100 : (i / right) * 100);
 
   const moment = (i: number) => {
     const date = new Date(start + i * step * 1000);
@@ -115,7 +121,8 @@ export function Chart({
       onPointerMove={(e) => {
         const box = e.currentTarget.getBoundingClientRect();
         const share = (e.clientX - box.left) / box.width;
-        setAt(Math.max(0, Math.min(count - 1, Math.round(share * right))));
+        const i = bars ? Math.floor(share * count) : Math.round(share * right);
+        setAt(Math.max(0, Math.min(count - 1, i)));
       }}
       onPointerLeave={() => setAt(null)}
     >
@@ -134,7 +141,8 @@ export function Chart({
               className="stroke-1 stroke-line"
             />
           ))}
-        {lines.length === 1 &&
+        {!bars &&
+          lines.length === 1 &&
           runs(lines[0]?.peak ?? lines[0]?.mean ?? []).map((run) => (
             <path
               key={run[0]?.[0]}
@@ -152,7 +160,7 @@ export function Chart({
           />
         )}
         {lines.map((line, n) =>
-          runs(line.mean).map((run) => (
+          (bars ? [] : runs(line.mean)).map((run) => (
             <path
               key={`${line.name} ${run[0]?.[0]}`}
               // A lone point is a line without length: its round ends draw a dot.
@@ -167,6 +175,30 @@ export function Chart({
           )),
         )}
       </svg>
+      {bars &&
+        lines.map((line, n) =>
+          line.mean.map(
+            (v, i) =>
+              !!v && (
+                <span
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its place in time
+                  key={`${line.name} ${i}`}
+                  className={clsx(
+                    "absolute bottom-0 w-[max(1px,min(1.5rem,var(--slot)-2px))] -translate-x-1/2 rounded-t-sm",
+                    looks[n]?.key,
+                    at !== null && at !== i && "opacity-60",
+                  )}
+                  style={
+                    {
+                      "--slot": `${100 / count}%`,
+                      left: `${across(i)}%`,
+                      height: `max(2px, ${100 - y(v)}%)`,
+                    } as CSSProperties
+                  }
+                />
+              ),
+          ),
+        )}
       {limit && (
         <span
           className="absolute right-0 rounded-sm bg-surface/80 px-1 font-semibold text-danger text-sm"
@@ -204,15 +236,15 @@ export function Chart({
           <span
             aria-hidden
             className="pointer-events-none absolute inset-y-0 w-px bg-ink"
-            style={{ left: `${(current / right) * 100}%` }}
+            style={{ left: `${across(current)}%` }}
           />
           <div
             aria-hidden
             className="pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm shadow-popup"
             style={
               current > right / 2
-                ? { right: `calc(${100 - (current / right) * 100}% + 8px)` }
-                : { left: `calc(${(current / right) * 100}% + 8px)` }
+                ? { right: `calc(${100 - across(current)}% + 8px)` }
+                : { left: `calc(${across(current)}% + 8px)` }
             }
           >
             <div className="text-muted text-xs">{moment(current)}</div>
@@ -235,7 +267,7 @@ export function Chart({
         <ul className="m-0 mb-3 flex list-none flex-wrap gap-x-5 p-0 text-sm">
           {lines.map((l, n) => (
             <li key={l.name} className="flex items-center gap-2">
-              <span className={clsx("h-0.5 w-4", looks[n]?.key)} />
+              <span className={clsx(bars ? "size-2.5 rounded-sm" : "h-0.5 w-4", looks[n]?.key)} />
               {l.name}
             </li>
           ))}

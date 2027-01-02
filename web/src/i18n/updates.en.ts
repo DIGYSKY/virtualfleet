@@ -43,6 +43,7 @@ export const updatesEn: typeof updatesFr = {
       script: "A VM runs its first scripts. Wait until they end.",
       adoption: "An adoption is in progress. Wait until it ends.",
       bridge: "A change of the network of the node waits for your answer.",
+      firewall: "A change of the firewall waits for your answer.",
     },
     going: {
       downloading: (to) => `Downloading version ${to}`,

@@ -21,11 +21,19 @@ const (
 // no longer leads anywhere. It corrects no drift: what must not run stays stopped.
 type relinker struct {
 	service *Service
+	look    func(context.Context) (view, error)
 	log     *slog.Logger
 	work    chan struct{}
 	// done is the start of the other container that each instance was last restarted for:
 	// once is enough, whatever became of it.
-	done map[string]time.Time
+	done map[string]int64
+}
+
+// cut is a container that lost the network of another one.
+type cut struct {
+	action  instance.Action
+	holder  string
+	started int64 // when the other one did
 }
 
 func (r *relinker) run(ctx context.Context) {
@@ -43,31 +51,53 @@ func (r *relinker) relink(ctx context.Context) error {
 	if err != nil || !slices.ContainsFunc(all, func(i store.Instance) bool { return i.Spec.ShareNetwork != "" }) {
 		return err
 	}
-	v, err := r.service.look(ctx)
+	before, _, err := r.lost(ctx)
+	if err != nil || len(before) == 0 {
+		return err
+	}
+	// The containers are not all seen at the same moment: one that was stopped just before
+	// the other started can still look like it runs. Seen again, it no longer does.
+	now, instances, err := r.lost(ctx)
 	// Asked once the view is taken: what an update did must not be in it.
 	if err != nil || r.service.Updating(ctx) {
 		return err
 	}
-	for _, i := range v.instances {
-		holder, action := v.cutOff(i)
-		if action == "" || r.done[i.ID].Equal(holder.StartedAt) {
+	for _, i := range instances {
+		c, ok := now[i.ID]
+		if !ok || before[i.ID] != c {
 			continue
 		}
 		if err := r.service.checkNotCopied(ctx, i.ID, i.Name); err != nil {
 			continue // the end of the copy wakes the relinker
 		}
-		step := store.Step{Operation: newOperation(ctx, *i.record, action, store.Params{}, time.Now().UTC().Truncate(time.Millisecond))}
+		step := store.Step{Operation: newOperation(ctx, *i.record, c.action, store.Params{}, time.Now().UTC().Truncate(time.Millisecond))}
 		switch err := r.service.store.BeginAll(ctx, step); {
 		case errors.Is(err, store.ErrBusy) || errors.Is(err, store.ErrAdopting) || errors.Is(err, store.ErrNotFound):
 			continue
 		case err != nil:
 			return err
 		}
-		r.done[i.ID] = holder.StartedAt
-		r.log.Info("the container that holds the network of another one restarted", "instance", i.Name, "holder", holder.Name, "action", action)
+		r.done[i.ID] = c.started
+		r.log.Info("the container that holds the network of another one restarted", "instance", i.Name, "holder", c.holder, "action", c.action)
 		r.service.recorded(step.Operation)
 	}
 	return nil
+}
+
+// lost lists the containers to give their network back to, by ID, and all the instances.
+func (r *relinker) lost(ctx context.Context) (map[string]cut, []Instance, error) {
+	v, err := r.look(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := map[string]cut{}
+	for _, i := range v.instances {
+		holder, action := v.cutOff(i)
+		if started := holder.StartedAt.UnixNano(); action != "" && r.done[i.ID] != started {
+			out[i.ID] = cut{action, holder.Name, started}
+		}
+	}
+	return out, v.instances, nil
 }
 
 // cutOff says what gives its network back to a container, if it lost it, and which

@@ -33,7 +33,7 @@ var retries = []time.Duration{time.Minute, 2 * time.Minute, 5 * time.Minute, 15 
 var alertKinds = []AlertKind{
 	StoppedAlert, HealthAlert, DriftAlert, StorageAlert, MemoryAlert, OperationAlert, CertificateAlert, EntrypointAlert,
 	DeploymentAlert, RepositoryAlert, VersionAlert, SuggestionAlert, ScriptAlert, RoutineAlert,
-	SubdomainAlert, FirewallAlert, BackupAlert, ChannelAlert, ConnectionsAlert, ImageAlert,
+	SubdomainAlert, FirewallAlert, BackupAlert, ChannelAlert, ConnectionsAlert, ImageAlert, SecurityAlert,
 }
 
 // Channel is where the alerts are told. Its secrets never come out.

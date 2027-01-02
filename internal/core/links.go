@@ -18,12 +18,14 @@ var prefixPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)
 type AppLinkRequest struct {
 	App    string
 	Prefix string
+	User   string // of a database, instead of its main one
 }
 
 // AppLink is an app that another one uses, and the variables that come from it.
 type AppLink struct {
 	App    string
 	Prefix string
+	User   string
 	Names  []string
 }
 
@@ -77,7 +79,10 @@ func (s *Service) setLinks(ctx context.Context, a *store.App, list *[]AppLinkReq
 			}
 			from[name] = target.Name
 		}
-		a.Config.Links = append(a.Config.Links, store.AppLink{AppID: target.ID, Prefix: req.Prefix})
+		if _, err := s.linkedAs(ctx, target, req.User); err != nil {
+			return err
+		}
+		a.Config.Links = append(a.Config.Links, store.AppLink{AppID: target.ID, Prefix: req.Prefix, User: req.User})
 	}
 	return nil
 }
@@ -116,7 +121,7 @@ func (s *Service) describeLinks(one *App, a store.App, list []store.App) {
 		if i < 0 {
 			continue
 		}
-		link := AppLink{App: list[i].Name, Prefix: l.Prefix}
+		link := AppLink{App: list[i].Name, Prefix: l.Prefix, User: l.User}
 		if values, err := linkValues(list[i], l.Prefix); err == nil {
 			link.Names = slices.Sorted(maps.Keys(values))
 		}

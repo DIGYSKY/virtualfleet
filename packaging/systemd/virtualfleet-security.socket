@@ -1,0 +1,13 @@
+[Unit]
+Description=Questions of VirtualFleet about the security of this node
+Documentation=https://github.com/DIGYSKY/virtualfleet
+
+[Socket]
+ListenStream=/run/virtualfleet-security.sock
+# Nobody else may ask.
+SocketUser=virtualfleet
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

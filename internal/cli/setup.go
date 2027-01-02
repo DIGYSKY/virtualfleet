@@ -280,7 +280,7 @@ func waitForServer(ctx context.Context) (string, error) {
 }
 
 func setupCode(ctx context.Context) (string, error) {
-	api, err := client.Unix(defaultSocket)
+	api, err := client.Unix(defaultSocket, "")
 	if err != nil {
 		return "", err
 	}

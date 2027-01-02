@@ -4,6 +4,7 @@ package integration
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -50,7 +51,23 @@ func together(t *testing.T, n needs) {
 	t.Parallel()
 	leave := tests.wait(n)
 	t.Cleanup(leave) // the first one registered: it runs last
+	if n.memory > 0 {
+		image.Do(func() { fetchImage(t) })
+	}
 	timed(t)
+}
+
+var image sync.Once
+
+// fetchImage gets the last image of the VMs before the first one. Each test has its own
+// server, and two servers must not put the same image in the pool at once.
+func fetchImage(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+	defer cancel()
+	if err := newLibvirt(t).FetchImage(ctx, "debian-13"); err != nil {
+		t.Log(err) // the test will tell it better
+	}
 }
 
 // alone is for a test that nothing else must disturb.

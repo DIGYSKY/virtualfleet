@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import clsx from "clsx";
+import { Construction } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { ApiError, api, ask, type Entrypoint, type EntrypointInstance, type Scaling } from "@/api/client";
 import { entrypointHistoryQuery, entrypointQuery, entrypointsQuery, instanceQuery } from "@/api/queries";
+import { AudienceFields } from "@/app/AudienceFields";
 import { actionIcons, useAct, useErrorText, useFollow } from "@/app/actions";
 import { Fields } from "@/app/CreateEntrypoint";
 import { lookOf, needsRepair } from "@/app/domains";
@@ -33,12 +35,22 @@ import {
   toScalingChange,
 } from "@/app/entrypoints";
 import { lineOf } from "@/app/load";
+import { MaintenanceDialog, MaintenanceNotice } from "@/app/Maintenance";
 import { Protection } from "@/app/Protection";
 import { ReachNotice } from "@/app/Reach";
 import { useRenew } from "@/app/renew";
 import { useRepair } from "@/app/repair";
 import { ReadOnly, useRights } from "@/app/rights";
 import { useTitle } from "@/app/title";
+import {
+  type Audience,
+  audienceCommand,
+  audienceOf,
+  checkAudience,
+  sameAudience,
+  toAudienceChange,
+  visitsHref,
+} from "@/app/visits";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Chart } from "@/components/Chart";
@@ -53,6 +65,7 @@ import { useToast } from "@/components/Toast";
 import { useI18n } from "@/i18n/i18n";
 import { formatAt, formatDay, formatNumber, formatPercent, formatRate } from "@/lib/format";
 import { Link } from "@/lib/link";
+import { EntrypointVisits } from "./EntrypointVisits";
 import { LoadFailure } from "./LoadFailure";
 import { NotFoundPage } from "./NotFoundPage";
 import { PeriodChoice, usePeriod } from "./PeriodChoice";
@@ -78,12 +91,13 @@ export function EntrypointPage() {
   );
 }
 
-function Details({ e, view }: { e: Entrypoint; view?: "configuration" }) {
+function Details({ e, view }: { e: Entrypoint; view?: "configuration" | "visits" }) {
   const { t, locale } = useI18n();
   const { vm, scaling } = useScaling(e.target);
   const navigate = useNavigate();
   const [listen, setListen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [closing, setClosing] = useState(false);
   const { denied } = useRights();
   const mono = "break-all font-mono text-sm";
   const health = healthOf(e, t, locale);
@@ -117,6 +131,16 @@ function Details({ e, view }: { e: Entrypoint; view?: "configuration" }) {
           </Button>
           <MoreMenu
             actions={[
+              ...(isWeb(e) && !e.maintenance
+                ? [
+                    {
+                      label: t.maintenance.put,
+                      icon: <Construction aria-hidden size={16} />,
+                      denied: denied("admin"),
+                      onSelect: () => setClosing(true),
+                    },
+                  ]
+                : []),
               {
                 label: t.traffic.delete,
                 icon: actionIcons.delete,
@@ -128,24 +152,33 @@ function Details({ e, view }: { e: Entrypoint; view?: "configuration" }) {
           />
         </div>
       </header>
+      <MaintenanceNotice e={e} onChange={() => setClosing(true)} />
       <Problems e={e} scaling={scaling} />
       <NavTabs
         label={t.traffic.views}
         tabs={[
           { label: t.detail.summary, href, current: !view },
-          { label: t.configuration.title, href: `${href}?view=configuration`, current: !!view },
+          { label: t.visits.title, href: visitsHref(e.name), current: view === "visits" },
+          {
+            label: t.configuration.title,
+            href: `${href}?view=configuration`,
+            current: view === "configuration",
+          },
         ]}
       />
-      {view ? (
+      {view === "visits" && <EntrypointVisits e={e} />}
+      {view === "configuration" && (
         <ReadOnly need="admin">
           <Choices e={e} vm={vm} scaling={scaling} onCertificate={() => setListen(true)} />
         </ReadOnly>
-      ) : (
+      )}
+      {!view && (
         <>
           <Figures e={e} />
           <Live e={e} />
         </>
       )}
+      <MaintenanceDialog e={e} open={closing} onOpenChange={setClosing} />
       <ChangeEntrypoint e={e} open={listen} onOpenChange={setListen} />
       <DeleteEntrypoint
         e={e}
@@ -486,24 +519,42 @@ function Choices({
   const follow = useFollow();
   const [balancing, setBalancing] = useState<Balancing>();
   const [capacity, setCapacity] = useState<Capacity>();
+  const [audience, setAudience] = useState<Audience>();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const c = e.certificate;
 
-  const saved = { balancing: balancingOf(e), capacity: scaling && capacityOf(scaling) };
-  const asked = { balancing: balancing ?? saved.balancing, capacity: capacity ?? saved.capacity };
+  const saved = {
+    balancing: balancingOf(e),
+    capacity: scaling && capacityOf(scaling),
+    audience: audienceOf(e),
+  };
+  const asked = {
+    balancing: balancing ?? saved.balancing,
+    capacity: capacity ?? saved.capacity,
+    audience: audience ?? saved.audience,
+  };
   const shared = !!scaling?.local_state.length;
   const wrong = {
     balancing: checkBalancing(asked.balancing, t),
     // What was accepted before is not asked again.
     capacity: asked.capacity && capacity ? checkCapacity(asked.capacity, shared, t) : {},
+    audience: checkAudience(asked.audience, t),
   };
-  const count = Object.keys(wrong.balancing).length + Object.keys(wrong.capacity).length;
+  const count =
+    Object.keys(wrong.balancing).length +
+    Object.keys(wrong.capacity).length +
+    Object.keys(wrong.audience).length;
   const moved = {
     balancing: !sameBalancing(asked.balancing, saved.balancing),
     capacity: !!asked.capacity && !!saved.capacity && !sameCapacity(asked.capacity, saved.capacity),
+    audience: !sameAudience(asked.audience, saved.audience),
   };
-  const dirty = moved.balancing || moved.capacity;
+  // A container without replicas is as it was made: there is no command to tell.
+  const scales =
+    asked.capacity && (moved.capacity || asked.capacity.mode !== "fixed" || asked.capacity.count > 1);
+  const audienceLine = audienceCommand(e, asked.audience);
+  const dirty = moved.balancing || moved.capacity || moved.audience;
 
   const apply = async (event: FormEvent) => {
     event.preventDefault();
@@ -515,17 +566,22 @@ function Choices({
     setBusy(true);
     let half = false;
     try {
-      if (moved.balancing) {
+      if (moved.balancing || moved.audience) {
         await ask(
           api.PATCH("/entrypoints/{name}", {
             params: { path: { name: e.name } },
-            body: toBalancingChange(asked.balancing),
+            body: {
+              ...(moved.balancing && toBalancingChange(asked.balancing)),
+              ...(moved.audience && toAudienceChange(asked.audience, e)),
+            },
           }),
         );
         half = true;
       }
       await client.invalidateQueries({ queryKey: entrypointsQuery.queryKey });
+      client.invalidateQueries({ queryKey: ["visits", e.name] });
       setBalancing(undefined);
+      setAudience(undefined);
       if (moved.capacity && asked.capacity) {
         const started = await ask(
           api.PUT("/instances/{name}/scaling", {
@@ -611,6 +667,16 @@ function Choices({
           )}
         </Fields>
       </Card>
+      <Card title={t.visits.audience.title}>
+        <Fields>
+          <AudienceFields
+            e={e}
+            value={asked.audience}
+            edit={(next) => setAudience({ ...asked.audience, ...next })}
+            wrong={wrong.audience}
+          />
+        </Fields>
+      </Card>
       <Card>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <div className="min-w-0 flex-1 basis-96">
@@ -618,7 +684,8 @@ function Choices({
               label={t.traffic.commands}
               code={[
                 setCommand(e.name, asked.balancing),
-                ...(asked.capacity ? [scaleCommand(e.target, asked.capacity)] : []),
+                ...(asked.capacity && scales ? [scaleCommand(e.target, asked.capacity)] : []),
+                ...(audienceLine ? [audienceLine] : []),
               ].join("\n")}
             />
           </div>
@@ -635,6 +702,7 @@ function Choices({
                 onClick={() => {
                   setBalancing(undefined);
                   setCapacity(undefined);
+                  setAudience(undefined);
                 }}
               >
                 {t.traffic.reset}

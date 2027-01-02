@@ -510,6 +510,9 @@ func (d *deployer) links(ctx context.Context, a store.App) (store.AppGiven, erro
 		if err != nil {
 			return out, err
 		}
+		if target, err = d.service.linkedAs(ctx, target, l.User); err != nil {
+			return out, err
+		}
 		values, err := linkValues(target, l.Prefix)
 		if err != nil {
 			return out, err

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Tries the firewall of the node for real, with UFW, nftables and Docker. Each test gets a
+# container of its own, thrown away afterwards: the firewall of this machine is never touched.
+# BASE=ubuntu:24.04 test/nodewall/run [TEST...]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+base=${BASE:-debian:trixie}
+image="virtualfleet-nodewall-test:${base//[:\/]/-}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+docker build -q -t "$image" - >/dev/null <<DOCKERFILE
+FROM $base
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+	docker.io ufw iptables nftables iproute2 procps python3 >/dev/null && apt-get clean
+DOCKERFILE
+GOOS=linux GOARCH=$(docker version --format '{{.Server.Arch}}') CGO_ENABLED=0 go test -c -tags disposable -o "$work/test" ./internal/nodewall
+
+tests=("$@")
+[ ${#tests[@]} -gt 0 ] || tests=(TestRulesApply/ufw TestRulesApply/nftables TestLimit TestForwardAndOut TestRedirects TestTrialGoesBack TestSwitch)
+pids=()
+for t in "${tests[@]}"; do
+	docker run --rm --privileged --entrypoint /test -e VF_DISPOSABLE=yes -v "$work/test:/test:ro" "$image" \
+		-test.timeout 100s -test.v -test.run "$t" >"$work/${t//\//-}.log" 2>&1 &
+	pids+=($!)
+done
+status=0
+for i in "${!tests[@]}"; do
+	# A name that matches nothing would pass without trying anything.
+	log="$work/${tests[i]//\//-}.log"
+	if wait "${pids[i]}" && ! grep -q "no tests to run" "$log"; then
+		echo "ok    ${tests[i]} ($base)"
+	else
+		echo "FAIL  ${tests[i]} ($base)"
+		cat "$log"
+		status=1
+	fi
+done
+exit $status

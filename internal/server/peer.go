@@ -5,6 +5,9 @@ import (
 	"net"
 	"os/user"
 	"strconv"
+	"time"
+
+	"github.com/DIGYSKY/virtualfleet/internal/access"
 )
 
 type peerKey struct{}
@@ -14,6 +17,9 @@ func withPeer(ctx context.Context, conn net.Conn) context.Context {
 	socket, ok := conn.(*net.UnixConn)
 	if !ok {
 		return ctx
+	}
+	if pid, ok := PeerProcess(socket); ok {
+		ctx = access.WithOpening(ctx, func() time.Time { return sessionStart("/proc", pid) })
 	}
 	uid, ok := PeerID(socket)
 	if !ok {

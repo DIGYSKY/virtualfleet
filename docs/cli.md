@@ -2,7 +2,44 @@
 
 <!-- Written by "make generate". Do not edit. -->
 
-What `vfctl COMMAND --help` prints. Exit codes: 0 success, 1 error, 2 invalid command or parameter, 3 name already taken, 4 not found, 5 refused (read-only instance, role or token).
+What `vfctl COMMAND --help` prints. Exit codes: 0 success, 1 error, 2 invalid command or parameter, 3 name already taken, 4 not found, 5 refused (read-only instance, role or token), 6 a person has to accept it first (AI agent).
+
+## vfctl accept
+
+Accept what an AI agent asks for, which does it.
+
+```text
+vfctl accept ID
+
+Accept what an AI agent asks for, which does it, once. Nothing is done if things changed since it asked: the agent has
+to ask again. The audit log keeps who accepted.
+
+Examples:
+  vfctl accept k3m9x2ab
+  vfctl accept k3m9x2ab --yes
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             do not ask for confirmation
+```
+
+## vfctl accept-risk
+
+Live with a point of "vfctl security", until its situation changes.
+
+```text
+vfctl accept-risk ID reason=TEXT
+
+Examples:
+  vfctl security
+  vfctl accept-risk 1f0c93ab reason="only my own network reaches it"
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
 
 ## vfctl access
 
@@ -177,6 +214,12 @@ Parameters of an entrypoint:
   from=           web, the only isolated groups that may use it, separated by commas, or none for everybody
   allow=          203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody
   password-file=  a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none
+  visits=         on to count its visitors and the pages that they see, or off
+  uncounted=      203.0.113.7, the addresses and networks whose visits do not count, such as yours, or none
+  relays=         cloudflare, or the addresses and networks of the relays that stand before it: they say where the visitors come from. none to believe nobody
+  maintenance=    on to show a page that says so instead of the site, or off
+  message=        "Back at 6 pm", what the maintenance page says, or empty for the usual words
+  visitor-limit=  300, the requests that one address may send in a minute, or none. Behind a relay, set relays= first
   tls=            auto for a certificate from Let's Encrypt, or off
   cert=           your certificate and the intermediate ones, a file in PEM
   key=            its private key, a file in PEM
@@ -268,7 +311,7 @@ Parameters of an app, which is built from the Dockerfile of a repository. Those 
   context=     the directory that the build sees, all of the repository by default
   stage=       the stage of the Dockerfile to stop at
   listen=      8080, the port that the program listens on: it must answer before a version goes online
-  link=        the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names
+  link=        the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names, and lea@data uses the user lea of this database
   keep=        5, how many earlier versions can come back at once. 1 with a script: each one is a VM
   arg.NAME=          an argument of the build (repeatable). With compose= or script=, var.NAME= is one of its variables
   secret-file.NAME=  a file that holds a secret of the build, for RUN --mount=type=secret,id=NAME, or a secret variable (repeatable)
@@ -299,8 +342,11 @@ Parameters of an account:
   role=  viewer (default), operator or admin
 
 Parameters of a token:
-  role=     viewer (default), operator or admin
-  expires=  90d (default), 1y, or never
+  role=            viewer (default), operator or admin
+  expires=         90d (default), 1y, or never
+  agent=           yes for an AI agent: it reads, starts, stops and deploys by itself, and a person accepts the rest
+  ask-to-deploy=   yes for an agent that also waits for a person before it deploys
+  ask-to-operate=  yes for an agent that also waits for a person before it starts, stops or restarts
 
 Roles:
   viewer    reads everything but the accounts, the tokens and the audit log
@@ -644,12 +690,247 @@ Flags:
       --user string     account to use in a container (default the one of its image)
 ```
 
+## vfctl database
+
+Show or change the users of a database of the catalog.
+
+```text
+vfctl database APP
+
+Show or change the users of a PostgreSQL or a MariaDB of the catalog, which must be running.
+
+VirtualFleet makes the password of a user, and keeps it in a secret of the project: "vfctl reveal"
+shows it, and an app uses it with link=USER@APP.
+
+Profiles, on the whole database and the tables to come:
+  read   read the tables
+  write  also add, change and delete what they hold
+  owner  also make, change and delete the tables themselves
+  none   nothing more than its roles
+
+Examples:
+  vfctl database data
+  vfctl database add-user data lea profile=read
+  vfctl set app front link=lea@data
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database add-role
+
+Add a role to a database.
+
+```text
+vfctl database add-role APP ROLE [KEY=VALUE...]
+
+Add a role to a database.
+
+Parameters:
+  profile=  read, write, owner or none, on the whole database
+
+Profiles, on the whole database and the tables to come:
+  read   read the tables
+  write  also add, change and delete what they hold
+  owner  also make, change and delete the tables themselves
+  none   nothing more than its roles
+
+Examples:
+  vfctl database add-role data team profile=write
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database add-user
+
+Add a user to a database.
+
+```text
+vfctl database add-user APP USER [KEY=VALUE...]
+
+Add a user to a database.
+
+Parameters:
+  profile=  read, write, owner or none, on the whole database
+  roles=    the roles that it has, separated by commas, or none. One at most in MariaDB
+
+Profiles, on the whole database and the tables to come:
+  read   read the tables
+  write  also add, change and delete what they hold
+  owner  also make, change and delete the tables themselves
+  none   nothing more than its roles
+
+Examples:
+  vfctl database add-user data lea profile=read
+  vfctl database add-user data tom roles=team
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database delete-role
+
+Delete a role of a database.
+
+```text
+vfctl database delete-role APP ROLE
+
+Delete a role of a database.
+
+Examples:
+  vfctl database delete-role data team
+
+Flags:
+      --config string    how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --give-to string   who gets the tables that it owns, in PostgreSQL
+  -o, --output format    output format: text, json or yaml (default text)
+      --socket string    Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes              do not ask
+```
+
+## vfctl database delete-user
+
+Delete a user of a database.
+
+```text
+vfctl database delete-user APP USER
+
+Delete a user of a database.
+
+Examples:
+  vfctl database delete-user data lea --give-to=tom
+
+Flags:
+      --config string    how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --give-to string   who gets the tables that it owns, in PostgreSQL
+  -o, --output format    output format: text, json or yaml (default text)
+      --socket string    Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes              do not ask
+```
+
+## vfctl database disable-user
+
+Cut the connections of a user of a database, and keep it out without deleting it.
+
+```text
+vfctl database disable-user APP USER
+
+Cut the connections of a user of a database, and keep it out without deleting it.
+
+Examples:
+  vfctl database disable-user data lea
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database enable-user
+
+Let a user of a database connect again.
+
+```text
+vfctl database enable-user APP USER
+
+Let a user of a database connect again.
+
+Examples:
+  vfctl database enable-user data lea
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database new-password
+
+Give a new password to a user of a database.
+
+```text
+vfctl database new-password APP USER
+
+Give a new password to a user of a database. The former one stops working at once, and the connections that are open go on.
+
+Examples:
+  vfctl database new-password data lea
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database set-role
+
+Change what a role of a database may do.
+
+```text
+vfctl database set-role APP ROLE KEY=VALUE...
+
+Change what a role of a database may do.
+
+Parameters:
+  profile=  read, write, owner or none, on the whole database
+
+Profiles, on the whole database and the tables to come:
+  read   read the tables
+  write  also add, change and delete what they hold
+  owner  also make, change and delete the tables themselves
+  none   nothing more than its roles
+
+Examples:
+  vfctl database set-role data team profile=read
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl database set-user
+
+Change what a user of a database may do.
+
+```text
+vfctl database set-user APP USER KEY=VALUE...
+
+Change what a user of a database may do.
+
+Parameters:
+  profile=  read, write, owner or none, on the whole database
+  roles=    the roles that it has, separated by commas, or none. One at most in MariaDB
+
+Profiles, on the whole database and the tables to come:
+  read   read the tables
+  write  also add, change and delete what they hold
+  owner  also make, change and delete the tables themselves
+  none   nothing more than its roles
+
+Examples:
+  vfctl database set-user data lea profile=write
+  vfctl database set-user data lea profile=none roles=team
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl delete
 
 Delete an instance and the volumes created for it, or something else.
 
 ```text
-vfctl delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel] NAME
+vfctl delete [vm|ctr|entrypoint|network|bridge|volume|pool|image|registry|group|secret|script|project|forge|app|dns|domain|subdomain|account|token|snapshot|backup|destination|schedule|routine|channel|visits] NAME
 
 Delete an instance and the volumes created for it. With a group, all of its instances: .
 
@@ -669,6 +950,7 @@ Examples:
   vfctl delete token ci
   vfctl delete backup 1f0c93ab
   vfctl delete snapshot web/before-update
+  vfctl delete visits site-in
 
 Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
@@ -881,6 +1163,473 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl firewall
+
+Show or change the firewall of the node.
+
+```text
+vfctl firewall
+
+Show or change the firewall of the node, held by UFW or by nftables.
+
+The first rule that matches decides. A rule on what comes in also applies to the ports that
+containers publish. The rules of other programs, such as Docker, libvirt or fail2ban, still
+apply, and never change.
+
+A change applies at once, for 2 minutes. To keep it, open another session on the node, such as a
+new connection of SSH, and run "sudo vfctl firewall keep" there: this shows that you can still come in.
+Otherwise the node undoes it, even if it restarts.
+
+These commands only work on the node itself: no API token can change its firewall.
+
+Examples:
+  vfctl firewall
+  vfctl firewall allow 22/tcp from=192.168.1.0/24 comment=admin
+  vfctl firewall default in=deny
+  vfctl firewall on
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl firewall allow
+
+Add a rule that lets through.
+
+```text
+vfctl firewall allow [PORTS[/PROTOCOL]] [KEY=VALUE...]
+
+Add a rule that lets through.
+
+Parameters:
+  port         22, 8000:8010, or several with commas, then /tcp or /udp
+  protocol     tcp, udp, or another one that the firewall knows
+  direction    in (default), out, or forward for what goes through the node
+  from, to     an address or a network
+  source-port  where it comes from
+  on           the interface that it comes through
+  by           the interface that it leaves by
+  family       ipv4 or ipv6, both by default
+  log          new for the connections that begin, all for every packet
+  comment
+  at           the place of the rule, the last one by default
+
+Examples:
+  vfctl firewall allow 443/tcp
+  vfctl firewall allow direction=in from=10.0.0.0/8 at=1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall default
+
+Choose what happens to what no rule matches.
+
+```text
+vfctl firewall default KEY=VALUE...
+
+Choose what happens to what no rule matches.
+
+Parameters:
+  in         what comes to the node: allow, deny or reject
+  out        what leaves it
+  forward    what goes through it to another machine
+  published  the ports of containers that no rule names: allow or deny
+  log        what goes to the journal, from off
+
+Examples:
+  vfctl firewall default in=deny out=allow
+  vfctl firewall default published=deny log=low
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall delete
+
+Delete rules.
+
+```text
+vfctl firewall delete NUMBER...
+
+Delete rules.
+
+Examples:
+  vfctl firewall delete 3
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall deny
+
+Add a rule that stops without an answer.
+
+```text
+vfctl firewall deny [PORTS[/PROTOCOL]] [KEY=VALUE...]
+
+Add a rule that stops without an answer.
+
+Parameters:
+  port         22, 8000:8010, or several with commas, then /tcp or /udp
+  protocol     tcp, udp, or another one that the firewall knows
+  direction    in (default), out, or forward for what goes through the node
+  from, to     an address or a network
+  source-port  where it comes from
+  on           the interface that it comes through
+  by           the interface that it leaves by
+  family       ipv4 or ipv6, both by default
+  log          new for the connections that begin, all for every packet
+  comment
+  at           the place of the rule, the last one by default
+
+Examples:
+  vfctl firewall deny 443/tcp
+  vfctl firewall deny direction=in from=10.0.0.0/8 at=1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall disable
+
+Keep rules without applying them.
+
+```text
+vfctl firewall disable NUMBER...
+
+Keep rules without applying them.
+
+Examples:
+  vfctl firewall disable 3
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall enable
+
+Apply rules again.
+
+```text
+vfctl firewall enable NUMBER...
+
+Apply rules again.
+
+Examples:
+  vfctl firewall enable 3
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall keep
+
+Keep the change that is tried, from a new session.
+
+```text
+vfctl firewall keep
+
+Examples:
+  vfctl firewall keep
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl firewall limit
+
+Add a rule that lets through, unless an address comes back too often.
+
+```text
+vfctl firewall limit [PORTS[/PROTOCOL]] [KEY=VALUE...]
+
+Add a rule that lets through, unless an address comes back too often.
+
+Parameters:
+  port         22, 8000:8010, or several with commas, then /tcp or /udp
+  protocol     tcp, udp, or another one that the firewall knows
+  direction    in (default), out, or forward for what goes through the node
+  from, to     an address or a network
+  source-port  where it comes from
+  on           the interface that it comes through
+  by           the interface that it leaves by
+  family       ipv4 or ipv6, both by default
+  log          new for the connections that begin, all for every packet
+  comment
+  at           the place of the rule, the last one by default
+
+Examples:
+  vfctl firewall limit 443/tcp
+  vfctl firewall limit direction=in from=10.0.0.0/8 at=1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall log
+
+Show what the firewall wrote in the journal of the node.
+
+```text
+vfctl firewall log
+
+Examples:
+  vfctl firewall log
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl firewall move
+
+Move a rule.
+
+```text
+vfctl firewall move NUMBER PLACE
+
+Move a rule.
+
+Examples:
+  vfctl firewall move 5 1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall off
+
+Turn the firewall off, and keep its rules.
+
+```text
+vfctl firewall off
+
+Turn the firewall off, and keep its rules.
+
+Examples:
+  vfctl firewall off
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall on
+
+Turn the firewall on.
+
+```text
+vfctl firewall on
+
+Turn the firewall on.
+
+Examples:
+  vfctl firewall on
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall redirect
+
+Send a port of the node elsewhere, with nftables only.
+
+```text
+vfctl firewall redirect PORT/PROTOCOL to=TARGET [KEY=VALUE...]
+
+Send a port of the node elsewhere, with nftables only.
+
+Parameters:
+  to       a port of the node, or an address and a port
+  from     only for this address or network
+  on       only for what comes through this interface
+  comment
+
+Examples:
+  vfctl firewall redirect 8080/tcp to=80
+  vfctl firewall redirect 2222/tcp to=192.168.1.20:22 from=192.168.1.0/24
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall reject
+
+Add a rule that stops and says so.
+
+```text
+vfctl firewall reject [PORTS[/PROTOCOL]] [KEY=VALUE...]
+
+Add a rule that stops and says so.
+
+Parameters:
+  port         22, 8000:8010, or several with commas, then /tcp or /udp
+  protocol     tcp, udp, or another one that the firewall knows
+  direction    in (default), out, or forward for what goes through the node
+  from, to     an address or a network
+  source-port  where it comes from
+  on           the interface that it comes through
+  by           the interface that it leaves by
+  family       ipv4 or ipv6, both by default
+  log          new for the connections that begin, all for every packet
+  comment
+  at           the place of the rule, the last one by default
+
+Examples:
+  vfctl firewall reject 443/tcp
+  vfctl firewall reject direction=in from=10.0.0.0/8 at=1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall set
+
+Change a rule.
+
+```text
+vfctl firewall set NUMBER KEY=VALUE...
+
+Change a rule.
+
+Parameters:
+  port         22, 8000:8010, or several with commas, then /tcp or /udp
+  protocol     tcp, udp, or another one that the firewall knows
+  direction    in (default), out, or forward for what goes through the node
+  from, to     an address or a network
+  source-port  where it comes from
+  on           the interface that it comes through
+  by           the interface that it leaves by
+  family       ipv4 or ipv6, both by default
+  log          new for the connections that begin, all for every packet
+  comment
+  at           the place of the rule, the last one by default
+  action       allow, deny, reject or limit
+
+Examples:
+  vfctl firewall set 3 from=192.168.1.0/24
+  vfctl firewall set 3 action=deny comment=
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall undo
+
+Undo the change that is tried.
+
+```text
+vfctl firewall undo
+
+Examples:
+  vfctl firewall undo
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl firewall unredirect
+
+Delete a redirection.
+
+```text
+vfctl firewall unredirect NUMBER
+
+Delete a redirection.
+
+Examples:
+  vfctl firewall unredirect 1
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
+## vfctl firewall use
+
+Hold the firewall with another program: ufw or nftables.
+
+```text
+vfctl firewall use PROGRAM
+
+Hold the firewall with another program: ufw or nftables.
+
+It takes the rules with it, and first says which ones it cannot have. The other program is turned off.
+
+Examples:
+  vfctl firewall use nftables
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --dry-run         show what it would close, change nothing
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+  -y, --yes             try the change without asking: it must still be kept
+```
+
 ## vfctl history
 
 Show what an instance used, the traffic of an entrypoint, or the node without a name.
@@ -986,6 +1735,32 @@ Flags:
   -n, --lines int       how many of the latest lines to show (default 200)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
       --times           show the time of each line
+```
+
+## vfctl mcp
+
+Let an AI agent use VirtualFleet, through the Model Context Protocol.
+
+```text
+vfctl mcp
+
+Let an AI agent use VirtualFleet, through the Model Context Protocol, on the standard input and output. A program such
+as Claude Code starts this command, here or through SSH.
+
+It takes the token of an agent, which "vfctl add token NAME agent=yes" makes: in a file that only you can read, in the
+variable VIRTUALFLEET_TOKEN, or in the configuration that reaches a remote server.
+
+An agent that may run any command as root on the node does not need this one, nor its limits. Give its SSH key this
+command only, in authorized_keys: command="vfctl mcp --token-file FILE",restrict ssh-ed25519 ...
+
+Examples:
+  vfctl mcp --token-file /etc/virtualfleet/claude.token
+  claude mcp add virtualfleet -- ssh my-server sudo vfctl mcp --token-file /etc/virtualfleet/claude.token
+
+Flags:
+      --config string       how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string       Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+      --token-file string   the file that holds the token of the agent
 ```
 
 ## vfctl operations
@@ -1098,6 +1873,23 @@ Flags:
   -y, --yes             do not ask for confirmation
 ```
 
+## vfctl refuse
+
+Refuse what an AI agent asks for.
+
+```text
+vfctl refuse ID
+
+Examples:
+  vfctl refuse k3m9x2ab --reason "wait for tonight"
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --reason string   why, for the agent
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl relaunch
 
 Give the new value of a secret to what uses it.
@@ -1138,6 +1930,21 @@ Examples:
 Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl reopen-risk
+
+Put back a point that was accepted among those to correct.
+
+```text
+vfctl reopen-risk ID
+
+Examples:
+  vfctl reopen-risk 1f0c93ab
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
@@ -1206,6 +2013,29 @@ Examples:
   vfctl repositories home shop
 
 Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl requests
+
+Show what the AI agents ask for, and wait for a person to accept.
+
+```text
+vfctl requests [ID]
+
+Show what the AI agents ask for, and wait for a person to accept. With an ID, show exactly what would be done.
+
+A request expires after 24 hours. Answer it with "vfctl accept" or "vfctl refuse".
+
+Examples:
+  vfctl requests
+  vfctl requests k3m9x2ab
+  vfctl requests --all -o json
+
+Flags:
+      --all             also show those that were answered, in the last 30 days
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
@@ -1492,6 +2322,30 @@ Flags:
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
 ```
 
+## vfctl security
+
+Tell what the node is exposed to, and what to correct.
+
+```text
+vfctl security
+
+Tell what the node is exposed to, and what to correct, from the worst.
+
+It shows the ports that programs listen on, VirtualFleet's or not, and from where they can be
+reached. This is deduced from the node, which it does not change: a router or the firewall of a
+provider may refuse before it, or send it ports.
+
+Examples:
+  vfctl security
+  vfctl security --all
+
+Flags:
+      --all             also show the ports that only the node reaches
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl serve
 
 Run the server and the local agent.
@@ -1544,6 +2398,12 @@ Parameters of an entrypoint:
   from=           web, the only isolated groups that may use it, separated by commas, or none for everybody
   allow=          203.0.113.7,2001:db8:1::/48, the only addresses and networks that may use it, or none for everybody
   password-file=  a file that holds the password that visitors must give, or /dev/stdin, or none to ask for none
+  visits=         on to count its visitors and the pages that they see, or off
+  uncounted=      203.0.113.7, the addresses and networks whose visits do not count, such as yours, or none
+  relays=         cloudflare, or the addresses and networks of the relays that stand before it: they say where the visitors come from. none to believe nobody
+  maintenance=    on to show a page that says so instead of the site, or off
+  message=        "Back at 6 pm", what the maintenance page says, or empty for the usual words
+  visitor-limit=  300, the requests that one address may send in a minute, or none. Behind a relay, set relays= first
   tls=            auto for a certificate from Let's Encrypt, or off
   cert=           your certificate and the intermediate ones, a file in PEM
   key=            its private key, a file in PEM
@@ -1585,7 +2445,7 @@ Parameters of an app. arg.NAME-= and secret-file.NAME-= take one away:
   context=     the directory that the build sees, all of the repository by default
   stage=       the stage of the Dockerfile to stop at
   listen=      8080, the port that the program listens on: it must answer before a version goes online
-  link=        the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names
+  link=        the apps of the catalog that it uses, separated by commas: it receives their variables. data:STATS_ puts STATS_ before their names, and lea@data uses the user lea of this database
   keep=        5, how many earlier versions can come back at once. 1 with a script: each one is a VM
   paused=      yes to stop deploying by itself for a while, or no to go on
   arg.NAME=          an argument of the build (repeatable). With compose= or script=, var.NAME= is one of its variables
@@ -1676,10 +2536,14 @@ Show the settings of the server, or change those that are given:
   entrypoint-alert     on or off
   backup-alert         on or off
   image-alert          on or off; while on, the registries are asked once a day
+  security-alert       on or off, when something serious exposes the node
   history              30d, 1y; what is older is erased at once
   console-idle         30m, before a console that nobody uses is closed
   update-check         on to look for a new version of VirtualFleet every day, or off
   build-cache-limit    10G, the room that the cache of the builds of VirtualFleet may take on each engine; off for no limit
+  visits-history       13mo, how long the visits of the entrypoints are kept: 25mo at most
+  visits-limit         500M, the room that the visits may take: the oldest days then go first
+  visits-places        on to tell the country, the city and the provider of the visitors, with the base of DB-IP that the node downloads, or off
   heartbeat-file       a file that holds the address that a monitor outside the node gave, or /dev/stdin
   heartbeat            off to no longer send a sign of life; heartbeat-file= gives its address
   heartbeat-every      5m, between two signs of life
@@ -1937,6 +2801,48 @@ Turn your own double authentication on or off. Once it is on, a login also asks 
 such as Aegis, 2FAS or Google Authenticator.
 ```
 
+## vfctl totp off
+
+Turn your own double authentication off.
+
+```text
+vfctl totp off [ACCOUNT]
+
+Turn your own double authentication off: the password is enough again. This login still needs a code, or a recovery code.
+Without any, an administrator can invite you again: "vfctl invite ACCOUNT".
+
+The passwords and the codes are asked in the terminal. Without a terminal, they are read from the input, one by line, in
+the same order.
+
+Examples:
+  vfctl totp off dora
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl totp on
+
+Turn your own double authentication on.
+
+```text
+vfctl totp on [ACCOUNT]
+
+Turn your own double authentication on. Nothing changes until a code of the app confirms its new key.
+
+The passwords and the codes are asked in the terminal. Without a terminal, they are read from the input, one by line, in
+the same order.
+
+Examples:
+  vfctl totp on dora
+
+Flags:
+      --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format   output format: text, json or yaml (default text)
+      --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
 ## vfctl undo-bridge
 
 Undo the change of the network that waits for a confirmation.
@@ -2040,6 +2946,31 @@ Flags:
       --config string   how to reach a remote server (default ~/.config/virtualfleet/config.toml)
   -o, --output format   output format: text, json or yaml (default text)
       --socket string   Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+```
+
+## vfctl visits
+
+Show who visited an entrypoint, and which pages they saw.
+
+```text
+vfctl visits ENTRYPOINT
+
+Show who visited an entrypoint, and which pages they saw.
+
+Nothing counts them until "vfctl set entrypoint NAME visits=on". The addresses are never kept: a fingerprint stands for each visitor.
+"vfctl delete visits ENTRYPOINT" erases everything.
+
+Examples:
+  vfctl visits site-in
+  vfctl visits site-in --period 12mo -o json
+  vfctl visits site-in --visitor 5f1d6c2a9b3e4870
+
+Flags:
+      --config string    how to reach a remote server (default ~/.config/virtualfleet/config.toml)
+  -o, --output format    output format: text, json or yaml (default text)
+      --period string    how far back to go: 7d, 30d, 90d, 12mo, all (default "30d")
+      --socket string    Unix socket of the server (default /run/virtualfleet/virtualfleet.sock)
+      --visitor string   show the way of this visitor through the site, by fingerprint
 ```
 
 ## vfctl whoami

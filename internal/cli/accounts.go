@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -53,6 +54,15 @@ var tokenSettings = []keyed[apiv1.TokenCreate]{
 			err = errDays
 		}
 		return err
+	}},
+	{"agent", "yes for an AI agent: it reads, starts, stops and deploys by itself, and a person accepts the rest", func(t *apiv1.TokenCreate, v string) error {
+		return yesNo(&t.Agent, v)
+	}},
+	{"ask-to-deploy", "yes for an agent that also waits for a person before it deploys", func(t *apiv1.TokenCreate, v string) error {
+		return yesNo(&t.AskToDeploy, v)
+	}},
+	{"ask-to-operate", "yes for an agent that also waits for a person before it starts, stops or restarts", func(t *apiv1.TokenCreate, v string) error {
+		return yesNo(&t.AskToOperate, v)
 	}},
 }
 
@@ -235,6 +245,9 @@ func addToken(cmd *cobra.Command, c *change, args []string) error {
 		lasts = "It never expires: if it leaks, only \"vfctl delete token " + made.Token.Name + "\" stops it."
 	}
 	_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Copy the token %s now, it is not shown again. %s\n", made.Token.Name, lasts)
+	if made.Token.Agent {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "The agent connects with \"vfctl mcp\", or at %s/mcp.\n", cmp.Or(api.Site(), "https://ADDRESS-OF-THE-WEB-INTERFACE"))
+	}
 	return c.out.print(cmd.OutOrStdout(), made, func(w io.Writer) { _, _ = fmt.Fprintln(w, made.Secret) })
 }
 
@@ -255,7 +268,7 @@ func listTokens(cmd *cobra.Command, c *client.Client, out *output) error {
 		return err
 	}
 	return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
-		rows := [][]string{{"NAME", "ROLE", "OWNER", "LAST USED", "EXPIRES"}}
+		rows := [][]string{{"NAME", "ROLE", "FOR", "OWNER", "LAST USED", "EXPIRES"}}
 		for _, t := range resp.JSON200.Items {
 			expires := "never"
 			if t.ExpiresAt != nil {
@@ -264,7 +277,18 @@ func listTokens(cmd *cobra.Command, c *client.Client, out *output) error {
 					expires = "expired"
 				}
 			}
-			rows = append(rows, []string{t.Name, string(t.Role), t.Owner, moment(t.LastUsedAt), expires})
+			whom := "programs"
+			switch {
+			case t.AskToDeploy && t.AskToOperate:
+				whom = "an agent, which asks to deploy and to operate"
+			case t.AskToDeploy:
+				whom = "an agent, which asks to deploy"
+			case t.AskToOperate:
+				whom = "an agent, which asks to operate"
+			case t.Agent:
+				whom = "an agent"
+			}
+			rows = append(rows, []string{t.Name, string(t.Role), whom, t.Owner, moment(t.LastUsedAt), expires})
 		}
 		table(w, rows)
 	})
@@ -329,7 +353,23 @@ func newWhoamiCommand() *cobra.Command {
 				return err
 			}
 			return out.print(cmd.OutOrStdout(), resp.JSON200, func(w io.Writer) {
-				table(w, [][]string{{"you are", describeActor(resp.JSON200.Actor)}, {"role", string(resp.JSON200.Role)}})
+				rows := [][]string{{"you are", describeActor(resp.JSON200.Actor)}, {"role", string(resp.JSON200.Role)}}
+				if agent := resp.JSON200.Agent; agent != nil {
+					var asks []string
+					if resp.JSON200.Role == apiv1.RoleAdmin {
+						asks = append(asks, "create, change or delete")
+					}
+					if agent.AskToDeploy {
+						asks = append(asks, "deploy")
+					}
+					if agent.AskToOperate {
+						asks = append(asks, "start, stop or restart")
+					}
+					if len(asks) > 0 {
+						rows = append(rows, []string{"asks a person to", strings.Join(asks, "; ")})
+					}
+				}
+				table(w, rows)
 			})
 		},
 	}
@@ -342,6 +382,8 @@ func describeActor(a apiv1.Actor) string {
 	switch a.Kind {
 	case apiv1.ActorToken:
 		return "token " + a.Name
+	case apiv1.ActorAgent:
+		return "agent " + a.Name
 	case apiv1.ActorRoutine:
 		return "routine " + a.Name
 	case apiv1.ActorAdminToken:

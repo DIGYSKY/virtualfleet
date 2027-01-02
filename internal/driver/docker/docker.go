@@ -207,6 +207,7 @@ func complete(o *instance.Observed, full container.InspectResponse) {
 		if full.HostConfig.NetworkMode.IsContainer() {
 			o.NetworkOf = full.HostConfig.NetworkMode.ConnectedContainer()
 		}
+		o.Power = power(full)
 	}
 	if full.State == nil {
 		return
@@ -239,6 +240,17 @@ func complete(o *instance.Observed, full container.InspectResponse) {
 			}
 		}
 	}
+}
+
+// power says what lets a container control the node.
+func power(c container.InspectResponse) instance.Power {
+	switch {
+	case c.HostConfig.Privileged:
+		return instance.Privileged
+	case slices.ContainsFunc(c.Mounts, func(m container.MountPoint) bool { return m.Type == mount.TypeBind && instance.OpensDocker(m.Source) }):
+		return instance.HoldsDocker
+	}
+	return ""
 }
 
 func marker(labels map[string]string) *instance.Marker {

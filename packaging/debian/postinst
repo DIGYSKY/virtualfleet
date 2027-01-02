@@ -13,7 +13,8 @@ if [ "$1" = configure ]; then
 		mv "$key.new" "$key"
 	fi
 	for unit in virtualfleet.service virtualfleet-firewall.service virtualfleet-network-recover.service virtualfleet-network.socket \
-		virtualfleet-update-recover.service virtualfleet-update.socket; do
+		virtualfleet-update-recover.service virtualfleet-update.socket virtualfleet-security.socket \
+		virtualfleet-nodewall-recover.service virtualfleet-nodewall-load.service virtualfleet-nodewall.socket; do
 		# Whoever disabled a unit keeps it so through the updates.
 		deb-systemd-helper unmask "$unit" >/dev/null || true
 		if deb-systemd-helper --quiet was-enabled "$unit"; then
@@ -25,15 +26,20 @@ if [ "$1" = configure ]; then
 	if [ -d /run/systemd/system ]; then
 		systemctl --system daemon-reload
 		# After a return to a version without this unit, systemd says that it listens, and it
-		# does not. While a change of the network waits, a restart would undo it.
+		# does not. While a change of the network or of the firewall waits, a restart would undo it.
 		# The service of the updates may be what runs this very script.
-		for helper in virtualfleet-network virtualfleet-update; do
+		for helper in virtualfleet-network virtualfleet-update virtualfleet-security virtualfleet-nodewall; do
 			if systemctl is-active --quiet "$helper.service"; then
 				deb-systemd-invoke start "$helper.socket" || true
 			else
 				deb-systemd-invoke restart "$helper.socket" || true
 			fi
 		done
+		if systemctl is-active --quiet virtualfleet-nodewall-load.service; then
+			systemctl --system reload virtualfleet-nodewall-load.service || true
+		else
+			deb-systemd-invoke start virtualfleet-nodewall-load.service || true
+		fi
 		# The package is in place even if the service does not start: it can be repaired.
 		if ! deb-systemd-invoke restart virtualfleet.service; then
 			echo "VirtualFleet did not start. See: sudo journalctl -u virtualfleet -n 50" >&2

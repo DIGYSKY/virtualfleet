@@ -1,0 +1,31 @@
+[Unit]
+Description=Repair of the firewall settings that VirtualFleet was trying
+Documentation=https://github.com/DIGYSKY/virtualfleet
+# Only when the node stopped in the middle of a trial. Nothing may read these settings before.
+ConditionPathExists=/var/lib/virtualfleet-nodewall/undo.json
+DefaultDependencies=no
+RequiresMountsFor=/etc /var/lib/virtualfleet-nodewall
+After=local-fs.target
+Before=ufw.service nftables.service virtualfleet-nodewall-load.service network-pre.target virtualfleet.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vfctl firewall-helper --boot
+UMask=0022
+# To tell the server what happened.
+RuntimeDirectory=virtualfleet-nodewall
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_CHOWN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/virtualfleet-nodewall -/etc/ufw -/etc/default
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

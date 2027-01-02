@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/DIGYSKY/virtualfleet/internal/certs"
@@ -42,9 +44,10 @@ type EntrypointState string
 
 // The states of an entrypoint.
 const (
-	Serving     EntrypointState = "serving"
-	Unavailable EntrypointState = "unavailable" // no instance can answer
-	Closed      EntrypointState = "closed"      // it cannot listen
+	Serving       EntrypointState = "serving"
+	Unavailable   EntrypointState = "unavailable" // no instance can answer
+	Closed        EntrypointState = "closed"      // it cannot listen
+	InMaintenance EntrypointState = "maintenance" // a page says so instead of the site
 )
 
 // Entrypoint is an entrypoint with what happens on it.
@@ -137,6 +140,12 @@ type EntrypointRequest struct {
 	From            *[]string     // the only groups that may use it, everybody when empty
 	Allow           *[]string     // the same, for addresses and networks
 	Password        *string       // the one that visitors must give, none when empty
+	Visits          *bool         // count the visitors
+	Uncounted       *[]string     // the addresses and networks that are not
+	Relays          *[]string     // those believed about the address of the visitors
+	Maintenance     *bool         // show a page instead of the site
+	Message         *string       // what this page says, the usual words when empty
+	VisitorLimit    *int          // requests in a minute from one address, 0 for no limit
 
 	shared *string // the domain whose certificate it uses, with others
 	hash   *string // of the password of the previews
@@ -196,6 +205,20 @@ func (s *Service) apply(e store.Entrypoint, req EntrypointRequest, v view) (draf
 			return out, err
 		}
 	}
+	set(&spec.Visits, req.Visits)
+	if req.Uncounted != nil {
+		if spec.Uncounted, err = uncounted(*req.Uncounted); err != nil {
+			return out, err
+		}
+	}
+	if req.Relays != nil {
+		if spec.Relays, err = trusted(*req.Relays); err != nil {
+			return out, err
+		}
+	}
+	set(&spec.Maintenance, req.Maintenance)
+	set(&spec.Message, req.Message)
+	set(&spec.VisitorLimit, req.VisitorLimit)
 	if req.From != nil {
 		spec.From = slices.Compact(slices.Sorted(slices.Values(*req.From)))
 	}
@@ -222,6 +245,15 @@ func (s *Service) apply(e store.Entrypoint, req EntrypointRequest, v view) (draf
 	if spec.Password != "" && spec.Protocol != traffic.HTTPS {
 		return out, invalid("%q asks for a password, that only HTTPS keeps secret: use HTTPS, or remove the password too", out.Name)
 	}
+	if !spec.Protocol.Web() && len(spec.Relays) > 0 {
+		if req.Relays != nil {
+			return out, invalid("only HTTP says for whom a relay speaks: a %s entrypoint has none", strings.ToUpper(string(spec.Protocol)))
+		}
+		spec.Relays = nil
+	}
+	if err := normalizeWelcome(spec, req); err != nil {
+		return out, err
+	}
 	switch {
 	case req.Redirect != nil && *req.Redirect && spec.Protocol != traffic.HTTPS:
 		return out, invalid("only an HTTPS entrypoint can have a redirect from HTTP")
@@ -241,6 +273,24 @@ func (s *Service) apply(e store.Entrypoint, req EntrypointRequest, v view) (draf
 		}
 	}
 	return out, nil
+}
+
+// normalizeWelcome checks what only a site has: a page of maintenance, and a limit for
+// each visitor.
+func normalizeWelcome(s *store.EntrypointSpec, req EntrypointRequest) error {
+	s.Message = strings.TrimSpace(strings.ReplaceAll(s.Message, "\r\n", "\n"))
+	strange := func(r rune) bool { return unicode.IsControl(r) && r != '\n' }
+	switch {
+	case !s.Protocol.Web() && (req.Maintenance != nil && *req.Maintenance || req.VisitorLimit != nil && *req.VisitorLimit != 0):
+		return invalid("only a site, in HTTP or HTTPS, can have a maintenance page or a limit for each visitor")
+	case !s.Protocol.Web():
+		s.Maintenance, s.Message, s.VisitorLimit = false, "", 0
+	case utf8.RuneCountInString(s.Message) > maxWords || strings.ContainsFunc(s.Message, strange):
+		return invalid("the message of the maintenance page is a plain text of %d characters at most", maxWords)
+	case s.VisitorLimit != 0 && (s.VisitorLimit < minVisitorLimit || s.VisitorLimit > maxVisitorLimit):
+		return invalid("the limit for each visitor must be between %d and %d requests a minute, or 0 for none: a single page often takes dozens", minVisitorLimit, maxVisitorLimit)
+	}
+	return nil
 }
 
 func firstLabel(host string) string {
@@ -645,6 +695,7 @@ func (s *Service) entrypointChanged(ctx context.Context, name, action string) (E
 	s.registrar.wake()
 	s.certifier.wake()
 	s.scout.wake()
+	signal(s.counter.places)
 	s.hub.publish(Event{Time: time.Now().UTC(), Kind: EntrypointEvent, Action: action, Entrypoint: name})
 	return s.Entrypoint(ctx, name)
 }
@@ -775,6 +826,9 @@ func closing(e store.Entrypoint) string {
 	if e.Spec.DNS {
 		out += ", and its subdomain unless something else needs it"
 	}
+	if e.Spec.Visits {
+		out += ", and the visits that it counted"
+	}
 	return out
 }
 
@@ -791,6 +845,9 @@ func (s *Service) DeleteEntrypoint(ctx context.Context, name string) error {
 	}
 	s.certifier.forget(e.ID)
 	s.router.sync(ctx)
+	if err := s.counter.forget(ctx, e.ID); err != nil { // the next cleaning does it
+		s.counter.log.Warn("cannot erase the visits of an entrypoint yet", "entrypoint", name, "error", err)
+	}
 	s.registrar.wake()
 	s.hub.publish(Event{Time: time.Now().UTC(), Kind: EntrypointEvent, Action: "deleted", Entrypoint: name})
 	return nil
@@ -908,6 +965,8 @@ func (s *Service) describeEntrypoints(ctx context.Context, v view, list []store.
 		switch {
 		case item.Problem != "":
 			item.State = Closed
+		case e.Spec.Maintenance:
+			item.State = InMaintenance
 		case !up:
 			item.State = Unavailable
 		}

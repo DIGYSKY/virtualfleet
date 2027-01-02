@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
@@ -60,6 +61,12 @@ type Store interface {
 	DeleteToken(ctx context.Context, id string) error
 	TokenUsed(ctx context.Context, id string, at time.Time) error
 
+	Approvals(ctx context.Context, status store.ApprovalStatus) ([]store.Approval, error)
+	Approval(ctx context.Context, id string) (store.Approval, error)
+	AddApproval(ctx context.Context, a store.Approval) error
+	UpdateApproval(ctx context.Context, a store.Approval, from store.ApprovalStatus) error
+	EndApprovals(ctx context.Context, now, before time.Time) error
+
 	Record(ctx context.Context, e store.AuditEntry) error
 	Audit(ctx context.Context, f store.AuditFilter) (store.AuditPage, error)
 	PruneAudit(ctx context.Context, before time.Time, limit int) error
@@ -76,6 +83,8 @@ type Keeper struct {
 	addresses  *limiter
 	known      *limiter // the accounts: apart, so that many addresses cannot push them out
 	half       halfway
+	asking     sync.Mutex // of the agents
+	approvals  bell
 	// Cut ends the requests in progress of an account or of a token, by ID. It
 	// is called once what they may do has changed.
 	Cut func(id string)
@@ -378,6 +387,12 @@ type NewToken struct {
 	Name string
 	Role access.Role
 	Days *int // DefaultTokenDays when nil, 0 for a token that never expires
+	// Agent is for an AI agent, which then asks a person before most changes, and
+	// before it deploys too with AsksToDeploy, or before it starts and stops with
+	// AsksToOperate (ADR-0069).
+	Agent         bool
+	AsksToDeploy  bool
+	AsksToOperate bool
 }
 
 // CreateToken creates a token for the actor of the context, and returns its
@@ -394,6 +409,9 @@ func (k *Keeper) CreateToken(ctx context.Context, req NewToken, plan bool) (stor
 	}
 	if err == nil && !owner.Role.Allows(req.Role) {
 		err = instance.Errorf(instance.CodeForbidden, "a token cannot have more rights than the one who creates it")
+	}
+	if err == nil && (req.AsksToDeploy || req.AsksToOperate) && !req.Agent {
+		err = invalid("only an AI agent asks before it acts")
 	}
 	if err == nil && (days < 0 || days > maxTokenDays) {
 		err = invalid("a token lasts from 1 to %d days, or 0 to never expire", maxTokenDays)
@@ -416,10 +434,14 @@ func (k *Keeper) CreateToken(ctx context.Context, req NewToken, plan bool) (stor
 		if days == 0 {
 			lasts = "that never expires"
 		}
-		return store.Token{}, "", []string{"create token " + req.Name + " with the role " + string(req.Role) + ", " + lasts}, nil
+		what := "token "
+		if req.Agent {
+			what = "token for an AI agent "
+		}
+		return store.Token{}, "", []string{"create " + what + req.Name + " with the role " + string(req.Role) + ", " + lasts}, nil
 	}
 	secret := tokenPrefix + rand.Text()
-	t := store.Token{ID: uuid.NewV4().String(), Name: req.Name, Role: req.Role, OwnerID: owner.AccountID, CreatedAt: now()}
+	t := store.Token{ID: uuid.NewV4().String(), Name: req.Name, Role: req.Role, OwnerID: owner.AccountID, CreatedAt: now(), Agent: req.Agent, AsksToDeploy: req.AsksToDeploy, AsksToOperate: req.AsksToOperate}
 	if days > 0 {
 		t.ExpiresAt = t.CreatedAt.Add(time.Duration(days) * day)
 	}
@@ -470,17 +492,27 @@ func (k *Keeper) TokenActor(ctx context.Context, secret string) (access.Actor, s
 		return access.Actor{}, t, err
 	}
 	at := now()
-	if !t.ExpiresAt.IsZero() && !at.Before(t.ExpiresAt) {
+	if over(t, at) {
 		return access.Actor{}, t, instance.Errorf(instance.CodeUnauthorized, "the token %s has expired", t.Name)
-	}
-	role := t.Role
-	if t.OwnerID != "" {
-		role = access.Least(role, t.OwnerRole)
 	}
 	if at.Sub(t.LastUsedAt) >= usedEvery {
 		if err := k.store.TokenUsed(ctx, t.ID, at); err != nil {
 			k.log.Warn("cannot record the use of a token", "token", t.Name, "error", err)
 		}
 	}
-	return access.Actor{Kind: access.Token, Name: t.Name, Role: role, AccountID: t.OwnerID}, t, nil
+	return holderOf(t), t, nil
+}
+
+func over(t store.Token, at time.Time) bool { return !t.ExpiresAt.IsZero() && !at.Before(t.ExpiresAt) }
+
+// holderOf returns who a token stands for.
+func holderOf(t store.Token) access.Actor {
+	out := access.Actor{Kind: access.Token, Name: t.Name, Role: t.Role, AccountID: t.OwnerID}
+	if t.OwnerID != "" {
+		out.Role = access.Least(t.Role, t.OwnerRole)
+	}
+	if t.Agent {
+		out.Kind, out.Agent = access.Agent, access.Agency{TokenID: t.ID, AsksToDeploy: t.AsksToDeploy, AsksToOperate: t.AsksToOperate}
+	}
+	return out
 }

@@ -117,6 +117,49 @@ public final class VirtualFleet extends Core {
     }
 
     /**
+     * List what the AI agents ask for.
+     * <p>An agent only sees what it asked for itself, and needs no role for it. Who
+     * is not an agent must be an administrator. What ended is kept for 30 days.
+     */
+    public ApprovalList listApprovals() {
+        return listApprovals(new ListApprovalsOptions());
+    }
+
+    /**
+     * List what the AI agents ask for.
+     * <p>An agent only sees what it asked for itself, and needs no role for it. Who
+     * is not an agent must be an administrator. What ended is kept for 30 days.
+     */
+    public ApprovalList listApprovals(ListApprovalsOptions options) {
+        return json("GET", "/approvals", new Query().add("status", options.status), null, new TypeReference<ApprovalList>() {});
+    }
+
+    /** Show what an AI agent asks for. */
+    public Approval getApproval(String id) {
+        return getApproval(id, new GetApprovalOptions());
+    }
+
+    /** Show what an AI agent asks for. */
+    public Approval getApproval(String id, GetApprovalOptions options) {
+        return json("GET", "/approvals/" + segment(id), new Query().add("wait", options.wait), null, new TypeReference<Approval>() {});
+    }
+
+    /**
+     * Let an AI agent do what it asks for.
+     * <p>It is done at once, one time, in the name of the agent. `status` says how it
+     * went: `outdated` when the plan is no longer the one that was shown, and then
+     * nothing was done. Only for a person: no token can do it.
+     */
+    public Approval acceptApproval(String id) {
+        return json("POST", "/approvals/" + segment(id) + "/accept", new Query(), null, new TypeReference<Approval>() {});
+    }
+
+    /** Refuse what an AI agent asks for. */
+    public Approval refuseApproval(String id, ApprovalRefusal body) {
+        return json("POST", "/approvals/" + segment(id) + "/refuse", new Query(), body, new TypeReference<Approval>() {});
+    }
+
+    /**
      * Tell who did what.
      * <p>Every request that changes something, every console, every login, and
      * every request that a role does not allow. Entries are never modified, and
@@ -499,6 +542,47 @@ public final class VirtualFleet extends Core {
     }
 
     /**
+     * Tell who visited an entrypoint.
+     * <p>Only what was counted while `visits` was on. The address of a visitor is never
+     * kept: a fingerprint stands for it, which means nothing on another entrypoint.
+     */
+    public Visits getEntrypointVisits(String name) {
+        return getEntrypointVisits(name, new GetEntrypointVisitsOptions());
+    }
+
+    /**
+     * Tell who visited an entrypoint.
+     * <p>Only what was counted while `visits` was on. The address of a visitor is never
+     * kept: a fingerprint stands for it, which means nothing on another entrypoint.
+     */
+    public Visits getEntrypointVisits(String name, GetEntrypointVisitsOptions options) {
+        return json("GET", "/entrypoints/" + segment(name) + "/visits", new Query().add("period", options.period), null, new TypeReference<Visits>() {});
+    }
+
+    /**
+     * Forget every visitor of an entrypoint.
+     * <p>Nothing gives them back. The fingerprints then change.
+     */
+    public void eraseEntrypointVisits(String name) {
+        nothing("DELETE", "/entrypoints/" + segment(name) + "/visits", new Query(), null);
+    }
+
+    /** Tell what eraseEntrypointVisits would do, changing nothing. */
+    public Plan planEraseEntrypointVisits(String name) {
+        return json("DELETE", "/entrypoints/" + segment(name) + "/visits", new Query().add("dry_run", true), null, new TypeReference<Plan>() {});
+    }
+
+    /** Tell which pages a visitor saw, in order. */
+    public VisitTrail getEntrypointVisitor(String name, String visitor) {
+        return getEntrypointVisitor(name, visitor, new GetEntrypointVisitorOptions());
+    }
+
+    /** Tell which pages a visitor saw, in order. */
+    public VisitTrail getEntrypointVisitor(String name, String visitor, GetEntrypointVisitorOptions options) {
+        return json("GET", "/entrypoints/" + segment(name) + "/visits/" + segment(visitor), new Query().add("period", options.period), null, new TypeReference<VisitTrail>() {});
+    }
+
+    /**
      * Send nothing more to an instance.
      * <p>It finishes the requests it has. The instance goes on running.
      */
@@ -606,6 +690,68 @@ public final class VirtualFleet extends Core {
     /** Tell what deleteNetwork would do, changing nothing. */
     public Plan planDeleteNetwork(String name, DeleteNetworkOptions options) {
         return json("DELETE", "/networks/" + segment(name), new Query().add("dry_run", true).add("type", options.type), null, new TypeReference<Plan>() {});
+    }
+
+    /**
+     * Read the firewall of the node.
+     * <p>It is the one that protects the node itself and the ports that containers publish,
+     * held by UFW or by nftables. `others` are the rules of other programs, such as
+     * Docker, libvirt or fail2ban: they still apply, and VirtualFleet never changes
+     * them. Neither an API token nor the script of a routine can read it.
+     */
+    public Firewall getFirewall() {
+        return json("GET", "/firewall", new Query(), null, new TypeReference<Firewall>() {});
+    }
+
+    /**
+     * Try another firewall.
+     * <p>For an administrator who is logged in with their account, who gives their password
+     * again, and a code if their account has the double authentication, or for the socket
+     * of the node. The whole configuration replaces the one of `revision`: `outdated`
+     * means that the rules changed in the meantime.
+     * <p>The change applies at once, for 2 minutes only. Without `POST /firewall/keep`
+     * through a new connection, the node undoes it, even if VirtualFleet or the node
+     * itself stops.
+     */
+    public Firewall changeFirewall(FirewallChange body) {
+        return json("PUT", "/firewall", new Query(), body, new TypeReference<Firewall>() {});
+    }
+
+    /**
+     * Tell what another firewall would close.
+     * <p>It changes nothing, and refuses what `PUT /firewall` would refuse. It needs no password.
+     */
+    public FirewallPlan checkFirewall(FirewallChange body) {
+        return json("POST", "/firewall/check", new Query(), body, new TypeReference<FirewallPlan>() {});
+    }
+
+    /**
+     * Keep the change that is tried.
+     * <p>Only through a connection that opened after the change: what was open before shows
+     * nothing, since a firewall does not stop it. Else the answer is `old_connection`, and
+     * the server closes this one: ask again. Through the socket of the node, it takes a
+     * session that opened after the change.
+     */
+    public Firewall keepFirewall(FirewallAnswer body) {
+        return json("POST", "/firewall/keep", new Query(), body, new TypeReference<Firewall>() {});
+    }
+
+    /** Undo the change that is tried. */
+    public Firewall undoFirewall(FirewallAnswer body) {
+        return json("POST", "/firewall/undo", new Query(), body, new TypeReference<Firewall>() {});
+    }
+
+    /**
+     * Tell what another program would take of the firewall.
+     * <p>It changes nothing. Send `config` to `PUT /firewall` to go on.
+     */
+    public TranslateFirewallResult translateFirewall(TranslateFirewallOptions options) {
+        return json("GET", "/firewall/translation", new Query().add("driver", options.driver), null, new TypeReference<TranslateFirewallResult>() {});
+    }
+
+    /** Read what the firewall wrote in the journal of the node. */
+    public GetFirewallLogResult getFirewallLog() {
+        return json("GET", "/firewall/log", new Query(), null, new TypeReference<GetFirewallLogResult>() {});
     }
 
     /** List the bridges that VirtualFleet made on the node. */
@@ -1851,6 +1997,84 @@ public final class VirtualFleet extends Core {
         return json("GET", "/apps/" + segment(name) + "/access", new Query(), null, new TypeReference<AppAccess>() {});
     }
 
+    /**
+     * List the users of a database of the catalog, and its roles.
+     * <p>For a PostgreSQL or a MariaDB of the catalog, which must be running. The database
+     * is asked each time: whoever was added by hand is there too.
+     */
+    public DatabaseUsers listDatabaseUsers(String name) {
+        return json("GET", "/apps/" + segment(name) + "/database/users", new Query(), null, new TypeReference<DatabaseUsers>() {});
+    }
+
+    /**
+     * Add a user to a database.
+     * <p>VirtualFleet makes its password, and keeps it in a secret of the project, which
+     * `secret` names. An app takes it with the `user` of its link.
+     */
+    public DatabaseUser createDatabaseUser(String name, DatabaseUserCreate body) {
+        return json("POST", "/apps/" + segment(name) + "/database/users", new Query(), body, new TypeReference<DatabaseUser>() {});
+    }
+
+    /**
+     * Change what a user of a database may do, or disable it.
+     * <p>A user that is disabled keeps its rights and its password, and its connections are
+     * cut. The main user and those of the database itself cannot change.
+     */
+    public DatabaseUser changeDatabaseUser(String name, String user, DatabaseUserChange body) {
+        return json("PATCH", "/apps/" + segment(name) + "/database/users/" + segment(user), new Query(), body, new TypeReference<DatabaseUser>() {});
+    }
+
+    /**
+     * Delete a user of a database, with its secret.
+     * <p>Refused while an app uses it. Its connections are cut.
+     */
+    public void deleteDatabaseUser(String name, String user) {
+        deleteDatabaseUser(name, user, new DeleteDatabaseUserOptions());
+    }
+
+    /**
+     * Delete a user of a database, with its secret.
+     * <p>Refused while an app uses it. Its connections are cut.
+     */
+    public void deleteDatabaseUser(String name, String user, DeleteDatabaseUserOptions options) {
+        nothing("DELETE", "/apps/" + segment(name) + "/database/users/" + segment(user), new Query().add("give_to", options.giveTo), null);
+    }
+
+    /**
+     * Give a new password to a user of a database.
+     * <p>The former one stops working at once for new connections. The secret of the project
+     * has the new one, and `relaunchSecret` gives it to the apps that use it.
+     */
+    public DatabaseUser renewDatabasePassword(String name, String user) {
+        return json("POST", "/apps/" + segment(name) + "/database/users/" + segment(user) + "/password", new Query(), null, new TypeReference<DatabaseUser>() {});
+    }
+
+    /** Add a role to a database, which gives its rights to several users. */
+    public DatabaseUser createDatabaseRole(String name, DatabaseRoleCreate body) {
+        return json("POST", "/apps/" + segment(name) + "/database/roles", new Query(), body, new TypeReference<DatabaseUser>() {});
+    }
+
+    /** Change what the users of a role may do. */
+    public DatabaseUser changeDatabaseRole(String name, String user, DatabaseRoleChange body) {
+        return json("PATCH", "/apps/" + segment(name) + "/database/roles/" + segment(user), new Query(), body, new TypeReference<DatabaseUser>() {});
+    }
+
+    /**
+     * Delete a role of a database.
+     * <p>Its users stay, without what it gave them.
+     */
+    public void deleteDatabaseRole(String name, String user) {
+        deleteDatabaseRole(name, user, new DeleteDatabaseRoleOptions());
+    }
+
+    /**
+     * Delete a role of a database.
+     * <p>Its users stay, without what it gave them.
+     */
+    public void deleteDatabaseRole(String name, String user, DeleteDatabaseRoleOptions options) {
+        nothing("DELETE", "/apps/" + segment(name) + "/database/roles/" + segment(user), new Query().add("give_to", options.giveTo), null);
+    }
+
     /** List the versions of an app. */
     public ReleaseList listReleases(String name) {
         return json("GET", "/apps/" + segment(name) + "/releases", new Query(), null, new TypeReference<ReleaseList>() {});
@@ -1940,6 +2164,30 @@ public final class VirtualFleet extends Core {
      */
     public Settings changeSettings(SettingsChange body) {
         return json("PATCH", "/settings", new Query(), body, new TypeReference<Settings>() {});
+    }
+
+    /**
+     * Tell what the node is exposed to, and what should be corrected.
+     * <p>It looks at the ports that programs listen on, at the firewalls and at the
+     * settings of VirtualFleet, and changes nothing. From where a port can be reached is
+     * deduced from the node: a router or the firewall of a provider may refuse
+     * before it, or send it ports.
+     */
+    public Security getSecurity() {
+        return json("GET", "/security", new Query(), null, new TypeReference<Security>() {});
+    }
+
+    /**
+     * Live with a point that should be corrected.
+     * <p>It comes back among the others once its situation changes.
+     */
+    public SecurityPoint acceptRisk(String id, AcceptRiskBody body) {
+        return json("PUT", "/security/points/" + segment(id) + "/acceptance", new Query(), body, new TypeReference<SecurityPoint>() {});
+    }
+
+    /** Put a point back among those to correct. */
+    public SecurityPoint reopenRisk(String id) {
+        return json("DELETE", "/security/points/" + segment(id) + "/acceptance", new Query(), null, new TypeReference<SecurityPoint>() {});
     }
 
     /**
